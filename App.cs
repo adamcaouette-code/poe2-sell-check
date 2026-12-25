@@ -294,7 +294,7 @@ class Main2 : Form {
   protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
   public Main2(string dir, string note) {
     var h = Handle; cfg = new Config(Path.Combine(dir, "settings.txt")); Sage.LogFile = Path.Combine(dir, "stashsage.log"); pdir = Path.Combine(dir, "prices"); pb = new PriceBook(pdir); pop.Book = () => pb; icon = MakeIcon(); History.Load(Path.Combine(dir, "history.tsv")); mouse = new MouseWatch(() => { try { BeginInvoke((Action)Press); } catch { } });
-    var menu = new ContextMenuStrip(); menu.Items.Add("Recent checks", null, (s, e) => ShowRecent()); menu.Items.Add("Settings", null, (s, e) => Setup()); menu.Items.Add("Check the item I copied", null, (s, e) => { uint n; var t = ClipKeep.Text(Handle, out n); at = Cursor.Position; Finish(t, Item.Parse(t), true); });
+    var menu = new ContextMenuStrip(); menu.Items.Add("Recent checks", null, (s, e) => ShowRecent()); menu.Items.Add("Settings", null, (s, e) => Setup()); menu.Items.Add("Check the item I copied", null, (s, e) => { uint n; var t = ClipKeep.Text(out n); at = Cursor.Position; Finish(t, Item.Parse(t), true); });
     var pa = new ToolStripMenuItem("Pause") { CheckOnClick = true }; pa.Click += (s, e) => { paused = pa.Checked; }; menu.Items.Add(pa); menu.Items.Add("About", null, (s, e) => MessageBox.Show("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.\n\nPrices: poe.ninja\nRare estimates: StashSage\nTier data: Path of Building Community\nTrade stat list: Exiled Exchange 2 (MIT License, (c) 2020 Alexander Drozdov)", "PoE2 Sell Check " + Program.Ver)); menu.Items.Add("Exit", null, (s, e) => Quit());
     tray = new NotifyIcon { Icon = icon, Text = "PoE2 Sell Check " + Program.Ver, Visible = true, ContextMenuStrip = menu }; tray.DoubleClick += (s, e) => ShowRecent();
     pop.Warm(); pop.Browse = Browse; History.Book = () => pb; pop.ShowRecent = ShowRecent; go.Tick += (s, e) => Go(); watch.Tick += (s, e) => Watch(); poll.Tick += (s, e) => Poll(); after.Tick += (s, e) => After(); Native.AddClipboardFormatListener(h);
@@ -349,7 +349,7 @@ class Main2 : Form {
   // The game answers by putting the item's text on the clipboard, and Windows says so right away. If the clipboard never changes, no item was under the mouse.
   void Poll() {
     string t = null; Item it = null; uint got = 0;
-    if (Native.GetClipboardSequenceNumber() != seq) { t = ClipKeep.Text(Handle, out got); try { it = Item.Parse(t); } catch { poll.Stop(); Forget(); throw; } } if (it == null && waited.ElapsedMilliseconds < 700) return;
+    if (Native.GetClipboardSequenceNumber() != seq) { t = ClipKeep.Text(out got); try { it = Item.Parse(t); } catch { poll.Stop(); Forget(); throw; } } if (it == null && waited.ElapsedMilliseconds < 700) return;
     poll.Stop(); if (it != null) { itemSeq = got; itemText = t; } else if (!carried) Forget(); // carried: the last item's text is still on the clipboard and the original is still waiting to go back
     Finish(it != null ? t : null, it, false); after.Start();
   }
