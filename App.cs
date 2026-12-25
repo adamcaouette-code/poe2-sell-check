@@ -64,27 +64,6 @@ static class Native {
   }
 }
 
-// Holds what was on the clipboard (text with its formatting, a picture, or files) and puts back an exact copy.
-class ClipKeep {
-  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h); [DllImport("user32.dll")] static extern bool CloseClipboard(); [DllImport("user32.dll")] static extern bool EmptyClipboard(); [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint f);
-  [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f); [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint f, IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormat(string n);
-  [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint f, UIntPtr n); [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h); [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h); [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr h); [DllImport("kernel32.dll")] static extern IntPtr GlobalFree(IntPtr h);
-  static readonly uint[] Kinds = { 13, 8, 15, RegisterClipboardFormat("PNG"), RegisterClipboardFormat("HTML Format"), RegisterClipboardFormat("Rich Text Format"), RegisterClipboardFormat("Preferred DropEffect") }; // plain text, picture, files, then their extras
-  readonly List<KeyValuePair<uint,byte[]>> data = new List<KeyValuePair<uint,byte[]>>();
-  static bool Open(IntPtr w) { for (int i = 0; i < 5; i++) { if (OpenClipboard(w)) return true; Thread.Sleep(5); } return false; }
-  public static ClipKeep Take(IntPtr w) {
-    if (!Open(w)) return null; var k = new ClipKeep();
-    try { foreach (var f in Kinds) { if (f == 0 || !IsClipboardFormatAvailable(f)) continue; IntPtr h = GetClipboardData(f); if (h == IntPtr.Zero) continue; long n = (long)GlobalSize(h).ToUInt64(); if (n <= 0 || n > 300000000) continue; IntPtr p = GlobalLock(h); if (p == IntPtr.Zero) continue; try { var b = new byte[n]; Marshal.Copy(p, b, 0, (int)n); k.data.Add(new KeyValuePair<uint,byte[]>(f, b)); } finally { GlobalUnlock(h); } } }
-    catch (OutOfMemoryException) { return null; } finally { CloseClipboard(); }
-    return k.data.Count == 0 ? null : k;
-  }
-  public bool Put(IntPtr w) {
-    if (!Open(w)) return false;
-    try { EmptyClipboard(); foreach (var d in data) { IntPtr h = GlobalAlloc(2, (UIntPtr)(uint)d.Value.Length); if (h == IntPtr.Zero) continue; Marshal.Copy(d.Value, 0, GlobalLock(h), d.Value.Length); GlobalUnlock(h); if (SetClipboardData(d.Key, h) == IntPtr.Zero) GlobalFree(h); } } finally { CloseClipboard(); }
-    return true;
-  }
-}
-
 // The mouse button is watched on its own thread, so nothing else this program does can slow the mouse down in the game.
 class MouseWatch {
   readonly Action pressed; readonly Native.HookProc proc; Thread th; uint tid; IntPtr hook; string want = ""; volatile bool held; DateTime heldAt;
@@ -301,11 +280,11 @@ class Settings : Framed {
 
 class Main2 : Form {
   readonly Config cfg; PriceBook pb; readonly string pdir; readonly Popup pop = new Popup(); readonly NotifyIcon tray; readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 300 }, poll = new System.Windows.Forms.Timer { Interval = 15 }, after = new System.Windows.Forms.Timer { Interval = 200 };
-  bool reg, front, paused, setup; readonly MouseWatch mouse; ClipKeep before, kept; uint seq, keptSeq, itemSeq; string lastText = "", itemText = ""; readonly Stopwatch waited = new Stopwatch(); Point at; readonly Icon icon; Recent recent;
+  bool reg, front, paused, setup; readonly MouseWatch mouse; ClipKeep before; int tries; uint seq, itemSeq; string lastText = "", itemText = ""; readonly Stopwatch waited = new Stopwatch(); Point at; readonly Icon icon; Recent recent;
   protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
   public Main2(string dir, string note) {
     var h = Handle; cfg = new Config(Path.Combine(dir, "settings.txt")); Sage.LogFile = Path.Combine(dir, "stashsage.log"); pdir = Path.Combine(dir, "prices"); pb = new PriceBook(pdir); pop.Book = () => pb; icon = MakeIcon(); History.Load(Path.Combine(dir, "history.tsv")); mouse = new MouseWatch(() => { try { BeginInvoke((Action)Press); } catch { } });
-    var menu = new ContextMenuStrip(); menu.Items.Add("Recent checks", null, (s, e) => ShowRecent()); menu.Items.Add("Settings", null, (s, e) => Setup()); menu.Items.Add("Check the item I copied", null, (s, e) => { var t = Clip(); at = Cursor.Position; Finish(t, Item.Parse(t), true); });
+    var menu = new ContextMenuStrip(); menu.Items.Add("Recent checks", null, (s, e) => ShowRecent()); menu.Items.Add("Settings", null, (s, e) => Setup()); menu.Items.Add("Check the item I copied", null, (s, e) => { uint n; var t = ClipKeep.Text(Handle, out n); at = Cursor.Position; Finish(t, Item.Parse(t), true); });
     var pa = new ToolStripMenuItem("Pause") { CheckOnClick = true }; pa.Click += (s, e) => { paused = pa.Checked; }; menu.Items.Add(pa); menu.Items.Add("About", null, (s, e) => MessageBox.Show("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.\n\nPrices: poe.ninja\nRare estimates: StashSage\nTier data: Path of Building Community\nTrade stat list: Exiled Exchange 2 (MIT License, (c) 2020 Alexander Drozdov)", "PoE2 Sell Check " + Program.Ver)); menu.Items.Add("Exit", null, (s, e) => Quit());
     tray = new NotifyIcon { Icon = icon, Text = "PoE2 Sell Check " + Program.Ver, Visible = true, ContextMenuStrip = menu }; tray.DoubleClick += (s, e) => ShowRecent();
     pop.Warm(); pop.Browse = Browse; History.Book = () => pb; pop.ShowRecent = ShowRecent; go.Tick += (s, e) => Go(); watch.Tick += (s, e) => Watch(); poll.Tick += (s, e) => Poll(); after.Tick += (s, e) => After(); Native.AddClipboardFormatListener(h);
@@ -318,7 +297,7 @@ class Main2 : Form {
   EventWaitHandle quitSignal;
   void TestKey() { if (cfg.Key == "") return; string k = cfg.Key, lg = cfg.League; new Thread(() => { bool ok; var m = Sage.Test(k, lg, out ok); try { BeginInvoke((Action)(() => tray.ShowBalloonTip(8000, ok ? "StashSage is working" : "StashSage problem", m, ok ? ToolTipIcon.Info : ToolTipIcon.Warning))); } catch { } }) { IsBackground = true }.Start(); }
   void Start() { pb.Load(cfg.League); pb.RefreshIfOld(cfg.League, null); var p = pb; string lg = cfg.League; new Thread(() => Program.WarmLogic(p, lg)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start(); }
-  void Quit() { After(); Unhook(); tray.Visible = false; Application.Exit(); }
+  void Quit() { poll.Stop(); for (int i = 0; i < 10; i++) { After(); if (before == null) break; Thread.Sleep(20); } after.Stop(); Unhook(); tray.Visible = false; Application.Exit(); }
   bool Setup() {
     if (setup) return true; setup = true; Unhook();
     try { using (var f = new Settings(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) { if (f.ShowDialog() != DialogResult.OK) return false; cfg.Trigger = f.Trigger; cfg.League = f.League.Trim(); cfg.Key = f.SageKey; cfg.Min = f.Min; cfg.Save(); } } finally { setup = false; }
@@ -328,8 +307,7 @@ class Main2 : Form {
   // The button is only taken over while Path of Exile 2 is the active window, so it works normally everywhere else.
   void Watch() {
     bool was = front; front = !setup && !paused && Native.GameInFront();
-    if (!front) { if (was) { pop.Close2(); After(); } if (!poll.Enabled && !after.Enabled) { kept = null; keptSeq = 0; } if (mouse.Held) return; if (reg || mouse.On) Unhook(); return; }
-    if (!poll.Enabled && !after.Enabled && !pop.Open) Remember(); // so a press never has to wait for a big screenshot on the clipboard
+    if (!front) { if (was) { pop.Close2(); After(); } if (mouse.Held) return; if (reg || mouse.On) Unhook(); return; }
     if (!was) pb.RefreshIfOld(cfg.League, null); // fresh prices are ready before the first check
     if (cfg.Trigger.StartsWith("Key:")) { if (!reg) { Keys k; if (Enum.TryParse(cfg.Trigger.Substring(4), out k)) { reg = Native.RegisterHotKey(Handle, 1, 0x4000, (uint)k); if (!reg) { tray.ShowBalloonTip(6000, "That key is taken", "Another program uses " + Config.Nice(cfg.Trigger) + ". Pick another in Settings.", ToolTipIcon.Warning); cfg.Trigger = ""; } } } }
     else if (cfg.Trigger != "" && !mouse.On) mouse.Start(cfg.Trigger);
@@ -348,20 +326,22 @@ class Main2 : Form {
   void Unhook() { if (reg) { Native.UnregisterHotKey(Handle, 1); reg = false; } mouse.Stop(); }
   void ShowRecent() { if (recent == null || recent.IsDisposed) { recent = new Recent(icon); recent.Show(); } else { if (recent.WindowState == FormWindowState.Minimized) recent.WindowState = FormWindowState.Normal; recent.Activate(); } }
   protected override void WndProc(ref Message m) { if (m.Msg == 0x312) Press(); else if (m.Msg == 0x31D && poll.Enabled) Poll(); base.WndProc(ref m); }
-  static string Clip() { for (int i = 0; i < 4; i++) { try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch (ExternalException) { Thread.Sleep(10); } } return ""; }
-  void Remember() { uint now = Native.GetClipboardSequenceNumber(); if (now == keptSeq) return; kept = ClipKeep.Take(Handle); keptSeq = now; }
   // Jobs that can wait until the card is on screen: give the clipboard back, and save the check.
   void After() {
-    after.Stop(); History.Flush(); var o = before; before = null; if (o == null || (Native.GetClipboardSequenceNumber() != itemSeq && Clip() != itemText)) return; // you copied something newer, so leave it alone
-    if (o.Put(Handle)) keptSeq = Native.GetClipboardSequenceNumber();
+    after.Stop(); if (poll.Enabled) { after.Start(); return; } // a newer check is still waiting for the game
+    History.Flush(); if (before == null) return;
+    if (before.Put(Handle, itemSeq, itemText) == ClipKeep.Back.Busy && ++tries < 10) { after.Start(); return; } // another program has the clipboard open, so try again shortly
+    Forget();
   }
+  void Forget() { if (before != null) before.Dispose(); before = null; itemText = ""; tries = 0; }
   void Press() {
-    if (poll.Enabled || !Native.GameInFront()) return; at = Cursor.Position; if (after.Enabled) After(); Remember(); before = kept; seq = Native.GetClipboardSequenceNumber(); waited.Restart(); poll.Start(); Native.CtrlC();
+    if (poll.Enabled || !Native.GameInFront()) return; at = Cursor.Position; if (after.Enabled) After(); if (before == null) { before = ClipKeep.Take(Handle); if (before != null && before.TooBig) Sage.Note("the clipboard held something too big to put back"); } seq = Native.GetClipboardSequenceNumber(); waited.Restart(); poll.Start(); Native.CtrlC();
   }
   // The game answers by putting the item's text on the clipboard, and Windows says so right away. If the clipboard never changes, no item was under the mouse.
   void Poll() {
-    string t = null; Item it = null; uint now = Native.GetClipboardSequenceNumber(); if (now != seq) { t = Clip(); try { it = Item.Parse(t); } catch { poll.Stop(); throw; } } if (it == null && waited.ElapsedMilliseconds < 700) return;
-    poll.Stop(); itemSeq = Native.GetClipboardSequenceNumber(); itemText = t; if (it == null) before = null; Finish(it != null ? t : null, it, false); after.Start();
+    string t = null; Item it = null; uint got = 0;
+    if (Native.GetClipboardSequenceNumber() != seq) { t = ClipKeep.Text(Handle, out got); try { it = Item.Parse(t); } catch { poll.Stop(); Forget(); throw; } } if (it == null && waited.ElapsedMilliseconds < 700) return;
+    poll.Stop(); itemSeq = got; itemText = it != null ? t : ""; if (it == null) Forget(); Finish(it != null ? t : null, it, false); after.Start();
   }
   void Finish(string t, Item it, bool manual) {
     if (it == null) t = null; if (t != null && pop.Open && t == lastText && !manual) { pop.OpenListings(); return; }
