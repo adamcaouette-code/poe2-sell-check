@@ -14,7 +14,7 @@ Keep the mouse over the card to see why:
 
 ## Using it
 
-1. Download the zip from [Releases](../../releases), unzip it and run it. Windows may warn you, because the app isn't signed.
+1. [Download PoE2SellCheck.zip](https://github.com/adamcaouette-code/poe2-sell-check/raw/main/download/PoE2SellCheck.zip) (version 2.0.0), unzip it and run it. Windows may warn you, because the app isn't signed.
 2. In the game, hover an item and press your check button (the mouse's back button, unless you change it).
 3. Press it a second time to open matching listings on the trade site.
 

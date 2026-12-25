@@ -1,5 +1,6 @@
 *.exe
 *.zip
+!download/PoE2SellCheck.zip
 *.log
 __pycache__/
 settings.txt
