@@ -1,0 +1,466 @@
+Abyssal Flail	48.5	0	1.45	2	864
+Adherent Bow	47	23	1.2	4	785
+Aegis Quarterstaff	83.5	0	1.3	3	1416
+Aeonic Quarterstaff	65.5	0	1.3	3	1416
+Akoyan Club	66.5	0	1.4	2	942
+Akoyan Spear	53	0	1.55	2	1020
+Alloy Crossbow	29	0	1.65	1	1230
+Alpha Talisman	89	0	1.25	3	1201
+Amphora Trap	57.5	0	1.75	1	1255
+Ancestral Sword	84.5	0	1.25	3	1216
+Anima Quarterstaff	63	0	1.3	3	1416
+Anvil Maul	101.5	0	1.1	3	1188
+Arced Blade	42.5	0	1.3	3	1216
+Arced Claw	29	0	1.65	2	1001
+Arched Greataxe	35	0	1.15	3	1103
+Arcing Quarterstaff	33	38	1.35	3	1416
+Arming Longsword	71	0	1.2	3	1216
+Armoured Claw	45	0	1.55	2	1001
+Arsonist's Trap	50.5	27	1.65	1	1255
+Artillery Bow	44	0	1.15	4	785
+Ashbark Talisman	79	33.5	1.2	3	1201
+Balanced Longsword	108	0	1.2	3	1216
+Bandit Hatchet	22	0	1.5	2	922
+Bandit Mace	55.5	0	1.4	2	942
+Barbarous Quarterstaff	56	0	1.3	3	1416
+Barbed Spear	29	0	1.5	2	1020
+Barrier Quarterstaff	49.5	0	1.3	3	1416
+Basket Trap	7.5	0	1.8	1	1255
+Bastard Sword	17	0	1.25	3	1216
+Battle Axe	48	0	1.5	2	922
+Battle Pick	42	0	1.4	2	942
+Bearded Axe	14.5	0	1.45	2	922
+Blackfire Crossbow	38.5	21	1.5	1	1230
+Blacksmith Maul	76.5	0	1.1	3	1188
+Bladed Quarterstaff	67.5	0	1.35	3	1416
+Bladed Spear	47.5	0	1.5	2	1020
+Bladed Trap	25.5	0	1.75	1	1255
+Bleak Crossbow	59.5	0	1.55	1	1230
+Bloodletting Dagger	23.5	0	1.7	2	1034
+Boarding Hatchet	39.5	0	1.55	2	922
+Bolting Quarterstaff	58	50.5	1.35	3	1416
+Bombard Crossbow	33.5	0	1.55	1	1230
+Branched Spear	46	0	1.55	2	1020
+Brazier Trap	19	9.5	1.65	1	1255
+Brigand Mace	30.5	0	1.4	2	942
+Broad Spear	40	0	1.4	2	1020
+Broadsword	10.5	0	1.5	2	1000
+Calescent Hammer	30.5	30.5	1.4	2	942
+Cannonade Crossbow	54.5	0	1.55	1	1230
+Carving Hatchet	31.5	0	1.5	2	922
+Cavalry Bow	65.5	0	1.2	4	785
+Ceremonial Halberd	83	0	1.2	3	1103
+Chain Flail	11	0	1.45	2	864
+Changeling Talisman	10.5	0	1.25	3	1201
+Charged Dirk	29	12	1.7	2	1034
+Charred Shortsword	21.5	9	1.45	2	1000
+Chieftain Bow	58.5	0	1.15	4	785
+Chieftain Sword	55.5	0	1.25	3	1216
+Cinderbark Talisman	18.5	8	1.2	3	1201
+Cinquedea	30	0	1.75	2	1034
+Clamping Trap	15.5	0	1.7	1	1255
+Clay Trap	11	0	1.75	1	1255
+Claymore	79	0	1.2	3	1216
+Clockwork Trap	44.5	0	1.8	1	1255
+Commander Sword	47	0	1.45	2	1000
+Composite Bow	25	0	1.2	4	785
+Condemned Talisman	84.5	0	1.15	3	1201
+Conduit Trap	29.5	9.5	1.75	1	1255
+Construct Crossbow	39.5	0	1.55	1	1230
+Construct Hammer	41	0	1.3	2	942
+Corroded Longsword	11.5	0	1.3	3	1216
+Coursing Spear	41.5	0	1.55	2	1020
+Crackling Quarterstaff	14.5	18	1.35	3	1416
+Crescent Axe	27.5	0	1.4	2	922
+Crescent Dagger	36	0	1.8	2	1034
+Crescent Quarterstaff	28	0	1.4	3	1416
+Crone Knife	6.5	2	1.8	2	1034
+Crossblade Spear	39.5	0	1.55	2	1020
+Crown Mace	62.5	0	1.35	2	942
+Crude Bow	7.5	0	1.2	4	785
+Crude Claw	7	0	1.65	2	1001
+Cruel Talisman	93.5	0	1.15	3	1201
+Crumbling Maul	62.5	0	1.1	3	1188
+Cultist Bow	29.5	13	1.2	4	785
+Cultist Greathammer	41.5	0	1.05	3	1188
+Cumbrous Crossbow	56.5	0	1.5	1	1230
+Cutlass	41	0	1.5	2	1000
+Dark Blade	51	0	1.45	2	1000
+Dedalian Crossbow	58	0	1.3	1	1230
+Desolate Crossbow	70.5	0	1.55	1	1230
+Disintegrating Maul	93	0	1.1	3	1188
+Double Limb Bow	46	0	1.15	4	785
+Dread Hatchet	53	0	1.5	2	922
+Dread Longsword	83	0	1.2	3	1216
+Dreaming Quarterstaff	114	0	1.4	3	1416
+Dualstring Bow	27	0	1.15	4	785
+Dull Hatchet	7	0	1.5	2	922
+Dyad Crossbow	24.5	0	1.55	1	1230
+Edged Claw	24.5	0	1.7	2	1001
+Elegant Crossbow	67.5	0	1.55	1	1230
+Elegant Glaive	38	0	1.2	3	1103
+Ember Greataxe	0	97	1.2	3	1103
+Engraved Crossbow	60	0	1.6	1	1230
+Engraved Knife	20.5	0	1.6	2	1034
+Esoteric Crossbow	58	0	1.45	1	1230
+Ethereal Blade	7.5	0	1.5	2	1034
+Execratus Hammer	51.5	0	1.45	2	942
+Executioner Greataxe	23.5	0	1.2	3	1103
+Extended Cleaver	16.5	0	1.5	2	922
+Extravagant Crossbow	74	0	1.4	1	1230
+Falchion	53.5	0	1.4	2	1000
+Familial Talisman	29.5	0	1.2	3	1201
+Fanatic Bow	60	46	1.2	4	785
+Fanatic Greathammer	108.5	0	1.05	3	1188
+Fang Talisman	99	0	1.2	3	1201
+Felled Greatclub	13	0	1.2	3	1188
+Flamberge	87.5	0	1.25	3	1216
+Flanged Mace	60	0	1.45	2	942
+Flared Mace	45	0	1.45	2	942
+Flexed Crossbow	67.5	0	1.6	1	1230
+Flourished Longsword	52.5	0	1.2	3	1216
+Flying Spear	63	0	1.55	2	1020
+Forge Maul	26	0	1.1	3	1188
+Forked Claw	18	0	1.55	2	1001
+Forked Spear	23.5	0	1.55	2	1020
+Fortified Hammer	78	0	1.3	2	942
+Frenzied Talisman	35	0	1.3	3	1201
+Fungal Talisman	93.5	0	1.3	3	1201
+Fury Cleaver	46	0	1.55	2	922
+Fury Talisman	75.5	0	1.2	3	1201
+Gemini Bow	55.5	0	1.15	4	785
+Gemini Crossbow	73.5	0	1.55	1	1230
+Giant Maul	130	0	1	3	1188
+Glass Shank	5.5	0	1.85	2	1034
+Golden Blade	7.5	0	1.55	2	1000
+Gothic Quarterstaff	21	0	1.3	3	1416
+Gothic Sword	44	0	1.45	2	1000
+Graceful Quarterstaff	60	0	1.35	3	1416
+Grand Spear	70	0	1.4	2	1020
+Great Flail	46.5	0	1.45	2	864
+Greatbow	50.5	0	1.1	4	785
+Greatmace	93.5	0	1.1	3	1188
+Greatsword	135.5	0	1	3	1216
+Guarded Flail	44	0	1.4	2	864
+Guardian Bow	70.5	0	1.15	4	785
+Guardian Quarterstaff	73.5	0	1.3	3	1416
+Guardian Spear	58.5	0	1.55	2	1020
+Hardwood Spear	7	0	1.6	2	1020
+Heavy Bow	60	0	1.15	4	785
+Heavy Greathammer	101	0	1.1	3	1188
+Heavy Trap	73.5	0	1.5	1	1255
+Hefty Quarterstaff	57.5	0	1.25	3	1416
+Helix Spear	54.5	0	1.45	2	1020
+Hexed Blade	31	10	1.8	2	1034
+Holy Flail	13.5	0	1.45	2	864
+Holy Longsword	105	0	1.25	3	1216
+Honed Dagger	36.5	0	1.9	2	1034
+Hook Axe	9.5	0	1.45	2	922
+Hook Trap	53.5	0	1.7	1	1255
+Hooked Claw	32.5	0	1.55	2	1001
+Howling Talisman	69	0	1.25	3	1201
+Hungering Longsword	85.5	0	1.25	3	1216
+Hunting Spear	13.5	0	1.55	2	1020
+Icicle Flail	0	39.5	1.45	2	864
+Imperial Sword	64.5	0	1.45	2	1000
+Infernal Crossbow	62	33.5	1.5	1	1230
+Intricate Crossbow	65	0	1.65	1	1230
+Iron Flail	18.5	0	1.45	2	864
+Ironhead Spear	10.5	0	1.6	2	1020
+Ironwood Greathammer	129	0	1.05	3	1188
+Ironwood Shortbow	58.5	0	1.25	4	785
+Jade Club	45	0	1.4	2	942
+Jade Talisman	115	0	1.1	3	1201
+Jagged Greataxe	65	0	1.15	3	1103
+Jagged Spear	47	0	1.5	2	1020
+Jaw Trap	56	0	1.7	1	1255
+Kalguuran Forgehammer	44	0	1.45	2	942
+Kalguuran Shortsword	54.5	0	1.5	2	1000
+Khanda	102.5	0	1.2	3	1216
+Kopis	43	0	1.4	2	1000
+Lead Trap	50.5	0	1.5	1	1255
+Leaden Greathammer	62.5	0	1.1	3	1188
+Lethal Trap	51.5	0	1.75	1	1255
+Light Halberd	16	0	1.25	3	1103
+Lithe Blade	91	0	1.3	3	1216
+Long Quarterstaff	12.5	0	1.35	3	1416
+Lumbering Talisman	81.5	0	1.1	3	1201
+Lumen Mace	49.5	0	1.45	2	942
+Lunar Quarterstaff	67.5	0	1.4	3	1416
+Machete	72.5	0	1.35	2	1000
+Mail Breaker	26	0	1.8	2	1034
+Maji Talisman	88.5	0	1.2	3	1201
+Makeshift Crossbow	8.5	0	1.6	1	1230
+Marauding Mace	59.5	0	1.4	2	942
+Marching Mace	54	0	1.35	2	942
+Massive Greathammer	128	0	1.1	3	1188
+Massive Spear	57.5	0	1.4	2	1020
+Masterwork Trap	57	0	1.7	1	1255
+Mechanised Trap	58	0	1.75	1	1255
+Medallion Trap	45	0	1.7	1	1255
+Messer	65	0	1.5	2	1000
+Midnight Dirk	32.5	0	1.8	2	1034
+Militant Bow	57.5	0	1.2	4	785
+Molten Hammer	49	49	1.4	2	942
+Molten Shortsword	61	26	1.45	2	1000
+Montante	83.5	0	1.15	3	1216
+Monument Greataxe	88.5	0	1.2	3	1103
+Moon Dagger	14.5	0	1.8	2	1034
+Morning Star	42.5	0	1.35	2	942
+Mortuary Sword	53.5	0	1.45	2	1000
+Nettle Talisman	16	0	1.25	3	1201
+Oak Greathammer	19.5	0	1.05	3	1188
+Obliterator Bow	70	0	1.15	4	785
+Obsidian Dagger	19.5	0	1.8	2	1034
+Orichalcum Spear	54	0	1.6	2	1020
+Ornate Knife	42.5	0	1.6	2	1034
+Ornate Longsword	98.5	0	1.25	3	1216
+Painted Crossbow	50.5	0	1.6	1	1230
+Parrying Dagger	31.5	0	1.8	2	1034
+Phantom Kris	28.5	0	1.75	2	1034
+Pict Claw	10	0	1.7	2	1001
+Piercing Claw	45.5	0	1.6	2	1001
+Piercing Crossbow	47.5	0	1.55	1	1230
+Pious Quarterstaff	78.5	0	1.3	3	1416
+Plate Piercer	37	0	1.8	2	1034
+Plated Claw	22	0	1.6	2	1001
+Plated Mace	26.5	0	1.35	2	942
+Pointed Maul	77.5	0	1.1	3	1188
+Precise Greathammer	87.5	0	1.15	3	1188
+Primal Talisman	41	0	1.25	3	1201
+Profane Cleaver	50.5	0	1.5	2	922
+Pronged Spear	47.5	0	1.55	2	1020
+Protector Bow	44	0	1.15	4	785
+Rabid Talisman	45.5	0	1.2	3	1201
+Razor Quarterstaff	83	0	1.35	3	1416
+Razorglass Claw	38.5	0	1.6	2	1001
+Reaching Quarterstaff	52	0	1.35	3	1416
+Reaver Glaive	71	0	1.2	3	1103
+Recurve Bow	23	0	1.1	4	785
+Refined Trap	47.5	0	1.7	1	1255
+Regalia Longsword	83.5	0	1.25	3	1216
+Rending Halberd	53.5	0	1.2	3	1103
+Rider Bow	48.5	0	1.2	4	785
+Ring Flail	33.5	0	1.45	2	864
+Rippled Longsword	28	0	1.25	3	1216
+Ritual Dagger	36.5	0	1.7	2	1034
+Ritual Sword	37.5	0	1.2	3	1216
+Roaring Talisman	73.5	0	1.2	3	1201
+Robust Crossbow	54	0	1.45	1	1230
+Ruination Maul	105.5	0	1.1	3	1188
+Runeforged Arced Blade	65.5	0	1.4	3	1216
+Runeforged Barbed Spear	37.5	73	1.5	2	1020
+Runeforged Bastard Sword	74	0	1.35	3	1216
+Runeforged Bombard Crossbow	57	0	1.55	1	1230
+Runeforged Changeling Talisman	110.5	0	1.25	3	1201
+Runeforged Composite Bow	70.5	0	1.2	4	785
+Runeforged Crescent Quarterstaff	0	117	1.4	3	1416
+Runeforged Crude Bow	0	52	1.2	4	785
+Runeforged Crumbling Maul	106.5	0	1.1	3	1188
+Runeforged Cultist Greathammer	154.5	0	1.05	3	1188
+Runeforged Dualstring Bow	64	0	1.15	4	785
+Runeforged Dyad Crossbow	68	0	1.55	1	1230
+Runeforged Familial Talisman	70.5	0	1.2	3	1201
+Runeforged Felled Greatclub	139	0	1.2	3	1188
+Runeforged Forge Maul	148.5	0	1.1	3	1188
+Runeforged Forked Spear	32.5	0	1.6	2	1020
+Runeforged Gothic Quarterstaff	0	96	1.4	3	1416
+Runeforged Hardwood Spear	34.5	0	1.6	2	1020
+Runeforged Hunting Spear	86.5	0	1.55	2	1020
+Runeforged Ironhead Spear	47	0	1.6	2	1020
+Runeforged Kalguuran Forgehammer	79	0	1.45	2	942
+Runeforged Leaden Greathammer	142.5	0	1.1	3	1188
+Runeforged Long Quarterstaff	31	0	1.35	3	1416
+Runeforged Makeshift Crossbow	53.5	44	1.6	1	1230
+Runeforged Morning Star	0	122.5	1.35	2	942
+Runeforged Nettle Talisman	62.5	0	1.25	3	1201
+Runeforged Oak Greathammer	89	0	1.05	3	1188
+Runeforged Pointed Maul	143	0	1.1	3	1188
+Runeforged Recurve Bow	62.5	0	1.1	4	785
+Runeforged Sanctuary Sword	76	0	1.45	2	1000
+Runeforged Shortbow	62.5	0	1.4	4	785
+Runeforged Shortsword	59	0	1.55	2	1000
+Runeforged Slim Mace	64	64	1.45	2	942
+Runeforged Spiked Club	79.5	0	1.4	2	942
+Runeforged Steelpoint Quarterstaff	124	0	1.35	3	1416
+Runeforged Studded Greatclub	36.5	110	1.15	3	1188
+Runeforged Sturdy Crossbow	22	46	1.5	1	1230
+Runeforged Temple Maul	90.5	0	1.3	3	1188
+Runeforged Tense Crossbow	58	0	1.6	1	1230
+Runeforged Vicious Talisman	149.5	0	1.25	3	1201
+Runeforged War Spear	81	0	1.55	2	1020
+Runeforged Warden Bow	50.5	0	1.15	4	785
+Runeforged Warpick	92	0	1.4	2	942
+Runeforged Winged Spear	0	66.5	1.6	2	1020
+Runeforged Wooden Club	110.5	0	1.45	2	942
+Runeforged Wrapped Quarterstaff	113	0	1.4	3	1416
+Runeforged Zealot Bow	55.5	13	1.2	4	785
+Runic Shortsword	38	0	1.5	2	1000
+Sabre	56	0	1.55	2	1000
+Sacred Maul	106.5	0	1.2	3	1188
+Sacrificial Axe	31	0	1.5	2	922
+Sanctuary Sword	13.5	0	1.45	2	1000
+Savage Greataxe	42.5	0	1.2	3	1103
+Saw Blade	61	0	1.15	3	1216
+Scimitar	18.5	0	1.55	2	1000
+Seaglass Spear	37.5	0	1.55	2	1020
+Sharktooth Claw	38.5	0	1.7	2	1001
+Shortbow	10.5	0	1.25	4	785
+Shortsword	7.5	0	1.55	2	1000
+Sickle Sword	26.5	0	1.4	2	1000
+Siege Crossbow	69	0	1.55	1	1230
+Simple Dagger	10	0	1.9	2	1034
+Sinister Quarterstaff	72	0	1.3	3	1416
+Skinning Knife	14.5	0	1.7	2	1034
+Skullcrusher Quarterstaff	87.5	0	1.25	3	1416
+Slaughter Blade	36	0	1.35	2	1000
+Slender Flail	25.5	0	1.5	2	864
+Slicing Quarterstaff	43	0	1.35	3	1416
+Slim Mace	15	0	1.45	2	942
+Smithing Hammer	7	7	1.4	2	942
+Smooth Quarterstaff	67.5	0	1.4	3	1416
+Snakewood Greathammer	81	0	1.05	3	1188
+Snakewood Shortbow	41.5	0	1.25	4	785
+Snare Trap	37.5	0	1.7	1	1255
+Soaring Spear	53	0	1.6	2	1020
+Solemn Maul	83	0	1.2	3	1188
+Spectral Kris	36.5	0	1.75	2	1034
+Spike Trap	32	0	1.7	1	1255
+Spiked Club	20	0	1.4	2	942
+Spiked Spear	59	0	1.5	2	1020
+Spiny Talisman	81	0	1.25	3	1201
+Splintered Flail	7.5	0	1.45	2	864
+Splitting Greataxe	13	0	1.2	3	1103
+Stalking Spear	63	0	1.55	2	1020
+Steelhead Spear	38.5	0	1.6	2	1020
+Steelpoint Quarterstaff	38	0	1.35	3	1416
+Stone Flail	30.5	0	1.45	2	864
+Storm Dagger	35	14.5	1.7	2	1034
+Stout Crossbow	75.5	0	1.45	1	1230
+Strife Pick	60	0	1.4	2	942
+Striking Quarterstaff	79	0	1.35	3	1416
+Striking Spear	33	33	1.55	2	1020
+Structured Hammer	61	0	1.3	2	942
+Studded Greatclub	35	0	1.15	3	1188
+Sturdy Crossbow	18	0	1.45	1	1230
+Swift Spear	44	0	1.55	2	1020
+Talon Claw	51	0	1.65	2	1001
+Taut Crossbow	45.5	0	1.6	1	1230
+Tawhoan Greatclub	121.5	0	1.1	3	1188
+Tearing Flail	43	0	1.4	2	864
+Temple Maul	49	0	1.2	3	1188
+Temple Spear	42	42	1.55	2	1020
+Tense Crossbow	12.5	0	1.6	1	1230
+Thunder Talisman	91	38.5	1.2	3	1201
+Torment Club	55	0	1.45	2	942
+Totemic Greatclub	83.5	0	1.1	3	1188
+Trarthan Cannon	88	0	1.4	1	1230
+Treasured Blade	34	0	1.45	2	1000
+Tribal Bow	46	0	1.15	4	785
+Twilight Longsword	74.5	0	1.25	3	1216
+Twin Bow	46	0	1.15	4	785
+Twin Crossbow	54	0	1.55	1	1230
+Twin Flail	13	0	1.4	2	864
+Tyrant Blade	102	0	1.2	3	1216
+Urn Trap	16.5	0	1.75	1	1255
+Vampiric Longsword	20	0	1.25	3	1216
+Vampiric Sword	53.5	0	1.45	2	1000
+Varnished Crossbow	18.5	0	1.6	1	1230
+Vicious Talisman	57.5	0	1.25	3	1201
+Vile Greataxe	92.5	0	1.2	3	1103
+Voltaic Trap	50.5	16.5	1.75	1	1255
+Voltfang Talisman	58	24.5	1.2	3	1201
+War Spear	21.5	0	1.55	2	1020
+Warbow	61.5	0	1.1	4	785
+Warden Bow	16	0	1.15	4	785
+Warmonger Bow	70	0	1.2	4	785
+Warpick	22	0	1.4	2	942
+Waxing Quarterstaff	59.5	0	1.4	3	1416
+Wildwood Talisman	91	0	1.25	3	1201
+Wingbeat Talisman	71.5	0	1.25	3	1201
+Winged Spear	17.5	0	1.6	2	1020
+Wolfbone Claw	15	0	1.6	2	1001
+Wooden Club	8	0	1.45	2	942
+Wrapped Quarterstaff	9.5	0	1.4	3	1416
+Zealot Bow	39	0	1.2	4	785
+Zealot Greathammer	75.5	0	1.05	3	1188
+@1	1	5	0.49	0	5.5	4.5	5.5	0.07
+@1	8	11	0.64	0.19	12	10.5	13.5	0.07
+@1	11	11	0.64	0.19	12	10.5	13.5	0.1
+@1	14	11	0.64	0.24	12	10.5	13.5	0.1
+@1	16	16	0.84	0.24	21	17.5	21.5	0.1
+@1	22	16	0.84	0.24	21	17.5	21.5	0.13
+@1	23	16	0.84	0.34	21	17.5	21.5	0.13
+@1	30	16	0.84	0.34	21	17.5	21.5	0.16
+@1	33	22	1.09	0.34	32	27	37	0.16
+@1	37	22	1.09	0.34	32	27	37	0.19
+@1	38	22	1.09	0.44	32	27	37	0.19
+@1	46	27	1.34	0.44	43	35.5	42.5	0.19
+@1	54	36	1.34	0.54	61.5	50.5	59	0.19
+@1	60	43	1.54	0.54	81	67	78.5	0.19
+@1	65	55	1.54	0.64	113	92.5	112	0.19
+@1	70	55	1.54	0.74	113	92.5	112	0.19
+@1	75	68.5	1.69	0.74	150.5	123	145	0.19
+@1	81	68.5	1.69	0.79	179.5	143.5	173	0.19
+@1	82	68.5	1.79	0.79	179.5	143.5	173	0.19
+@2	1	3.5	0.49	0	3.5	3	3.5	0.07
+@2	8	8.5	0.64	0.19	8	7	10	0.07
+@2	11	8.5	0.64	0.19	8	7	10	0.1
+@2	14	8.5	0.64	0.24	8	7	10	0.1
+@2	16	12.5	0.84	0.24	15	12.5	16	0.1
+@2	22	12.5	0.84	0.24	15	12.5	16	0.13
+@2	23	12.5	0.84	0.34	15	12.5	16	0.13
+@2	30	12.5	0.84	0.34	15	12.5	16	0.16
+@2	33	16.5	1.09	0.34	24	19.5	27	0.16
+@2	37	16.5	1.09	0.34	24	19.5	27	0.19
+@2	38	16.5	1.09	0.44	24	19.5	27	0.19
+@2	45	16.5	1.09	0.44	24	19.5	27	0.22
+@2	46	20.5	1.34	0.44	30.5	26	31.5	0.22
+@2	54	27.5	1.34	0.54	43.5	36.5	43	0.22
+@2	60	33	1.54	0.54	57.5	48.5	56.5	0.25
+@2	65	42	1.54	0.64	78	66.5	80	0.25
+@2	70	42	1.54	0.74	78	66.5	80	0.25
+@2	75	52.5	1.69	0.74	107	87.5	103	0.25
+@2	77	52.5	1.69	0.74	107	87.5	103	0.28
+@2	81	52.5	1.69	0.79	127.5	102	123	0.28
+@2	82	52.5	1.79	0.79	127.5	102	123	0.28
+@3	1	5	0.49	0	5.5	4.5	5.5	0.07
+@3	8	11	0.64	0.19	12	10.5	13.5	0.07
+@3	11	11	0.64	0.19	12	10.5	13.5	0.1
+@3	14	11	0.64	0.24	12	10.5	13.5	0.1
+@3	16	16	0.84	0.24	21	17.5	21.5	0.1
+@3	22	16	0.84	0.24	21	17.5	21.5	0.13
+@3	23	16	0.84	0.34	21	17.5	21.5	0.13
+@3	30	16	0.84	0.34	21	17.5	21.5	0.16
+@3	33	22	1.09	0.34	32	27	37	0.16
+@3	37	22	1.09	0.34	32	27	37	0.19
+@3	38	22	1.09	0.44	32	27	37	0.19
+@3	45	22	1.09	0.44	32	27	37	0.22
+@3	46	27	1.34	0.44	43	35.5	42.5	0.22
+@3	54	36	1.34	0.54	61.5	50.5	59	0.22
+@3	60	43	1.54	0.54	81	67	78.5	0.25
+@3	65	55	1.54	0.64	113	92.5	112	0.25
+@3	70	55	1.54	0.74	113	92.5	112	0.25
+@3	75	68.5	1.69	0.74	150.5	123	145	0.25
+@3	77	68.5	1.69	0.74	150.5	123	145	0.28
+@3	81	68.5	1.69	0.79	179.5	143.5	173	0.28
+@3	82	68.5	1.79	0.79	179.5	143.5	173	0.28
+@4	1	3.5	0.49	0	3.5	3	3.5	0.07
+@4	8	8.5	0.64	0.19	8	7	10	0.07
+@4	11	8.5	0.64	0.19	8	7	10	0.1
+@4	14	8.5	0.64	0.24	8	7	10	0.1
+@4	16	12.5	0.84	0.24	15	12.5	16	0.1
+@4	22	12.5	0.84	0.24	15	12.5	16	0.13
+@4	23	12.5	0.84	0.34	15	12.5	16	0.13
+@4	30	12.5	0.84	0.34	15	12.5	16	0.16
+@4	33	16.5	1.09	0.34	24	19.5	27	0.16
+@4	37	16.5	1.09	0.34	24	19.5	27	0.19
+@4	38	16.5	1.09	0.44	24	19.5	27	0.19
+@4	46	20.5	1.34	0.44	30.5	26	31.5	0.19
+@4	54	27.5	1.34	0.54	43.5	36.5	43	0.19
+@4	60	33	1.54	0.54	57.5	48.5	56.5	0.19
+@4	65	42	1.54	0.64	78	66.5	80	0.19
+@4	70	42	1.54	0.74	78	66.5	80	0.19
+@4	75	52.5	1.69	0.74	107	87.5	103	0.19
+@4	81	52.5	1.69	0.79	127.5	102	123	0.19
+@4	82	52.5	1.79	0.79	127.5	102	123	0.19

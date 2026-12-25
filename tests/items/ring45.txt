@@ -1,0 +1,17 @@
+Item Class: Rings
+Rarity: Rare
+Storm Sanctuary
+Topaz Ring
+--------
+Quality: 0%
+--------
+Item Level: 45
+--------
+{ Prefix Modifier "x" (Tier: 3) }
++70 to maximum Life
+{ Prefix Modifier "x" (Tier: 3) }
++95 to maximum Mana
+{ Suffix Modifier "x" (Tier: 3) }
++30% to Fire Resistance
+{ Suffix Modifier "x" (Tier: 3) }
++29% to Cold Resistance

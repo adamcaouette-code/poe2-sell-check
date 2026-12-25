@@ -1,0 +1,1533 @@
+Absent Amulet	50	Amulet
+Abyssal Cuirass	73	Body Armour
+Abyssal Flail	61	Flail
+Abyssal Signet	0	Ring
+Acrid Wand	33	Wand
+Adherent Bow	59	Bow
+Adherent Cuffs	80	Gloves
+Adherent Leggings	45	Boots
+Adherent's Raiment	59	Body Armour
+Adorned Coat	73	Body Armour
+Adorned Gloves	61	Gloves
+Adorned Wraps	59	Gloves
+Aegis Buckler	61	Shield
+Aegis Quarterstaff	79	Quarterstaff
+Aeonic Quarterstaff	61	Quarterstaff
+Aged Cuffs	16	Gloves
+Aged Tower Shield	45	Shield
+Akoyan Club	78	One Hand Mace
+Akoyan Spear	78	Spear
+Alloy Crossbow	26	Crossbow
+Alpha Talisman	75	Talisman
+Altar Robe	40	Body Armour
+Amber Amulet	8	Amulet
+Amethyst Ring	20	Ring
+Amphora Trap	72	Trap
+Ancestor Tower Shield	50	Shield
+Ancestral Mail	50	Body Armour
+Ancestral Sword	76	Two Hand Sword
+Ancestral Tiara	80	Helmet
+Anchorite Garb	33	Body Armour
+Ancient Buckler	75	Shield
+Ancient Cuffs	70	Gloves
+Ancient Mitts	54	Gloves
+Anima Quarterstaff	54	Quarterstaff
+Antler Focus	10	Focus
+Anvil Maul	67	Two Hand Mace
+Apostle Leggings	70	Boots
+Arcane Raiment	67	Body Armour
+Arced Blade	27	Two Hand Sword
+Arced Claw	33	Claw
+Arched Greataxe	16	Two Hand Axe
+Archon Crown	61	Helmet
+Arcing Quarterstaff	51	Quarterstaff
+Arming Longsword	45	Two Hand Sword
+Armoured Claw	52	Claw
+Aromatic Sceptre	54	Sceptre
+Array Buckler	59	Shield
+Arrayed Focus	54	Focus
+Arsonist's Trap	75	Trap
+Artillery Bow	45	Bow
+Ascetic Garb	51	Body Armour
+Ashbark Talisman	72	Talisman
+Ashen Staff	0	Staff
+Assassin Garb	73	Body Armour
+Attuned Focus	54	Focus
+Attuned Wand	0	Wand
+Aureate Targe	57	Shield
+Austere Garb	80	Body Armour
+Avian Mask	59	Helmet
+Avian Robe	45	Body Armour
+Avian Targe	62	Shield
+Avian Tiara	48	Helmet
+Azure Amulet	0	Amulet
+Balanced Longsword	79	Two Hand Sword
+Bandage Wraps	45	Gloves
+Bandit Hatchet	20	One Hand Axe
+Bandit Mace	59	One Hand Mace
+Bandit Mask	48	Helmet
+Bangled Sandals	51	Boots
+Barbarian Plate	45	Body Armour
+Barbarous Quarterstaff	48	Quarterstaff
+Barbed Bracers	75	Gloves
+Barbed Spear	33	Spear
+Baroque Gloves	54	Gloves
+Baroque Targe	70	Shield
+Barricade Tower Shield	16	Shield
+Barrier Quarterstaff	37	Quarterstaff
+Basket Trap	0	Trap
+Bastard Sword	5	Two Hand Sword
+Bastion Sabatons	59	Boots
+Battle Axe	54	One Hand Axe
+Battle Pick	51	One Hand Mace
+Beaded Circlet	16	Helmet
+Bearded Axe	10	One Hand Axe
+Bearskin Mantle	48	Body Armour
+Belted Coat	67	Body Armour
+Biostatic Ring	52	Ring
+Blackfire Crossbow	45	Crossbow
+Blacksmith Maul	48	Two Hand Mace
+Blacksteel Crest Shield	80	Shield
+Blacksteel Gauntlets	80	Gloves
+Blacksteel Sabatons	80	Boots
+Blacksteel Tower Shield	61	Shield
+Bladed Quarterstaff	59	Quarterstaff
+Bladed Shoes	61	Boots
+Bladed Spear	54	Spear
+Bladed Trap	26	Trap
+Bladeguard Buckler	61	Shield
+Blazon Crest Shield	0	Shield
+Bleak Crossbow	62	Crossbow
+Bloodletting Dagger	39	Dagger
+Bloodstone Amulet	18	Amulet
+Blunt Quiver	32	Quiver
+Boarding Hatchet	45	One Hand Axe
+Bold Sabatons	61	Boots
+Bolstered Mitts	27	Gloves
+Bolting Quarterstaff	78	Quarterstaff
+Bombard Crossbow	33	Crossbow
+Bone Raiment	16	Body Armour
+Bone Wand	0	Wand
+Bound Boots	45	Boots
+Bound Bracers	16	Gloves
+Bound Cuffs	65	Gloves
+Bound Leggings	51	Boots
+Bound Sandals	65	Boots
+Braced Sabatons	16	Boots
+Braced Tower Shield	12	Shield
+Braided Cuffs	45	Gloves
+Branched Spear	54	Spear
+Brazier Trap	21	Trap
+Breach Ring	40	Ring
+Brigand Mace	33	One Hand Mace
+Brigand Mask	65	Helmet
+Brimmed Helm	5	Helmet
+Broad Spear	40	Spear
+Broadhead Quiver	0	Quiver
+Broadsword	5	One Hand Sword
+Bronze Greaves	16	Boots
+Buckled Wraps	45	Gloves
+Bulwark Greaves	65	Boots
+Bulwark Tower Shield	54	Shield
+Burnished Gauntlets	54	Gloves
+Cabalist Helm	54	Helmet
+Calescent Hammer	45	One Hand Mace
+Cambric Wraps	51	Gloves
+Cannonade Crossbow	59	Crossbow
+Captain Gauntlets	51	Gloves
+Carved Greaves	59	Boots
+Carved Targe	51	Shield
+Carving Hatchet	33	One Hand Axe
+Cassis Helm	59	Helmet
+Cavalry Boots	70	Boots
+Cavalry Bow	72	Bow
+Ceremonial Halberd	54	Two Hand Axe
+Ceremonial Robe	62	Body Armour
+Chain Flail	6	Flail
+Chain Mail	0	Body Armour
+Chain Tiara	26	Helmet
+Chain Vestments	51	Body Armour
+Champion Cuirass	58	Body Armour
+Champion Helm	75	Helmet
+Changeling Talisman	0	Talisman
+Charged Dirk	58	Dagger
+Charmed Shoes	70	Boots
+Charred Shortsword	22	One Hand Sword
+Chieftain Bow	76	Bow
+Chieftain Cuirass	50	Body Armour
+Chieftain Sword	47	Two Hand Sword
+Chiming Staff	25	Staff
+Chiseled Targe	33	Shield
+Chronal Sceptre	58	Sceptre
+Cinched Boots	65	Boots
+Cinderbark Talisman	10	Talisman
+Cinquedea	61	Dagger
+Clamping Trap	11	Trap
+Clandestine Jacket	54	Body Armour
+Clasped Sceptre	36	Sceptre
+Clay Trap	5	Trap
+Claymore	51	Two Hand Sword
+Cleric Vestments	45	Body Armour
+Cloaked Mail	26	Body Armour
+Clockwork Trap	57	Trap
+Closed Helm	45	Helmet
+Coiled Buckler	51	Shield
+Colosseum Plate	54	Body Armour
+Commander Gauntlets	70	Gloves
+Commander Greathelm	45	Helmet
+Commander Sword	54	One Hand Sword
+Composite Bow	22	Bow
+Condemned Talisman	61	Talisman
+Conduit Trap	38	Trap
+Conjurer Mantle	70	Body Armour
+Conqueror Plate	67	Body Armour
+Construct Crossbow	38	Crossbow
+Construct Hammer	36	One Hand Mace
+Corona Amulet	40	Amulet
+Corroded Greathelm	45	Helmet
+Corroded Longsword	0	Two Hand Sword
+Corsair Cap	45	Helmet
+Corsair Coat	80	Body Armour
+Corsair Vest	45	Body Armour
+Corvus Mantle	67	Body Armour
+Coursing Spear	48	Spear
+Covered Sabatons	45	Boots
+Covert Hood	57	Helmet
+Cowled Helm	26	Helmet
+Crackling Quarterstaff	16	Quarterstaff
+Crescent Axe	26	One Hand Axe
+Crescent Dagger	79	Dagger
+Crescent Quarterstaff	20	Quarterstaff
+Crescent Targe	26	Shield
+Crimson Amulet	0	Amulet
+Critical Wand	54	Wand
+Crone Knife	5	Dagger
+Crossblade Spear	45	Spear
+Crown Mace	72	One Hand Mace
+Crucible Tower Shield	45	Shield
+Crude Bow	0	Bow
+Crude Claw	0	Claw
+Cruel Talisman	63	Talisman
+Crumbling Maul	38	Two Hand Mace
+Cryptic Crown	80	Helmet
+Cryptic Helm	70	Helmet
+Cryptic Leggings	80	Boots
+Crystal Focus	26	Focus
+Cultist Bow	33	Bow
+Cultist Crown	16	Helmet
+Cultist Focus	59	Focus
+Cultist Gauntlets	75	Gloves
+Cultist Greathammer	22	Two Hand Mace
+Cultist Tower Shield	51	Shield
+Cumbrous Crossbow	54	Crossbow
+Cursespeaker's Robe	48	Body Armour
+Cutlass	45	One Hand Sword
+Daggerfoot Shoes	80	Boots
+Dark Blade	63	One Hand Sword
+Dark Staff	61	Staff
+Dastard Armour	65	Body Armour
+Death Mail	75	Body Armour
+Death Mantle	75	Body Armour
+Death Mask	61	Helmet
+Decorated Helm	54	Helmet
+Dedalian Crossbow	57	Crossbow
+Deerstalker Hood	59	Helmet
+Defiant Tower Shield	58	Shield
+Deified Crest Shield	61	Shield
+Dekharan Crest Shield	54	Shield
+Descry Crest Shield	51	Shield
+Desert Buckler	80	Shield
+Desert Cap	70	Helmet
+Desert Circlet	51	Helmet
+Desolate Crossbow	75	Crossbow
+Destroyer Mitts	61	Gloves
+Detailed Mitts	45	Gloves
+Devotional Sceptre	45	Sceptre
+Devouring Sceptre	33	Sceptre
+Diamond	0	Jewel
+Disintegrating Maul	62	Two Hand Mace
+Distorted Amulet	0	Amulet
+Divine Crown	75	Helmet
+Domed Helm	45	Helmet
+Double Belt	44	Belt
+Double Limb Bow	54	Bow
+Doubled Gauntlets	33	Gloves
+Dragonscale Boots	75	Boots
+Drakeskin Boots	80	Boots
+Dread Hatchet	61	One Hand Axe
+Dread Longsword	61	Two Hand Sword
+Dreaming Quarterstaff	78	Quarterstaff
+Druidic Circlet	45	Helmet
+Druidic Crown	65	Helmet
+Druidic Focus	65	Focus
+Druidic Staff	11	Staff
+Dualstring Bow	28	Bow
+Dueling Wand	61	Wand
+Dull Hatchet	0	One Hand Axe
+Dunerunner Sandals	59	Boots
+Dusk Amulet	0	Amulet
+Dusk Ring	0	Ring
+Dyad Crossbow	20	Crossbow
+Edged Buckler	39	Shield
+Edged Claw	28	Claw
+Effigial Tower Shield	21	Shield
+Elaborate Sandals	61	Boots
+Elegant Crossbow	78	Crossbow
+Elegant Glaive	20	Two Hand Axe
+Elegant Greathelm	54	Helmet
+Elegant Greaves	54	Boots
+Elegant Mitts	51	Gloves
+Elegant Plate	54	Body Armour
+Elegant Slippers	54	Boots
+Elegant Wraps	70	Gloves
+Elementalist Robe	45	Body Armour
+Elite Greathelm	33	Helmet
+Embellished Gloves	51	Gloves
+Ember Greataxe	50	Two Hand Axe
+Emblem Crest Shield	16	Shield
+Embossed Boots	16	Boots
+Embroidered Boots	61	Boots
+Embroidered Gloves	54	Gloves
+Emerald	0	Jewel
+Emerald Ring	26	Ring
+Empyreal Crest Shield	57	Shield
+Engraved Bracers	61	Gloves
+Engraved Crest Shield	48	Shield
+Engraved Crossbow	70	Crossbow
+Engraved Focus	16	Focus
+Engraved Helm	48	Helmet
+Engraved Knife	27	Dagger
+Enlightened Robe	73	Body Armour
+Esoteric Crossbow	61	Crossbow
+Ethereal Blade	0	Dagger
+Evangelist Garb	51	Body Armour
+Execratus Hammer	57	One Hand Mace
+Executioner Greataxe	10	Two Hand Axe
+Explorer Armour	33	Body Armour
+Exquisite Vest	61	Body Armour
+Extended Cleaver	16	One Hand Axe
+Extravagant Crossbow	79	Crossbow
+Face Mask	10	Helmet
+Faithful Leggings	65	Boots
+Falchion	57	One Hand Sword
+Falconer's Jacket	75	Body Armour
+Familial Talisman	16	Talisman
+Fanatic Bow	79	Bow
+Fanatic Greathammer	78	Two Hand Mace
+Fang Talisman	77	Talisman
+Faridun Mask	70	Helmet
+Feathered Mitts	59	Gloves
+Feathered Raiment	80	Body Armour
+Feathered Robe	5	Body Armour
+Feathered Sandals	33	Boots
+Feathered Targe	37	Shield
+Feathered Tiara	33	Helmet
+Felled Greatclub	0	Two Hand Mace
+Felt Cap	10	Helmet
+Fierce Greathelm	51	Helmet
+Fine Belt	62	Belt
+Fine Bracers	45	Gloves
+Fire Quiver	8	Quiver
+Firm Bracers	11	Gloves
+Flamberge	71	Two Hand Sword
+Flanged Mace	67	One Hand Mace
+Flared Boots	45	Boots
+Flared Mace	48	One Hand Mace
+Flax Sandals	45	Boots
+Flexed Crossbow	67	Crossbow
+Flexile Sabatons	54	Boots
+Flourished Longsword	33	Two Hand Sword
+Flowing Raiment	70	Body Armour
+Flying Spear	78	Spear
+Forest Crown	48	Helmet
+Forge Maul	11	Two Hand Mace
+Forked Claw	16	Claw
+Forked Spear	26	Spear
+Forking Belt	32	Belt
+Fortified Hammer	79	One Hand Mace
+Fortress Sabatons	75	Boots
+Fortress Tower Shield	70	Shield
+Frayed Shoes	5	Boots
+Freebooter Cap	80	Helmet
+Frenzied Talisman	22	Talisman
+Frigid Wand	45	Wand
+Full Plate	33	Body Armour
+Fungal Talisman	78	Talisman
+Fur Plate	0	Body Armour
+Fur-lined Targe	48	Shield
+Furtive Wraps	54	Gloves
+Fury Cleaver	48	One Hand Axe
+Fury Talisman	59	Talisman
+Gallant Helm	61	Helmet
+Galvanic Wand	25	Wand
+Garment	0	Body Armour
+Gauze Wraps	0	Gloves
+Gelid Staff	0	Staff
+Gemini Bow	78	Bow
+Gemini Crossbow	78	Crossbow
+Giant Maul	61	Two Hand Mace
+Gilded Vestments	54	Body Armour
+Gilt Leggings	54	Boots
+Gladiator Armour	58	Body Armour
+Gladiatorial Helm	80	Helmet
+Glass Shank	0	Dagger
+Gleaming Cuffs	75	Gloves
+Gloam Amulet	0	Amulet
+Gloam Ring	0	Ring
+Glorious Plate	61	Body Armour
+Glowering Crest Shield	62	Shield
+Gold Amulet	35	Amulet
+Gold Circlet	40	Helmet
+Gold Gloves	59	Gloves
+Gold Ring	40	Ring
+Goldcast Cuffs	33	Gloves
+Golden Blade	0	One Hand Sword
+Golden Bracers	12	Gloves
+Golden Caligae	12	Boots
+Golden Flame	15	Shield
+Golden Greaves	0	Boots
+Golden Hoop	12	Ring
+Golden Mail	62	Body Armour
+Golden Mantle	20	Body Armour
+Golden Obi	0	Belt
+Golden Plate	0	Body Armour
+Golden Shield	0	Shield
+Golden Targe	80	Shield
+Golden Visage	12	Helmet
+Golden Wreath	12	Helmet
+Goldwork Sabatons	51	Boots
+Goldworked Tower Shield	61	Shield
+Goliath Greathelm	58	Helmet
+Gothic Quarterstaff	11	Quarterstaff
+Gothic Sword	61	One Hand Sword
+Graceful Quarterstaff	58	Quarterstaff
+Grand Bracers	70	Gloves
+Grand Cuisses	65	Boots
+Grand Manchettes	65	Gloves
+Grand Regalia	65	Body Armour
+Grand Spear	79	Spear
+Grand Targe	61	Shield
+Grand Visage	65	Helmet
+Grasping Mail	65	Body Armour
+Grasping Ring	40	Ring
+Great Flail	57	Flail
+Greatbow	58	Bow
+Greatmace	54	Two Hand Mace
+Greatsword	73	Two Hand Sword
+Grim Gloves	65	Gloves
+Grinning Mask	80	Helmet
+Guarded Flail	45	Flail
+Guarded Helm	11	Helmet
+Guardian Bow	77	Bow
+Guardian Greathelm	61	Helmet
+Guardian Quarterstaff	62	Quarterstaff
+Guardian Spear	75	Spear
+Gutspike Buckler	70	Shield
+Hallowed Crown	54	Helmet
+Hallowed Focus	61	Focus
+Hallowed Sceptre	61	Sceptre
+Hardened Bracers	54	Gloves
+Hardleather Coat	58	Body Armour
+Hardwood Spear	0	Spear
+Hardwood Targe	0	Shield
+Hatungo Garb	59	Body Armour
+Havoc Raiment	61	Body Armour
+Hawker's Jacket	62	Body Armour
+Heartcarver Mantle	62	Body Armour
+Heavy Belt	50	Belt
+Heavy Bow	61	Bow
+Heavy Crown	33	Helmet
+Heavy Greathammer	59	Two Hand Mace
+Heavy Plate	59	Body Armour
+Heavy Trap	77	Trap
+Hefty Quarterstaff	45	Quarterstaff
+Heirloom Cuffs	51	Gloves
+Helix Spear	61	Spear
+Heraldric Tower Shield	33	Shield
+Hermit Garb	0	Body Armour
+Heroic Armour	61	Body Armour
+Hewn Mask	5	Helmet
+Hexed Blade	67	Dagger
+Hexer's Robe	11	Body Armour
+Holy Flail	11	Flail
+Holy Longsword	75	Two Hand Sword
+Homeguard Greathelm	51	Helmet
+Honed Dagger	72	Dagger
+Hooded Mask	16	Helmet
+Hook Axe	0	One Hand Axe
+Hook Trap	76	Trap
+Hooked Claw	36	Claw
+Horned Crown	10	Helmet
+Howling Talisman	55	Talisman
+Hungering Longsword	67	Two Hand Sword
+Hunter Hood	33	Helmet
+Hunting Bracers	45	Gloves
+Hunting Coat	48	Body Armour
+Hunting Shoes	33	Boots
+Hunting Spear	10	Spear
+Icicle Flail	47	Flail
+Icicle Staff	45	Staff
+Imperial Greathelm	80	Helmet
+Imperial Robe	54	Body Armour
+Imperial Sword	78	One Hand Sword
+Infernal Crossbow	77	Crossbow
+Inquisitor Crown	59	Helmet
+Intricate Crest Shield	65	Shield
+Intricate Crossbow	73	Crossbow
+Intricate Gloves	33	Gloves
+Invoking Belt	32	Belt
+Iron Buckler	16	Shield
+Iron Crown	5	Helmet
+Iron Cuirass	11	Body Armour
+Iron Flail	16	Flail
+Iron Greaves	11	Boots
+Iron Ring	0	Ring
+Ironclad Vestments	33	Body Armour
+Ironhead Spear	5	Spear
+Ironmail Gauntlets	45	Gloves
+Ironwood Greathammer	77	Two Hand Mace
+Ironwood Shortbow	67	Bow
+Ironwood Targe	45	Shield
+Itinerant Jacket	54	Body Armour
+Jade Amulet	8	Amulet
+Jade Club	49	One Hand Mace
+Jade Talisman	78	Talisman
+Jade Tiara	50	Helmet
+Jagged Greataxe	40	Two Hand Axe
+Jagged Spear	59	Spear
+Jaw Trap	67	Trap
+Jewelled Gloves	26	Gloves
+Jingling Buckler	59	Shield
+Jingling Crest Shield	28	Shield
+Jingling Focus	51	Focus
+Juggernaut Plate	45	Body Armour
+Jungle Tiara	59	Helmet
+Kalguuran Cuffs	45	Gloves
+Kalguuran Forgehammer	47	One Hand Mace
+Kalguuran Shortsword	73	One Hand Sword
+Kamasan Tiara	75	Helmet
+Keth Raiment	28	Body Armour
+Khanda	77	Two Hand Sword
+Kinetic Ring	40	Ring
+Knight Armour	45	Body Armour
+Knightly Mitts	65	Gloves
+Kopis	51	One Hand Sword
+Lace Hood	16	Helmet
+Laced Boots	11	Boots
+Laced Sandals	45	Boots
+Lamellar Mail	54	Body Armour
+Lament Amulet	42	Amulet
+Laminate Buckler	45	Shield
+Lapis Amulet	8	Amulet
+Lattice Sandals	16	Boots
+Lavish Crown	54	Helmet
+Layered Gauntlets	16	Gloves
+Layered Vest	54	Body Armour
+Lazuli Ring	0	Ring
+Lead Trap	48	Trap
+Leaden Greathammer	33	Two Hand Mace
+Leather Buckler	0	Shield
+Leather Vest	0	Body Armour
+Leatherbound Hood	50	Helmet
+Leatherplate Boots	54	Boots
+Lethal Trap	74	Trap
+Leyline Focus	70	Focus
+Light Halberd	0	Two Hand Axe
+Linen Belt	0	Belt
+Linen Wraps	16	Gloves
+Lionheart Greaves	51	Boots
+Lithe Blade	72	Two Hand Sword
+Lizardscale Boots	33	Boots
+Lizardscale Coat	62	Body Armour
+Long Belt	20	Belt
+Long Quarterstaff	0	Quarterstaff
+Lumbering Talisman	52	Talisman
+Lumen Mace	54	One Hand Mace
+Lunar Amulet	14	Amulet
+Lunar Quarterstaff	72	Quarterstaff
+Lupine Sceptre	12	Sceptre
+Luxurious Robe	51	Body Armour
+Luxurious Slippers	70	Boots
+Machete	75	One Hand Sword
+Magus Tiara	61	Helmet
+Mail Belt	40	Belt
+Mail Breaker	45	Dagger
+Mail Sabatons	6	Boots
+Mail Vestments	16	Body Armour
+Mailed Crown	45	Helmet
+Maji Talisman	79	Talisman
+Makeshift Crossbow	0	Crossbow
+Mammoth Targe	65	Shield
+Mantled Mail	54	Body Armour
+Marabout Garb	16	Body Armour
+Maraketh Cuirass	20	Body Armour
+Marauding Mace	77	One Hand Mace
+Marching Mace	54	One Hand Mace
+Martyr Crown	28	Helmet
+Masked Greathelm	70	Helmet
+Massive Greathammer	77	Two Hand Mace
+Massive Mitts	80	Gloves
+Massive Spear	62	Spear
+Masterwork Trap	78	Trap
+Mechanised Trap	79	Trap
+Medallion Trap	54	Trap
+Mercenary Greathelm	48	Helmet
+Mercenary Targe	51	Shield
+Messer	77	One Hand Sword
+Metalworked Tower Shield	48	Shield
+Midnight Dirk	74	Dagger
+Militant Bow	62	Bow
+Mnemonic Ring	40	Ring
+Molten Hammer	77	One Hand Mace
+Molten Shortsword	79	One Hand Sword
+Monastic Garb	58	Body Armour
+Montante	56	Two Hand Sword
+Monument Greataxe	58	Two Hand Axe
+Monument Greaves	54	Boots
+Moon Dagger	20	Dagger
+Morning Star	45	One Hand Mace
+Mortuary Sword	67	One Hand Sword
+Mosaic Targe	54	Shield
+Moulded Mitts	33	Gloves
+Mystic Raiment	49	Body Armour
+Narrow Hood	51	Helmet
+Nettle Talisman	5	Talisman
+Noble Circlet	54	Helmet
+Noble Greathelm	59	Helmet
+Noble Sabatons	70	Boots
+Noble Tower Shield	59	Shield
+Oak Buckler	45	Shield
+Oak Greathammer	0	Two Hand Mace
+Oak Mask	45	Helmet
+Obliterator Bow	78	Bow
+Obsidian Dagger	33	Dagger
+Occultist Mantle	54	Body Armour
+Ochre Sceptre	21	Sceptre
+Offering Wand	38	Wand
+Oiled Jacket	48	Body Armour
+Omen Crest Shield	36	Shield
+Omen Sceptre	16	Sceptre
+Ominous Gloves	45	Gloves
+Oneiric Ring	47	Ring
+Opulent Gloves	70	Gloves
+Oracular Focus	61	Focus
+Orichalcum Spear	67	Spear
+Ornate Belt	31	Belt
+Ornate Buckler	65	Shield
+Ornate Cuffs	59	Gloves
+Ornate Gauntlets	61	Gloves
+Ornate Greaves	70	Boots
+Ornate Knife	77	Dagger
+Ornate Longsword	74	Two Hand Sword
+Ornate Mitts	70	Gloves
+Ornate Plate	70	Body Armour
+Overclad Armour	73	Body Armour
+Padded Leggings	5	Boots
+Painted Buckler	48	Shield
+Painted Crest Shield	45	Shield
+Painted Crossbow	51	Crossbow
+Painted Tower Shield	6	Shield
+Paragon Greathelm	75	Helmet
+Paralysing Staff	54	Staff
+Pariah Mask	54	Helmet
+Parrying Dagger	54	Dagger
+Patchwork Vest	45	Body Armour
+Pathfinder Coat	11	Body Armour
+Pauascale Gloves	45	Gloves
+Pearl Buckler	50	Shield
+Pearl Ring	32	Ring
+Pearlescent Amulet	30	Amulet
+Pelage Targe	8	Shield
+Pelt Leggings	33	Boots
+Pelt Mantle	10	Body Armour
+Penetrating Quiver	55	Quiver
+Penumbra Amulet	0	Amulet
+Penumbra Ring	0	Ring
+Phalanx Tower Shield	54	Shield
+Phantom Kris	49	Dagger
+Pict Claw	6	Claw
+Piercing Claw	55	Claw
+Piercing Crossbow	50	Crossbow
+Pilgrim Vestments	0	Body Armour
+Pious Leggings	61	Boots
+Pious Quarterstaff	76	Quarterstaff
+Plate Belt	24	Belt
+Plate Gauntlets	45	Gloves
+Plate Piercer	75	Dagger
+Plated Buckler	11	Shield
+Plated Claw	22	Claw
+Plated Greaves	45	Boots
+Plated Mace	26	One Hand Mace
+Plated Mitts	45	Gloves
+Plated Vestments	59	Body Armour
+Plumed Cap	61	Helmet
+Plumed Focus	36	Focus
+Pointed Maul	45	Two Hand Mace
+Polished Bracers	80	Gloves
+Polished Targe	54	Shield
+Portent Amulet	42	Amulet
+Precise Greathammer	58	Two Hand Mace
+Primal Talisman	28	Talisman
+Primed Quiver	51	Quiver
+Primordial Wand	57	Wand
+Prismatic Ring	35	Ring
+Profane Cleaver	57	One Hand Axe
+Pronged Spear	72	Spear
+Protector Bow	48	Bow
+Pyrophyte Staff	16	Staff
+Quartered Crest Shield	59	Shield
+Quickslip Shoes	75	Boots
+Quilted Vest	0	Body Armour
+Rabid Talisman	34	Talisman
+Radiant Focus	57	Focus
+Raider Plate	16	Body Armour
+Rambler Jacket	70	Body Armour
+Rampart Tower Shield	28	Shield
+Rattling Sceptre	0	Sceptre
+Ravenous Staff	65	Staff
+Rawhide Belt	0	Belt
+Rawhide Boots	0	Boots
+Razor Quarterstaff	77	Quarterstaff
+Razorglass Claw	45	Claw
+Reaching Quarterstaff	45	Quarterstaff
+Reaping Staff	38	Staff
+Reaver Glaive	45	Two Hand Axe
+Reckoner Jacket	61	Body Armour
+Recurve Bow	16	Bow
+Reefsteel Greaves	45	Boots
+Refined Bracers	54	Gloves
+Refined Breach Ring	40	Ring
+Refined Trap	61	Trap
+Regalia Longsword	58	Two Hand Sword
+Rending Halberd	33	Two Hand Axe
+Rending Staff	33	Staff
+Revered Vestments	61	Body Armour
+Rhoahide Coat	22	Body Armour
+Rider Bow	51	Bow
+Ridged Buckler	22	Shield
+Riding Coat	51	Body Armour
+Righteous Cuffs	54	Gloves
+Ring	0	Ring
+Ring Flail	38	Flail
+Ring Mail	45	Body Armour
+Ringed Buckler	33	Shield
+Ringmail Gauntlets	6	Gloves
+Rippled Longsword	16	Two Hand Sword
+Ritual Dagger	78	Dagger
+Ritual Sword	23	Two Hand Sword
+River Raiment	54	Body Armour
+Riveted Mitts	11	Gloves
+Roaring Staff	49	Staff
+Roaring Talisman	54	Talisman
+Robust Crossbow	48	Crossbow
+Rogue Armour	11	Body Armour
+Rope Cuffs	5	Gloves
+Rotted Hood	45	Helmet
+Rough Greaves	0	Boots
+Royal Tower Shield	65	Shield
+Ruby	0	Jewel
+Ruby Ring	8	Ring
+Rugged Cuirass	48	Body Armour
+Ruination Maul	79	Two Hand Mace
+Runed Focus	45	Focus
+Runefather's Grasping Mail	65	Body Armour
+Runeforged Abyssal Cuirass	73	Body Armour
+Runeforged Adherent Cuffs	80	Gloves
+Runeforged Adherent's Raiment	59	Body Armour
+Runeforged Adorned Coat	73	Body Armour
+Runeforged Adorned Gloves	61	Gloves
+Runeforged Adorned Wraps	59	Gloves
+Runeforged Aegis Buckler	61	Shield
+Runeforged Aged Cuffs	16	Gloves
+Runeforged Altar Robe	40	Body Armour
+Runeforged Ancestor Tower Shield	50	Shield
+Runeforged Ancestral Mail	50	Body Armour
+Runeforged Ancestral Tiara	80	Helmet
+Runeforged Anchorite Garb	33	Body Armour
+Runeforged Ancient Buckler	75	Shield
+Runeforged Ancient Cuffs	70	Gloves
+Runeforged Ancient Mitts	54	Gloves
+Runeforged Antler Focus	10	Focus
+Runeforged Apostle Leggings	70	Boots
+Runeforged Arcane Raiment	67	Body Armour
+Runeforged Arced Blade	48	Two Hand Sword
+Runeforged Archon Crown	61	Helmet
+Runeforged Array Buckler	59	Shield
+Runeforged Arrayed Focus	54	Focus
+Runeforged Ascetic Garb	51	Body Armour
+Runeforged Assassin Garb	73	Body Armour
+Runeforged Attuned Focus	57	Focus
+Runeforged Aureate Targe	57	Shield
+Runeforged Austere Garb	80	Body Armour
+Runeforged Avian Mask	59	Helmet
+Runeforged Avian Targe	62	Shield
+Runeforged Barbed Bracers	75	Gloves
+Runeforged Barbed Spear	55	Spear
+Runeforged Baroque Gloves	54	Gloves
+Runeforged Baroque Targe	70	Shield
+Runeforged Barricade Tower Shield	16	Shield
+Runeforged Bastard Sword	46	Two Hand Sword
+Runeforged Bastion Sabatons	59	Boots
+Runeforged Beaded Circlet	16	Helmet
+Runeforged Belted Coat	67	Body Armour
+Runeforged Blacksteel Crest Shield	80	Shield
+Runeforged Blacksteel Gauntlets	80	Gloves
+Runeforged Blacksteel Sabatons	80	Boots
+Runeforged Blacksteel Tower Shield	61	Shield
+Runeforged Bladed Shoes	61	Boots
+Runeforged Bladeguard Buckler	61	Shield
+Runeforged Blazon Crest Shield	0	Shield
+Runeforged Bold Sabatons	61	Boots
+Runeforged Bolstered Mitts	27	Gloves
+Runeforged Bombard Crossbow	55	Crossbow
+Runeforged Bone Raiment	16	Body Armour
+Runeforged Bound Bracers	16	Gloves
+Runeforged Bound Cuffs	65	Gloves
+Runeforged Bound Sandals	65	Boots
+Runeforged Braced Sabatons	16	Boots
+Runeforged Braced Tower Shield	12	Shield
+Runeforged Brigand Mask	65	Helmet
+Runeforged Brimmed Helm	5	Helmet
+Runeforged Bronze Greaves	16	Boots
+Runeforged Buckled Wraps	45	Gloves
+Runeforged Bulwark Greaves	65	Boots
+Runeforged Bulwark Tower Shield	54	Shield
+Runeforged Burnished Gauntlets	54	Gloves
+Runeforged Cabalist Helm	54	Helmet
+Runeforged Carved Greaves	59	Boots
+Runeforged Carved Targe	51	Shield
+Runeforged Cavalry Boots	70	Boots
+Runeforged Ceremonial Robe	62	Body Armour
+Runeforged Chain Mail	0	Body Armour
+Runeforged Chain Tiara	26	Helmet
+Runeforged Champion Cuirass	58	Body Armour
+Runeforged Champion Helm	75	Helmet
+Runeforged Changeling Talisman	38	Talisman
+Runeforged Charmed Shoes	70	Boots
+Runeforged Chieftain Cuirass	50	Body Armour
+Runeforged Chiseled Targe	33	Shield
+Runeforged Cinched Boots	65	Boots
+Runeforged Clandestine Jacket	54	Body Armour
+Runeforged Cleric Vestments	45	Body Armour
+Runeforged Cloaked Mail	26	Body Armour
+Runeforged Closed Helm	45	Helmet
+Runeforged Colosseum Plate	54	Body Armour
+Runeforged Commander Gauntlets	70	Gloves
+Runeforged Commander Greathelm	45	Helmet
+Runeforged Composite Bow	55	Bow
+Runeforged Conjurer Mantle	70	Body Armour
+Runeforged Conqueror Plate	67	Body Armour
+Runeforged Corsair Cap	45	Helmet
+Runeforged Corsair Coat	80	Body Armour
+Runeforged Corsair Vest	45	Body Armour
+Runeforged Corvus Mantle	67	Body Armour
+Runeforged Covered Sabatons	45	Boots
+Runeforged Covert Hood	57	Helmet
+Runeforged Cowled Helm	26	Helmet
+Runeforged Crescent Quarterstaff	40	Quarterstaff
+Runeforged Crescent Targe	26	Shield
+Runeforged Crucible Tower Shield	45	Shield
+Runeforged Crude Bow	55	Bow
+Runeforged Crumbling Maul	55	Two Hand Mace
+Runeforged Cryptic Crown	80	Helmet
+Runeforged Cryptic Helm	70	Helmet
+Runeforged Cryptic Leggings	80	Boots
+Runeforged Crystal Focus	26	Focus
+Runeforged Cultist Crown	16	Helmet
+Runeforged Cultist Focus	59	Focus
+Runeforged Cultist Gauntlets	75	Gloves
+Runeforged Cultist Greathammer	40	Two Hand Mace
+Runeforged Daggerfoot Shoes	80	Boots
+Runeforged Dastard Armour	65	Body Armour
+Runeforged Death Mail	75	Body Armour
+Runeforged Death Mantle	75	Body Armour
+Runeforged Death Mask	61	Helmet
+Runeforged Decorated Helm	54	Helmet
+Runeforged Deerstalker Hood	59	Helmet
+Runeforged Defiant Tower Shield	58	Shield
+Runeforged Deified Crest Shield	61	Shield
+Runeforged Dekharan Crest Shield	54	Shield
+Runeforged Desert Buckler	80	Shield
+Runeforged Desert Cap	70	Helmet
+Runeforged Destroyer Mitts	61	Gloves
+Runeforged Detailed Mitts	45	Gloves
+Runeforged Divine Crown	75	Helmet
+Runeforged Doubled Gauntlets	33	Gloves
+Runeforged Dragonscale Boots	75	Boots
+Runeforged Drakeskin Boots	80	Boots
+Runeforged Druidic Crown	65	Helmet
+Runeforged Druidic Focus	65	Focus
+Runeforged Dualstring Bow	55	Bow
+Runeforged Dunerunner Sandals	59	Boots
+Runeforged Dyad Crossbow	40	Crossbow
+Runeforged Edged Buckler	39	Shield
+Runeforged Effigial Tower Shield	21	Shield
+Runeforged Elaborate Sandals	61	Boots
+Runeforged Elegant Focus	54	Focus
+Runeforged Elegant Greathelm	54	Helmet
+Runeforged Elegant Greaves	54	Boots
+Runeforged Elegant Plate	54	Body Armour
+Runeforged Elegant Slippers	54	Boots
+Runeforged Elegant Wraps	70	Gloves
+Runeforged Elementalist Robe	45	Body Armour
+Runeforged Elite Greathelm	33	Helmet
+Runeforged Emblem Crest Shield	16	Shield
+Runeforged Embossed Boots	16	Boots
+Runeforged Embroidered Boots	61	Boots
+Runeforged Embroidered Gloves	54	Gloves
+Runeforged Empyreal Crest Shield	57	Shield
+Runeforged Engraved Bracers	61	Gloves
+Runeforged Engraved Focus	16	Focus
+Runeforged Enlightened Robe	73	Body Armour
+Runeforged Explorer Armour	33	Body Armour
+Runeforged Exquisite Vest	61	Body Armour
+Runeforged Face Mask	10	Helmet
+Runeforged Faithful Leggings	65	Boots
+Runeforged Falconer's Jacket	75	Body Armour
+Runeforged Familial Talisman	38	Talisman
+Runeforged Faridun Mask	70	Helmet
+Runeforged Feathered Mitts	59	Gloves
+Runeforged Feathered Raiment	80	Body Armour
+Runeforged Feathered Robe	5	Body Armour
+Runeforged Feathered Sandals	33	Boots
+Runeforged Feathered Targe	37	Shield
+Runeforged Feathered Tiara	33	Helmet
+Runeforged Felled Greatclub	38	Two Hand Mace
+Runeforged Felt Cap	10	Helmet
+Runeforged Fierce Greathelm	51	Helmet
+Runeforged Fine Bracers	45	Gloves
+Runeforged Firm Bracers	11	Gloves
+Runeforged Flared Boots	45	Boots
+Runeforged Flax Sandals	45	Boots
+Runeforged Flexile Sabatons	54	Boots
+Runeforged Flowing Raiment	70	Body Armour
+Runeforged Forge Maul	40	Two Hand Mace
+Runeforged Forked Spear	55	Spear
+Runeforged Fortress Sabatons	75	Boots
+Runeforged Fortress Tower Shield	70	Shield
+Runeforged Frayed Shoes	5	Boots
+Runeforged Freebooter Cap	80	Helmet
+Runeforged Full Plate	33	Body Armour
+Runeforged Fur Plate	0	Body Armour
+Runeforged Furtive Wraps	54	Gloves
+Runeforged Gallant Helm	61	Helmet
+Runeforged Garment	0	Body Armour
+Runeforged Gauze Wraps	0	Gloves
+Runeforged Gilded Vestments	54	Body Armour
+Runeforged Gilt Leggings	54	Boots
+Runeforged Gladiator Armour	58	Body Armour
+Runeforged Gladiatorial Helm	80	Helmet
+Runeforged Gleaming Cuffs	75	Gloves
+Runeforged Glorious Plate	61	Body Armour
+Runeforged Glowering Crest Shield	62	Shield
+Runeforged Gold Circlet	40	Helmet
+Runeforged Gold Gloves	59	Gloves
+Runeforged Goldcast Cuffs	33	Gloves
+Runeforged Golden Mail	62	Body Armour
+Runeforged Golden Targe	80	Shield
+Runeforged Goldworked Tower Shield	61	Shield
+Runeforged Goliath Greathelm	58	Helmet
+Runeforged Gothic Quarterstaff	38	Quarterstaff
+Runeforged Grand Bracers	70	Gloves
+Runeforged Grand Cuisses	65	Boots
+Runeforged Grand Manchettes	65	Gloves
+Runeforged Grand Regalia	65	Body Armour
+Runeforged Grand Targe	61	Shield
+Runeforged Grand Visage	65	Helmet
+Runeforged Grasping Mail	65	Body Armour
+Runeforged Grim Gloves	65	Gloves
+Runeforged Grinning Mask	80	Helmet
+Runeforged Guarded Helm	11	Helmet
+Runeforged Guardian Greathelm	61	Helmet
+Runeforged Gutspike Buckler	70	Shield
+Runeforged Hallowed Crown	54	Helmet
+Runeforged Hallowed Focus	61	Focus
+Runeforged Hardened Bracers	54	Gloves
+Runeforged Hardleather Coat	58	Body Armour
+Runeforged Hardwood Spear	40	Spear
+Runeforged Hardwood Targe	0	Shield
+Runeforged Hatungo Garb	59	Body Armour
+Runeforged Havoc Raiment	61	Body Armour
+Runeforged Hawker's Jacket	62	Body Armour
+Runeforged Heartcarver Mantle	62	Body Armour
+Runeforged Heavy Crown	33	Helmet
+Runeforged Heavy Plate	59	Body Armour
+Runeforged Heraldric Tower Shield	33	Shield
+Runeforged Hermit Garb	0	Body Armour
+Runeforged Heroic Armour	61	Body Armour
+Runeforged Hewn Mask	5	Helmet
+Runeforged Hexer's Robe	11	Body Armour
+Runeforged Hooded Mask	16	Helmet
+Runeforged Horned Crown	10	Helmet
+Runeforged Hunter Hood	33	Helmet
+Runeforged Hunting Shoes	33	Boots
+Runeforged Hunting Spear	38	Spear
+Runeforged Imperial Greathelm	80	Helmet
+Runeforged Imperial Robe	54	Body Armour
+Runeforged Inquisitor Crown	59	Helmet
+Runeforged Intricate Crest Shield	65	Shield
+Runeforged Intricate Gloves	33	Gloves
+Runeforged Iron Buckler	16	Shield
+Runeforged Iron Crown	5	Helmet
+Runeforged Iron Cuirass	11	Body Armour
+Runeforged Iron Greaves	11	Boots
+Runeforged Ironclad Vestments	33	Body Armour
+Runeforged Ironhead Spear	38	Spear
+Runeforged Itinerant Jacket	54	Body Armour
+Runeforged Jade Tiara	50	Helmet
+Runeforged Jewelled Gloves	26	Gloves
+Runeforged Jingling Buckler	59	Shield
+Runeforged Jingling Crest Shield	28	Shield
+Runeforged Juggernaut Plate	45	Body Armour
+Runeforged Jungle Tiara	59	Helmet
+Runeforged Kalguuran Cuffs	45	Gloves
+Runeforged Kalguuran Forgehammer	65	One Hand Mace
+Runeforged Kamasan Tiara	75	Helmet
+Runeforged Keth Raiment	28	Body Armour
+Runeforged Knight Armour	45	Body Armour
+Runeforged Knightly Mitts	65	Gloves
+Runeforged Lace Hood	16	Helmet
+Runeforged Laced Boots	11	Boots
+Runeforged Lamellar Mail	54	Body Armour
+Runeforged Laminate Buckler	45	Shield
+Runeforged Lattice Sandals	16	Boots
+Runeforged Lavish Crown	54	Helmet
+Runeforged Layered Gauntlets	16	Gloves
+Runeforged Layered Vest	54	Body Armour
+Runeforged Leaden Greathammer	55	Two Hand Mace
+Runeforged Leather Buckler	0	Shield
+Runeforged Leather Vest	0	Body Armour
+Runeforged Leatherbound Hood	50	Helmet
+Runeforged Leatherplate Boots	54	Boots
+Runeforged Leyline Focus	70	Focus
+Runeforged Linen Wraps	16	Gloves
+Runeforged Lizardscale Boots	33	Boots
+Runeforged Lizardscale Coat	62	Body Armour
+Runeforged Long Quarterstaff	38	Quarterstaff
+Runeforged Luxurious Slippers	70	Boots
+Runeforged Magus Focus	61	Focus
+Runeforged Magus Tiara	61	Helmet
+Runeforged Mail Sabatons	6	Boots
+Runeforged Mail Vestments	16	Body Armour
+Runeforged Makeshift Crossbow	38	Crossbow
+Runeforged Mammoth Targe	65	Shield
+Runeforged Mantled Mail	54	Body Armour
+Runeforged Marabout Garb	16	Body Armour
+Runeforged Maraketh Cuirass	20	Body Armour
+Runeforged Martyr Crown	28	Helmet
+Runeforged Masked Greathelm	70	Helmet
+Runeforged Massive Mitts	80	Gloves
+Runeforged Monastic Garb	58	Body Armour
+Runeforged Monument Greaves	54	Boots
+Runeforged Morning Star	65	One Hand Mace
+Runeforged Mosaic Targe	54	Shield
+Runeforged Moulded Mitts	33	Gloves
+Runeforged Mystic Raiment	49	Body Armour
+Runeforged Nettle Talisman	38	Talisman
+Runeforged Noble Circlet	54	Helmet
+Runeforged Noble Greathelm	59	Helmet
+Runeforged Noble Sabatons	70	Boots
+Runeforged Noble Tower Shield	59	Shield
+Runeforged Oak Greathammer	38	Two Hand Mace
+Runeforged Occultist Mantle	54	Body Armour
+Runeforged Omen Crest Shield	36	Shield
+Runeforged Opulent Gloves	70	Gloves
+Runeforged Ornate Buckler	65	Shield
+Runeforged Ornate Cuffs	59	Gloves
+Runeforged Ornate Gauntlets	61	Gloves
+Runeforged Ornate Greaves	70	Boots
+Runeforged Ornate Mitts	70	Gloves
+Runeforged Ornate Plate	70	Body Armour
+Runeforged Overclad Armour	73	Body Armour
+Runeforged Padded Leggings	5	Boots
+Runeforged Painted Tower Shield	6	Shield
+Runeforged Paragon Greathelm	75	Helmet
+Runeforged Pariah Mask	54	Helmet
+Runeforged Pathfinder Coat	11	Body Armour
+Runeforged Pauascale Gloves	45	Gloves
+Runeforged Pearl Buckler	50	Shield
+Runeforged Pelage Targe	8	Shield
+Runeforged Pelt Leggings	33	Boots
+Runeforged Pelt Mantle	10	Body Armour
+Runeforged Phalanx Tower Shield	54	Shield
+Runeforged Pilgrim Vestments	0	Body Armour
+Runeforged Pious Leggings	61	Boots
+Runeforged Plate Gauntlets	45	Gloves
+Runeforged Plated Buckler	11	Shield
+Runeforged Plated Vestments	59	Body Armour
+Runeforged Plumed Cap	61	Helmet
+Runeforged Plumed Focus	36	Focus
+Runeforged Pointed Maul	65	Two Hand Mace
+Runeforged Polished Bracers	80	Gloves
+Runeforged Polished Targe	54	Shield
+Runeforged Quartered Crest Shield	59	Shield
+Runeforged Quickslip Shoes	75	Boots
+Runeforged Quilted Vest	0	Body Armour
+Runeforged Raider Plate	16	Body Armour
+Runeforged Rambler Jacket	70	Body Armour
+Runeforged Rampart Tower Shield	28	Shield
+Runeforged Rawhide Boots	0	Boots
+Runeforged Reckoner Jacket	61	Body Armour
+Runeforged Recurve Bow	40	Bow
+Runeforged Reefsteel Greaves	45	Boots
+Runeforged Refined Bracers	54	Gloves
+Runeforged Revered Vestments	61	Body Armour
+Runeforged Rhoahide Coat	22	Body Armour
+Runeforged Ridged Buckler	22	Shield
+Runeforged Righteous Cuffs	54	Gloves
+Runeforged Ringed Buckler	33	Shield
+Runeforged Ringmail Gauntlets	6	Gloves
+Runeforged River Raiment	54	Body Armour
+Runeforged Riveted Mitts	11	Gloves
+Runeforged Rogue Armour	11	Body Armour
+Runeforged Rope Cuffs	5	Gloves
+Runeforged Rough Greaves	0	Boots
+Runeforged Royal Tower Shield	65	Shield
+Runeforged Runed Focus	45	Focus
+Runeforged Runner Vest	59	Body Armour
+Runeforged Rusted Cuirass	0	Body Armour
+Runeforged Rusted Greathelm	0	Helmet
+Runeforged Sacramental Robe	75	Body Armour
+Runeforged Sacred Focus	75	Focus
+Runeforged Sacrificial Mantle	36	Body Armour
+Runeforged Sacrificial Regalia	65	Body Armour
+Runeforged Saintly Crown	70	Helmet
+Runeforged Sanctuary Sword	50	One Hand Sword
+Runeforged Sandsworn Sandals	75	Boots
+Runeforged Sandsworn Tiara	54	Helmet
+Runeforged Scale Mail	37	Body Armour
+Runeforged Scalper's Jacket	39	Body Armour
+Runeforged Scholar's Raiment	58	Body Armour
+Runeforged Scoundrel Jacket	45	Body Armour
+Runeforged Scout's Vest	33	Body Armour
+Runeforged Seastorm Mantle	80	Body Armour
+Runeforged Sectarian Crest Shield	33	Shield
+Runeforged Sectioned Bracers	28	Gloves
+Runeforged Secured Leggings	16	Boots
+Runeforged Secured Wraps	80	Gloves
+Runeforged Seer Crest Shield	50	Shield
+Runeforged Sekhema Sandals	80	Boots
+Runeforged Sekheman Crest Shield	70	Shield
+Runeforged Sentinel Greathelm	54	Helmet
+Runeforged Serpentscale Boots	59	Boots
+Runeforged Serpentscale Coat	36	Body Armour
+Runeforged Shabby Hood	0	Helmet
+Runeforged Shaded Mask	54	Helmet
+Runeforged Shaman Mantle	28	Body Armour
+Runeforged Shamanistic Leggings	59	Boots
+Runeforged Shielded Helm	33	Helmet
+Runeforged Shortbow	55	Bow
+Runeforged Shortsword	48	One Hand Sword
+Runeforged Shrouded Mail	70	Body Armour
+Runeforged Shrouded Vest	16	Body Armour
+Runeforged Sigil Crest Shield	7	Shield
+Runeforged Signet Cuffs	61	Gloves
+Runeforged Silk Robe	22	Body Armour
+Runeforged Silk Slippers	27	Boots
+Runeforged Sirenscale Gloves	80	Gloves
+Runeforged Skycrown Tiara	65	Helmet
+Runeforged Sleek Jacket	65	Body Armour
+Runeforged Slim Mace	38	One Hand Mace
+Runeforged Slipstrike Vest	70	Body Armour
+Runeforged Smuggler Coat	51	Body Armour
+Runeforged Soaring Mask	75	Helmet
+Runeforged Soaring Targe	75	Shield
+Runeforged Soldier Cuirass	65	Body Armour
+Runeforged Soldier Greathelm	12	Helmet
+Runeforged Solid Mask	45	Helmet
+Runeforged Sombre Gloves	12	Gloves
+Runeforged Sorcerous Tiara	70	Helmet
+Runeforged Spiked Bracers	59	Gloves
+Runeforged Spiked Buckler	26	Shield
+Runeforged Spiked Club	40	One Hand Mace
+Runeforged Spikeward Buckler	54	Shield
+Runeforged Spined Bracers	33	Gloves
+Runeforged Spiral Wraps	33	Gloves
+Runeforged Spired Greathelm	27	Helmet
+Runeforged Spiritbone Crown	45	Helmet
+Runeforged Splintered Tower Shield	0	Shield
+Runeforged Stacked Sabatons	33	Boots
+Runeforged Stalking Bracers	65	Gloves
+Runeforged Steel Plate	27	Body Armour
+Runeforged Steelmail Gauntlets	65	Gloves
+Runeforged Steelpoint Quarterstaff	40	Quarterstaff
+Runeforged Steelpoint Shoes	45	Boots
+Runeforged Stitched Gloves	16	Gloves
+Runeforged Stocky Mitts	0	Gloves
+Runeforged Stoic Crest Shield	54	Shield
+Runeforged Stone Cuirass	62	Body Armour
+Runeforged Stone Greaves	33	Boots
+Runeforged Stone Targe	59	Shield
+Runeforged Stone Tower Shield	36	Shield
+Runeforged Stratified Targe	46	Shield
+Runeforged Straw Sandals	0	Boots
+Runeforged Strider Vest	54	Body Armour
+Runeforged Studded Boots	54	Boots
+Runeforged Studded Greatclub	38	Two Hand Mace
+Runeforged Studded Sandals	54	Boots
+Runeforged Studded Targe	16	Shield
+Runeforged Studded Vest	26	Body Armour
+Runeforged Sturdy Crossbow	38	Crossbow
+Runeforged Suede Bracers	0	Gloves
+Runeforged Swathed Cap	26	Helmet
+Runeforged Swiftstalker Coat	65	Body Armour
+Runeforged Tasalian Focus	80	Focus
+Runeforged Tasalian Greaves	80	Boots
+Runeforged Tattered Robe	0	Body Armour
+Runeforged Tawhoan Tower Shield	80	Shield
+Runeforged Tempered Mitts	16	Gloves
+Runeforged Temple Maul	55	Two Hand Mace
+Runeforged Tense Crossbow	38	Crossbow
+Runeforged Thane Mail	80	Body Armour
+Runeforged Threaded Shoes	16	Boots
+Runeforged Tideseer Mantle	51	Body Armour
+Runeforged Titan Mitts	54	Gloves
+Runeforged Tonal Focus	22	Focus
+Runeforged Torn Gloves	0	Gloves
+Runeforged Totemic Greaves	61	Boots
+Runeforged Tournament Mail	67	Body Armour
+Runeforged Trailblazer Armour	59	Body Armour
+Runeforged Trapper Hood	75	Helmet
+Runeforged Treerunner Shoes	59	Boots
+Runeforged Tribal Mask	33	Helmet
+Runeforged Trimmed Greaves	27	Boots
+Runeforged Twig Circlet	0	Helmet
+Runeforged Twig Focus	0	Focus
+Runeforged Twilight Tiara	59	Helmet
+Runeforged Umbral Garb	67	Body Armour
+Runeforged Utility Wraps	61	Gloves
+Runeforged Utzaal Cuirass	75	Body Armour
+Runeforged Vaal Crest Shield	75	Shield
+Runeforged Vaal Cuirass	37	Body Armour
+Runeforged Vaal Gloves	75	Gloves
+Runeforged Vaal Greaves	75	Boots
+Runeforged Vaal Mitts	75	Gloves
+Runeforged Vaal Tower Shield	75	Shield
+Runeforged Vaal Wraps	75	Gloves
+Runeforged Vagabond Armour	16	Body Armour
+Runeforged Veiled Mask	28	Helmet
+Runeforged Velour Shoes	54	Boots
+Runeforged Velvet Cap	54	Helmet
+Runeforged Venerated Mantle	58	Body Armour
+Runeforged Vermeil Circlet	45	Helmet
+Runeforged Veteran Sabatons	65	Boots
+Runeforged Vicious Talisman	65	Talisman
+Runeforged Vile Robe	65	Body Armour
+Runeforged Viper Cap	38	Helmet
+Runeforged Visored Helm	16	Helmet
+Runeforged Voodoo Focus	33	Focus
+Runeforged Votive Raiment	33	Body Armour
+Runeforged Wanderer Shoes	65	Boots
+Runeforged War Spear	40	Spear
+Runeforged War Wraps	65	Gloves
+Runeforged Warded Helm	65	Helmet
+Runeforged Warden Bow	40	Bow
+Runeforged Warlock Leggings	75	Boots
+Runeforged Warlord Cuirass	80	Body Armour
+Runeforged Warmonger Greathelm	65	Helmet
+Runeforged Warpick	38	One Hand Mace
+Runeforged Warrior Greathelm	36	Helmet
+Runeforged Waxed Jacket	11	Body Armour
+Runeforged Wayfarer Jacket	28	Body Armour
+Runeforged Wayward Crest Shield	45	Shield
+Runeforged Weaver Leggings	45	Boots
+Runeforged Whorl Focus	51	Focus
+Runeforged Wicker Tiara	10	Helmet
+Runeforged Winged Spear	40	Spear
+Runeforged Wolfskin Mantle	65	Body Armour
+Runeforged Wooden Buckler	5	Shield
+Runeforged Wooden Club	38	One Hand Mace
+Runeforged Woven Cap	65	Helmet
+Runeforged Woven Focus	6	Focus
+Runeforged Wrapped Cap	54	Helmet
+Runeforged Wrapped Greathelm	16	Helmet
+Runeforged Wrapped Quarterstaff	38	Quarterstaff
+Runeforged Wrapped Sandals	11	Boots
+Runeforged Wyrmscale Coat	75	Body Armour
+Runeforged Zealot Bow	55	Bow
+Runeforged Zealot Gauntlets	59	Gloves
+Runeforged Zenith Vestments	73	Body Armour
+Runic Shortsword	48	One Hand Sword
+Runner Vest	59	Body Armour
+Rusted Cuirass	0	Body Armour
+Rusted Greathelm	0	Helmet
+Sabre	71	One Hand Sword
+Sacral Quiver	16	Quiver
+Sacramental Robe	75	Body Armour
+Sacred Focus	75	Focus
+Sacred Maul	72	Two Hand Mace
+Sacrificial Axe	37	One Hand Axe
+Sacrificial Mantle	36	Body Armour
+Sacrificial Regalia	65	Body Armour
+Saintly Crown	70	Helmet
+Sanctified Staff	58	Staff
+Sanctuary Sword	10	One Hand Sword
+Sandsworn Cuirass	51	Body Armour
+Sandsworn Sandals	75	Boots
+Sandsworn Tiara	54	Helmet
+Sapphire	0	Jewel
+Sapphire Ring	12	Ring
+Savage Greataxe	27	Two Hand Axe
+Saw Blade	37	Two Hand Sword
+Scale Mail	37	Body Armour
+Scalper's Jacket	39	Body Armour
+Scholar's Raiment	58	Body Armour
+Scimitar	16	One Hand Sword
+Scoundrel Armour	48	Body Armour
+Scoundrel Jacket	45	Body Armour
+Scout's Vest	33	Body Armour
+Seaglass Spear	51	Spear
+Searing Wand	45	Wand
+Seastorm Mantle	80	Body Armour
+Sectarian Crest Shield	33	Shield
+Sectioned Bracers	28	Gloves
+Secured Leggings	16	Boots
+Secured Wraps	80	Gloves
+Seer Crest Shield	50	Shield
+Sekhema Sandals	80	Boots
+Sekheman Crest Shield	70	Shield
+Sentinel Greathelm	54	Helmet
+Serpentscale Boots	59	Boots
+Serpentscale Coat	36	Body Armour
+Serrated Quiver	44	Quiver
+Shabby Hood	0	Helmet
+Shaded Mask	54	Helmet
+Shaman Mantle	28	Body Armour
+Shamanistic Leggings	59	Boots
+Sharktooth Claw	49	Claw
+Shielded Helm	33	Helmet
+Shortbow	5	Bow
+Shortsword	0	One Hand Sword
+Shrine Sceptre	26	Sceptre
+Shrouded Mail	70	Body Armour
+Shrouded Vest	16	Body Armour
+Sickle Sword	27	One Hand Sword
+Siege Crossbow	79	Crossbow
+Sigil Crest Shield	7	Shield
+Signet Cuffs	61	Gloves
+Silk Robe	22	Body Armour
+Silk Slippers	27	Boots
+Silverbuckled Shoes	51	Boots
+Simple Dagger	10	Dagger
+Sinew Belt	32	Belt
+Sinister Quarterstaff	67	Quarterstaff
+Siphoning Wand	11	Wand
+Sirenscale Gloves	80	Gloves
+Skinning Knife	16	Dagger
+Skulking Mask	51	Helmet
+Skullcrusher Quarterstaff	75	Quarterstaff
+Skycrown Tiara	65	Helmet
+Slaughter Blade	33	One Hand Sword
+Sleek Boots	51	Boots
+Sleek Jacket	65	Body Armour
+Slender Flail	26	Flail
+Slicing Quarterstaff	33	Quarterstaff
+Slim Mace	10	One Hand Mace
+Slipstrike Vest	70	Body Armour
+Smithing Hammer	0	One Hand Mace
+Smooth Quarterstaff	49	Quarterstaff
+Smuggler Coat	51	Body Armour
+Snakewood Greathammer	45	Two Hand Mace
+Snakewood Shortbow	45	Bow
+Snare Trap	45	Trap
+Soaring Mask	75	Helmet
+Soaring Spear	70	Spear
+Soaring Targe	75	Shield
+Solar Amulet	30	Amulet
+Soldier Cuirass	65	Body Armour
+Soldier Greathelm	12	Helmet
+Soldier Helm	51	Helmet
+Soldiering Sabatons	45	Boots
+Solemn Maul	54	Two Hand Mace
+Solid Mask	45	Helmet
+Sombre Gloves	12	Gloves
+Sorcerous Tiara	70	Helmet
+Spectral Kris	76	Dagger
+Spike Trap	33	Trap
+Spiked Bracers	59	Gloves
+Spiked Buckler	26	Shield
+Spiked Club	16	One Hand Mace
+Spiked Spear	77	Spear
+Spikeward Buckler	54	Shield
+Spined Bracers	33	Gloves
+Spiny Talisman	67	Talisman
+Spiral Wraps	33	Gloves
+Spired Greathelm	27	Helmet
+Spiritbone Crown	45	Helmet
+Splintered Flail	0	Flail
+Splintered Tower Shield	0	Shield
+Splitting Greataxe	0	Two Hand Axe
+Stacked Sabatons	33	Boots
+Staghorn Focus	48	Focus
+Stalking Belt	40	Belt
+Stalking Bracers	65	Gloves
+Stalking Spear	77	Spear
+Steel Plate	27	Body Armour
+Steelhead Spear	45	Spear
+Steelmail Gauntlets	65	Gloves
+Steelpoint Quarterstaff	28	Quarterstaff
+Steelpoint Shoes	45	Boots
+Stellar Amulet	24	Amulet
+Stitched Gloves	16	Gloves
+Stocky Mitts	0	Gloves
+Stoic Crest Shield	54	Shield
+Stoic Sceptre	6	Sceptre
+Stone Cuirass	62	Body Armour
+Stone Flail	33	Flail
+Stone Greaves	33	Boots
+Stone Targe	59	Shield
+Stone Tower Shield	36	Shield
+Storm Dagger	77	Dagger
+Stout Crossbow	67	Crossbow
+Stratified Targe	45	Shield
+Straw Sandals	0	Boots
+Strider Vest	54	Body Armour
+Strife Pick	78	One Hand Mace
+Striking Quarterstaff	77	Quarterstaff
+Striking Spear	58	Spear
+Structured Hammer	62	One Hand Mace
+Studded Boots	54	Boots
+Studded Greatclub	16	Two Hand Mace
+Studded Sandals	54	Boots
+Studded Targe	16	Shield
+Studded Vest	26	Body Armour
+Sturdy Crossbow	10	Crossbow
+Suede Bracers	0	Gloves
+Swathed Cap	26	Helmet
+Swift Bracers	51	Gloves
+Swift Spear	51	Spear
+Swiftstalker Coat	65	Body Armour
+Talon Claw	65	Claw
+Tasalian Focus	80	Focus
+Tasalian Greaves	80	Boots
+Tattered Robe	0	Body Armour
+Taut Crossbow	45	Crossbow
+Tawhoan Greatclub	78	Two Hand Mace
+Tawhoan Tower Shield	80	Shield
+Tearing Flail	54	Flail
+Tempered Mitts	16	Gloves
+Templar Vestments	45	Body Armour
+Temple Maul	28	Two Hand Mace
+Temple Spear	76	Spear
+Tenebrous Amulet	0	Amulet
+Tenebrous Ring	0	Ring
+Tense Crossbow	5	Crossbow
+Thane Mail	80	Body Armour
+Threaded Shoes	16	Boots
+Thunder Talisman	77	Talisman
+Tideseer Mantle	51	Body Armour
+Time-Lost Diamond	0	Jewel
+Time-Lost Emerald	0	Jewel
+Time-Lost Ruby	0	Jewel
+Time-Lost Sapphire	0	Jewel
+Titan Mitts	54	Gloves
+Tonal Focus	22	Focus
+Topaz Ring	16	Ring
+Torment Club	61	One Hand Mace
+Torn Gloves	0	Gloves
+Torture Wand	49	Wand
+Totemic Greatclub	50	Two Hand Mace
+Totemic Greaves	61	Boots
+Tournament Mail	67	Body Armour
+Toxic Quiver	39	Quiver
+Trailblazer Armour	59	Body Armour
+Trapper Hood	75	Helmet
+Trarthan Cannon	65	Crossbow
+Treasured Blade	37	One Hand Sword
+Treerunner Shoes	59	Boots
+Tribal Bow	50	Bow
+Tribal Mask	33	Helmet
+Trimmed Greaves	27	Boots
+Twig Circlet	0	Helmet
+Twig Focus	0	Focus
+Twilight Longsword	54	Two Hand Sword
+Twilight Tiara	59	Helmet
+Twin Bow	54	Bow
+Twin Crossbow	54	Crossbow
+Twin Flail	20	Flail
+Twisted Amulet	0	Amulet
+Two-Point Quiver	24	Quiver
+Two-Stone Ring	0	Ring
+Tyrant Blade	78	Two Hand Sword
+Umbral Garb	67	Body Armour
+Unset Ring	44	Ring
+Urn Trap	16	Trap
+Utility Belt	55	Belt
+Utility Wraps	61	Gloves
+Utzaal Cuirass	75	Body Armour
+Vaal Crest Shield	75	Shield
+Vaal Cuirass	37	Body Armour
+Vaal Gloves	75	Gloves
+Vaal Greaves	75	Boots
+Vaal Mitts	75	Gloves
+Vaal Tower Shield	75	Shield
+Vaal Wraps	75	Gloves
+Vagabond Armour	16	Body Armour
+Vampiric Longsword	9	Two Hand Sword
+Vampiric Sword	76	One Hand Sword
+Varnished Crossbow	16	Crossbow
+Veiled Mask	28	Helmet
+Velour Shoes	54	Boots
+Velvet Cap	54	Helmet
+Venerated Mantle	57	Body Armour
+Vermeil Circlet	45	Helmet
+Veteran Sabatons	65	Boots
+Vicious Talisman	40	Talisman
+Vile Greataxe	61	Two Hand Axe
+Vile Robe	65	Body Armour
+Viper Cap	38	Helmet
+Visceral Quiver	64	Quiver
+Visored Helm	16	Helmet
+Vitalic Ring	40	Ring
+Volant Quiver	60	Quiver
+Volatile Wand	16	Wand
+Voltaic Staff	0	Staff
+Voltaic Trap	78	Trap
+Voltfang Talisman	45	Talisman
+Voodoo Focus	33	Focus
+Votive Raiment	33	Body Armour
+Wanderer Armour	51	Body Armour
+Wanderer Shoes	65	Boots
+War Spear	21	Spear
+War Wraps	65	Gloves
+Warbow	75	Bow
+Warded Helm	65	Helmet
+Warden Bow	11	Bow
+Warlock Leggings	75	Boots
+Warlord Cuirass	80	Body Armour
+Warmonger Bow	77	Bow
+Warmonger Greathelm	65	Helmet
+Warpick	22	One Hand Mace
+Warrior Greathelm	36	Helmet
+Waxed Jacket	11	Body Armour
+Waxing Quarterstaff	54	Quarterstaff
+Wayfarer Jacket	28	Body Armour
+Wayfarer Shoes	45	Boots
+Wayward Crest Shield	45	Shield
+Weaver Leggings	45	Boots
+Whorl Focus	51	Focus
+Wicker Tiara	10	Helmet
+Wide Belt	14	Belt
+Wildwood Talisman	70	Talisman
+Wingbeat Talisman	58	Talisman
+Winged Spear	16	Spear
+Withered Wand	0	Wand
+Wolfbone Claw	12	Claw
+Wolfskin Mantle	65	Body Armour
+Wooden Buckler	5	Shield
+Wooden Club	0	One Hand Mace
+Wool Cap	48	Helmet
+Woven Cap	65	Helmet
+Woven Focus	6	Focus
+Wrapped Cap	54	Helmet
+Wrapped Greathelm	16	Helmet
+Wrapped Quarterstaff	0	Quarterstaff
+Wrapped Sandals	11	Boots
+Wrath Sceptre	49	Sceptre
+Wreath Focus	45	Focus
+Wyrmscale Coat	75	Body Armour
+Zealot Bow	39	Bow
+Zealot Crown	51	Helmet
+Zealot Gauntlets	59	Gloves
+Zealot Greathammer	51	Two Hand Mace
+Zenith Vestments	73	Body Armour

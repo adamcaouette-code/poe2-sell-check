@@ -1,0 +1,10 @@
+Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Spell, Lightning, Projectile
+Level: 9
+--------
+Sockets: G G 
+--------
+Launches unpredictable sparks.

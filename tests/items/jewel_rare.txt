@@ -1,0 +1,15 @@
+Item Class: Jewels
+Rarity: Rare
+Doom Glimmer
+Ruby
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Vicious" (Tier: 1) }
+15(5-15)% increased Critical Damage Bonus for Attack Damage
+{ Prefix Modifier "Armoured" (Tier: 1) }
+10(10-20)% increased Armour
+{ Suffix Modifier "of Haste" (Tier: 1) }
+3(2-4)% increased Attack Speed
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree.

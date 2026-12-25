@@ -1,0 +1,12 @@
+Item Class: Body Armours
+Rarity: Normal
+Exceptional Warlord Cuirass
+--------
+Quality: +27% (augmented)
+Armour: 1290 (augmented)
+--------
+Requires: Level 80, 157 Str
+--------
+Sockets: S S S 
+--------
+Item Level: 82

@@ -1,0 +1,15 @@
+Item Class: Body Armours
+Rarity: Rare
+Storm Sanctuary
+Colosseum Plate
+--------
+Armour: 620
+--------
+Item Level: 67
+--------
+{ Prefix Modifier "x" (Tier: 3) }
++90 to maximum Life
+{ Suffix Modifier "x" (Tier: 3) }
++30% to Fire Resistance
+{ Suffix Modifier "x" (Tier: 3) }
++29% to Cold Resistance

@@ -1,0 +1,13 @@
+Item Class: Charms
+Rarity: Unique
+Nascent Hope
+Thawing Charm
+--------
+Lasts 3.3 Seconds
+--------
+Item Level: 70
+--------
+{ Unique Modifier }
+25(20-25)% Chance to gain a charge when you kill an enemy
+{ Unique Modifier }
+Energy Shield Recharge starts on use

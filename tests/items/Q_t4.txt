@@ -1,0 +1,13 @@
+Item Class: Quivers
+Rarity: Magic
+Visceral Quiver of Rage
+--------
+Requires: Level 64
+--------
+Item Level: 78
+--------
+{ Implicit Modifier — Attack, Critical }
+25(20-30)% increased Critical Hit Chance for Attacks
+--------
+{ Suffix Modifier "of Rage" (Tier: 4) — Damage, Attack, Critical }
+21(20-24)% increased Critical Damage Bonus for Attack Damage

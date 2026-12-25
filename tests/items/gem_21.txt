@@ -1,0 +1,15 @@
+Item Class: Skill Gems
+Rarity: Gem
+Spark
+--------
+Spell, Lightning, Projectile
+Level: 21 (Max)
+Quality: +23% (augmented)
+--------
+Requires: Level 90, 205 Int
+--------
+Sockets: G G G G G 
+--------
+Launches unpredictable sparks.
+--------
+Corrupted

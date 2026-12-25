@@ -1,0 +1,7 @@
+Item Class: Charms
+Rarity: Unique
+Golden Charm
+--------
+Item Level: 70
+--------
+Unidentified

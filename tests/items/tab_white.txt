@@ -1,0 +1,9 @@
+Item Class: Tablet
+Rarity: Normal
+Delirium Tablet
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
+Adds a Mirror of Delirium to a Map
+10 uses remaining

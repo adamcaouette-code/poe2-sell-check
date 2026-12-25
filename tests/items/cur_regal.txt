@@ -1,0 +1,7 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Regal Orb
+--------
+Stack Size: 7/20
+--------
+Example text

@@ -1,0 +1,11 @@
+Item Class: Shields
+Rarity: Unique
+Nightfall
+Runemastered Glacial Fortress
+--------
+Item Level: 80
+--------
+{ Unique Modifier }
+50(40-60)% increased Block chance
+--------
+Note: ~b/o 1 exalted

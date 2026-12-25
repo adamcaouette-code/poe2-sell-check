@@ -1,0 +1,19 @@
+Item Class: Boots
+Rarity: Rare
+Dread Trail
+Tasalian Greaves
+--------
+Armour: 300
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "a" (Tier: 1) }
+35% increased Movement Speed
+{ Prefix Modifier "b" (Tier: 1) }
++125 to maximum Life
+{ Suffix Modifier "d" (Tier: 2) }
++38% to Fire Resistance
+{ Suffix Modifier "e" (Tier: 2) }
++36% to Cold Resistance
+{ Suffix Modifier "f" (Tier: 5) }
++12 to Strength

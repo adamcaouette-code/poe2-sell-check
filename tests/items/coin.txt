@@ -1,0 +1,12 @@
+Item Class: Prospero's Coins
+Rarity: Magic
+Prospero's Coin - Idolatry
+--------
+Item Level: 70
+--------
+{ Prefix Modifier "" (Tier: 1) — Defences }
+25(14-25)% increased Global Armour, Evasion and Energy Shield
+{ Suffix Modifier "- Idolatry" (Tier: 1) }
+Companions deal 8(6-8)% increased damage per Idol in your Equipment
+--------
+Corrupted

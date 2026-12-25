@@ -1,0 +1,7 @@
+Item Class: Helmets
+Rarity: Unique
+Runemastered Velvet Cap
+--------
+Item Level: 80
+--------
+Unidentified

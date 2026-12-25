@@ -1,0 +1,12 @@
+Item Class: Charms
+Rarity: Magic
+Evergreen Stone Charm of the Sylvan
+--------
+Consumes 20 of 40 Charges on use
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "x" (Tier: 1) }
+Recover 320(285-350) Life when Used
+{ Suffix Modifier "x" (Tier: 1) }
+Gains 0.25 Charges per Second

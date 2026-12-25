@@ -1,0 +1,8 @@
+Item Class: Quivers
+Rarity: Magic
+Buzzing Volant Two-Point Quiver of the Conflagration
+--------
+Item Level: 82
+--------
+{ Suffix Modifier "x" (Tier: 1) }
++38% to Fire Resistance

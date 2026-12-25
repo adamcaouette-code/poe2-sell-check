@@ -1,0 +1,7 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Divine Orb
+--------
+Stack Size: 3/10
+--------
+Example text

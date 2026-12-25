@@ -1,0 +1,12 @@
+Item Class: Mana Flasks
+Rarity: Magic
+Full-bodied Ultimate Mana Flask of the Doctor
+--------
+Recovers 310 Mana
+--------
+Item Level: 68
+--------
+{ Prefix Modifier "x" (Tier: 3) }
+64(61-65)% increased Amount Recovered
+{ Suffix Modifier "x" (Tier: 3) }
+24(23-25)% reduced Charges per use

@@ -1,0 +1,15 @@
+Item Class: Jewels
+Rarity: Rare
+Doom Glimmer
+Ruby
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "x" (Tier: 1) }
+7(6-9)% increased Accuracy Rating
+{ Prefix Modifier "x" (Tier: 1) }
+13(12-18)% increased Totem Life
+{ Suffix Modifier "x" (Tier: 1) }
+13(12-18)% increased Stun Buildup
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree.

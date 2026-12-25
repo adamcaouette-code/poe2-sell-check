@@ -1,0 +1,15 @@
+Item Class: Wands
+Rarity: Rare
+Doom Song
+Dueling Wand
+--------
+Requires: Level 80, 125 Int
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Runic" (Tier: 1) — Damage, Caster }
+54(52-57)% more Spell Damage
+{ Prefix Modifier "X" (Tier: 1) — Caster, Gem }
++4 to Level of all Cold Spell Skills
+{ Suffix Modifier "of Y" (Tier: 2) — Caster, Speed }
+26(25-27)% increased Cast Speed

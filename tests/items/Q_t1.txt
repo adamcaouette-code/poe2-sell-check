@@ -1,0 +1,13 @@
+Item Class: Quivers
+Rarity: Magic
+Visceral Quiver of Destruction
+--------
+Requires: Level 64
+--------
+Item Level: 78
+--------
+{ Implicit Modifier — Attack, Critical }
+25(20-30)% increased Critical Hit Chance for Attacks
+--------
+{ Suffix Modifier "of Destruction" (Tier: 1) — Damage, Attack, Critical }
+38(35-39)% increased Critical Damage Bonus for Attack Damage

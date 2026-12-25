@@ -1,0 +1,10 @@
+Item Class: Relics
+Rarity: Magic
+Honoured Tapestry Relic of Merit
+--------
+Item Level: 78
+--------
+{ Prefix Modifier "x" (Tier: 1) }
+40(36-45)% increased maximum Honour
+{ Suffix Modifier "x" (Tier: 1) }
++38(36-40)% to Honour Resistance
