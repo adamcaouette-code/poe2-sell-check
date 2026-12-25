@@ -1,6 +1,7 @@
 # How high each scored stat can go at each item level, and how much defence each armour base can reach (Path of Building data).
-# Needs /tmp/Feed.exe, which runs the app's own scoring over every mod, so both always agree.
-import re,itertools,subprocess,collections,glob,sys
+# Run as: mkgear.py <path to PoE2SellCheck.exe>. Needs Feed.exe (mcs tools/Feed.cs) in the current folder, which runs the app's own scoring over every mod, so both always agree.
+import re,itertools,subprocess,collections,glob,sys,tempfile,os
+tmp=tempfile.mkdtemp(); fin,fout=os.path.join(tmp,'in.tsv'),os.path.join(tmp,'out.tsv')
 from tiers import *
 C={'Quiver':'Quivers','Amulet':'Amulets','Ring':'Rings','Belt':'Belts','Boots':'Boots','Gloves':'Gloves','Helmet':'Helmets','Body Armour':'Body Armours','Focus':'Foci','Wand':'Wands','Sceptre':'Sceptres','Bow':'Bows','Crossbow':'Crossbows','Spear':'Spears','Two Hand Mace':'Two Hand Maces','One Hand Mace':'One Hand Maces','Two Hand Sword':'Two Hand Swords','One Hand Sword':'One Hand Swords','Two Hand Axe':'Two Hand Axes','One Hand Axe':'One Hand Axes','Dagger':'Daggers','Claw':'Claws','Flail':'Flails','Talisman':'Talismans','Shield':'Shields','Trap':'Traps'}
 sets={v:bases[k] for k,v in C.items()}; sets['Staves']=[t for t in bases['Staff'] if 'warstaff' not in t]; sets['Quarterstaves']=[t for t in bases['Staff'] if 'warstaff' in t]
@@ -8,10 +9,10 @@ hi=lambda x:re.sub(r'\((-?[\d.]+)-(-?[\d.]+)\)',r'\2',x); rows=[]
 for cls,bs in sets.items():
     for m in mods:
         if any(can(m,t) for t in bs): rows.append((cls,m,'|'.join(hi(x) for x in m['txt'])))
-open('/tmp/feed_in.tsv','w').write('\n'.join('%d\t%s\t%s'%(i,r[0],r[2]) for i,r in enumerate(rows)))
-subprocess.run(['/home/claude/w.sh','/usr/lib/wine/wine64','/tmp/Feed.exe','Z:'+sys.argv[1],'Z:/tmp/feed_in.tsv','Z:/tmp/feed_out.tsv'],check=True)
+open(fin,'w').write('\n'.join('%d\t%s\t%s'%(i,r[0],r[2]) for i,r in enumerate(rows)))
+subprocess.run((['mono'] if os.name!='nt' else [])+['Feed.exe',sys.argv[1],fin,fout],check=True)
 F=collections.defaultdict(list)
-for l in open('/tmp/feed_out.tsv',encoding='utf-8-sig'):
+for l in open(fout,encoding='utf-8-sig'):
     i,d=l.rstrip('\r\n').split('\t'); cls,m,_=rows[int(i)]
     for kv in filter(None,d.split(';')): k,v=kv.split('='); F[(cls,k)].append((m['lvl'],m['type'][0],m['group'],float(v)))
 def best(L,l):
