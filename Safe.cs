@@ -34,17 +34,20 @@ static class Net {
       return Encoding.UTF8.GetString(m.GetBuffer(), 0, (int)m.Length);
     }
   }
+  // The whole exchange has to finish within this time, whatever the server does. Windows reads error pages by itself, so only ending the request can stop a slow one.
+  internal static int Limit = 30000;
+  static System.Threading.Timer Deadline(HttpWebRequest r) { return new System.Threading.Timer(_ => { try { r.Abort(); } catch (Exception) { } }, null, Limit, System.Threading.Timeout.Infinite); }
   static bool Moved(HttpWebResponse r) { int c = (int)r.StatusCode; return c >= 300 && c < 400; }
   // poe.ninja needs no key. A redirect is only followed when it stays on poe.ninja.
   public static string Public(string url) {
     for (int hop = 0; hop < 3; hop++) {
       var req = Open(url, NinjaHost, 15000);
-      using (var resp = (HttpWebResponse)req.GetResponse()) { if (!Moved(resp)) return Body(req, resp, NinjaMax, 30000); Uri to; if (!Uri.TryCreate(req.RequestUri, resp.Headers["Location"] ?? "", out to)) break; url = to.AbsoluteUri; }
+      using (Deadline(req)) using (var resp = (HttpWebResponse)req.GetResponse()) { if (!Moved(resp)) return Body(req, resp, NinjaMax, Limit); Uri to; if (!Uri.TryCreate(req.RequestUri, resp.Headers["Location"] ?? "", out to)) break; url = to.AbsoluteUri; }
     }
     throw new NetProblem("too many redirects");
   }
   // For requests that carry the StashSage key: a redirect is never followed.
-  public static string Private(HttpWebRequest req, int max) { using (var resp = (HttpWebResponse)req.GetResponse()) { if (Moved(resp)) throw new NetProblem("unexpected redirect"); return Body(req, resp, max, 30000); } }
+  public static string Private(HttpWebRequest req, int max) { using (Deadline(req)) using (var resp = (HttpWebResponse)req.GetResponse()) { if (Moved(resp)) throw new NetProblem("unexpected redirect"); return Body(req, resp, max, Limit); } }
   public static object Json(string s, int max) { if (string.IsNullOrEmpty(s)) throw new NetProblem("empty answer"); try { return new JavaScriptSerializer { MaxJsonLength = max, RecursionLimit = 40 }.DeserializeObject(s); } catch (Exception) { throw new NetProblem("answer not readable"); } }
   // What went wrong, in fixed words. The original message can quote the server's answer or a file path.
   public static string Why(Exception e) { var w = e as WebException; return e is NetProblem ? e.Message : w != null ? (w.Response is HttpWebResponse ? "error " + (int)((HttpWebResponse)w.Response).StatusCode : w.Status.ToString()) : e.GetType().Name; }
