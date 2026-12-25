@@ -60,11 +60,12 @@ class Sheet : IDisposable {
   [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, ref PT pos, ref PT size, IntPtr src, ref PT from, uint key, ref BLEND b, uint flags);
   public readonly int W, H; readonly IntPtr dc, bmp, old; public readonly IntPtr Bits; public readonly Bitmap Pic;
   public Sheet(int w, int h) {
-    W = w; H = h; var b = new BMI { size = 40, w = w, h = -h, planes = 1, bits = 32 }; dc = CreateCompatibleDC(IntPtr.Zero); IntPtr p; bmp = CreateDIBSection(dc, ref b, 0, out p, IntPtr.Zero, 0); Bits = p; old = SelectObject(dc, bmp); Pic = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, p);
+    W = w; H = h; var b = new BMI { size = 40, w = w, h = -h, planes = 1, bits = 32 }; dc = CreateCompatibleDC(IntPtr.Zero); IntPtr p; bmp = CreateDIBSection(dc, ref b, 0, out p, IntPtr.Zero, 0); Bits = p; if (dc == IntPtr.Zero || bmp == IntPtr.Zero || p == IntPtr.Zero) { if (bmp != IntPtr.Zero) DeleteObject(bmp); if (dc != IntPtr.Zero) DeleteDC(dc); throw new InvalidOperationException("no memory for the card"); } old = SelectObject(dc, bmp); Pic = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, p);
   }
   public bool Show(IntPtr win, int x, int y, int w, int h, byte alpha) { PT pos = new PT { x = x, y = y }, size = new PT { x = w, y = h }, z = new PT(); var b = new BLEND { alpha = alpha, fmt = 1 }; return UpdateLayeredWindow(win, IntPtr.Zero, ref pos, ref size, dc, ref z, 0, ref b, 2); }
   // A quick smooth resize of this picture into another one. About four times faster than the built-in drawing.
   public unsafe void Into(Sheet to, int w, int h) {
+    w = Math.Max(1, Math.Min(w, to.W)); h = Math.Max(1, Math.Min(h, to.H)); // never writes past the end of the other picture
     uint* s = (uint*)Bits, d = (uint*)to.Bits; int sx = (W << 16) / w, sy = (H << 16) / h; 
     for (int y = 0, fy = 0; y < h; y++, fy += sy) {
       int y0 = fy >> 16; uint v = (uint)(fy >> 11 & 31), v1 = 32 - v; uint* a = s + y0 * W, b = y0 + 1 < H ? a + W : a, o = d + y * to.W; 

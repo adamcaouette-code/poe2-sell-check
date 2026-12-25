@@ -21,10 +21,14 @@ public class Item {
   static Item() { Regex.CacheSize = 400; } // the default of 15 makes Windows rebuild the same text patterns on every check
   public static double Num(string s) { double d; return double.TryParse(s.Replace(",", ""), NumberStyles.Float, IC, out d) ? d : 0; }
 
+  // A whole number from the item's text, kept within sensible bounds.
+  public static int Int(string s, int max) { double d = Num(s); return d > max ? max : d < 0 ? 0 : (int)d; }
+
   public static Item Parse(string text) {
-    if (text == null) return null;
+    if (text == null || text.Length > 32768) return null; // the longest real items are under 2,000 characters
     text = text.Replace("\r", "").Trim();
     if (!text.StartsWith("Item Class:") && !text.StartsWith("Rarity:")) return null;
+    var size = text.Split('\n'); if (size.Length > 400) return null; foreach (var l in size) if (l.Length > 1000) return null;
     var secs = Regex.Split(text, "\n-{4,}\n?").Select(s => s.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToList()).ToList();
     var it = new Item(); var names = new List<string>();
     foreach (var l in secs[0]) {
@@ -48,13 +52,13 @@ public class Item {
       foreach (var raw in s) {
         Match m;
         if (raw.StartsWith("Note:")) { if ((m = Regex.Match(raw, @"~(?:b/o|price)\s+([\d\.,]+)\s+([A-Za-z\-]+)")).Success) { it.AskN = Num(m.Groups[1].Value); it.AskCur = m.Groups[2].Value.ToLowerInvariant(); } continue; }
-        if (raw.StartsWith("Grants Skill:")) { if ((m = Regex.Match(raw, @"Level (\d+)\s+(.+)$")).Success) { it.SkillLv = int.Parse(m.Groups[1].Value); it.Skill = m.Groups[2].Value; } continue; }
+        if (raw.StartsWith("Grants Skill:")) { if ((m = Regex.Match(raw, @"Level (\d+)\s+(.+)$")).Success) { it.SkillLv = Int(m.Groups[1].Value, 1000); it.Skill = m.Groups[2].Value; } continue; }
         if (raw == "Desecrated Prefix" || raw == "Desecrated Suffix") { it.Hidden++; continue; }
-        if ((m = Regex.Match(raw, @"^Item Level:\s*(\d+)")).Success) { it.ILvl = int.Parse(m.Groups[1].Value); afterIlvl = true; continue; }
-        if ((m = Regex.Match(raw, @"^Stack Size:\s*([\d,\.]+)\s*/")).Success) { it.Stack = Math.Max(1, (int)Num(Regex.Replace(m.Groups[1].Value, @"[,\.]", ""))); continue; }
+        if ((m = Regex.Match(raw, @"^Item Level:\s*(\d+)")).Success) { it.ILvl = Int(m.Groups[1].Value, 1000); afterIlvl = true; continue; }
+        if ((m = Regex.Match(raw, @"^Stack Size:\s*([\d,\.]+)\s*/")).Success) { it.Stack = Math.Max(1, Int(Regex.Replace(m.Groups[1].Value, @"[,\.]", ""), 10000000)); continue; }
         if (raw.StartsWith("{")) {
           head = new Mod { Kind = raw.Contains("Implicit") ? "implicit" : raw.Contains("Prefix") ? "prefix" : raw.Contains("Suffix") ? "suffix" : "unique" };
-          if ((m = Regex.Match(raw, @"\(Tier: (\d+)\)")).Success) head.Tier = int.Parse(m.Groups[1].Value);
+          if ((m = Regex.Match(raw, @"\(Tier: (\d+)\)")).Success) head.Tier = Int(m.Groups[1].Value, 1000);
           if (head.Kind == "prefix") it.Prefixes++; else if (head.Kind == "suffix") it.Suffixes++;
           continue;
         }
@@ -151,17 +155,13 @@ public class PriceBook {
   static string Safe(string s) { return Regex.Replace(s, "[^A-Za-z0-9]", "_"); }
   string FileFor(string league, string type) { return Path.Combine(dir, Safe(league) + "." + type + ".json"); }
   static string Get(string url) {
-    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-    var r = (HttpWebRequest)WebRequest.Create(url);
-    r.UserAgent = "PoE2SellCheck/1.0 (personal single-user price checker)"; r.Timeout = 15000; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-    using (var resp = r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return sr.ReadToEnd();
+    return Net.Public(url);
   }
-  static JavaScriptSerializer Js() { return new JavaScriptSerializer { MaxJsonLength = 64000000 }; }
   public static List<string> Leagues() {
-    var o = Js().DeserializeObject(Get(Host + "leagues")) as object[]; return o.Select(x => S((IDictionary<string,object>)x, "id")).ToList();
+    var o = Net.Json(Get(Host + "leagues"), Net.NinjaMax) as object[]; var l = (o ?? new object[0]).OfType<IDictionary<string,object>>().Select(x => S(x, "id")).Where(x => x != "" && x.Length <= 100).Take(100).ToList(); if (l.Count == 0) throw new NetProblem("empty answer"); return l;
   }
   static string S(IDictionary<string,object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : ""; }
-  static double D(IDictionary<string,object> d, string k) { object v; if (!d.TryGetValue(k, out v) || v == null) return 0; try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); } catch { return 0; } }
+  static double D(IDictionary<string,object> d, string k) { object v; if (!d.TryGetValue(k, out v) || v == null) return 0; try { double n = Convert.ToDouble(v, CultureInfo.InvariantCulture); return double.IsNaN(n) || double.IsInfinity(n) || Math.Abs(n) > 1e15 ? 0 : n; } catch { return 0; } }
   static IDictionary<string,object> O(IDictionary<string,object> d, string k) { object v; return d.TryGetValue(k, out v) ? v as IDictionary<string,object> : null; }
   static object[] A(IDictionary<string,object> d, string k) { object v; return d.TryGetValue(k, out v) && v is object[] ? (object[])v : new object[0]; }
 
@@ -177,7 +177,7 @@ public class PriceBook {
   Dictionary<string,Price> exch = new Dictionary<string,Price>(); Dictionary<string,List<Price>> uniq = new Dictionary<string,List<Price>>();
   public DateTime RatesAt = DateTime.MinValue; // how old the currency rates are, which can differ from the other lists
   static Part Read(string type, string json, DateTime at) {
-    var root = (IDictionary<string,object>)Js().DeserializeObject(json); var core = O(root, "core"); var part = new Part { At = at }; bool ex = Array.IndexOf(Ex, type) >= 0; var names = new Dictionary<string,string>();
+    var root = Net.Json(json, Net.NinjaMax) as IDictionary<string,object>; if (root == null) throw new NetProblem("answer not readable"); var core = O(root, "core"); var part = new Part { At = at }; bool ex = Array.IndexOf(Ex, type) >= 0; var names = new Dictionary<string,string>();
     if (core != null) { part.Primary = S(core, "primary"); part.Rates = new Dictionary<string,double>(); var r = O(core, "rates"); if (r != null) foreach (var k in r.Keys) part.Rates[k] = D(r, k); }
     foreach (IDictionary<string,object> i in A(root, "items")) names[S(i, "id")] = S(i, "name");
     foreach (IDictionary<string,object> l in A(root, "lines")) {
@@ -190,7 +190,7 @@ public class PriceBook {
   }
   public void Load(string league) {
     var types = Ex.Concat(St).ToArray(); var got = new Part[types.Length];
-    System.Threading.Tasks.Parallel.For(0, types.Length, i => { var f = FileFor(league, types[i]); if (!File.Exists(f)) return; try { got[i] = Read(types[i], File.ReadAllText(f), File.GetLastWriteTime(f)); } catch (Exception e) { Error = "Could not read saved " + types[i] + " prices: " + e.Message; } });
+    System.Threading.Tasks.Parallel.For(0, types.Length, i => { var f = FileFor(league, types[i]); var fi = new FileInfo(f); if (!fi.Exists || fi.Length > Net.NinjaMax) return; try { got[i] = Read(types[i], File.ReadAllText(f), File.GetLastWriteTime(f)); } catch (Exception) { Error = "Could not read some saved prices."; } });
     lock (gate) { parts.Clear(); for (int i = 0; i < types.Length; i++) if (got[i] != null) parts[types[i]] = got[i]; } Build();
   }
   // Puts the lists together, with an index by name so a lookup doesn't walk through every price.
@@ -219,13 +219,13 @@ public class PriceBook {
           try {
             var body = Get(Host + (Ex.Contains(t) ? "exchange/current/overview" : "stash/current/item/overview") + "?league=" + Uri.EscapeDataString(league) + "&type=" + t);
             var part = Read(t, body, DateTime.Now); Part had; lock (gate) parts.TryGetValue(t, out had);
-            if (part.L.Count == 0 && had != null && had.L.Count > 0) throw new Exception("poe.ninja sent an empty list"); // never swap good prices for nothing
-            string f = FileFor(league, t); File.WriteAllText(f + ".new", body); if (File.Exists(f)) File.Delete(f); File.Move(f + ".new", f); lock (gate) { parts[t] = part; failed.Remove(t); } ok++; if (t == "Currency") Build();
-          } catch (Exception e) { err = e.Message; lock (gate) failed[t] = DateTime.Now; if (ok == 0 && t != need[0]) break; }
+            if (part.L.Count == 0 && had != null && had.L.Count > 0) throw new NetProblem("poe.ninja sent an empty list"); // never swap good prices for nothing
+            string f = FileFor(league, t); Files.Save(f, tmp => File.WriteAllText(tmp, body)); lock (gate) { parts[t] = part; failed.Remove(t); } ok++; if (t == "Currency") Build();
+          } catch (Exception e) { err = Net.Why(e); lock (gate) failed[t] = DateTime.Now; if (ok == 0 && t != need[0]) break; }
           Thread.Sleep(300);
         }
         Error = ok == 0 ? "Could not reach poe.ninja: " + err : ""; Build();
-      } finally { Interlocked.Exchange(ref busy, 0); } if (done != null) done();
+      } catch (Exception) { } finally { Interlocked.Exchange(ref busy, 0); } if (done != null) done();
     }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
   }
   public bool Busy { get { return busy == 1; } }
@@ -660,7 +660,7 @@ public static class Brain {
   // Waystones: only the top tiers sell, and then for the bonuses on them rather than the mods themselves. The cutoffs are a judgement call from guides, not prices.
   static readonly string[][] WayStats = { new[]{"Waystone Drop Chance","waystone drop chance","map_bonus","100","140"}, new[]{"Monster Effectiveness","monster effectiveness","","35","50"}, new[]{"Pack Size","pack size","map_packsize","25","35"}, new[]{"Item Rarity","item rarity","map_iir","45","65"}, new[]{"Monster Rarity","monster rarity","","35","50"}, new[]{"Rare Monsters","more rare monsters","map_rare_monsters","50","70"} };
   static Result Waystone(Item it, string league, Result r) {
-    var tm = Regex.Match(it.Base + " " + it.Name, @"Waystone \(Tier (\d+)\)"); int tier = tm.Success ? int.Parse(tm.Groups[1].Value) : 0; r.Base = tm.Success && it.Name != tm.Value ? tm.Value : "Waystone"; r.Source = "No price data for waystones"; int pts = 0; var mf = new Dictionary<string,object>(); if (tier > 0) mf["map_tier"] = new Dictionary<string,object> { { "min", tier }, { "max", tier } };
+    var tm = Regex.Match(it.Base + " " + it.Name, @"Waystone \(Tier (\d+)\)"); int tier = tm.Success ? Item.Int(tm.Groups[1].Value, 1000) : 0; r.Base = tm.Success && it.Name != tm.Value ? tm.Value : "Waystone"; r.Source = "No price data for waystones"; int pts = 0; var mf = new Dictionary<string,object>(); if (tier > 0) mf["map_tier"] = new Dictionary<string,object> { { "min", tier }, { "max", tier } };
     if (tier < 14) { r.Tone = Tone.Low; r.Verdict = "LOW VALUE"; r.Lines.Add(new Line('-', "Tier " + tier + ". Buyers mostly want tier 15 and 16.")); r.Lines.Add(new Line('i', "Run it, or combine three into the next tier at the Forgemaster's Bench.")); }
     else {
       r.Lines.Add(new Line(tier >= 15 ? '+' : 'i', "Tier " + tier + (tier == 16 ? ", which mostly comes from corrupting a tier 15." : tier == 14 ? ". One step below what most buyers want." : ".")));
@@ -762,7 +762,7 @@ public static class Brain {
     bool bare = basics != null && odd.Count == 0 && !sl.Stats.Any(x => basics.Contains(x.Id) && tot.ContainsKey(x.Id) && tot[x.Id] >= x.Good * 0.6); string need = it.Class == "Rings" ? "life, resistances or damage" : "life or resistances";
     if (bare) r.Lines.Add(new Line('-', "No good " + need + ", which is what most buyers want."));
     r.Scored = true; r.Miss = bare ? need : must ? "" : it.Class == "Boots" ? "good movement speed" : wep ? "good DPS" : it.Class == "Body Armours" ? "high defences" : "a key mod buyers want";
-    if (early) { int lv = 0; string rq; if (it.Props.TryGetValue("Requires", out rq)) { var lm = Regex.Match(rq, @"Level (\d+)"); if (lm.Success) lv = int.Parse(lm.Groups[1].Value); }
+    if (early) { int lv = 0; string rq; if (it.Props.TryGetValue("Requires", out rq)) { var lm = Regex.Match(rq, @"Level (\d+)"); if (lm.Success) lv = Item.Int(lm.Groups[1].Value, 1000); }
       r.Lines.Add(new Line('+', dps.ToString("0") + " total DPS, strong for this base at item level " + it.ILvl)); r.Lines.Add(new Line('i', "End-game buyers want about " + endGood.ToString("0") + "+" + (lv > 0 && lv < 70 ? ", so this suits someone leveling (level " + lv + "+)." : "."))); }
     foreach (var h in hits.Where(h => !(early && h.Id == "dps")).OrderByDescending(h => tot[h.Id] / h.Good).Take(5)) r.Lines.Add(new Line('+', (tot[h.Id] >= h.Great ? "Great: " : "") + (h.Id == "def" ? DefText(it) : V(h, tot[h.Id])) + Grade(it, h.Id)));
     if (young.Count > 0) r.Lines.Add(new Line('i', (young.Count == hits.Count && !early && must ? "Good for item level " + it.ILvl + ", but end-game" : "End-game") + " buyers want " + string.Join(" and ", young.Take(2).Select(h => h.Id == "def" ? "higher defences" : V(h, full[h.Id]).Replace(" " + h.Label, "").TrimStart(h.Id == "lvl" ? '~' : '+') + (h.Id == "lvl" ? " " : "+ ") + h.Label).ToArray()) + "."));

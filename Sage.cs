@@ -14,37 +14,46 @@ namespace SellCheck {
 public class Estimate { public double A, B, DivEx, ChaosEx; public int Count, Dropped; public char Cur = ' '; public DateTime AsOf = DateTime.MinValue; public List<string> Near = new List<string>(); public string Error = "", Code = ""; }
 
 public static class Sage {
-  public static string Host { get { var t = Environment.GetEnvironmentVariable("SELLCHECK_TEST_API"); return t != null && t.StartsWith("http://127.0.0.1:") ? t : "https://stashsage-serve.fly.dev"; } }
+#if DEV_BUILD // test builds only: a stand-in server on this computer. Net.Approved refuses anything else.
+  static string Host { get { return Environment.GetEnvironmentVariable("SELLCHECK_TEST_API") ?? "https://" + Net.SageHost; } }
+#else
+  const string Host = "https://" + Net.SageHost;
+#endif
   // The key is stored encrypted for this Windows user, not as plain text.
-  public static string Lock(string k) { return k == "" ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(k), null, DataProtectionScope.CurrentUser)); }
+  public static string Lock(string k) { return !KeyOk(k) ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(k), null, DataProtectionScope.CurrentUser)); }
   public static string Unlock(string s) { try { return s == "" ? "" : Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(s), null, DataProtectionScope.CurrentUser)); } catch { return ""; } }
+  // Plain characters only, so a bad paste can't add anything to the request.
+  public static bool KeyOk(string k) { if (string.IsNullOrEmpty(k) || k.Length > 512) return false; foreach (char c in k) if (c <= ' ' || c > '~') return false; return true; }
 
   // A short record of each request (no key, no item text) so problems can be traced.
   public static string LogFile = "";
-  static void Log(string what) { if (LogFile == "") return; try { var l = File.Exists(LogFile) ? File.ReadAllLines(LogFile).ToList() : new List<string>(); if (l.Count > 200) l.RemoveRange(0, l.Count - 200); l.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " v" + Program.Ver + " " + what); File.WriteAllLines(LogFile, l.ToArray()); } catch { } }
+  static void Log(string what) { if (LogFile == "") return; what = Regex.Replace(what, @"[\x00-\x1f\x7f]", " "); if (what.Length > 300) what = what.Substring(0, 300); try { var l = Files.Lines(LogFile, 256 << 10).ToList(); if (l.Count >= 200) l.RemoveRange(0, l.Count - 199); l.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " v" + Program.Ver + " " + what); File.WriteAllLines(LogFile, l.ToArray()); } catch { } }
   public static void Note(string what) { lock (saved) Log(what); }
+  public static void ClearLog() { lock (saved) { try { if (LogFile != "") File.Delete(LogFile); } catch (Exception) { } } }
   static HttpWebRequest Req(string path, string key) {
-    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; ServicePointManager.Expect100Continue = false; ServicePointManager.UseNagleAlgorithm = false; // send the item at once instead of waiting to fill a packet
-    var r = (HttpWebRequest)WebRequest.Create(Host + path); r.Timeout = 20000; r.UserAgent = "PoE2SellCheck/1.0 (personal single-user price checker)"; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate; r.Headers["X-API-Key"] = key; return r;
+    if (!KeyOk(key)) throw new NetProblem("key not usable"); ServicePointManager.Expect100Continue = false; ServicePointManager.UseNagleAlgorithm = false; // send the item at once instead of waiting to fill a packet
+    var r = Net.Open(Host + path, Net.SageHost, 20000); r.Headers["X-API-Key"] = key; return r;
   }
   // Used when settings are saved: does the key work, and is the league covered?
   public static string Test(string key, string league, out bool ok) {
     ok = false; string msg;
     try {
-      using (var resp = Req("/leagues", key).GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) {
-        var o = new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()); ok = Arr(Get(o, "leagues")).Any(l => string.Equals(Get(l, "id") as string, league, StringComparison.OrdinalIgnoreCase) || string.Equals(Get(l, "label") as string, league, StringComparison.OrdinalIgnoreCase));
+      {
+        var o = Net.Json(Net.Private(Req("/leagues", key), Net.SageMax), Net.SageMax); ok = Arr(Get(o, "leagues")).Any(l => string.Equals(Get(l, "id") as string, league, StringComparison.OrdinalIgnoreCase) || string.Equals(Get(l, "label") as string, league, StringComparison.OrdinalIgnoreCase));
         msg = ok ? "StashSage is connected and covers your league. Rares will show a price." : "Your StashSage key works, but it doesn't list your league (" + league + ").";
       }
-    } catch (WebException x) { msg = Explain(x).Error; } catch (Exception x) { msg = "Couldn't read StashSage's answer: " + x.Message; }
+    } catch (WebException x) { msg = Explain(x).Error; } catch (Exception x) { msg = Trouble(x); }
     Log("key test: " + msg); return msg;
   }
+  static string Trouble(Exception x) { string w = Net.Why(x); return w == "key not usable" ? "That StashSage key doesn't look right. Paste it again in Settings." : "Couldn't use StashSage's answer (" + w + ")."; }
   static Estimate Explain(WebException x) {
     var h = x.Response as HttpWebResponse; int c = h == null ? 0 : (int)h.StatusCode; string code = "";
-    if (h != null) try { using (var sr = new StreamReader(h.GetResponseStream())) code = Get(new JavaScriptSerializer().DeserializeObject(sr.ReadToEnd()), "error.code") as string ?? ""; } catch { }
-    return new Estimate { Code = c + " " + code + (c == 0 ? x.Status.ToString() : ""), Error = c == 401 ? "StashSage didn't accept your key. Check it in Settings." : code == "no_model" ? "StashSage doesn't price this type of item yet." : code == "invalid_league" ? "StashSage doesn't cover your league." : c == 429 ? "Too many StashSage checks in a minute. Wait a moment and try again." : c == 0 ? "Couldn't reach StashSage (" + x.Status + ")." : "StashSage had a problem (" + c + " " + code + ")." };
+    // Only a short plain word is taken from the server's answer.
+    if (h != null) try { using (h) using (var s = h.GetResponseStream()) { var b = new byte[Net.ErrorMax]; int n = 0, got; while (n < b.Length && (got = s.Read(b, n, b.Length - n)) > 0) n += got; code = Get(Net.Json(Encoding.UTF8.GetString(b, 0, n), Net.ErrorMax), "error.code") as string ?? ""; if (!Regex.IsMatch(code, "^[a-z_]{1,40}$")) code = ""; } } catch { }
+    return new Estimate { Code = c + " " + code + (c == 0 ? x.Status.ToString() : ""), Error = c == 401 || c == 403 ? "StashSage didn't accept your key. Check it in Settings." : code == "no_model" ? "StashSage doesn't price this type of item yet." : code == "invalid_league" ? "StashSage doesn't cover your league." : c == 429 ? "Too many StashSage checks in a minute. Wait a moment and try again." : c == 0 ? "Couldn't reach StashSage (" + x.Status + ")." : "StashSage had a problem (" + c + " " + code + ")." };
   }
   static object Get(object o, string path) { foreach (var p in path.Split(new[] { '.' })) { var d = o as IDictionary<string,object>; object v; if (d == null || !d.TryGetValue(p, out v)) return null; o = v; } return o; }
-  static double Num(object o) { if (o == null) return 0; try { return Convert.ToDouble(o, CultureInfo.InvariantCulture); } catch { return 0; } }
+  static double Num(object o) { if (o == null) return 0; if (!(o is int || o is long || o is decimal || o is double || o is string)) return 0; try { double d = Convert.ToDouble(o, CultureInfo.InvariantCulture); return double.IsNaN(d) || Math.Abs(d) > 1e9 ? 0 : d; } catch { return 0; } }
   static object[] Arr(object o) { return o as object[] ?? new object[0]; }
   static bool HasMs(object n) {
     foreach (var m in Arr(Get(n, "mods"))) {
@@ -59,10 +68,10 @@ public static class Sage {
   static bool Posted(object o, out double n, out char cur) { n = 0; cur = ' '; var m = Regex.Match(o as string ?? "", @"^\s*([\d\.,]+)\s*([dec])[a-z]*\s*$", RegexOptions.IgnoreCase); if (!m.Success) return false; n = Item.Num(m.Groups[1].Value); cur = char.ToLowerInvariant(m.Groups[2].Value[0]); return n > 0; }
 
   public static Estimate Parse(string json, bool noMs) {
-    var o = new JavaScriptSerializer { MaxJsonLength = 16000000 }.DeserializeObject(json); var e = new Estimate();
+    var o = Net.Json(json, Net.SageMax); var e = new Estimate();
     e.DivEx = Num(Get(o, "currency_conversions.divine_to_exalt")); e.ChaosEx = Num(Get(o, "currency_conversions.chaos_to_exalt")); e.A = Num(Get(o, "xgb.predictions.xgb"));
     DateTime t; if (DateTime.TryParse(Get(o, "release.training_data_as_of") as string ?? Get(o, "release.build_date") as string ?? "", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out t)) e.AsOf = t;
-    var all = Arr(Get(o, "knn.neighbors")).Where(n => Num(Get(n, "price_exalts")) > 0).ToList(); var use = noMs ? all.Where(n => !HasMs(n)).ToList() : all; e.Dropped = all.Count - use.Count;
+    var all = Arr(Get(o, "knn.neighbors")).Take(200).Where(n => Num(Get(n, "price_exalts")) > 0).ToList(); var use = noMs ? all.Where(n => !HasMs(n)).ToList() : all; e.Dropped = all.Count - use.Count;
     e.Count = use.Count; e.B = Median(use.Select(n => Num(Get(n, "price_exalts"))).ToList());
     // Sellers' own currency: list yours the same way, because StashSage's exchange rates can be days old.
     var cur = new List<char>(); foreach (var n in use) { double v; char c; if (!Posted(Get(n, "price_simple"), out v, out c)) continue; cur.Add(c); e.Near.Add(v.ToString("#,0.##", CultureInfo.InvariantCulture) + " " + (c == 'd' ? "divine" : c == 'c' ? "chaos" : "exalted")); }
@@ -83,13 +92,22 @@ public static class Sage {
     }
     Log(cls + ": " + (e.Error != "" ? "FAILED [" + e.Code + "] " + e.Error : "ok, model " + e.A.ToString("0.#", CultureInfo.InvariantCulture) + " ex, similar items " + e.B.ToString("0.#", CultureInfo.InvariantCulture) + " ex from " + e.Count + (e.Dropped > 0 ? " (left out " + e.Dropped + ")" : "") + (e.Cur != ' ' ? ", listed in " + e.Cur : "") + (e.AsOf != DateTime.MinValue ? ", data from " + e.AsOf.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "")) + ", " + sw.ElapsedMilliseconds + " ms" + (item.Contains("Modifier \"") ? "" : ", no tiers in the item text")); if (e.Code.EndsWith("no_model")) lock (saved) cant.Add(cls); if (e.Error == "") lock (saved) { if (saved.Count > 500) saved.Clear(); saved[Id(item, league)] = new KeyValuePair<DateTime,Estimate>(DateTime.Now, e); } return e;
   }
+  // Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything pasted after the item. "" if it isn't an item.
+  public static string Outgoing(string item) {
+    var it = Item.Parse(item); if (it == null || it.Class == "" || it.ILvl <= 0) return ""; var keep = new List<string>(); bool gap = false;
+    foreach (var raw in item.Replace("\r", "").Trim().Split('\n')) {
+      string l = Regex.Replace(raw, @"[\x00-\x1f\x7f]", " ").Trim(); if (l == "") { gap = true; continue; } if (gap && l[0] != '{' && l[0] != '-') break; gap = false; if (!l.StartsWith("Note:")) keep.Add(l); // the game only leaves blank lines between modifiers
+    }
+    while (keep.Count > 0 && keep[keep.Count - 1].Trim('-') == "") keep.RemoveAt(keep.Count - 1); return string.Join("\n", keep.ToArray());
+  }
   static Estimate Once(string item, string league, string key, bool noMs) {
     try {
+      item = Outgoing(item); if (item == "") return new Estimate { Code = "NotSent", Error = "This doesn't look like an item, so it wasn't sent to StashSage." };
       var r = Req("/predict", key); r.Method = "POST"; r.ContentType = "application/json";
-      var b = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new Dictionary<string,object> { { "item_text", item.Replace("\r\n", "\n") }, { "league", league }, { "source", "poe2-sell-check" } }));
+      var b = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new Dictionary<string,object> { { "item_text", item }, { "league", league }, { "source", "poe2-sell-check" } }));
       using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length);
-      using (var resp = r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) return Parse(sr.ReadToEnd(), noMs);
-    } catch (WebException x) { return Explain(x); } catch (Exception x) { return new Estimate { Code = x.GetType().Name, Error = "Couldn't read StashSage's answer: " + x.Message }; }
+      return Parse(Net.Private(r, Net.SageMax), noMs);
+    } catch (WebException x) { return Explain(x); } catch (Exception x) { return new Estimate { Code = x.GetType().Name, Error = Trouble(x) }; }
   }
   static string Join(List<string> l) {
     var u = l.Select(x => x.Substring(x.IndexOf(' '))).Distinct().ToList(); if (u.Count == 1) l = l.Select((x, i) => i < l.Count - 1 ? x.Substring(0, x.IndexOf(' ')) : x).ToList();
