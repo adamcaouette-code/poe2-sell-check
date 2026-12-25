@@ -1,6 +1,6 @@
-import json,re
+import json,os,re
 out={}
-for l in open('/home/claude/ref/ee2/renderer/public/data/en/stats.ndjson'):
+for l in open(os.path.join(os.environ['EE2_DIR'],'renderer/public/data/en/stats.ndjson'),encoding='utf-8'):
     top=json.loads(l)
     for d in top.get('stats',[top]):
         ex=((d.get('trade') or {}).get('ids') or {}).get('explicit')

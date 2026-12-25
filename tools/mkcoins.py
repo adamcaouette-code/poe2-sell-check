@@ -1,14 +1,14 @@
 # Coin mods (range across both tiers) and trade IDs the wording match missed, joined through the game's own stat hashes. Run after mkstats.py.
-import re,json
+import os,re,json
 E={}
-for l in open('/home/claude/ref/ee2/renderer/public/data/en/stats.ndjson'):
+for l in open(os.path.join(os.environ['EE2_DIR'],'renderer/public/data/en/stats.ndjson'),encoding='utf-8'):
     top=json.loads(l)
     for d in top.get('stats',[top]):
         t=d.get('trade') or {}
         if t.get('option'): continue
         for i in (t.get('ids') or {}).get('explicit') or []: E[i]=d['ref']
 SAN={}
-for l in open('/home/claude/ref/ee2/renderer/public/data/en/stats.ndjson'):
+for l in open(os.path.join(os.environ['EE2_DIR'],'renderer/public/data/en/stats.ndjson'),encoding='utf-8'):
     top=json.loads(l)
     for d in top.get('stats',[top]):
         t=d.get('trade') or {}
@@ -21,7 +21,7 @@ R=r'-?[\d.]+'
 def key(t): t=re.sub(r'(\d)?[+]?\((%s)-(%s)\)'%(R,R),'#',t); return re.sub(r'[+]?\d+(?:\.\d+)?','#',t).strip().lower()
 coins={}; add={}
 for f in('ModAssassinCoin','ModJewel','ModCharm','ModFlask'):
-    for l in open('/home/claude/ref/pob/src/Data/%s.lua'%f,encoding='utf-8'):
+    for l in open(os.path.join(os.environ['POB_DIR'],'src/Data/%s.lua'%f),encoding='utf-8'):
         m=re.match(r'\t\["([^"]+)"\] = \{ type = "(\w+)", affix = "([^"]*)", (.*?), statOrder.*tradeHashes = \{(.*)\}',l)
         if not m: continue
         for h,b in re.findall(r'\[(\d+)\] = \{([^}]*)\}',m[5]):
