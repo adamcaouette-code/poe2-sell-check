@@ -13,8 +13,9 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("PoE2 Sell Check")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyFileVersion("2.0.1.0")]
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)] // Windows libraries only ever come from Windows itself, never from the folder this was downloaded to
 
 namespace SellCheck {
 
@@ -95,8 +96,17 @@ class MouseWatch {
 
 class Config {
   public string Trigger = "", League = "", Key = ""; public double Min = 10; readonly string f;
-  public Config(string file) { f = file; if (File.Exists(f)) foreach (var l in File.ReadAllLines(f)) { int i = l.IndexOf('='); if (i < 0) continue; if (l.Substring(0, i) == "trigger") Trigger = l.Substring(i + 1); if (l.Substring(0, i) == "league") League = l.Substring(i + 1); double mn; if (l.Substring(0, i) == "min" && double.TryParse(l.Substring(i + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mn) && mn >= 0) Min = mn; if (l.Substring(0, i) == "stashsage") Key = Sage.Unlock(l.Substring(i + 1)); } }
-  public void Save() { File.WriteAllLines(f, new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + Sage.Lock(Key), "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture) }); }
+  public Config(string file) {
+    f = file; foreach (var l in Files.Lines(f, 64 << 10)) {
+      int i = l.IndexOf('='); if (i < 0) continue; string k = l.Substring(0, i), v = l.Substring(i + 1); double mn;
+      if (k == "trigger" && TriggerOk(v)) Trigger = v; else if (k == "league" && LeagueOk(v)) League = v; else if (k == "stashsage" && v.Length < 8192) Key = Sage.Unlock(v);
+      else if (k == "min" && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mn) && mn >= 0 && mn <= 1e6) Min = mn;
+    }
+  }
+  // Settings come from a file anyone can edit, so only values this program could have written itself are used.
+  public static bool TriggerOk(string t) { if (t == "Mouse:1" || t == "Mouse:2" || t == "Mouse:M") return true; Keys k; return t.StartsWith("Key:") && t.Length < 40 && Enum.TryParse(t.Substring(4), out k) && k.ToString() == t.Substring(4) && (k & Keys.Modifiers) == 0 && !Settings.Bad.Contains(k); }
+  public static bool LeagueOk(string l) { return l.Length <= 100 && !l.Any(char.IsControl); }
+  public bool Save() { string k; try { k = Sage.Lock(Key); } catch (Exception) { k = ""; } return Files.Save(f, tmp => File.WriteAllLines(tmp, new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + k, "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture) })); }
   public static string Nice(string t) { return t == "Mouse:1" ? "Mouse side button (back)" : t == "Mouse:2" ? "Mouse side button (forward)" : t == "Mouse:M" ? "Middle mouse button" : t.StartsWith("Key:") ? t.Substring(4) : "none"; }
 }
 
@@ -238,7 +248,7 @@ float Wide(Graphics g, string s, Font f) { return Sz(g, s, f, 9999).Width; }
 
 class Settings : Framed {
   readonly Button key; readonly TextBox sage; readonly ComboBox league; public string SageKey { get { return sage.Text.Trim(); } } readonly Label msg; string trig; bool wait; public string Trigger { get { return trig; } } public string League { get { return league.Text; } }
-  static readonly HashSet<Keys> Bad = new HashSet<Keys> { Keys.ControlKey, Keys.ShiftKey, Keys.Menu, Keys.LWin, Keys.RWin, Keys.Escape, Keys.Enter, Keys.C, Keys.Space, Keys.Capital, Keys.Tab };
+  public static readonly HashSet<Keys> Bad = new HashSet<Keys> { Keys.ControlKey, Keys.ShiftKey, Keys.Menu, Keys.LWin, Keys.RWin, Keys.Escape, Keys.Enter, Keys.C, Keys.Space, Keys.Capital, Keys.Tab };
   readonly ComboBox floor; static readonly double[] Floors = { 1, 3, 5, 10, 25, 50, 100 }; public double Min { get { return Floors[Math.Max(0, floor.SelectedIndex)]; } }
   public Settings(string t, string lg, string sk, double min, Icon ic) {
     trig = t; Text = "Sell Check " + Program.Ver; Icon = ic; Font = Type2.Body(15 * Art.K); ClientSize = new Size(Art.Px(430), Art.Px(502)); KeyPreview = true; var f13 = Type2.Body(13 * Art.K); var fb = Type2.Title(17 * Art.K); int L = 24, W = 382;
@@ -248,9 +258,9 @@ class Settings : Framed {
     Say("Lowest price worth selling", L, 232, Art.Fg, Font); floor = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList }; foreach (var v in Floors) floor.Items.Add(v.ToString("0") + " exalted"); int near = 0; for (int i = 0; i < Floors.Length; i++) if (Math.Abs(Floors[i] - min) < Math.Abs(Floors[near] - min)) near = i; floor.SelectedIndex = near; Box(floor, L, 256, W);
     Say("StashSage key (optional)", L, 302, Art.Fg, Font); sage = new TextBox { BorderStyle = BorderStyle.None, UseSystemPasswordChar = true, Text = sk, Font = Font }; Box(sage, L, 326, W);
     Say("Adds prices for rares. Sends the item's text to StashSage.", L, 364, Art.Dim, f13);
-    var get = Say("How to get a free key", L, 384, Art.Link, f13); get.Cursor = Cursors.Hand; get.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://rheinze08.github.io/StashSage/#api-access") { UseShellExecute = true }); } catch { } };
+    var get = Say("How to get a free key", L, 384, Art.Link, f13); get.Cursor = Cursors.Hand; get.Click += (s, e) => { Links.Open(Links.SageHelp); };
     msg = new Label { Bounds = At(L - 3, 410, W, 40), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg }; Controls.Add(msg);
-    var ok = new BronzeButton { Text = "Save", Bounds = At(L + W - 120, 450, 120, 36), Font = fb }; ok.Click += (s, e) => { if (trig == "") { msg.Text = "Choose a button first."; return; } if (league.Text.Trim() == "") { msg.Text = "Choose your league."; return; } var names = league.Items.Cast<object>().Select(x => x.ToString()).ToList(); if (names.Count > 0) { var hit = names.FirstOrDefault(x => string.Equals(x, league.Text.Trim(), StringComparison.OrdinalIgnoreCase)); if (hit == null) { msg.Text = "That league isn't on poe.ninja. Pick yours from the list."; return; } league.Text = hit; } DialogResult = DialogResult.OK; }; Controls.Add(ok);
+    var ok = new BronzeButton { Text = "Save", Bounds = At(L + W - 120, 450, 120, 36), Font = fb }; ok.Click += (s, e) => { if (trig == "") { msg.Text = "Choose a button first."; return; } if (league.Text.Trim() == "" || !Config.LeagueOk(league.Text.Trim())) { msg.Text = "Choose your league."; return; } if (SageKey != "" && !Sage.KeyOk(SageKey)) { msg.Text = "That StashSage key doesn't look right. Paste it again."; return; } var names = league.Items.Cast<object>().Select(x => x.ToString()).ToList(); if (names.Count > 0) { var hit = names.FirstOrDefault(x => string.Equals(x, league.Text.Trim(), StringComparison.OrdinalIgnoreCase)); if (hit == null) { msg.Text = "That league isn't on poe.ninja. Pick yours from the list."; return; } league.Text = hit; } DialogResult = DialogResult.OK; }; Controls.Add(ok);
     MouseEventHandler mh = (s, e) => { if (!wait) return; string m = e.Button == MouseButtons.XButton1 ? "Mouse:1" : e.Button == MouseButtons.XButton2 ? "Mouse:2" : e.Button == MouseButtons.Middle ? "Mouse:M" : ""; if (m != "") { trig = m; wait = false; Cap(); } };
     MouseDown += mh; foreach (Control c in Controls) { c.MouseDown += mh; foreach (Control d in c.Controls) d.MouseDown += mh; } Cap();
     Shown += (s, e) => new Thread(() => { try { var l = PriceBook.Leagues(); BeginInvoke((Action)(() => { string cur = league.Text; league.Items.AddRange(l.ToArray()); league.Text = cur != "" ? cur : l[0]; })); } catch (Exception) { try { BeginInvoke((Action)(() => { if (league.Text == "") league.Text = "Conquerors of Wraeclast"; msg.Text = "Couldn't load the league list from poe.ninja. Check your internet."; })); } catch { } } }) { IsBackground = true }.Start();
@@ -290,8 +300,7 @@ class Main2 : Form {
     pop.Warm(); pop.Browse = Browse; History.Book = () => pb; pop.ShowRecent = ShowRecent; go.Tick += (s, e) => Go(); watch.Tick += (s, e) => Watch(); poll.Tick += (s, e) => Poll(); after.Tick += (s, e) => After(); Native.AddClipboardFormatListener(h);
     if (cfg.Trigger == "" || cfg.League == "") { if (!Setup()) { Quit(); Environment.Exit(0); } } else Start();
     watch.Start();
-    quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "PoE2SellCheck.Quit"); quitSignal.Reset();
-    var qt = new Thread(() => { quitSignal.WaitOne(); try { BeginInvoke((Action)Quit); } catch { } }) { IsBackground = true }; qt.Start();
+    try { quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "PoE2SellCheck.Quit"); quitSignal.Reset(); new Thread(() => { quitSignal.WaitOne(); try { BeginInvoke((Action)Quit); } catch { } }) { IsBackground = true }.Start(); } catch (Exception) { } // without it, an update closes this copy the slower way
     TestKey(); if (note != "") tray.ShowBalloonTip(5000, "PoE2 Sell Check", note, ToolTipIcon.None);
   }
   EventWaitHandle quitSignal;
@@ -300,7 +309,7 @@ class Main2 : Form {
   void Quit() { poll.Stop(); for (int i = 0; i < 10; i++) { After(); if (before == null) break; Thread.Sleep(20); } after.Stop(); Unhook(); tray.Visible = false; Application.Exit(); }
   bool Setup() {
     if (setup) return true; setup = true; Unhook();
-    try { using (var f = new Settings(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) { if (f.ShowDialog() != DialogResult.OK) return false; cfg.Trigger = f.Trigger; cfg.League = f.League.Trim(); cfg.Key = f.SageKey; cfg.Min = f.Min; cfg.Save(); } } finally { setup = false; }
+    try { using (var f = new Settings(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) { if (f.ShowDialog() != DialogResult.OK) return false; cfg.Trigger = f.Trigger; cfg.League = f.League.Trim(); cfg.Key = f.SageKey; cfg.Min = f.Min; if (!cfg.Save()) MessageBox.Show("Your settings work for now, but they couldn't be saved. Check that your disk isn't full.", "PoE2 Sell Check"); } } finally { setup = false; }
     pb = new PriceBook(pdir); Start(); if (watch.Enabled) TestKey(); tray.ShowBalloonTip(5000, "PoE2 Sell Check is running", "In the game, hover an item and press: " + Config.Nice(cfg.Trigger), ToolTipIcon.None); return true;
   }
   static Icon MakeIcon() { using (var b = new Bitmap(32, 32)) { using (var g = Graphics.FromImage(b)) { g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Color.Transparent); using (var br = new SolidBrush(Color.FromArgb(200, 155, 70))) g.FillEllipse(br, 2, 2, 28, 28); using (var p = new Pen(Color.FromArgb(40, 30, 15), 4)) g.DrawLines(p, new[] { new Point(9, 16), new Point(14, 22), new Point(23, 10) }); } return Icon.FromHandle(b.GetHicon()); } }
@@ -318,7 +327,7 @@ class Main2 : Form {
   void Go() {
     double ms = (DateTime.Now - goAt).TotalMilliseconds; if ((mouse.Held || Native.AnyMouseButton()) && ms < 1500) return; go.Stop(); string u = goUrl;
     var th = new Thread(() => {
-      try { Native.AllowSetForegroundWindow(-1); Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch { }
+      try { Native.AllowSetForegroundWindow(-1); } catch { } if (!Links.Open(u)) { Sage.Note("a link was not opened"); return; }
       Thread.Sleep(1500); bool still = Native.GameInFront(); if (!still) Native.ClipCursor(IntPtr.Zero); // the game can leave the mouse fenced in on its own screen
       Sage.Note("listings opened after " + ms.ToString("0") + " ms, game still in front: " + (still ? "yes" : "no") + ", mouse button down: " + (Native.AnyMouseButton() ? "yes" : "no"));
     }) { IsBackground = true }; th.SetApartmentState(ApartmentState.STA); th.Start();
@@ -346,8 +355,8 @@ class Main2 : Form {
   void Finish(string t, Item it, bool manual) {
     if (it == null) t = null; if (t != null && pop.Open && t == lastText && !manual) { pop.OpenListings(); return; }
     pb.RefreshIfOld(cfg.League, null); Result r;
-    if (t == null) r = new Result { Tone = Tone.Info, Verdict = "NO ITEM FOUND", Lines = { new Line('i', "Hover the item so its details show, then press your button. If this keeps happening and you run the game as administrator, run this program as administrator too.") } };
-    else try { r = Brain.Check(it, pb, cfg.League); } catch (Exception e) { r = new Result { Tone = Tone.Info, Verdict = "COULDN'T READ THIS ITEM", Lines = { new Line('i', e.Message) } }; }
+    if (t == null) r = new Result { Tone = Tone.Info, Verdict = "NO ITEM FOUND", Lines = { new Line('i', "Hover the item so its details show, then press your button. If this keeps happening, start the game normally, not as administrator.") } };
+    else try { r = Brain.Check(it, pb, cfg.League); } catch (Exception e) { r = new Result { Tone = Tone.Info, Verdict = "COULDN'T READ THIS ITEM", Lines = { new Line('i', "Something in its text wasn't what I expected (" + e.GetType().Name + ").") } }; }
     lastText = t ?? ""; bool rare = it != null && it.Rarity == "Rare" && !it.Unid;
     if (rare && cfg.Key == "" && it.Class != "Waystones") r.Lines.Add(new Line('i', "Want a price here? Add a free StashSage key in Settings."));
     var known = rare && cfg.Key != "" ? Sage.Known(t, cfg.League) : null; if (known != null) Sage.Apply(r, known, it, pb);
@@ -364,12 +373,6 @@ class Main2 : Form {
 static class Program {
   public static string Ver { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
   static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoE2SellCheck"); } }
-  static Version FileVer(string f) { try { var v = AssemblyName.GetAssemblyName(f).Version; return v; } catch { return new Version(0, 0); } }
-  static void StopRunning() {
-    try { using (var q = EventWaitHandle.OpenExisting("PoE2SellCheck.Quit")) q.Set(); } catch { }
-    int me = Process.GetCurrentProcess().Id;
-    foreach (var p in Process.GetProcessesByName("PoE2SellCheck")) using (p) { if (p.Id == me) continue; try { if (!p.WaitForExit(2500)) { p.Kill(); p.WaitForExit(3000); } } catch { } }
-  }
   static void Shortcut(string exe) {
     try {
       var t = Type.GetTypeFromProgID("WScript.Shell"); var sh = Activator.CreateInstance(t); string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PoE2 Sell Check.lnk");
@@ -380,16 +383,23 @@ static class Program {
   // Opened from anywhere else (a download, a zip): replace the installed copy with this one, then run that.
   static bool InstallAndRun() {
     string self = Assembly.GetExecutingAssembly().Location, target = Path.Combine(Dir, "PoE2SellCheck.exe"); if (string.Equals(Path.GetFullPath(self), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) return false;
-    bool had = File.Exists(target);
-    if (had && FileVer(target) > Assembly.GetExecutingAssembly().GetName().Version) { MessageBox.Show("You already have a newer version (" + FileVer(target).ToString(3) + "). Opening that one instead of " + Ver + ".", "PoE2 Sell Check"); Process.Start(new ProcessStartInfo(target) { UseShellExecute = false }); return true; }
-    StopRunning(); var bytes = File.ReadAllBytes(self); Exception err = null;
-    for (int i = 0; i < 10; i++) { try { File.WriteAllBytes(target + ".new", bytes); if (File.Exists(target)) File.Delete(target); File.Move(target + ".new", target); err = null; break; } catch (Exception e) { err = e; Thread.Sleep(300); } }
-    if (err != null) { MessageBox.Show("Couldn't replace the old version: " + err.Message + "\n\nRight-click the gold coin near the clock, choose Exit, then open this again.", "PoE2 Sell Check"); return true; }
-    if (!had) Shortcut(target);
-    Process.Start(new ProcessStartInfo(target, had ? "--updated" : "") { UseShellExecute = false, WorkingDirectory = Dir }); return true;
+    using (var one = new Mutex(false, "PoE2SellCheck.Install")) { // two copies opened together take turns
+      try { if (!one.WaitOne(20000)) return true; } catch (AbandonedMutexException) { }
+      try {
+        bool had = File.Exists(target); var there = Installer.VersionOf(target);
+        if (there > Assembly.GetExecutingAssembly().GetName().Version) { MessageBox.Show("You already have a newer version (" + there.ToString(3) + "). Opening that one instead of " + Ver + ".", "PoE2 Sell Check"); Installer.Launch(target, "", null); return true; }
+        Installer.StopRunning(target); string why; byte[] bytes; try { bytes = File.ReadAllBytes(self); } catch (Exception) { MessageBox.Show("Couldn't read this file. Unzip it first, then open it again.", "PoE2 Sell Check"); return true; }
+        if (!Installer.Replace(bytes, target, 10, out why)) {
+          if (there > new Version(0, 0)) Installer.Launch(target, "", null); // the old version is untouched, so it keeps working
+          MessageBox.Show("Couldn't install version " + Ver + ": " + why + "." + (had ? "\n\nYour old version is still there. Right-click the gold coin near the clock, choose Exit, then open this again." : ""), "PoE2 Sell Check"); return true;
+        }
+        if (!Installer.Launch(target, had ? "--updated" : "", bytes)) { bool back = Installer.Restore(target) && Installer.Launch(target, "", null); MessageBox.Show("Version " + Ver + " didn't start." + (back ? " Your old version is back." : " Your antivirus may have blocked it."), "PoE2 Sell Check"); return true; }
+        if (!had) Shortcut(target); return true;
+      } finally { try { one.ReleaseMutex(); } catch (Exception) { } }
+    }
   }
   static IEnumerable<string> Res(string name) { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)) using (var sr = new StreamReader(s, Encoding.UTF8)) { string l; while ((l = sr.ReadLine()) != null) yield return l; } }
-  static void LoadIds() {
+  internal static void LoadIds() {
     foreach (var l in Res("stats.txt")) { int i = l.IndexOf('\t'); if (i > 0) Brain.TradeIds[l.Substring(0, i)] = l.Substring(i + 1); }
     foreach (var l in Res("weapons.txt")) { var p = l.Split(new[] { '\t' }); var v = p.Skip(1).Select(x => Item.Num(x)).ToArray(); if (p[0][0] == '@') { int id = int.Parse(p[0].Substring(1)); List<double[]> t; if (!Brain.Tiers.TryGetValue(id, out t)) Brain.Tiers[id] = t = new List<double[]>(); t.Add(v); } else Brain.Weapons[p[0]] = v; }
     foreach (var l in Res("gear.txt")) { var p = l.Split(new[] { '\t' }); if (p[0] == "S") { string k = p[1] + "/" + p[2]; List<double[]> t; if (!Brain.Best.TryGetValue(k, out t)) Brain.Best[k] = t = new List<double[]>(); t.Add(new[] { Item.Num(p[3]), Item.Num(p[4]) }); } else Brain.DefCap[p[1]] = p.Skip(2).Select(x => { var q = x.Split(new[] { ':' }); return new[] { Item.Num(q[0]), Item.Num(q[1]) }; }).ToList(); }
@@ -401,20 +411,28 @@ static class Program {
     foreach (var t in new[] { "Item Class: Boots\nRarity: Rare\nWarm Up\nRough Greaves\n--------\nArmour: 100\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"A\" (Tier: 1) }\n35% increased Movement Speed\n{ Prefix Modifier \"B\" (Tier: 1) }\n+120(110-129) to maximum Life\n{ Suffix Modifier \"C\" (Tier: 2) }\n+41(41-45)% to Fire Resistance", "Item Class: Bows\nRarity: Magic\nA Crude Bow of B\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.20\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"A\" (Tier: 1) }\n170% increased Physical Damage\nAdds 10 to 20 Physical Damage", "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n+50(40-60) to maximum Life" }) try { Brain.Check(Item.Parse(t), pb, league); } catch { }
     try { var r = new Result(); var it = new Item(); Sage.Apply(r, Sage.Parse("{\"xgb\":{\"predictions\":{\"xgb\":9}},\"knn\":{\"neighbors\":[{\"price_exalts\":8,\"price_simple\":\"8e\",\"mods\":[\"x\"]}]}}", true), it, pb); } catch { }
   }
+  // Says what kind of problem it was and where in this program, without file paths, item text or anything from the clipboard.
+  public static string Trouble(Exception e) {
+    string at = ""; try { var f = new System.Diagnostics.StackTrace(e, false).GetFrames(); if (f != null) foreach (var x in f) { var m = x.GetMethod(); if (m != null && m.DeclaringType != null && m.DeclaringType.Namespace == "SellCheck") { at = m.DeclaringType.Name + "." + m.Name; break; } } } catch { }
+    return "Something went wrong, but the app is still running.\n\nIf it keeps happening, report it on the project's GitHub page with this:\n" + e.GetType().Name + (at == "" ? "" : " in " + at) + ", version " + Ver;
+  }
   [STAThread] static int Main(string[] a) {
+    AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(2)); // no text can keep a pattern busy for longer than this
     try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch { } // no pauses to tidy memory while you play
     try { Native.SetProcessDPIAware(); } catch { }
-    bool shown = false; Application.ThreadException += (s, e) => { if (shown) return; shown = true; MessageBox.Show("Something went wrong. Send this to Claude:\n\n" + e.Exception, "PoE2 Sell Check"); shown = false; };
+    bool shown = false; Application.ThreadException += (s, e) => { if (shown) return; shown = true; MessageBox.Show(Trouble(e.Exception), "PoE2 Sell Check"); shown = false; };
     Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); LoadIds();
+#if DEV_BUILD
     if (a.Length == 2 && a[0] == "--audit") { foreach (var l in File.ReadAllLines(a[1])) { var p = l.Split(new[] { '\t' }); Console.WriteLine(Brain.Audit(p[0], p[1].Replace("|", "\n"))); } return 0; }
     if (a.Length >= 3 && a[0] == "--test") { // --test <price folder> <item file>... : prints verdicts and saves pictures
       var pb = new PriceBook(a[1]); pb.Load("Conquerors of Wraeclast"); using (var p = new Popup { Book = () => pb }) foreach (var f in a.Skip(2)) { if (Item.Parse(File.ReadAllText(f)) == null) { Console.WriteLine("== " + f + " not an item"); continue; } var r = Brain.Check(Item.Parse(File.ReadAllText(f)), pb, "Conquerors of Wraeclast"); Brain.Decide(r, Item.Parse(File.ReadAllText(f)), pb, 10); Console.WriteLine("== " + Path.GetFileName(f) + "\n" + r.Verdict + " | " + r.Price + " | " + r.Title + " | " + r.Sub); foreach (var l in r.Lines) Console.WriteLine("  " + l.Kind + " " + l.Text); Console.WriteLine("  " + Uri.UnescapeDataString(r.Url)); p.ShowResult(r, new Point(100, 300), true); p.Shot(f + ".png"); } return 0;
     }
+#endif
     Directory.CreateDirectory(Dir); if (InstallAndRun()) return 0;
     bool first; using (var mx = new Mutex(true, "PoE2SellCheck", out first)) {
       if (!first) { MessageBox.Show("PoE2 Sell Check is already running. Look for the gold coin near the clock.", "PoE2 Sell Check"); return 0; }
       string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoE2SellCheck"); Directory.CreateDirectory(dir);
-      var m = new Main2(dir, a.Length > 0 && a[0] == "--updated" ? "Updated to version " + Ver + ". Your settings were kept." : ""); Application.Run(); GC.KeepAlive(m);
+      Installer.Tidy(Path.Combine(dir, "PoE2SellCheck.exe")); var m = new Main2(dir, a.Length > 0 && a[0] == "--updated" ? "Updated to version " + Ver + ". Your settings were kept." : ""); Application.Run(); GC.KeepAlive(m);
     }
     return 0;
   }
