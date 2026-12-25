@@ -1,0 +1,116 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+# Read-only unless a job below asks for more.
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+# Every action is made by GitHub and pinned to an exact commit, so it can't change underneath us.
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mono-mcs mono-devel binutils
+          mcs --version
+      - name: Build
+        run: |
+          ./build.sh
+          ./build.sh tests
+      - name: Check the release build
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # Test-only code must not be in the program people download.
+          for word in SELLCHECK_TEST_API 127.0.0.1 --audit; do
+            if strings -el PoE2SellCheck.exe | grep -qF -- "$word" || strings PoE2SellCheck.exe | grep -qF -- "$word"; then echo "::error::found $word in the release build"; exit 1; fi
+          done
+          version=$(sed -n 's/^\[assembly: AssemblyFileVersion("\([0-9.]*\)\.0")\].*/\1/p' App.cs)
+          echo "version $version"
+          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then echo "::error::tag $REF_NAME doesn't match version $version"; exit 1; fi
+      - name: Package
+        run: |
+          mkdir out
+          zip -j out/PoE2SellCheck.zip PoE2SellCheck.exe LICENSE
+          zip -r out/PoE2SellCheck.zip licenses
+          (cd out && sha256sum PoE2SellCheck.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sha256sum PoE2SellCheck.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests
+          path: tests/Regression.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  test:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests
+          path: tests
+      - name: Run the tests on Windows
+        shell: pwsh
+        run: |
+          $want = (Get-Content out/SHA256SUMS.txt).Split(' ')[0]
+          if ((Get-FileHash out/PoE2SellCheck.zip -Algorithm SHA256).Hash -ne $want) { throw 'checksum does not match' }
+          Expand-Archive out/PoE2SellCheck.zip unpacked
+          Copy-Item unpacked/PoE2SellCheck.exe .
+          & tests/Regression.exe
+          exit $LASTEXITCODE
+
+  # Only for version tags. Makes a draft: nothing is public until the owner presses Publish.
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the draft release
+      id-token: write # prove where the file was built
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - run: cd out && sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/PoE2SellCheck.zip
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release create "$TAG" out/PoE2SellCheck.zip out/SHA256SUMS.txt --repo "$REPO" --verify-tag --draft --generate-notes --title "PoE2 Sell Check ${TAG#v}"

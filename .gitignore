@@ -1,8 +1,34 @@
+# Builds
 *.exe
 *.zip
 !download/PoE2SellCheck.zip
-*.log
+*.new
+*.old
+SHA256SUMS.txt
 __pycache__/
+
+# Things the app stores about you. Never commit these.
 settings.txt
 history.tsv
+*.log
 prices/
+!tests/prices/
+
+# Keys and secrets
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.snk
+
+# Editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+desktop.ini

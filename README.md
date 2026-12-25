@@ -14,7 +14,7 @@ Keep the mouse over the card to see why:
 
 ## Using it
 
-1. [Download PoE2SellCheck.zip](https://github.com/adamcaouette-code/poe2-sell-check/raw/main/download/PoE2SellCheck.zip) (version 2.0.0), unzip it and run it. Windows may warn you, because the app isn't signed.
+1. Download `PoE2SellCheck.zip` from the [latest release](https://github.com/adamcaouette-code/poe2-sell-check/releases/latest), unzip it and run it. Windows may warn you, because the app isn't signed. [How to check your download](#checking-your-download).
 2. In the game, hover an item and press your check button (the mouse's back button, unless you change it).
 3. Press it a second time to open matching listings on the trade site.
 
@@ -30,10 +30,40 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 ## What it doesn't do
 
-- It doesn't read the game's memory or change its files. Each press sends one Ctrl+C, the game's own "copy item", and reads the clipboard. Your clipboard is put back afterwards.
+- It doesn't read the game's memory or change its files. Each press sends one Ctrl+C, the game's own "copy item", and reads the clipboard. Your clipboard is put back afterwards (see [Privacy](#privacy)).
 - It doesn't list, buy or sell anything.
 - It doesn't call the trade site's private API. It only opens trade links in your browser.
-- An item's text goes to StashSage only if you add a key. The key is stored encrypted on your PC.
+- It has no ads, analytics or tracking, and no account. It never downloads or runs code, and it doesn't need administrator rights.
+
+## Privacy
+
+**What leaves your PC**
+
+| Where | What is sent | When |
+|---|---|---|
+| `poe.ninja` | The league name and which price list is wanted | About once an hour while you play, and when Settings opens |
+| `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings to test it (no item), then for each rare you check |
+| `www.pathofexile.com` | A trade search for the item, opened in your own browser | Only when you press a second time or click a listing |
+| `rheinze08.github.io` | Nothing but the page visit, in your own browser | Only when you click "How to get a free key" |
+
+Like any website, these can also see your IP address and the app's name and version. Your seller's note is removed before an item is sent. Nothing else from your clipboard is ever sent. StashSage and poe.ninja are run by other people, with their own policies.
+
+**Your clipboard.** The game can only hand over an item through the clipboard. The app keeps what was there in memory for a moment, then puts it back.
+
+- It isn't looked at until you press your check button in the game (or pick "Check the item I copied"), and it's never saved to disk.
+- If a password manager marked it as private, those marks are put back too, so Windows still keeps it out of clipboard history and cloud sync. If the marks can't be restored, the content isn't either.
+- If you copy something new in the meantime, that wins.
+- Text, formatting, pictures and copied files are kept, up to 100 MB for a picture and 128 MB in total. Bigger or unusual content is lost when the game copies the item.
+- Item text goes through your clipboard, so it can show up in Windows clipboard history if you have that on.
+
+**What's stored**, all in `%LOCALAPPDATA%\PoE2SellCheck`:
+
+- `settings.txt`: your button, league, minimum price, and your StashSage key encrypted by Windows for your account
+- `history.tsv`: items you checked (name, price, trade link), up to 500 and two weeks
+- `stashsage.log`: the last 200 requests (item type, estimate, time taken), without your key or the item's text
+- `prices`: saved price lists
+
+Recent checks > Clear all empties the history and deletes the log. To remove everything, exit the app and delete that folder and the desktop shortcut.
 
 ## How the code fits together
 
@@ -41,11 +71,14 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 |---|---|
 | `Core.cs` | Reads the item text (`Item`), holds market prices (`PriceBook`), scores items and picks the action (`Brain`) |
 | `Sage.cs` | Asks StashSage about rares and decides what to do when its two estimates disagree |
-| `App.cs` | Button, clipboard, card, Settings, tray icon and updating |
+| `Safe.cs` | The only place that talks to the network or opens links, with the allowed addresses and limits |
+| `Clip.cs` | Holds the clipboard during a check and puts it back |
+| `Install.cs` | Copies a new version into place safely |
+| `App.cs` | Button, card, Settings and tray icon |
 | `History.cs` | The Recent checks window |
 | `Art.cs`, `Type.cs` | Drawing, bronze frame and fonts |
 | `stats.txt`, `coins.txt`, `bases.txt`, `weapons.txt`, `gear.txt` | Game data built by the scripts in `tools/` |
-| `tests/` | Sample items, a stand-in game window and a stand-in StashSage server |
+| `tests/` | Regression and security tests, sample items, a stand-in game window and a stand-in StashSage server |
 
 One press goes: `Ctrl+C` → `Item.Parse` → `Brain.Check` → `Sage.Apply` (rares only) → `Brain.Decide` → card.
 
@@ -59,7 +92,23 @@ It's C# WinForms with no packages. On Linux with Mono:
 ./build.sh
 ```
 
-This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. The scripts in `tools/` are only for rebuilding the game data. They expect local copies of the Exiled Exchange 2 and Path of Building data, and their paths need editing.
+This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`.
+
+## Checking your download
+
+Releases are built by [GitHub Actions](.github/workflows/build.yml) from the code in this repository, tested on Windows, and published with a SHA-256 checksum. In PowerShell:
+
+```
+Get-FileHash PoE2SellCheck.zip -Algorithm SHA256
+```
+
+It should match the line in `SHA256SUMS.txt`. With the [GitHub CLI](https://cli.github.com) you can also check where it was built:
+
+```
+gh attestation verify PoE2SellCheck.zip --repo adamcaouette-code/poe2-sell-check
+```
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Credits
 
