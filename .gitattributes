@@ -1,0 +1,7 @@
+* text=auto
+*.png binary
+*.ttf binary
+*.zip binary
+*.sh text eol=lf
+tests/items/* -text
+tests/golden.tsv -text
