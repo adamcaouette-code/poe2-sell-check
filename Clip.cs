@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Windows.Forms;
 
 namespace SellCheck {
 // Holds what was on the clipboard (text with its formatting, a picture, or files) for the moment an item check needs it, then puts it back.
@@ -76,7 +77,12 @@ class ClipKeep : IDisposable {
     if (!Has(UnicodeText)) return ""; IntPtr h = GetClipboardData(UnicodeText); if (h == IntPtr.Zero) return ""; long n = (long)GlobalSize(h).ToUInt64() / 2; if (n <= 0 || n > MaxItemChars) return ""; IntPtr p = GlobalLock(h); if (p == IntPtr.Zero) return "";
     try { string s = Marshal.PtrToStringUni(p, (int)n); int z = s.IndexOf('\0'); return z < 0 ? s : s.Substring(0, z); } finally { GlobalUnlock(h); }
   }
-  // The clipboard's text if it could be an item: not protected and not too long. Otherwise "", or null when another program is using the clipboard.
-  public static string Text(IntPtr w, out uint seq) { seq = 0; if (!Open(w)) return null; try { seq = Native.GetClipboardSequenceNumber(); return Secret() ? "" : Read(); } finally { CloseClipboard(); } }
+  // The clipboard's text if it could be an item: not marked private and not too long. Otherwise "", or null when it's still changing or busy, so try again in a moment.
+  // This runs the instant the game copies, so it must not lock the clipboard: a program that is still finishing its copy would be left waiting, and its copy could fail.
+  public static string Text(out uint seq) {
+    seq = Native.GetClipboardSequenceNumber(); if (Has(Hide) || Has(Ignore) || Has(HistoryOk) || Has(CloudOk)) return ""; // the game never adds these notes
+    string t; try { t = Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch (ExternalException) { return null; }
+    return Native.GetClipboardSequenceNumber() != seq ? null : t.Length > MaxItemChars ? "" : t;
+  }
 }
 }
