@@ -1,0 +1,12 @@
+Item Class: Bows
+Rarity: Magic
+Merciless Warmonger Bow
+--------
+Physical Damage: 160-270 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.20
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Merciless" (Tier: 1) }
+175(170-179)% increased Physical Damage

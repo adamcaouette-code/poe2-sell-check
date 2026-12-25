@@ -1,0 +1,14 @@
+Item Class: Belts
+Rarity: Unique
+Mageblood
+Utility Belt
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
+20% of Flask Recovery applied Instantly
+--------
+{ Unique Modifier }
+Legacy of Amethyst
+{ Unique Modifier }
+Legacy of Bismuth

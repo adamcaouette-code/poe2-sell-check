@@ -1,0 +1,8 @@
+Item Class: Waystones
+Rarity: Magic
+Tough Waystone (Tier 15) of Flames
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Tough" (Tier: 1) }
+25(20-25)% more Monster Life

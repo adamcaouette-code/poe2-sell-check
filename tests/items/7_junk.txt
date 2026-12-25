@@ -1,0 +1,13 @@
+Item Class: Boots
+Rarity: Rare
+Dread Trail
+Tasalian Greaves
+--------
+Armour: 300
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "c" (Tier: 4) }
++60 to maximum Mana
+{ Suffix Modifier "f" (Tier: 5) }
++12 to Strength

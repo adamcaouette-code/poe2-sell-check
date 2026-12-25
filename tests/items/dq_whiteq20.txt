@@ -1,0 +1,8 @@
+Item Class: Body Armours
+Rarity: Normal
+Superior Colosseum Plate
+--------
+Quality: +20%
+Armour: 500
+--------
+Item Level: 70

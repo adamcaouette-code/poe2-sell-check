@@ -1,0 +1,7 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Mirror of Kalandra
+--------
+Stack Size: 1/10
+--------
+Example text

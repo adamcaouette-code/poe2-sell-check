@@ -1,0 +1,18 @@
+Item Class: Traps
+Rarity: Rare
+Pain Kit
+Clockwork Trap
+--------
+Physical Damage: 31-58
+Elemental Damage: 30-50 (fire), 5-90 (lightning)
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.80
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "A" (Tier: 4) }
+Adds 30 to 50 Fire Damage
+{ Prefix Modifier "B" (Tier: 4) }
+Adds 5 to 90 Lightning Damage
+{ Suffix Modifier "C" (Tier: 5) }
++12 to Dexterity

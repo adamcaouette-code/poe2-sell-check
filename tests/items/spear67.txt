@@ -1,0 +1,17 @@
+Item Class: Spears
+Rarity: Rare
+Skull Edge
+Striking Spear
+--------
+Quality: +20% (augmented)
+Physical Damage: 120-230 (augmented)
+Attacks per Second: 1.72
+--------
+Requires: Level 58, 50 Str
+--------
+Item Level: 67
+--------
+{ Prefix Modifier "a" (Tier: 4) }
+Adds 10 to 20 Physical Damage
+{ Suffix Modifier "b" (Tier: 4) }
+12% increased Attack Speed

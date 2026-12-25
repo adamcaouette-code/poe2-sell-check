@@ -1,0 +1,8 @@
+Item Class: Body Armours
+Rarity: Unique
+Tabula Rasa
+Garment
+--------
+Item Level: 60
+--------
+Sockets: S S S S S S 

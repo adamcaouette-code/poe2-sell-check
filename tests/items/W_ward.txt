@@ -1,0 +1,18 @@
+Item Class: Helmets
+Rarity: Rare
+Doom Crown
+Runeforged Grinning Mask
+--------
+Quality: +20% (augmented)
+Evasion Rating: 520 (augmented)
+Energy Shield: 170 (augmented)
+Runic Ward: 305
+--------
+Requires: Level 80
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "A" (Tier: 2) — Life }
++150(140-159) to maximum Life
+{ Suffix Modifier "B" (Tier: 1) — Resistance }
++42(41-45)% to Fire Resistance

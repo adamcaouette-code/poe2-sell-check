@@ -1,0 +1,15 @@
+Item Class: Waystones
+Rarity: Rare
+Twisted Vector
+Waystone (Tier 15)
+--------
+Revives Available: 0
+Item Rarity: +48% (augmented)
+Pack Size: +20%
+Monster Effectiveness: +52% (augmented)
+Waystone Drop Chance: +145% (augmented)
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "x" (Tier: 1) }
+20(20-25)% more Monster Life

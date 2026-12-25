@@ -1,0 +1,13 @@
+Item Class: Jewels
+Rarity: Unique
+Megalomaniac
+Diamond
+--------
+Item Level: 82
+--------
+{ Unique Modifier }
+Allocates Void
+{ Unique Modifier }
+Allocates Ruin
+--------
+Corrupted

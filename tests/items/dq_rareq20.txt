@@ -1,0 +1,14 @@
+Item Class: Body Armours
+Rarity: Rare
+Gloom Mantle
+Colosseum Plate
+--------
+Quality: +20%
+Armour: 400
+--------
+Item Level: 70
+--------
+{ Prefix Modifier "x" (Tier: 6) }
++20 to maximum Life
+{ Prefix Modifier "x" (Tier: 6) }
++15 to maximum Mana

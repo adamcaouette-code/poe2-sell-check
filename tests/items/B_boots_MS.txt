@@ -1,0 +1,21 @@
+Item Class: Boots
+Rarity: Rare
+Dread Trail
+Dunerunner Sandals
+--------
+Energy Shield: 160 (augmented)
+--------
+Requires: Level 65, 78 Int
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Gazelle" (Tier: 2) — Speed }
+30% increased Movement Speed
+{ Prefix Modifier "Virile" (Tier: 3) — Life }
++112(100-119) to maximum Life
+{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }
++38(36-40)% to Fire Resistance
+{ Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance }
++40(36-40)% to Cold Resistance
+{ Suffix Modifier "of Bameth" (Tier: 2) — Chaos, Resistance }
++18(16-19)% to Chaos Resistance

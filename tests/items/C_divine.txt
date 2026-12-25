@@ -1,0 +1,7 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Chaos Orb
+--------
+Stack Size: 14/20
+--------
+Removes a random modifier

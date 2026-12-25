@@ -1,0 +1,7 @@
+*.exe
+*.zip
+*.log
+__pycache__/
+settings.txt
+history.tsv
+prices/

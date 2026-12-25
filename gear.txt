@@ -1,0 +1,2549 @@
+S	Amulets	attr	1	28
+S	Amulets	attr	11	45
+S	Amulets	attr	22	62
+S	Amulets	attr	33	79
+S	Amulets	attr	44	96
+S	Amulets	attr	55	108
+S	Amulets	attr	66	120
+S	Amulets	attr	74	126
+S	Amulets	attr	75	132
+S	Amulets	attr	82	138
+S	Amulets	chaos	16	7
+S	Amulets	chaos	30	11
+S	Amulets	chaos	44	15
+S	Amulets	chaos	56	19
+S	Amulets	chaos	68	23
+S	Amulets	chaos	81	27
+S	Amulets	crit	5	14
+S	Amulets	crit	20	19
+S	Amulets	crit	30	24
+S	Amulets	crit	44	29
+S	Amulets	crit	58	34
+S	Amulets	crit	72	40
+S	Amulets	critd	8	14
+S	Amulets	critd	21	19
+S	Amulets	critd	31	24
+S	Amulets	critd	45	29
+S	Amulets	critd	59	34
+S	Amulets	critd	74	39
+S	Amulets	cs	1	12
+S	Amulets	cs	18	14
+S	Amulets	cs	35	16
+S	Amulets	cs	51	18
+S	Amulets	cs	60	20
+S	Amulets	cs	66	24
+S	Amulets	eledmg	1	14
+S	Amulets	eledmg	16	20
+S	Amulets	eledmg	33	26
+S	Amulets	eledmg	46	32
+S	Amulets	eledmg	60	38
+S	Amulets	eledmg	75	45
+S	Amulets	incdef	2	42
+S	Amulets	incdef	16	60
+S	Amulets	incdef	33	78
+S	Amulets	incdef	46	96
+S	Amulets	incdef	54	114
+S	Amulets	incdef	65	126
+S	Amulets	incdef	70	132
+S	Amulets	incdef	75	144
+S	Amulets	incdef	77	150
+S	Amulets	jdef	1	14
+S	Amulets	jdef	11	20
+S	Amulets	jdef	16	24
+S	Amulets	jdef	25	33
+S	Amulets	jdef	33	41
+S	Amulets	jdef	46	51
+S	Amulets	jdef	54	61
+S	Amulets	jdef	65	70
+S	Amulets	jdef	70	79
+S	Amulets	jdef	80	89
+S	Amulets	life	1	19
+S	Amulets	life	6	29
+S	Amulets	life	16	39
+S	Amulets	life	24	59
+S	Amulets	life	33	79
+S	Amulets	life	38	99
+S	Amulets	life	46	119
+S	Amulets	life	54	139
+S	Amulets	life	60	159
+S	Amulets	lvl	5	3
+S	Amulets	lvl	41	6
+S	Amulets	lvl	75	9
+S	Amulets	mana	1	14
+S	Amulets	mana	6	24
+S	Amulets	mana	16	34
+S	Amulets	mana	25	54
+S	Amulets	mana	33	64
+S	Amulets	mana	38	79
+S	Amulets	mana	46	89
+S	Amulets	mana	54	104
+S	Amulets	mana	60	124
+S	Amulets	mana	65	149
+S	Amulets	mana	70	164
+S	Amulets	mana	75	179
+S	Amulets	mana	82	189
+S	Amulets	rarity	3	10
+S	Amulets	rarity	10	21
+S	Amulets	rarity	24	25
+S	Amulets	rarity	29	29
+S	Amulets	rarity	40	33
+S	Amulets	rarity	47	37
+S	Amulets	res	1	30
+S	Amulets	res	12	40
+S	Amulets	res	13	45
+S	Amulets	res	24	50
+S	Amulets	res	25	55
+S	Amulets	res	26	64
+S	Amulets	res	36	69
+S	Amulets	res	37	74
+S	Amulets	res	38	75
+S	Amulets	res	40	83
+S	Amulets	res	48	88
+S	Amulets	res	49	93
+S	Amulets	res	54	102
+S	Amulets	res	60	112
+S	Amulets	res	68	118
+S	Amulets	res	71	128
+S	Amulets	res	80	134
+S	Amulets	res	82	144
+S	Amulets	spirit	16	33
+S	Amulets	spirit	25	37
+S	Amulets	spirit	33	42
+S	Amulets	spirit	46	46
+S	Amulets	spirit	54	50
+S	Belts	attr	1	8
+S	Belts	attr	11	12
+S	Belts	attr	22	16
+S	Belts	attr	33	20
+S	Belts	attr	44	24
+S	Belts	attr	55	27
+S	Belts	attr	66	30
+S	Belts	attr	74	33
+S	Belts	attr	81	36
+S	Belts	chaos	16	7
+S	Belts	chaos	30	11
+S	Belts	chaos	44	15
+S	Belts	chaos	56	19
+S	Belts	chaos	68	23
+S	Belts	chaos	81	27
+S	Belts	jarm	1	22
+S	Belts	jarm	11	51
+S	Belts	jarm	16	68
+S	Belts	jarm	25	107
+S	Belts	jarm	33	140
+S	Belts	jarm	46	186
+S	Belts	jarm	54	225
+S	Belts	jarm	65	267
+S	Belts	jarm	70	311
+S	Belts	jarm	80	351
+S	Belts	jdef	1	14
+S	Belts	jdef	11	20
+S	Belts	jdef	16	24
+S	Belts	jdef	25	33
+S	Belts	jdef	33	41
+S	Belts	jdef	46	51
+S	Belts	jdef	54	61
+S	Belts	jdef	65	70
+S	Belts	jdef	70	79
+S	Belts	jdef	80	89
+S	Belts	life	1	19
+S	Belts	life	6	29
+S	Belts	life	16	39
+S	Belts	life	24	59
+S	Belts	life	33	79
+S	Belts	life	38	99
+S	Belts	life	46	119
+S	Belts	life	54	139
+S	Belts	life	60	159
+S	Belts	life	65	179
+S	Belts	lvl	36	1
+S	Belts	lvl	64	2
+S	Belts	mana	1	14
+S	Belts	mana	6	24
+S	Belts	mana	16	34
+S	Belts	mana	25	54
+S	Belts	mana	33	64
+S	Belts	mana	38	79
+S	Belts	mana	46	89
+S	Belts	mana	54	104
+S	Belts	mana	60	124
+S	Belts	res	1	30
+S	Belts	res	12	35
+S	Belts	res	13	40
+S	Belts	res	14	45
+S	Belts	res	24	50
+S	Belts	res	25	55
+S	Belts	res	26	60
+S	Belts	res	36	65
+S	Belts	res	37	70
+S	Belts	res	38	75
+S	Belts	res	48	80
+S	Belts	res	49	85
+S	Belts	res	50	90
+S	Belts	res	60	105
+S	Belts	res	71	120
+S	Belts	res	82	135
+S	Body Armours	attr	1	28
+S	Body Armours	attr	11	45
+S	Body Armours	attr	22	62
+S	Body Armours	attr	33	79
+S	Body Armours	attr	44	87
+S	Body Armours	attr	55	93
+S	Body Armours	attr	66	99
+S	Body Armours	attr	74	105
+S	Body Armours	chaos	16	7
+S	Body Armours	chaos	30	11
+S	Body Armours	chaos	44	15
+S	Body Armours	chaos	56	19
+S	Body Armours	chaos	68	23
+S	Body Armours	chaos	81	27
+S	Body Armours	crit	18	9
+S	Body Armours	crit	32	12
+S	Body Armours	crit	45	15
+S	Body Armours	crit	58	18
+S	Body Armours	crit	70	21
+S	Body Armours	crit	81	25
+S	Body Armours	critd	17	10
+S	Body Armours	critd	30	13
+S	Body Armours	critd	44	17
+S	Body Armours	critd	57	21
+S	Body Armours	critd	69	25
+S	Body Armours	critd	80	29
+S	Body Armours	cs	1	12
+S	Body Armours	cs	18	14
+S	Body Armours	cs	35	16
+S	Body Armours	cs	51	18
+S	Body Armours	cs	60	20
+S	Body Armours	eflat	1	8
+S	Body Armours	eflat	8	21
+S	Body Armours	eflat	16	30.5
+S	Body Armours	eflat	33	39
+S	Body Armours	eflat	46	46.5
+S	Body Armours	eflat	54	59
+S	Body Armours	eflat	60	69.5
+S	Body Armours	eflat	65	86.5
+S	Body Armours	eflat	75	105
+S	Body Armours	eledmg	8	36
+S	Body Armours	eledmg	16	51
+S	Body Armours	eledmg	33	66
+S	Body Armours	eledmg	46	84
+S	Body Armours	eledmg	63	85
+S	Body Armours	eledmg	65	102
+S	Body Armours	eledmg	75	120
+S	Body Armours	life	1	19
+S	Body Armours	life	6	29
+S	Body Armours	life	8	49
+S	Body Armours	life	16	77
+S	Body Armours	life	24	97
+S	Body Armours	life	33	129
+S	Body Armours	life	38	149
+S	Body Armours	life	46	183
+S	Body Armours	life	54	203
+S	Body Armours	life	60	241
+S	Body Armours	life	65	261
+S	Body Armours	life	70	281
+S	Body Armours	life	75	306
+S	Body Armours	life	78	322
+S	Body Armours	life	80	348
+S	Body Armours	lvl	45	1
+S	Body Armours	mana	1	14
+S	Body Armours	mana	6	24
+S	Body Armours	mana	16	34
+S	Body Armours	mana	25	54
+S	Body Armours	mana	33	64
+S	Body Armours	mana	38	79
+S	Body Armours	mana	46	89
+S	Body Armours	mana	54	104
+S	Body Armours	mana	60	124
+S	Body Armours	mana	65	149
+S	Body Armours	mana	70	164
+S	Body Armours	mana	75	179
+S	Body Armours	pflat	1	2.5
+S	Body Armours	pflat	8	4.5
+S	Body Armours	pflat	16	6
+S	Body Armours	pflat	33	8.5
+S	Body Armours	pflat	46	10
+S	Body Armours	pflat	54	13.5
+S	Body Armours	pflat	60	15.5
+S	Body Armours	pflat	65	20.5
+S	Body Armours	pflat	75	25.5
+S	Body Armours	rarity	3	10
+S	Body Armours	rarity	10	21
+S	Body Armours	rarity	24	25
+S	Body Armours	rarity	29	29
+S	Body Armours	rarity	40	33
+S	Body Armours	rarity	47	37
+S	Body Armours	res	1	30
+S	Body Armours	res	12	40
+S	Body Armours	res	13	45
+S	Body Armours	res	24	50
+S	Body Armours	res	25	55
+S	Body Armours	res	26	64
+S	Body Armours	res	36	69
+S	Body Armours	res	37	74
+S	Body Armours	res	38	75
+S	Body Armours	res	40	83
+S	Body Armours	res	48	88
+S	Body Armours	res	49	93
+S	Body Armours	res	54	102
+S	Body Armours	res	60	112
+S	Body Armours	res	68	118
+S	Body Armours	res	71	128
+S	Body Armours	res	82	138
+S	Body Armours	spirit	16	33
+S	Body Armours	spirit	25	37
+S	Body Armours	spirit	33	42
+S	Body Armours	spirit	46	46
+S	Body Armours	spirit	54	50
+S	Body Armours	spirit	60	53
+S	Body Armours	spirit	65	56
+S	Body Armours	spirit	78	61
+S	Boots	attr	1	24
+S	Boots	attr	11	36
+S	Boots	attr	22	48
+S	Boots	attr	33	60
+S	Boots	attr	44	72
+S	Boots	attr	55	81
+S	Boots	attr	66	90
+S	Boots	attr	74	99
+S	Boots	chaos	16	7
+S	Boots	chaos	30	11
+S	Boots	chaos	44	15
+S	Boots	chaos	56	19
+S	Boots	chaos	68	23
+S	Boots	chaos	81	27
+S	Boots	life	1	19
+S	Boots	life	6	29
+S	Boots	life	16	39
+S	Boots	life	24	59
+S	Boots	life	33	79
+S	Boots	life	38	99
+S	Boots	life	46	119
+S	Boots	life	54	139
+S	Boots	life	60	159
+S	Boots	mana	1	14
+S	Boots	mana	6	24
+S	Boots	mana	16	34
+S	Boots	mana	25	54
+S	Boots	mana	33	64
+S	Boots	mana	38	79
+S	Boots	mana	46	89
+S	Boots	mana	54	104
+S	Boots	mana	60	124
+S	Boots	ms	1	10
+S	Boots	ms	16	15
+S	Boots	ms	33	20
+S	Boots	ms	46	25
+S	Boots	ms	65	30
+S	Boots	ms	82	35
+S	Boots	rarity	3	10
+S	Boots	rarity	24	14
+S	Boots	rarity	40	18
+S	Boots	res	1	30
+S	Boots	res	12	35
+S	Boots	res	13	40
+S	Boots	res	14	45
+S	Boots	res	24	50
+S	Boots	res	25	55
+S	Boots	res	26	60
+S	Boots	res	36	65
+S	Boots	res	37	70
+S	Boots	res	38	75
+S	Boots	res	48	80
+S	Boots	res	49	85
+S	Boots	res	50	90
+S	Boots	res	60	105
+S	Boots	res	71	120
+S	Boots	res	82	135
+S	Bows	as	1	7
+S	Bows	as	11	10
+S	Bows	as	22	13
+S	Bows	as	30	16
+S	Bows	as	37	19
+S	Bows	attr	1	8
+S	Bows	attr	11	12
+S	Bows	attr	22	16
+S	Bows	attr	33	20
+S	Bows	attr	44	24
+S	Bows	attr	55	27
+S	Bows	attr	66	30
+S	Bows	attr	74	33
+S	Bows	crit	1	16
+S	Bows	crit	20	26
+S	Bows	crit	30	36
+S	Bows	crit	44	46
+S	Bows	crit	59	56
+S	Bows	crit	73	66
+S	Bows	critd	8	11
+S	Bows	critd	21	13
+S	Bows	critd	30	16
+S	Bows	critd	44	19
+S	Bows	critd	59	22
+S	Bows	critd	73	25
+S	Bows	eleatk	4	35
+S	Bows	eleatk	16	52
+S	Bows	eleatk	33	62
+S	Bows	eleatk	46	72
+S	Bows	eleatk	60	86
+S	Bows	eleatk	81	100
+S	Bows	lvl	18	1
+S	Bows	lvl	36	2
+S	Bows	lvl	55	3
+S	Bows	lvl	81	4
+S	Bows	proj	46	50
+S	Bows	proj	55	100
+S	Bows	proj	66	150
+S	Bows	proj	82	200
+S	Claws	as	1	7
+S	Claws	as	11	10
+S	Claws	as	22	13
+S	Claws	as	30	16
+S	Claws	as	37	19
+S	Claws	as	45	22
+S	Claws	as	60	25
+S	Claws	as	77	28
+S	Claws	attr	1	8
+S	Claws	attr	11	12
+S	Claws	attr	22	16
+S	Claws	attr	33	20
+S	Claws	attr	44	24
+S	Claws	attr	55	27
+S	Claws	attr	66	30
+S	Claws	attr	74	33
+S	Claws	crit	1	16
+S	Claws	crit	20	26
+S	Claws	crit	30	36
+S	Claws	crit	44	46
+S	Claws	crit	59	56
+S	Claws	crit	73	66
+S	Claws	critd	8	11
+S	Claws	critd	21	13
+S	Claws	critd	30	16
+S	Claws	critd	44	19
+S	Claws	critd	59	22
+S	Claws	critd	73	25
+S	Claws	eleatk	4	35
+S	Claws	eleatk	16	52
+S	Claws	eleatk	33	62
+S	Claws	eleatk	46	72
+S	Claws	eleatk	60	86
+S	Claws	eleatk	81	100
+S	Claws	lvl	18	1
+S	Claws	lvl	36	2
+S	Claws	lvl	55	3
+S	Claws	lvl	81	4
+S	Crossbows	as	1	7
+S	Crossbows	as	11	10
+S	Crossbows	as	22	13
+S	Crossbows	as	30	16
+S	Crossbows	as	37	19
+S	Crossbows	attr	1	16
+S	Crossbows	attr	11	24
+S	Crossbows	attr	22	32
+S	Crossbows	attr	33	40
+S	Crossbows	attr	44	48
+S	Crossbows	attr	55	54
+S	Crossbows	attr	66	60
+S	Crossbows	attr	74	66
+S	Crossbows	crit	1	16
+S	Crossbows	crit	20	26
+S	Crossbows	crit	30	36
+S	Crossbows	crit	44	46
+S	Crossbows	crit	59	56
+S	Crossbows	crit	73	66
+S	Crossbows	critd	8	11
+S	Crossbows	critd	21	13
+S	Crossbows	critd	30	16
+S	Crossbows	critd	44	19
+S	Crossbows	critd	59	22
+S	Crossbows	critd	73	25
+S	Crossbows	eleatk	4	47
+S	Crossbows	eleatk	16	71
+S	Crossbows	eleatk	33	85
+S	Crossbows	eleatk	46	99
+S	Crossbows	eleatk	60	119
+S	Crossbows	eleatk	81	139
+S	Crossbows	lvl	18	2
+S	Crossbows	lvl	36	3
+S	Crossbows	lvl	55	4
+S	Crossbows	lvl	81	5
+S	Daggers	as	1	7
+S	Daggers	as	11	10
+S	Daggers	as	22	13
+S	Daggers	as	30	16
+S	Daggers	as	37	19
+S	Daggers	as	45	22
+S	Daggers	as	60	25
+S	Daggers	as	77	28
+S	Daggers	attr	1	16
+S	Daggers	attr	11	24
+S	Daggers	attr	22	32
+S	Daggers	attr	33	40
+S	Daggers	attr	44	48
+S	Daggers	attr	55	54
+S	Daggers	attr	66	60
+S	Daggers	attr	74	66
+S	Daggers	crit	1	16
+S	Daggers	crit	20	26
+S	Daggers	crit	30	36
+S	Daggers	crit	44	46
+S	Daggers	crit	59	56
+S	Daggers	crit	73	66
+S	Daggers	critd	8	11
+S	Daggers	critd	21	13
+S	Daggers	critd	30	16
+S	Daggers	critd	44	19
+S	Daggers	critd	59	22
+S	Daggers	critd	73	25
+S	Daggers	eleatk	4	35
+S	Daggers	eleatk	16	52
+S	Daggers	eleatk	33	62
+S	Daggers	eleatk	46	72
+S	Daggers	eleatk	60	86
+S	Daggers	eleatk	81	100
+S	Daggers	lvl	18	1
+S	Daggers	lvl	36	2
+S	Daggers	lvl	55	3
+S	Daggers	lvl	81	4
+S	Flails	as	1	7
+S	Flails	as	11	10
+S	Flails	as	22	13
+S	Flails	as	30	16
+S	Flails	as	37	19
+S	Flails	as	45	22
+S	Flails	as	60	25
+S	Flails	as	77	28
+S	Flails	attr	1	16
+S	Flails	attr	11	24
+S	Flails	attr	22	32
+S	Flails	attr	33	40
+S	Flails	attr	44	48
+S	Flails	attr	55	54
+S	Flails	attr	66	60
+S	Flails	attr	74	66
+S	Flails	crit	1	16
+S	Flails	crit	20	26
+S	Flails	crit	30	36
+S	Flails	crit	44	46
+S	Flails	crit	59	56
+S	Flails	crit	73	66
+S	Flails	critd	8	11
+S	Flails	critd	21	13
+S	Flails	critd	30	16
+S	Flails	critd	44	19
+S	Flails	critd	59	22
+S	Flails	critd	73	25
+S	Flails	eleatk	4	35
+S	Flails	eleatk	16	52
+S	Flails	eleatk	33	62
+S	Flails	eleatk	46	72
+S	Flails	eleatk	60	86
+S	Flails	eleatk	81	100
+S	Flails	lvl	18	1
+S	Flails	lvl	36	2
+S	Flails	lvl	55	3
+S	Flails	lvl	81	4
+S	Foci	attr	1	8
+S	Foci	attr	11	12
+S	Foci	attr	22	16
+S	Foci	attr	33	20
+S	Foci	attr	44	24
+S	Foci	attr	55	27
+S	Foci	attr	66	30
+S	Foci	attr	74	33
+S	Foci	chaos	16	7
+S	Foci	chaos	30	11
+S	Foci	chaos	44	15
+S	Foci	chaos	56	19
+S	Foci	chaos	68	23
+S	Foci	chaos	81	27
+S	Foci	crit	11	33
+S	Foci	crit	21	39
+S	Foci	crit	28	46
+S	Foci	crit	41	53
+S	Foci	crit	59	59
+S	Foci	critd	8	14
+S	Foci	critd	21	19
+S	Foci	critd	30	24
+S	Foci	critd	44	29
+S	Foci	critd	59	34
+S	Foci	cs	1	12
+S	Foci	cs	15	15
+S	Foci	cs	30	18
+S	Foci	cs	45	21
+S	Foci	cs	60	24
+S	Foci	cs	70	27
+S	Foci	lvl	33	1
+S	Foci	mana	1	14
+S	Foci	mana	6	24
+S	Foci	mana	8	32
+S	Foci	mana	16	50
+S	Foci	mana	25	70
+S	Foci	mana	33	84
+S	Foci	mana	38	99
+S	Foci	mana	46	115
+S	Foci	mana	54	130
+S	Foci	mana	60	156
+S	Foci	mana	65	181
+S	Foci	mana	70	196
+S	Foci	mana	78	203
+S	Foci	res	1	30
+S	Foci	res	12	35
+S	Foci	res	13	40
+S	Foci	res	14	45
+S	Foci	res	24	50
+S	Foci	res	25	55
+S	Foci	res	26	60
+S	Foci	res	36	65
+S	Foci	res	37	70
+S	Foci	res	38	75
+S	Foci	res	48	80
+S	Foci	res	49	85
+S	Foci	res	50	90
+S	Foci	res	60	105
+S	Foci	res	71	120
+S	Foci	res	82	135
+S	Foci	spellmore	1	12
+S	Foci	spellmore	12	15
+S	Foci	spellmore	25	17
+S	Foci	spellmore	40	19
+S	Foci	spellmore	55	21
+S	Gloves	as	1	7
+S	Gloves	as	22	10
+S	Gloves	as	37	13
+S	Gloves	as	60	16
+S	Gloves	attr	1	24
+S	Gloves	attr	11	36
+S	Gloves	attr	22	48
+S	Gloves	attr	33	60
+S	Gloves	attr	44	72
+S	Gloves	attr	55	81
+S	Gloves	attr	66	90
+S	Gloves	attr	74	99
+S	Gloves	attr	81	102
+S	Gloves	chaos	16	7
+S	Gloves	chaos	30	11
+S	Gloves	chaos	44	15
+S	Gloves	chaos	56	19
+S	Gloves	chaos	68	23
+S	Gloves	chaos	81	27
+S	Gloves	crit	5	14
+S	Gloves	crit	20	19
+S	Gloves	crit	30	24
+S	Gloves	crit	44	29
+S	Gloves	crit	58	34
+S	Gloves	eflat	1	8
+S	Gloves	eflat	8	21
+S	Gloves	eflat	16	30.5
+S	Gloves	eflat	33	39
+S	Gloves	eflat	46	46.5
+S	Gloves	eflat	54	59
+S	Gloves	eflat	60	69.5
+S	Gloves	eflat	65	86.5
+S	Gloves	eflat	75	105
+S	Gloves	life	1	19
+S	Gloves	life	6	29
+S	Gloves	life	8	49
+S	Gloves	life	16	77
+S	Gloves	life	24	97
+S	Gloves	life	33	129
+S	Gloves	life	38	149
+S	Gloves	life	46	183
+S	Gloves	life	54	203
+S	Gloves	life	60	241
+S	Gloves	life	78	257
+S	Gloves	lvl	5	1
+S	Gloves	lvl	41	2
+S	Gloves	mana	1	14
+S	Gloves	mana	6	24
+S	Gloves	mana	16	34
+S	Gloves	mana	25	54
+S	Gloves	mana	33	64
+S	Gloves	mana	38	79
+S	Gloves	mana	46	89
+S	Gloves	mana	54	104
+S	Gloves	mana	60	124
+S	Gloves	pflat	1	2.5
+S	Gloves	pflat	8	4.5
+S	Gloves	pflat	16	6
+S	Gloves	pflat	33	8.5
+S	Gloves	pflat	46	10
+S	Gloves	pflat	54	13.5
+S	Gloves	pflat	60	15.5
+S	Gloves	pflat	65	20.5
+S	Gloves	pflat	75	25.5
+S	Gloves	rarity	3	10
+S	Gloves	rarity	24	14
+S	Gloves	rarity	40	18
+S	Gloves	res	1	30
+S	Gloves	res	12	35
+S	Gloves	res	13	40
+S	Gloves	res	14	45
+S	Gloves	res	24	50
+S	Gloves	res	25	55
+S	Gloves	res	26	60
+S	Gloves	res	36	65
+S	Gloves	res	37	70
+S	Gloves	res	38	75
+S	Gloves	res	48	80
+S	Gloves	res	49	85
+S	Gloves	res	50	90
+S	Gloves	res	60	105
+S	Gloves	res	71	120
+S	Gloves	res	82	135
+S	Helmets	attr	1	24
+S	Helmets	attr	11	36
+S	Helmets	attr	22	48
+S	Helmets	attr	33	60
+S	Helmets	attr	44	72
+S	Helmets	attr	55	81
+S	Helmets	attr	66	90
+S	Helmets	attr	74	99
+S	Helmets	attr	81	102
+S	Helmets	chaos	16	7
+S	Helmets	chaos	30	11
+S	Helmets	chaos	44	15
+S	Helmets	chaos	56	19
+S	Helmets	chaos	68	23
+S	Helmets	chaos	81	27
+S	Helmets	crit	5	14
+S	Helmets	crit	20	19
+S	Helmets	crit	30	24
+S	Helmets	crit	44	29
+S	Helmets	crit	58	34
+S	Helmets	life	1	19
+S	Helmets	life	6	29
+S	Helmets	life	8	49
+S	Helmets	life	16	77
+S	Helmets	life	24	97
+S	Helmets	life	33	129
+S	Helmets	life	38	149
+S	Helmets	life	46	183
+S	Helmets	life	54	203
+S	Helmets	life	60	241
+S	Helmets	life	65	261
+S	Helmets	life	78	277
+S	Helmets	lvl	5	1
+S	Helmets	lvl	41	2
+S	Helmets	mana	1	14
+S	Helmets	mana	6	24
+S	Helmets	mana	8	40
+S	Helmets	mana	16	66
+S	Helmets	mana	25	86
+S	Helmets	mana	33	104
+S	Helmets	mana	38	119
+S	Helmets	mana	46	141
+S	Helmets	mana	54	156
+S	Helmets	mana	60	188
+S	Helmets	mana	65	213
+S	Helmets	mana	78	227
+S	Helmets	rarity	3	10
+S	Helmets	rarity	10	21
+S	Helmets	rarity	24	25
+S	Helmets	rarity	29	29
+S	Helmets	rarity	40	33
+S	Helmets	rarity	47	37
+S	Helmets	res	1	30
+S	Helmets	res	12	35
+S	Helmets	res	13	40
+S	Helmets	res	14	45
+S	Helmets	res	24	50
+S	Helmets	res	25	55
+S	Helmets	res	26	60
+S	Helmets	res	36	65
+S	Helmets	res	37	70
+S	Helmets	res	38	75
+S	Helmets	res	48	80
+S	Helmets	res	49	85
+S	Helmets	res	50	90
+S	Helmets	res	60	105
+S	Helmets	res	71	120
+S	Helmets	res	82	135
+S	One Hand Axes	as	1	7
+S	One Hand Axes	as	11	10
+S	One Hand Axes	as	22	13
+S	One Hand Axes	as	30	16
+S	One Hand Axes	as	37	19
+S	One Hand Axes	as	45	22
+S	One Hand Axes	as	60	25
+S	One Hand Axes	as	77	28
+S	One Hand Axes	attr	1	8
+S	One Hand Axes	attr	11	12
+S	One Hand Axes	attr	22	16
+S	One Hand Axes	attr	33	20
+S	One Hand Axes	attr	44	24
+S	One Hand Axes	attr	55	27
+S	One Hand Axes	attr	66	30
+S	One Hand Axes	attr	74	33
+S	One Hand Axes	crit	1	16
+S	One Hand Axes	crit	20	26
+S	One Hand Axes	crit	30	36
+S	One Hand Axes	crit	44	46
+S	One Hand Axes	crit	59	56
+S	One Hand Axes	crit	73	66
+S	One Hand Axes	critd	8	11
+S	One Hand Axes	critd	21	13
+S	One Hand Axes	critd	30	16
+S	One Hand Axes	critd	44	19
+S	One Hand Axes	critd	59	22
+S	One Hand Axes	critd	73	25
+S	One Hand Axes	eleatk	4	35
+S	One Hand Axes	eleatk	16	52
+S	One Hand Axes	eleatk	33	62
+S	One Hand Axes	eleatk	46	72
+S	One Hand Axes	eleatk	60	86
+S	One Hand Axes	eleatk	81	100
+S	One Hand Axes	lvl	18	1
+S	One Hand Axes	lvl	36	2
+S	One Hand Axes	lvl	55	3
+S	One Hand Axes	lvl	81	4
+S	One Hand Maces	as	1	7
+S	One Hand Maces	as	11	10
+S	One Hand Maces	as	22	13
+S	One Hand Maces	as	30	16
+S	One Hand Maces	as	37	19
+S	One Hand Maces	as	45	22
+S	One Hand Maces	as	60	25
+S	One Hand Maces	as	77	28
+S	One Hand Maces	attr	1	8
+S	One Hand Maces	attr	11	12
+S	One Hand Maces	attr	22	16
+S	One Hand Maces	attr	33	20
+S	One Hand Maces	attr	44	24
+S	One Hand Maces	attr	55	27
+S	One Hand Maces	attr	66	30
+S	One Hand Maces	attr	74	33
+S	One Hand Maces	crit	1	16
+S	One Hand Maces	crit	20	26
+S	One Hand Maces	crit	30	36
+S	One Hand Maces	crit	44	46
+S	One Hand Maces	crit	59	56
+S	One Hand Maces	crit	73	66
+S	One Hand Maces	critd	8	11
+S	One Hand Maces	critd	21	13
+S	One Hand Maces	critd	30	16
+S	One Hand Maces	critd	44	19
+S	One Hand Maces	critd	59	22
+S	One Hand Maces	critd	73	25
+S	One Hand Maces	eleatk	4	35
+S	One Hand Maces	eleatk	16	52
+S	One Hand Maces	eleatk	33	62
+S	One Hand Maces	eleatk	46	72
+S	One Hand Maces	eleatk	60	86
+S	One Hand Maces	eleatk	81	100
+S	One Hand Maces	lvl	18	1
+S	One Hand Maces	lvl	36	2
+S	One Hand Maces	lvl	55	3
+S	One Hand Maces	lvl	81	4
+S	One Hand Swords	as	1	7
+S	One Hand Swords	as	11	10
+S	One Hand Swords	as	22	13
+S	One Hand Swords	as	30	16
+S	One Hand Swords	as	37	19
+S	One Hand Swords	as	45	22
+S	One Hand Swords	as	60	25
+S	One Hand Swords	as	77	28
+S	One Hand Swords	attr	1	16
+S	One Hand Swords	attr	11	24
+S	One Hand Swords	attr	22	32
+S	One Hand Swords	attr	33	40
+S	One Hand Swords	attr	44	48
+S	One Hand Swords	attr	55	54
+S	One Hand Swords	attr	66	60
+S	One Hand Swords	attr	74	66
+S	One Hand Swords	crit	1	16
+S	One Hand Swords	crit	20	26
+S	One Hand Swords	crit	30	36
+S	One Hand Swords	crit	44	46
+S	One Hand Swords	crit	59	56
+S	One Hand Swords	crit	73	66
+S	One Hand Swords	critd	8	11
+S	One Hand Swords	critd	21	13
+S	One Hand Swords	critd	30	16
+S	One Hand Swords	critd	44	19
+S	One Hand Swords	critd	59	22
+S	One Hand Swords	critd	73	25
+S	One Hand Swords	eleatk	4	35
+S	One Hand Swords	eleatk	16	52
+S	One Hand Swords	eleatk	33	62
+S	One Hand Swords	eleatk	46	72
+S	One Hand Swords	eleatk	60	86
+S	One Hand Swords	eleatk	81	100
+S	One Hand Swords	lvl	18	1
+S	One Hand Swords	lvl	36	2
+S	One Hand Swords	lvl	55	3
+S	One Hand Swords	lvl	81	4
+S	Quarterstaves	as	1	7
+S	Quarterstaves	as	11	10
+S	Quarterstaves	as	22	13
+S	Quarterstaves	as	30	16
+S	Quarterstaves	as	37	19
+S	Quarterstaves	as	45	22
+S	Quarterstaves	as	60	25
+S	Quarterstaves	as	77	28
+S	Quarterstaves	attr	1	16
+S	Quarterstaves	attr	11	24
+S	Quarterstaves	attr	22	32
+S	Quarterstaves	attr	33	40
+S	Quarterstaves	attr	44	48
+S	Quarterstaves	attr	55	54
+S	Quarterstaves	attr	66	60
+S	Quarterstaves	attr	74	66
+S	Quarterstaves	crit	1	16
+S	Quarterstaves	crit	20	26
+S	Quarterstaves	crit	30	36
+S	Quarterstaves	crit	44	46
+S	Quarterstaves	crit	59	56
+S	Quarterstaves	crit	73	66
+S	Quarterstaves	critd	8	11
+S	Quarterstaves	critd	21	13
+S	Quarterstaves	critd	30	16
+S	Quarterstaves	critd	44	19
+S	Quarterstaves	critd	59	22
+S	Quarterstaves	critd	73	25
+S	Quarterstaves	eleatk	4	47
+S	Quarterstaves	eleatk	16	71
+S	Quarterstaves	eleatk	33	85
+S	Quarterstaves	eleatk	46	99
+S	Quarterstaves	eleatk	60	119
+S	Quarterstaves	eleatk	81	139
+S	Quarterstaves	lvl	18	2
+S	Quarterstaves	lvl	36	3
+S	Quarterstaves	lvl	55	4
+S	Quarterstaves	lvl	81	5
+S	Quivers	as	1	7
+S	Quivers	as	22	10
+S	Quivers	as	37	13
+S	Quivers	as	60	16
+S	Quivers	attr	1	8
+S	Quivers	attr	11	12
+S	Quivers	attr	22	16
+S	Quivers	attr	33	20
+S	Quivers	attr	44	24
+S	Quivers	attr	55	27
+S	Quivers	attr	66	30
+S	Quivers	attr	74	33
+S	Quivers	bowdmg	1	20
+S	Quivers	bowdmg	16	25
+S	Quivers	bowdmg	33	30
+S	Quivers	bowdmg	46	35
+S	Quivers	bowdmg	60	40
+S	Quivers	bowdmg	81	45
+S	Quivers	crit	5	14
+S	Quivers	crit	20	19
+S	Quivers	crit	30	24
+S	Quivers	crit	44	29
+S	Quivers	crit	58	34
+S	Quivers	crit	72	38
+S	Quivers	critd	8	14
+S	Quivers	critd	21	19
+S	Quivers	critd	31	24
+S	Quivers	critd	45	29
+S	Quivers	critd	59	34
+S	Quivers	critd	74	39
+S	Quivers	eflat	1	8
+S	Quivers	eflat	8	21
+S	Quivers	eflat	16	30.5
+S	Quivers	eflat	33	39
+S	Quivers	eflat	46	46.5
+S	Quivers	eflat	54	59
+S	Quivers	eflat	60	69.5
+S	Quivers	eflat	65	86.5
+S	Quivers	lvl	5	1
+S	Quivers	pflat	1	2.5
+S	Quivers	pflat	8	4.5
+S	Quivers	pflat	16	6
+S	Quivers	pflat	33	8.5
+S	Quivers	pflat	46	10
+S	Quivers	pflat	54	13.5
+S	Quivers	pflat	60	15.5
+S	Quivers	pflat	65	20.5
+S	Quivers	pflat	75	25.5
+S	Quivers	proj	46	40
+S	Quivers	proj	80	60
+S	Rings	attr	1	28
+S	Rings	attr	11	45
+S	Rings	attr	22	62
+S	Rings	attr	33	79
+S	Rings	attr	44	87
+S	Rings	attr	55	93
+S	Rings	attr	66	99
+S	Rings	attr	74	105
+S	Rings	chaos	16	7
+S	Rings	chaos	30	11
+S	Rings	chaos	44	15
+S	Rings	chaos	56	19
+S	Rings	chaos	68	23
+S	Rings	chaos	81	27
+S	Rings	crit	18	9
+S	Rings	crit	32	12
+S	Rings	crit	45	15
+S	Rings	crit	58	18
+S	Rings	crit	70	21
+S	Rings	crit	81	25
+S	Rings	critd	17	10
+S	Rings	critd	30	13
+S	Rings	critd	44	17
+S	Rings	critd	57	21
+S	Rings	critd	69	25
+S	Rings	critd	80	29
+S	Rings	cs	1	12
+S	Rings	cs	18	14
+S	Rings	cs	35	16
+S	Rings	cs	51	18
+S	Rings	cs	60	20
+S	Rings	eflat	1	8
+S	Rings	eflat	8	21
+S	Rings	eflat	16	30.5
+S	Rings	eflat	33	39
+S	Rings	eflat	46	46.5
+S	Rings	eflat	54	59
+S	Rings	eflat	60	69.5
+S	Rings	eflat	65	86.5
+S	Rings	eflat	75	105
+S	Rings	eledmg	8	36
+S	Rings	eledmg	16	51
+S	Rings	eledmg	33	66
+S	Rings	eledmg	46	84
+S	Rings	eledmg	63	85
+S	Rings	eledmg	65	102
+S	Rings	eledmg	75	120
+S	Rings	jdef	1	17
+S	Rings	jdef	11	38
+S	Rings	jdef	16	51
+S	Rings	jdef	25	79
+S	Rings	jdef	33	107
+S	Rings	jdef	46	141
+S	Rings	jdef	54	174
+S	Rings	jdef	65	202
+S	Rings	jdef	70	233
+S	Rings	life	1	19
+S	Rings	life	6	29
+S	Rings	life	16	39
+S	Rings	life	24	59
+S	Rings	life	33	79
+S	Rings	life	38	99
+S	Rings	life	46	119
+S	Rings	life	54	139
+S	Rings	lvl	45	1
+S	Rings	mana	1	14
+S	Rings	mana	6	24
+S	Rings	mana	16	34
+S	Rings	mana	25	54
+S	Rings	mana	33	64
+S	Rings	mana	38	79
+S	Rings	mana	46	89
+S	Rings	mana	54	104
+S	Rings	mana	60	124
+S	Rings	mana	65	149
+S	Rings	mana	70	164
+S	Rings	mana	75	179
+S	Rings	pflat	1	2.5
+S	Rings	pflat	8	4.5
+S	Rings	pflat	16	6
+S	Rings	pflat	33	8.5
+S	Rings	pflat	46	10
+S	Rings	pflat	54	13.5
+S	Rings	pflat	60	15.5
+S	Rings	pflat	65	20.5
+S	Rings	pflat	75	25.5
+S	Rings	rarity	3	10
+S	Rings	rarity	10	21
+S	Rings	rarity	24	25
+S	Rings	rarity	29	29
+S	Rings	rarity	40	33
+S	Rings	rarity	47	37
+S	Rings	res	1	30
+S	Rings	res	12	40
+S	Rings	res	13	45
+S	Rings	res	24	50
+S	Rings	res	25	55
+S	Rings	res	26	64
+S	Rings	res	36	69
+S	Rings	res	37	74
+S	Rings	res	38	75
+S	Rings	res	40	83
+S	Rings	res	48	88
+S	Rings	res	49	93
+S	Rings	res	54	102
+S	Rings	res	60	112
+S	Rings	res	68	118
+S	Rings	res	71	128
+S	Rings	res	82	138
+S	Sceptres	allies	1	34
+S	Sceptres	allies	8	44
+S	Sceptres	allies	16	54
+S	Sceptres	allies	33	64
+S	Sceptres	allies	46	74
+S	Sceptres	allies	60	89
+S	Sceptres	allies	70	104
+S	Sceptres	allies	82	119
+S	Sceptres	attr	1	16
+S	Sceptres	attr	11	24
+S	Sceptres	attr	22	32
+S	Sceptres	attr	33	40
+S	Sceptres	attr	44	48
+S	Sceptres	attr	55	54
+S	Sceptres	attr	66	60
+S	Sceptres	attr	74	66
+S	Sceptres	lvl	2	1
+S	Sceptres	lvl	25	2
+S	Sceptres	lvl	55	3
+S	Sceptres	lvl	78	4
+S	Sceptres	mana	1	14
+S	Sceptres	mana	2	34
+S	Sceptres	mana	6	44
+S	Sceptres	mana	11	48
+S	Sceptres	mana	16	58
+S	Sceptres	mana	25	78
+S	Sceptres	mana	26	82
+S	Sceptres	mana	33	92
+S	Sceptres	mana	36	97
+S	Sceptres	mana	38	112
+S	Sceptres	mana	46	122
+S	Sceptres	mana	48	126
+S	Sceptres	mana	54	141
+S	Sceptres	mana	58	145
+S	Sceptres	mana	60	165
+S	Sceptres	mana	65	190
+S	Sceptres	mana	70	209
+S	Sceptres	spiritpct	1	26
+S	Sceptres	spiritpct	2	40
+S	Sceptres	spiritpct	8	46
+S	Sceptres	spiritpct	11	50
+S	Sceptres	spiritpct	16	56
+S	Sceptres	spiritpct	26	60
+S	Sceptres	spiritpct	33	66
+S	Sceptres	spiritpct	36	70
+S	Sceptres	spiritpct	46	76
+S	Sceptres	spiritpct	48	80
+S	Sceptres	spiritpct	58	84
+S	Sceptres	spiritpct	60	89
+S	Sceptres	spiritpct	70	93
+S	Sceptres	spiritpct	75	98
+S	Sceptres	spiritpct	82	103
+S	Shields	attr	1	24
+S	Shields	attr	11	36
+S	Shields	attr	22	48
+S	Shields	attr	33	60
+S	Shields	attr	44	72
+S	Shields	attr	55	81
+S	Shields	attr	66	90
+S	Shields	attr	74	99
+S	Shields	block	1	19
+S	Shields	block	33	24
+S	Shields	block	65	30
+S	Shields	chaos	16	7
+S	Shields	chaos	30	11
+S	Shields	chaos	44	15
+S	Shields	chaos	56	19
+S	Shields	chaos	68	23
+S	Shields	chaos	81	27
+S	Shields	life	1	19
+S	Shields	life	6	29
+S	Shields	life	16	39
+S	Shields	life	24	59
+S	Shields	life	33	79
+S	Shields	life	38	99
+S	Shields	life	46	119
+S	Shields	life	54	139
+S	Shields	life	60	159
+S	Shields	life	65	179
+S	Shields	life	70	199
+S	Shields	maxres	68	3
+S	Shields	maxres	75	6
+S	Shields	maxres	81	10
+S	Shields	res	1	30
+S	Shields	res	12	40
+S	Shields	res	13	45
+S	Shields	res	24	50
+S	Shields	res	25	55
+S	Shields	res	26	64
+S	Shields	res	36	69
+S	Shields	res	37	74
+S	Shields	res	38	75
+S	Shields	res	40	83
+S	Shields	res	48	88
+S	Shields	res	49	93
+S	Shields	res	54	102
+S	Shields	res	60	112
+S	Shields	res	68	118
+S	Shields	res	71	128
+S	Shields	res	80	134
+S	Shields	res	82	144
+S	Spears	as	1	7
+S	Spears	as	11	10
+S	Spears	as	22	13
+S	Spears	as	30	16
+S	Spears	as	37	19
+S	Spears	as	45	22
+S	Spears	as	60	25
+S	Spears	as	77	28
+S	Spears	attr	1	16
+S	Spears	attr	11	24
+S	Spears	attr	22	32
+S	Spears	attr	33	40
+S	Spears	attr	44	48
+S	Spears	attr	55	54
+S	Spears	attr	66	60
+S	Spears	attr	74	66
+S	Spears	crit	1	16
+S	Spears	crit	20	26
+S	Spears	crit	30	36
+S	Spears	crit	44	46
+S	Spears	crit	59	56
+S	Spears	crit	73	66
+S	Spears	critd	8	11
+S	Spears	critd	21	13
+S	Spears	critd	30	16
+S	Spears	critd	44	19
+S	Spears	critd	59	22
+S	Spears	critd	73	25
+S	Spears	eleatk	4	35
+S	Spears	eleatk	16	52
+S	Spears	eleatk	33	62
+S	Spears	eleatk	46	72
+S	Spears	eleatk	60	86
+S	Spears	eleatk	81	100
+S	Spears	lvl	18	2
+S	Spears	lvl	36	4
+S	Spears	lvl	55	6
+S	Spears	lvl	81	8
+S	Staves	attr	1	8
+S	Staves	attr	11	12
+S	Staves	attr	22	16
+S	Staves	attr	33	20
+S	Staves	attr	44	24
+S	Staves	attr	55	27
+S	Staves	attr	66	30
+S	Staves	attr	74	33
+S	Staves	crit	11	49
+S	Staves	crit	21	59
+S	Staves	crit	28	69
+S	Staves	crit	41	79
+S	Staves	crit	59	89
+S	Staves	crit	76	109
+S	Staves	critd	8	21
+S	Staves	critd	21	29
+S	Staves	critd	30	36
+S	Staves	critd	44	44
+S	Staves	critd	59	51
+S	Staves	critd	73	59
+S	Staves	cs	1	18
+S	Staves	cs	15	23
+S	Staves	cs	30	28
+S	Staves	cs	45	33
+S	Staves	cs	60	37
+S	Staves	cs	70	42
+S	Staves	cs	80	48
+S	Staves	extra	5	90
+S	Staves	extra	16	108
+S	Staves	extra	33	126
+S	Staves	extra	46	144
+S	Staves	extra	60	162
+S	Staves	extra	80	180
+S	Staves	lvl	2	3
+S	Staves	lvl	18	6
+S	Staves	lvl	36	9
+S	Staves	lvl	55	12
+S	Staves	lvl	78	15
+S	Staves	mana	1	28
+S	Staves	mana	2	68
+S	Staves	mana	6	88
+S	Staves	mana	11	96
+S	Staves	mana	16	116
+S	Staves	mana	23	124
+S	Staves	mana	25	164
+S	Staves	mana	33	184
+S	Staves	mana	38	224
+S	Staves	mana	46	244
+S	Staves	mana	48	252
+S	Staves	mana	54	282
+S	Staves	mana	60	322
+S	Staves	mana	63	330
+S	Staves	mana	65	380
+S	Staves	mana	70	410
+S	Staves	mana	79	418
+S	Staves	spellmore	1	37
+S	Staves	spellmore	2	51
+S	Staves	spellmore	8	57
+S	Staves	spellmore	11	61
+S	Staves	spellmore	16	68
+S	Staves	spellmore	23	71
+S	Staves	spellmore	33	78
+S	Staves	spellmore	38	82
+S	Staves	spellmore	46	91
+S	Staves	spellmore	48	96
+S	Staves	spellmore	60	106
+S	Staves	spellmore	63	110
+S	Staves	spellmore	70	121
+S	Staves	spellmore	79	127
+S	Staves	spellmore	80	139
+S	Talismans	as	1	7
+S	Talismans	as	11	10
+S	Talismans	as	22	13
+S	Talismans	as	30	16
+S	Talismans	as	37	19
+S	Talismans	as	45	22
+S	Talismans	as	60	25
+S	Talismans	as	77	28
+S	Talismans	attr	1	16
+S	Talismans	attr	11	24
+S	Talismans	attr	22	32
+S	Talismans	attr	33	40
+S	Talismans	attr	44	48
+S	Talismans	attr	55	54
+S	Talismans	attr	66	60
+S	Talismans	attr	74	66
+S	Talismans	crit	1	16
+S	Talismans	crit	20	26
+S	Talismans	crit	30	36
+S	Talismans	crit	44	46
+S	Talismans	crit	59	56
+S	Talismans	crit	73	66
+S	Talismans	critd	8	11
+S	Talismans	critd	21	13
+S	Talismans	critd	30	16
+S	Talismans	critd	44	19
+S	Talismans	critd	59	22
+S	Talismans	critd	73	25
+S	Talismans	eleatk	4	47
+S	Talismans	eleatk	16	71
+S	Talismans	eleatk	33	85
+S	Talismans	eleatk	46	99
+S	Talismans	eleatk	60	119
+S	Talismans	eleatk	81	139
+S	Talismans	lvl	18	2
+S	Talismans	lvl	36	3
+S	Talismans	lvl	55	4
+S	Talismans	lvl	81	5
+S	Traps	as	1	7
+S	Traps	as	11	10
+S	Traps	as	22	13
+S	Traps	as	30	16
+S	Traps	as	37	19
+S	Traps	attr	1	16
+S	Traps	attr	11	24
+S	Traps	attr	22	32
+S	Traps	attr	33	40
+S	Traps	attr	44	48
+S	Traps	attr	55	54
+S	Traps	attr	66	60
+S	Traps	attr	74	66
+S	Traps	crit	1	16
+S	Traps	crit	20	26
+S	Traps	crit	30	36
+S	Traps	crit	44	46
+S	Traps	crit	59	56
+S	Traps	crit	73	66
+S	Traps	critd	8	11
+S	Traps	critd	21	13
+S	Traps	critd	30	16
+S	Traps	critd	44	19
+S	Traps	critd	59	22
+S	Traps	critd	73	25
+S	Traps	eleatk	4	47
+S	Traps	eleatk	16	71
+S	Traps	eleatk	33	85
+S	Traps	eleatk	46	99
+S	Traps	eleatk	60	119
+S	Traps	eleatk	81	139
+S	Traps	lvl	18	2
+S	Traps	lvl	36	3
+S	Traps	lvl	55	4
+S	Traps	lvl	81	5
+S	Traps	tcd	42	23
+S	Traps	tcd	66	31
+S	Traps	tcd	80	38
+S	Traps	tlimit	50	1
+S	Traps	tlimit	70	2
+S	Two Hand Axes	as	1	7
+S	Two Hand Axes	as	11	10
+S	Two Hand Axes	as	22	13
+S	Two Hand Axes	as	30	16
+S	Two Hand Axes	as	37	19
+S	Two Hand Axes	as	45	22
+S	Two Hand Axes	as	60	25
+S	Two Hand Axes	as	77	28
+S	Two Hand Axes	attr	1	8
+S	Two Hand Axes	attr	11	12
+S	Two Hand Axes	attr	22	16
+S	Two Hand Axes	attr	33	20
+S	Two Hand Axes	attr	44	24
+S	Two Hand Axes	attr	55	27
+S	Two Hand Axes	attr	66	30
+S	Two Hand Axes	attr	74	33
+S	Two Hand Axes	crit	1	16
+S	Two Hand Axes	crit	20	26
+S	Two Hand Axes	crit	30	36
+S	Two Hand Axes	crit	44	46
+S	Two Hand Axes	crit	59	56
+S	Two Hand Axes	crit	73	66
+S	Two Hand Axes	critd	8	11
+S	Two Hand Axes	critd	21	13
+S	Two Hand Axes	critd	30	16
+S	Two Hand Axes	critd	44	19
+S	Two Hand Axes	critd	59	22
+S	Two Hand Axes	critd	73	25
+S	Two Hand Axes	eleatk	4	47
+S	Two Hand Axes	eleatk	16	71
+S	Two Hand Axes	eleatk	33	85
+S	Two Hand Axes	eleatk	46	99
+S	Two Hand Axes	eleatk	60	119
+S	Two Hand Axes	eleatk	81	139
+S	Two Hand Axes	lvl	18	2
+S	Two Hand Axes	lvl	36	3
+S	Two Hand Axes	lvl	55	4
+S	Two Hand Axes	lvl	81	5
+S	Two Hand Maces	as	1	7
+S	Two Hand Maces	as	11	10
+S	Two Hand Maces	as	22	13
+S	Two Hand Maces	as	30	16
+S	Two Hand Maces	as	37	19
+S	Two Hand Maces	as	45	22
+S	Two Hand Maces	as	60	25
+S	Two Hand Maces	as	77	28
+S	Two Hand Maces	attr	1	8
+S	Two Hand Maces	attr	11	12
+S	Two Hand Maces	attr	22	16
+S	Two Hand Maces	attr	33	20
+S	Two Hand Maces	attr	44	24
+S	Two Hand Maces	attr	55	27
+S	Two Hand Maces	attr	66	30
+S	Two Hand Maces	attr	74	33
+S	Two Hand Maces	crit	1	16
+S	Two Hand Maces	crit	20	26
+S	Two Hand Maces	crit	30	36
+S	Two Hand Maces	crit	44	46
+S	Two Hand Maces	crit	59	56
+S	Two Hand Maces	crit	73	66
+S	Two Hand Maces	critd	8	11
+S	Two Hand Maces	critd	21	13
+S	Two Hand Maces	critd	30	16
+S	Two Hand Maces	critd	44	19
+S	Two Hand Maces	critd	59	22
+S	Two Hand Maces	critd	73	25
+S	Two Hand Maces	eleatk	4	47
+S	Two Hand Maces	eleatk	16	71
+S	Two Hand Maces	eleatk	33	85
+S	Two Hand Maces	eleatk	46	99
+S	Two Hand Maces	eleatk	60	119
+S	Two Hand Maces	eleatk	81	139
+S	Two Hand Maces	lvl	18	2
+S	Two Hand Maces	lvl	36	3
+S	Two Hand Maces	lvl	55	4
+S	Two Hand Maces	lvl	81	5
+S	Two Hand Swords	as	1	7
+S	Two Hand Swords	as	11	10
+S	Two Hand Swords	as	22	13
+S	Two Hand Swords	as	30	16
+S	Two Hand Swords	as	37	19
+S	Two Hand Swords	as	45	22
+S	Two Hand Swords	as	60	25
+S	Two Hand Swords	as	77	28
+S	Two Hand Swords	attr	1	16
+S	Two Hand Swords	attr	11	24
+S	Two Hand Swords	attr	22	32
+S	Two Hand Swords	attr	33	40
+S	Two Hand Swords	attr	44	48
+S	Two Hand Swords	attr	55	54
+S	Two Hand Swords	attr	66	60
+S	Two Hand Swords	attr	74	66
+S	Two Hand Swords	crit	1	16
+S	Two Hand Swords	crit	20	26
+S	Two Hand Swords	crit	30	36
+S	Two Hand Swords	crit	44	46
+S	Two Hand Swords	crit	59	56
+S	Two Hand Swords	crit	73	66
+S	Two Hand Swords	critd	8	11
+S	Two Hand Swords	critd	21	13
+S	Two Hand Swords	critd	30	16
+S	Two Hand Swords	critd	44	19
+S	Two Hand Swords	critd	59	22
+S	Two Hand Swords	critd	73	25
+S	Two Hand Swords	eleatk	4	47
+S	Two Hand Swords	eleatk	16	71
+S	Two Hand Swords	eleatk	33	85
+S	Two Hand Swords	eleatk	46	99
+S	Two Hand Swords	eleatk	60	119
+S	Two Hand Swords	eleatk	81	139
+S	Two Hand Swords	lvl	18	2
+S	Two Hand Swords	lvl	36	3
+S	Two Hand Swords	lvl	55	4
+S	Two Hand Swords	lvl	81	5
+S	Wands	attr	1	8
+S	Wands	attr	11	12
+S	Wands	attr	22	16
+S	Wands	attr	33	20
+S	Wands	attr	44	24
+S	Wands	attr	55	27
+S	Wands	attr	66	30
+S	Wands	attr	74	33
+S	Wands	crit	11	33
+S	Wands	crit	21	39
+S	Wands	crit	28	46
+S	Wands	crit	41	53
+S	Wands	crit	59	59
+S	Wands	crit	76	73
+S	Wands	critd	8	14
+S	Wands	critd	21	19
+S	Wands	critd	30	24
+S	Wands	critd	44	29
+S	Wands	critd	59	34
+S	Wands	critd	73	39
+S	Wands	cs	1	12
+S	Wands	cs	15	15
+S	Wands	cs	30	18
+S	Wands	cs	45	21
+S	Wands	cs	60	24
+S	Wands	cs	70	27
+S	Wands	cs	80	30
+S	Wands	extra	5	45
+S	Wands	extra	16	54
+S	Wands	extra	33	63
+S	Wands	extra	46	72
+S	Wands	extra	60	81
+S	Wands	extra	80	90
+S	Wands	lvl	2	3
+S	Wands	lvl	24	6
+S	Wands	lvl	48	9
+S	Wands	lvl	75	12
+S	Wands	mana	1	14
+S	Wands	mana	2	34
+S	Wands	mana	6	44
+S	Wands	mana	11	48
+S	Wands	mana	16	58
+S	Wands	mana	23	62
+S	Wands	mana	25	82
+S	Wands	mana	33	92
+S	Wands	mana	38	112
+S	Wands	mana	46	126
+S	Wands	mana	54	141
+S	Wands	mana	60	165
+S	Wands	mana	65	190
+S	Wands	mana	70	205
+S	Wands	mana	80	209
+S	Wands	spellmore	1	23
+S	Wands	spellmore	2	33
+S	Wands	spellmore	8	36
+S	Wands	spellmore	11	38
+S	Wands	spellmore	16	43
+S	Wands	spellmore	23	46
+S	Wands	spellmore	33	51
+S	Wands	spellmore	38	54
+S	Wands	spellmore	46	62
+S	Wands	spellmore	60	70
+S	Wands	spellmore	70	75
+S	Wands	spellmore	80	85
+D	Abyssal Cuirass	1:0.243	16:0.446	25:0.46	33:0.505	40:0.544	46:0.637	51:0.637	55:0.702	60:0.807	65:0.865	68:0.865	72:0.865	75:0.931	78:0.966	80:1
+D	Adherent Cuffs	1:0.267	16:0.534	25:0.534	33:0.691	40:0.691	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Adherent Leggings	1:0.225	16:0.429	25:0.449	33:0.561	40:0.58	46:0.67	51:0.691	55:0.733	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Adherent's Raiment	1:0.192	16:0.368	25:0.379	33:0.445	40:0.445	46:0.516	51:0.516	55:0.584	60:0.688	65:0.738	68:0.738	72:0.77	75:0.802	78:0.832	80:0.852
+D	Adorned Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Adorned Gloves	1:0.217	16:0.429	25:0.458	33:0.551	40:0.551	46:0.649	51:0.649	55:0.788	60:0.855	65:0.889	68:0.889	72:0.889	75:0.889	78:0.904	80:0.904
+D	Adorned Wraps	1:0.219	16:0.459	25:0.459	33:0.605	40:0.605	46:0.729	51:0.729	55:0.773	60:0.839	65:0.872	68:0.872	72:0.872	75:0.872	78:0.886	80:0.886
+D	Aegis Buckler	1:0.138	16:0.278	25:0.321	33:0.391	40:0.404	46:0.482	51:0.497	55:0.582	60:0.676	65:0.778	68:0.778	72:0.778	75:0.883	78:0.883	80:0.883
+D	Aged Cuffs	1:0.119	16:0.294	25:0.294	33:0.423	40:0.423	46:0.528	51:0.528	55:0.559	60:0.607	65:0.631	68:0.631	72:0.631	75:0.631	78:0.642	80:0.642
+D	Aged Tower Shield	1:0.126	16:0.252	25:0.289	33:0.323	40:0.361	46:0.43	51:0.444	55:0.518	60:0.599	65:0.686	68:0.686	72:0.686	75:0.78	78:0.78	80:0.78
+D	Altar Robe	1:0.15	16:0.299	25:0.31	33:0.368	40:0.368	46:0.431	51:0.431	55:0.493	60:0.591	65:0.636	68:0.636	72:0.668	75:0.696	78:0.724	80:0.744
+D	Ancestor Tower Shield	1:0.137	16:0.269	25:0.307	33:0.341	40:0.381	46:0.452	51:0.466	55:0.542	60:0.623	65:0.712	68:0.712	72:0.712	75:0.808	78:0.808	80:0.808
+D	Ancestral Mail	1:0.167	16:0.327	25:0.327	33:0.409	40:0.409	46:0.484	51:0.484	55:0.54	60:0.647	65:0.713	68:0.713	72:0.713	75:0.782	78:0.816	80:0.816
+D	Ancestral Tiara	1:0.286	16:0.511	25:0.53	33:0.616	40:0.616	46:0.705	51:0.705	55:0.81	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Anchorite Garb	1:0.128	16:0.264	25:0.264	33:0.336	40:0.336	46:0.403	51:0.403	55:0.452	60:0.55	65:0.611	68:0.611	72:0.611	75:0.676	78:0.708	80:0.708
+D	Ancient Buckler	1:0.172	16:0.331	25:0.376	33:0.451	40:0.466	46:0.548	51:0.565	55:0.654	60:0.752	65:0.859	68:0.859	72:0.859	75:0.969	78:0.969	80:0.969
+D	Ancient Cuffs	1:0.249	16:0.504	25:0.504	33:0.658	40:0.658	46:0.786	51:0.786	55:0.834	60:0.905	65:0.94	68:0.94	72:0.94	75:0.94	78:0.956	80:0.956
+D	Ancient Mitts	1:0.18	16:0.38	25:0.417	33:0.486	40:0.524	46:0.646	51:0.646	55:0.756	60:0.821	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Antler Focus	1:0.0799	16:0.178	25:0.196	33:0.244	40:0.244	46:0.295	51:0.295	55:0.376	60:0.476	65:0.532	68:0.532	72:0.587	75:0.587	78:0.597	80:0.597
+D	Apostle Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Arcane Raiment	1:0.207	16:0.392	25:0.403	33:0.472	40:0.472	46:0.545	51:0.545	55:0.615	60:0.722	65:0.773	68:0.773	72:0.805	75:0.838	78:0.869	80:0.889
+D	Archon Crown	1:0.256	16:0.475	25:0.475	33:0.587	40:0.587	46:0.683	51:0.683	55:0.769	60:0.834	65:0.867	68:0.867	72:0.867	75:0.867	78:0.882	80:0.882
+D	Array Buckler	1:0.134	16:0.273	25:0.315	33:0.385	40:0.398	46:0.475	51:0.49	55:0.575	60:0.668	65:0.769	68:0.769	72:0.769	75:0.874	78:0.874	80:0.874
+D	Arrayed Focus	1:0.151	16:0.292	25:0.311	33:0.372	40:0.372	46:0.436	51:0.436	55:0.525	60:0.638	65:0.701	68:0.701	72:0.755	75:0.755	78:0.768	80:0.768
+D	Ascetic Garb	1:0.16	16:0.316	25:0.316	33:0.394	40:0.394	46:0.467	51:0.467	55:0.52	60:0.624	65:0.688	68:0.688	72:0.688	75:0.756	78:0.79	80:0.79
+D	Assassin Garb	1:0.243	16:0.451	25:0.451	33:0.545	40:0.545	46:0.633	51:0.633	55:0.696	60:0.815	65:0.887	68:0.887	72:0.887	75:0.963	78:1	80:1
+D	Attuned Focus	1:0.151	16:0.292	25:0.311	33:0.372	40:0.372	46:0.436	51:0.436	55:0.525	60:0.638	65:0.701	68:0.701	72:0.755	75:0.755	78:0.768	80:0.768
+D	Aureate Targe	1:0.15	16:0.299	25:0.313	33:0.396	40:0.41	46:0.475	51:0.49	55:0.568	60:0.679	65:0.798	68:0.798	72:0.798	75:0.845	78:0.845	80:0.845
+D	Austere Garb	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Avian Mask	1:0.246	16:0.463	25:0.463	33:0.574	40:0.574	46:0.671	51:0.671	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Avian Robe	1:0.16	16:0.316	25:0.327	33:0.387	40:0.387	46:0.452	51:0.452	55:0.516	60:0.615	65:0.661	68:0.661	72:0.693	75:0.722	78:0.751	80:0.771
+D	Avian Targe	1:0.161	16:0.315	25:0.33	33:0.415	40:0.429	46:0.495	51:0.511	55:0.59	60:0.702	65:0.823	68:0.823	72:0.823	75:0.871	78:0.871	80:0.871
+D	Avian Tiara	1:0.2	16:0.371	25:0.39	33:0.46	40:0.46	46:0.533	51:0.533	55:0.628	60:0.749	65:0.778	68:0.778	72:0.778	75:0.778	78:0.791	80:0.791
+D	Bandage Wraps	1:0.184	16:0.403	25:0.403	33:0.542	40:0.542	46:0.66	51:0.66	55:0.7	60:0.759	65:0.789	68:0.789	72:0.789	75:0.789	78:0.802	80:0.802
+D	Bandit Mask	1:0.209	16:0.404	25:0.404	33:0.508	40:0.508	46:0.598	51:0.598	55:0.679	60:0.737	65:0.766	68:0.766	72:0.766	75:0.766	78:0.779	80:0.779
+D	Bangled Sandals	1:0.211	16:0.385	25:0.426	33:0.491	40:0.507	46:0.574	51:0.592	55:0.707	60:0.748	65:0.798	68:0.798	72:0.798	75:0.811	78:0.811	80:0.811
+D	Barbarian Plate	1:0.155	16:0.304	25:0.318	33:0.358	40:0.385	46:0.462	51:0.462	55:0.517	60:0.607	65:0.657	68:0.657	72:0.657	75:0.714	78:0.746	80:0.779
+D	Barbed Bracers	1:0.216	16:0.443	25:0.484	33:0.603	40:0.603	46:0.734	51:0.734	55:0.854	60:0.927	65:0.964	68:0.964	72:0.964	75:0.964	78:0.98	80:0.98
+D	Baroque Gloves	1:0.203	16:0.405	25:0.435	33:0.525	40:0.525	46:0.62	51:0.62	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Baroque Targe	1:0.182	16:0.349	25:0.365	33:0.453	40:0.468	46:0.537	51:0.554	55:0.636	60:0.751	65:0.875	68:0.875	72:0.875	75:0.926	78:0.926	80:0.926
+D	Barricade Tower Shield	1:0.0653	16:0.158	25:0.19	33:0.225	40:0.251	46:0.313	51:0.323	55:0.39	60:0.463	65:0.541	68:0.541	72:0.541	75:0.627	78:0.627	80:0.627
+D	Bastion Sabatons	1:0.235	16:0.45	25:0.47	33:0.584	40:0.604	46:0.693	51:0.714	55:0.757	60:0.8	65:0.854	68:0.854	72:0.854	75:0.869	78:0.869	80:0.869
+D	Beaded Circlet	1:0.118	16:0.239	25:0.257	33:0.312	40:0.312	46:0.37	51:0.37	55:0.455	60:0.562	65:0.584	68:0.584	72:0.584	75:0.584	78:0.593	80:0.593
+D	Bearskin Mantle	1:0.172	16:0.335	25:0.335	33:0.415	40:0.415	46:0.489	51:0.489	55:0.543	60:0.645	65:0.709	68:0.709	72:0.709	75:0.778	78:0.811	80:0.811
+D	Belted Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Blacksteel Crest Shield	1:0.227	16:0.408	25:0.426	33:0.514	40:0.532	46:0.604	51:0.623	55:0.704	60:0.82	65:0.944	68:0.944	72:0.944	75:1	78:1	80:1
+D	Blacksteel Gauntlets	1:0.256	16:0.528	25:0.528	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Blacksteel Sabatons	1:0.289	16:0.534	25:0.558	33:0.679	40:0.702	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Blacksteel Tower Shield	1:0.161	16:0.306	25:0.345	33:0.379	40:0.424	46:0.497	51:0.512	55:0.591	60:0.676	65:0.768	68:0.768	72:0.768	75:0.867	78:0.867	80:0.867
+D	Bladed Shoes	1:0.249	16:0.464	25:0.485	33:0.595	40:0.615	46:0.705	51:0.727	55:0.771	60:0.814	65:0.869	68:0.869	72:0.869	75:0.884	78:0.884	80:0.884
+D	Bladeguard Buckler	1:0.138	16:0.278	25:0.321	33:0.391	40:0.404	46:0.482	51:0.497	55:0.582	60:0.676	65:0.778	68:0.778	72:0.778	75:0.883	78:0.883	80:0.883
+D	Blazon Crest Shield	1:0.0562	16:0.143	25:0.15	33:0.215	40:0.223	46:0.275	51:0.283	55:0.344	60:0.439	65:0.538	68:0.538	72:0.538	75:0.57	78:0.57	80:0.57
+D	Bold Sabatons	1:0.241	16:0.46	25:0.48	33:0.595	40:0.615	46:0.705	51:0.727	55:0.771	60:0.815	65:0.869	68:0.869	72:0.869	75:0.884	78:0.884	80:0.884
+D	Bolstered Mitts	1:0.112	16:0.27	25:0.307	33:0.372	40:0.401	46:0.51	51:0.51	55:0.613	60:0.665	65:0.691	68:0.691	72:0.691	75:0.691	78:0.703	80:0.703
+D	Bone Raiment	1:0.0949	16:0.21	25:0.221	33:0.268	40:0.268	46:0.322	51:0.322	55:0.378	60:0.465	65:0.506	68:0.506	72:0.537	75:0.56	78:0.586	80:0.606
+D	Bound Boots	1:0.168	16:0.331	25:0.379	33:0.458	40:0.474	46:0.561	51:0.578	55:0.674	60:0.712	65:0.76	68:0.76	72:0.76	75:0.773	78:0.773	80:0.773
+D	Bound Bracers	1:0.0717	16:0.209	25:0.25	33:0.342	40:0.342	46:0.447	51:0.447	55:0.549	60:0.596	65:0.62	68:0.62	72:0.62	75:0.62	78:0.63	80:0.63
+D	Bound Cuffs	1:0.249	16:0.504	25:0.504	33:0.658	40:0.658	46:0.786	51:0.786	55:0.834	60:0.905	65:0.94	68:0.94	72:0.94	75:0.94	78:0.956	80:0.956
+D	Bound Leggings	1:0.246	16:0.461	25:0.482	33:0.597	40:0.617	46:0.709	51:0.731	55:0.776	60:0.82	65:0.875	68:0.875	72:0.875	75:0.889	78:0.889	80:0.889
+D	Bound Sandals	1:0.246	16:0.439	25:0.482	33:0.551	40:0.57	46:0.641	51:0.661	55:0.78	60:0.825	65:0.88	68:0.88	72:0.88	75:0.895	78:0.895	80:0.895
+D	Braced Sabatons	1:0.0919	16:0.228	25:0.239	33:0.334	40:0.345	46:0.417	51:0.43	55:0.456	60:0.482	65:0.514	68:0.514	72:0.514	75:0.523	78:0.523	80:0.523
+D	Braced Tower Shield	1:0.0565	16:0.144	25:0.176	33:0.21	40:0.235	46:0.296	51:0.305	55:0.371	60:0.443	65:0.52	68:0.52	72:0.52	75:0.604	78:0.604	80:0.604
+D	Braided Cuffs	1:0.197	16:0.419	25:0.419	33:0.563	40:0.563	46:0.682	51:0.682	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Brigand Mask	1:0.266	16:0.496	25:0.496	33:0.611	40:0.611	46:0.711	51:0.711	55:0.799	60:0.867	65:0.901	68:0.901	72:0.901	75:0.901	78:0.917	80:0.917
+D	Brimmed Helm	1:0.0503	16:0.151	25:0.151	33:0.23	40:0.23	46:0.292	51:0.292	55:0.358	60:0.389	65:0.404	68:0.404	72:0.404	75:0.404	78:0.411	80:0.411
+D	Bronze Greaves	1:0.0888	16:0.206	25:0.245	33:0.286	40:0.32	46:0.395	51:0.408	55:0.49	60:0.518	65:0.552	68:0.552	72:0.552	75:0.562	78:0.562	80:0.562
+D	Buckled Wraps	1:0.184	16:0.403	25:0.403	33:0.542	40:0.542	46:0.66	51:0.66	55:0.7	60:0.759	65:0.789	68:0.789	72:0.789	75:0.789	78:0.802	80:0.802
+D	Bulwark Greaves	1:0.238	16:0.437	25:0.487	33:0.528	40:0.59	46:0.684	51:0.705	55:0.805	60:0.851	65:0.908	68:0.908	72:0.908	75:0.923	78:0.923	80:0.923
+D	Bulwark Tower Shield	1:0.145	16:0.282	25:0.32	33:0.354	40:0.396	46:0.467	51:0.482	55:0.559	60:0.641	65:0.731	68:0.731	72:0.731	75:0.828	78:0.828	80:0.828
+D	Burnished Gauntlets	1:0.194	16:0.428	25:0.428	33:0.577	40:0.577	46:0.699	51:0.699	55:0.741	60:0.804	65:0.836	68:0.836	72:0.836	75:0.836	78:0.85	80:0.85
+D	Cabalist Helm	1:0.22	16:0.426	25:0.426	33:0.537	40:0.537	46:0.63	51:0.63	55:0.716	60:0.778	65:0.808	68:0.808	72:0.808	75:0.808	78:0.822	80:0.822
+D	Cambric Wraps	1:0.201	16:0.429	25:0.429	33:0.571	40:0.571	46:0.692	51:0.692	55:0.734	60:0.796	65:0.827	68:0.827	72:0.827	75:0.827	78:0.841	80:0.841
+D	Captain Gauntlets	1:0.187	16:0.416	25:0.416	33:0.565	40:0.565	46:0.685	51:0.685	55:0.727	60:0.788	65:0.819	68:0.819	72:0.819	75:0.819	78:0.833	80:0.833
+D	Carved Greaves	1:0.22	16:0.409	25:0.457	33:0.499	40:0.557	46:0.648	51:0.668	55:0.766	60:0.81	65:0.864	68:0.864	72:0.864	75:0.879	78:0.879	80:0.879
+D	Carved Targe	1:0.137	16:0.278	25:0.291	33:0.373	40:0.386	46:0.449	51:0.463	55:0.54	60:0.649	65:0.766	68:0.766	72:0.766	75:0.811	78:0.811	80:0.811
+D	Cassis Helm	1:0.237	16:0.453	25:0.453	33:0.568	40:0.568	46:0.663	51:0.663	55:0.752	60:0.816	65:0.848	68:0.848	72:0.848	75:0.848	78:0.863	80:0.863
+D	Cavalry Boots	1:0.241	16:0.444	25:0.497	33:0.586	40:0.606	46:0.701	51:0.723	55:0.827	60:0.874	65:0.933	68:0.933	72:0.933	75:0.949	78:0.949	80:0.949
+D	Ceremonial Robe	1:0.199	16:0.379	25:0.39	33:0.457	40:0.457	46:0.529	51:0.529	55:0.598	60:0.704	65:0.754	68:0.754	72:0.785	75:0.818	78:0.848	80:0.869
+D	Chain Mail	1:0.0256	16:0.0983	25:0.0983	33:0.153	40:0.153	46:0.203	51:0.203	55:0.242	60:0.323	65:0.376	68:0.376	72:0.376	75:0.431	78:0.46	80:0.46
+D	Chain Tiara	1:0.145	16:0.283	25:0.302	33:0.362	40:0.362	46:0.425	51:0.425	55:0.513	60:0.624	65:0.648	68:0.648	72:0.648	75:0.648	78:0.659	80:0.659
+D	Chain Vestments	1:0.18	16:0.348	25:0.348	33:0.429	40:0.429	46:0.505	51:0.505	55:0.56	60:0.664	65:0.728	68:0.728	72:0.728	75:0.798	78:0.831	80:0.831
+D	Champion Cuirass	1:0.193	16:0.364	25:0.378	33:0.42	40:0.452	46:0.536	51:0.536	55:0.595	60:0.692	65:0.745	68:0.745	72:0.745	75:0.805	78:0.839	80:0.873
+D	Champion Helm	1:0.282	16:0.526	25:0.526	33:0.649	40:0.649	46:0.752	51:0.752	55:0.847	60:0.919	65:0.955	68:0.955	72:0.955	75:0.955	78:0.971	80:0.971
+D	Charmed Shoes	1:0.273	16:0.502	25:0.525	33:0.637	40:0.659	46:0.752	51:0.776	55:0.822	60:0.869	65:0.928	68:0.928	72:0.928	75:0.943	78:0.943	80:0.943
+D	Chieftain Cuirass	1:0.17	16:0.327	25:0.341	33:0.382	40:0.411	46:0.491	51:0.491	55:0.547	60:0.639	65:0.691	68:0.691	72:0.691	75:0.749	78:0.782	80:0.815
+D	Chiseled Targe	1:0.0982	16:0.219	25:0.229	33:0.306	40:0.316	46:0.375	51:0.387	55:0.459	60:0.563	65:0.675	68:0.675	72:0.675	75:0.714	78:0.714	80:0.714
+D	Cinched Boots	1:0.23	16:0.428	25:0.48	33:0.567	40:0.587	46:0.681	51:0.702	55:0.805	60:0.851	65:0.908	68:0.908	72:0.908	75:0.923	78:0.923	80:0.923
+D	Clandestine Jacket	1:0.183	16:0.354	25:0.354	33:0.437	40:0.437	46:0.514	51:0.514	55:0.569	60:0.677	65:0.744	68:0.744	72:0.744	75:0.815	78:0.849	80:0.849
+D	Cleric Vestments	1:0.164	16:0.321	25:0.321	33:0.399	40:0.399	46:0.472	51:0.472	55:0.525	60:0.626	65:0.689	68:0.689	72:0.689	75:0.757	78:0.789	80:0.789
+D	Cloaked Mail	1:0.0976	16:0.215	25:0.215	33:0.283	40:0.283	46:0.346	51:0.346	55:0.394	60:0.488	65:0.548	68:0.548	72:0.548	75:0.61	78:0.641	80:0.641
+D	Closed Helm	1:0.189	16:0.375	25:0.375	33:0.48	40:0.48	46:0.567	51:0.567	55:0.65	60:0.705	65:0.733	68:0.733	72:0.733	75:0.733	78:0.745	80:0.745
+D	Coiled Buckler	1:0.119	16:0.25	25:0.291	33:0.359	40:0.371	46:0.446	51:0.46	55:0.543	60:0.635	65:0.734	68:0.734	72:0.734	75:0.837	78:0.837	80:0.837
+D	Colosseum Plate	1:0.181	16:0.345	25:0.359	33:0.401	40:0.432	46:0.513	51:0.513	55:0.571	60:0.665	65:0.718	68:0.718	72:0.718	75:0.777	78:0.81	80:0.844
+D	Commander Gauntlets	1:0.235	16:0.494	25:0.494	33:0.652	40:0.652	46:0.781	51:0.781	55:0.828	60:0.899	65:0.934	68:0.934	72:0.934	75:0.934	78:0.95	80:0.95
+D	Commander Greathelm	1:0.181	16:0.349	25:0.372	33:0.42	40:0.453	46:0.542	51:0.542	55:0.62	60:0.722	65:0.75	68:0.75	72:0.75	75:0.75	78:0.763	80:0.763
+D	Conjurer Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Conqueror Plate	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Corroded Greathelm	1:0.181	16:0.349	25:0.372	33:0.42	40:0.453	46:0.542	51:0.542	55:0.62	60:0.722	65:0.75	68:0.75	72:0.75	75:0.75	78:0.763	80:0.763
+D	Corsair Cap	1:0.172	16:0.338	25:0.363	33:0.446	40:0.446	46:0.535	51:0.535	55:0.615	60:0.721	65:0.75	68:0.75	72:0.75	75:0.75	78:0.762	80:0.762
+D	Corsair Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Corsair Vest	1:0.148	16:0.291	25:0.306	33:0.375	40:0.375	46:0.451	51:0.451	55:0.506	60:0.597	65:0.648	68:0.648	72:0.648	75:0.705	78:0.738	80:0.781
+D	Corvus Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Covered Sabatons	1:0.188	16:0.377	25:0.394	33:0.501	40:0.519	46:0.602	51:0.621	55:0.658	60:0.696	65:0.742	68:0.742	72:0.742	75:0.755	78:0.755	80:0.755
+D	Covert Hood	1:0.211	16:0.4	25:0.426	33:0.515	40:0.515	46:0.612	51:0.612	55:0.697	60:0.81	65:0.841	68:0.841	72:0.841	75:0.841	78:0.856	80:0.856
+D	Cowled Helm	1:0.123	16:0.269	25:0.269	33:0.362	40:0.362	46:0.437	51:0.437	55:0.512	60:0.556	65:0.578	68:0.578	72:0.578	75:0.578	78:0.587	80:0.587
+D	Crescent Targe	1:0.0835	16:0.196	25:0.205	33:0.28	40:0.29	46:0.347	51:0.358	55:0.428	60:0.53	65:0.64	68:0.64	72:0.64	75:0.677	78:0.677	80:0.677
+D	Crucible Tower Shield	1:0.126	16:0.252	25:0.289	33:0.323	40:0.361	46:0.43	51:0.444	55:0.518	60:0.599	65:0.686	68:0.686	72:0.686	75:0.78	78:0.78	80:0.78
+D	Cryptic Crown	1:0.305	16:0.554	25:0.554	33:0.675	40:0.675	46:0.78	51:0.78	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Cryptic Helm	1:0.27	16:0.507	25:0.507	33:0.627	40:0.627	46:0.729	51:0.729	55:0.822	60:0.892	65:0.927	68:0.927	72:0.927	75:0.927	78:0.942	80:0.942
+D	Cryptic Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Crystal Focus	1:0.105	16:0.218	25:0.237	33:0.289	40:0.289	46:0.345	51:0.345	55:0.429	60:0.533	65:0.592	68:0.592	72:0.647	75:0.647	78:0.657	80:0.657
+D	Cultist Crown	1:0.111	16:0.24	25:0.24	33:0.325	40:0.325	46:0.395	51:0.395	55:0.463	60:0.503	65:0.522	68:0.522	72:0.522	75:0.522	78:0.531	80:0.531
+D	Cultist Focus	1:0.158	16:0.303	25:0.322	33:0.384	40:0.384	46:0.45	51:0.45	55:0.54	60:0.654	65:0.717	68:0.717	72:0.772	75:0.772	78:0.785	80:0.785
+D	Cultist Gauntlets	1:0.245	16:0.511	25:0.511	33:0.671	40:0.671	46:0.802	51:0.802	55:0.85	60:0.923	65:0.959	68:0.959	72:0.959	75:0.959	78:0.975	80:0.975
+D	Cultist Tower Shield	1:0.139	16:0.273	25:0.31	33:0.345	40:0.385	46:0.456	51:0.47	55:0.546	60:0.628	65:0.717	68:0.717	72:0.717	75:0.813	78:0.813	80:0.813
+D	Cursespeaker's Robe	1:0.168	16:0.329	25:0.34	33:0.401	40:0.401	46:0.468	51:0.468	55:0.533	60:0.633	65:0.681	68:0.681	72:0.712	75:0.742	78:0.771	80:0.791
+D	Daggerfoot Shoes	1:0.297	16:0.539	25:0.563	33:0.679	40:0.702	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Dastard Armour	1:0.233	16:0.434	25:0.434	33:0.528	40:0.528	46:0.615	51:0.615	55:0.679	60:0.798	65:0.869	68:0.869	72:0.869	75:0.945	78:0.982	80:0.982
+D	Death Mail	1:0.24	16:0.446	25:0.446	33:0.541	40:0.541	46:0.629	51:0.629	55:0.694	60:0.814	65:0.887	68:0.887	72:0.887	75:0.963	78:1	80:1
+D	Death Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Death Mask	1:0.251	16:0.472	25:0.472	33:0.584	40:0.584	46:0.682	51:0.682	55:0.768	60:0.834	65:0.867	68:0.867	72:0.867	75:0.867	78:0.881	80:0.881
+D	Decorated Helm	1:0.22	16:0.426	25:0.426	33:0.537	40:0.537	46:0.63	51:0.63	55:0.716	60:0.778	65:0.808	68:0.808	72:0.808	75:0.808	78:0.822	80:0.822
+D	Deerstalker Hood	1:0.218	16:0.411	25:0.437	33:0.528	40:0.528	46:0.625	51:0.625	55:0.711	60:0.825	65:0.858	68:0.858	72:0.858	75:0.858	78:0.872	80:0.872
+D	Defiant Tower Shield	1:0.154	16:0.296	25:0.334	33:0.368	40:0.412	46:0.484	51:0.499	55:0.577	60:0.661	65:0.752	68:0.752	72:0.752	75:0.85	78:0.85	80:0.85
+D	Deified Crest Shield	1:0.174	16:0.325	25:0.34	33:0.421	40:0.435	46:0.501	51:0.517	55:0.591	60:0.7	65:0.817	68:0.817	72:0.817	75:0.865	78:0.865	80:0.865
+D	Dekharan Crest Shield	1:0.162	16:0.307	25:0.321	33:0.401	40:0.414	46:0.479	51:0.494	55:0.567	60:0.675	65:0.79	68:0.79	72:0.79	75:0.836	78:0.836	80:0.836
+D	Descry Crest Shield	1:0.156	16:0.299	25:0.312	33:0.391	40:0.404	46:0.468	51:0.483	55:0.555	60:0.662	65:0.777	68:0.777	72:0.777	75:0.822	78:0.822	80:0.822
+D	Desert Buckler	1:0.184	16:0.35	25:0.396	33:0.472	40:0.488	46:0.571	51:0.589	55:0.68	60:0.779	65:0.888	68:0.888	72:0.888	75:1	78:1	80:1
+D	Desert Cap	1:0.249	16:0.461	25:0.487	33:0.584	40:0.584	46:0.687	51:0.687	55:0.776	60:0.896	65:0.931	68:0.931	72:0.931	75:0.931	78:0.947	80:0.947
+D	Desert Circlet	1:0.209	16:0.386	25:0.405	33:0.477	40:0.477	46:0.551	51:0.551	55:0.647	60:0.77	65:0.8	68:0.8	72:0.8	75:0.8	78:0.813	80:0.813
+D	Destroyer Mitts	1:0.197	16:0.408	25:0.446	33:0.516	40:0.555	46:0.681	51:0.681	55:0.793	60:0.861	65:0.895	68:0.895	72:0.895	75:0.895	78:0.91	80:0.91
+D	Detailed Mitts	1:0.157	16:0.343	25:0.38	33:0.447	40:0.482	46:0.6	51:0.6	55:0.708	60:0.768	65:0.798	68:0.798	72:0.798	75:0.798	78:0.812	80:0.812
+D	Divine Crown	1:0.294	16:0.536	25:0.536	33:0.656	40:0.656	46:0.759	51:0.759	55:0.849	60:0.921	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Domed Helm	1:0.189	16:0.375	25:0.375	33:0.48	40:0.48	46:0.567	51:0.567	55:0.65	60:0.705	65:0.733	68:0.733	72:0.733	75:0.733	78:0.745	80:0.745
+D	Doubled Gauntlets	1:0.135	16:0.333	25:0.333	33:0.471	40:0.471	46:0.582	51:0.582	55:0.617	60:0.67	65:0.696	68:0.696	72:0.696	75:0.696	78:0.708	80:0.708
+D	Dragonscale Boots	1:0.251	16:0.461	25:0.514	33:0.604	40:0.625	46:0.722	51:0.744	55:0.85	60:0.898	65:0.958	68:0.958	72:0.958	75:0.974	78:0.974	80:0.974
+D	Drakeskin Boots	1:0.262	16:0.477	25:0.531	33:0.622	40:0.644	46:0.742	51:0.765	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Druidic Circlet	1:0.193	16:0.36	25:0.379	33:0.448	40:0.448	46:0.52	51:0.52	55:0.613	60:0.733	65:0.762	68:0.762	72:0.762	75:0.762	78:0.775	80:0.775
+D	Druidic Crown	1:0.27	16:0.497	25:0.497	33:0.612	40:0.612	46:0.711	51:0.711	55:0.798	60:0.866	65:0.9	68:0.9	72:0.9	75:0.9	78:0.915	80:0.915
+D	Druidic Focus	1:0.18	16:0.34	25:0.359	33:0.426	40:0.426	46:0.495	51:0.495	55:0.588	60:0.706	65:0.772	68:0.772	72:0.826	75:0.826	78:0.84	80:0.84
+D	Dunerunner Sandals	1:0.231	16:0.417	25:0.459	33:0.526	40:0.544	46:0.613	51:0.633	55:0.75	60:0.793	65:0.846	68:0.846	72:0.846	75:0.86	78:0.86	80:0.86
+D	Edged Buckler	1:0.0964	16:0.215	25:0.254	33:0.319	40:0.33	46:0.402	51:0.415	55:0.495	60:0.584	65:0.68	68:0.68	72:0.68	75:0.779	78:0.779	80:0.779
+D	Effigial Tower Shield	1:0.0756	16:0.174	25:0.207	33:0.241	40:0.27	46:0.333	51:0.343	55:0.412	60:0.486	65:0.566	68:0.566	72:0.566	75:0.652	78:0.652	80:0.652
+D	Elaborate Sandals	1:0.234	16:0.421	25:0.463	33:0.531	40:0.549	46:0.619	51:0.638	55:0.756	60:0.799	65:0.853	68:0.853	72:0.853	75:0.867	78:0.867	80:0.867
+D	Elegant Greathelm	1:0.209	16:0.395	25:0.419	33:0.468	40:0.504	46:0.598	51:0.598	55:0.68	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Elegant Greaves	1:0.205	16:0.386	25:0.433	33:0.474	40:0.53	46:0.619	51:0.639	55:0.735	60:0.776	65:0.829	68:0.829	72:0.829	75:0.843	78:0.843	80:0.843
+D	Elegant Mitts	1:0.172	16:0.368	25:0.405	33:0.473	40:0.51	46:0.63	51:0.63	55:0.74	60:0.803	65:0.835	68:0.835	72:0.835	75:0.835	78:0.849	80:0.849
+D	Elegant Plate	1:0.181	16:0.345	25:0.359	33:0.401	40:0.432	46:0.513	51:0.513	55:0.571	60:0.665	65:0.718	68:0.718	72:0.718	75:0.777	78:0.81	80:0.844
+D	Elegant Slippers	1:0.217	16:0.394	25:0.435	33:0.501	40:0.518	46:0.586	51:0.604	55:0.719	60:0.76	65:0.812	68:0.812	72:0.812	75:0.825	78:0.825	80:0.825
+D	Elegant Wraps	1:0.244	16:0.499	25:0.499	33:0.649	40:0.649	46:0.778	51:0.778	55:0.825	60:0.895	65:0.93	68:0.93	72:0.93	75:0.93	78:0.946	80:0.946
+D	Elementalist Robe	1:0.16	16:0.316	25:0.327	33:0.387	40:0.387	46:0.452	51:0.452	55:0.516	60:0.615	65:0.661	68:0.661	72:0.693	75:0.722	78:0.751	80:0.771
+D	Elite Greathelm	1:0.142	16:0.286	25:0.309	33:0.355	40:0.382	46:0.464	51:0.464	55:0.538	60:0.633	65:0.658	68:0.658	72:0.658	75:0.658	78:0.669	80:0.669
+D	Embellished Gloves	1:0.196	16:0.393	25:0.423	33:0.512	40:0.512	46:0.606	51:0.606	55:0.742	60:0.805	65:0.837	68:0.837	72:0.837	75:0.837	78:0.851	80:0.851
+D	Emblem Crest Shield	1:0.0865	16:0.19	25:0.199	33:0.268	40:0.278	46:0.333	51:0.343	55:0.408	60:0.506	65:0.61	68:0.61	72:0.61	75:0.646	78:0.646	80:0.646
+D	Embossed Boots	1:0.0777	16:0.192	25:0.233	33:0.3	40:0.311	46:0.387	51:0.399	55:0.483	60:0.511	65:0.545	68:0.545	72:0.545	75:0.555	78:0.555	80:0.555
+D	Embroidered Boots	1:0.218	16:0.409	25:0.46	33:0.545	40:0.564	46:0.657	51:0.677	55:0.779	60:0.823	65:0.879	68:0.879	72:0.879	75:0.893	78:0.893	80:0.893
+D	Embroidered Gloves	1:0.203	16:0.405	25:0.435	33:0.525	40:0.525	46:0.62	51:0.62	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Empyreal Crest Shield	1:0.168	16:0.316	25:0.33	33:0.41	40:0.424	46:0.489	51:0.505	55:0.579	60:0.687	65:0.803	68:0.803	72:0.803	75:0.85	78:0.85	80:0.85
+D	Engraved Bracers	1:0.188	16:0.397	25:0.437	33:0.551	40:0.551	46:0.677	51:0.677	55:0.794	60:0.861	65:0.895	68:0.895	72:0.895	75:0.895	78:0.91	80:0.91
+D	Engraved Crest Shield	1:0.148	16:0.286	25:0.299	33:0.377	40:0.39	46:0.452	51:0.467	55:0.538	60:0.644	65:0.757	68:0.757	72:0.757	75:0.802	78:0.802	80:0.802
+D	Engraved Focus	1:0.089	16:0.192	25:0.211	33:0.26	40:0.26	46:0.313	51:0.313	55:0.395	60:0.497	65:0.554	68:0.554	72:0.609	75:0.609	78:0.619	80:0.619
+D	Engraved Helm	1:0.199	16:0.392	25:0.392	33:0.499	40:0.499	46:0.588	51:0.588	55:0.672	60:0.729	65:0.758	68:0.758	72:0.758	75:0.758	78:0.771	80:0.771
+D	Enlightened Robe	1:0.207	16:0.392	25:0.403	33:0.472	40:0.472	46:0.545	51:0.545	55:0.615	60:0.722	65:0.773	68:0.773	72:0.805	75:0.838	78:0.869	80:0.889
+D	Evangelist Garb	1:0.176	16:0.343	25:0.343	33:0.424	40:0.424	46:0.499	51:0.499	55:0.554	60:0.661	65:0.727	68:0.727	72:0.727	75:0.797	78:0.831	80:0.831
+D	Explorer Armour	1:0.118	16:0.248	25:0.248	33:0.32	40:0.32	46:0.387	51:0.387	55:0.437	60:0.535	65:0.596	68:0.596	72:0.596	75:0.66	78:0.692	80:0.692
+D	Exquisite Vest	1:0.193	16:0.366	25:0.38	33:0.458	40:0.458	46:0.542	51:0.542	55:0.602	60:0.702	65:0.757	68:0.757	72:0.757	75:0.818	78:0.854	80:0.897
+D	Face Mask	1:0.0874	16:0.206	25:0.206	33:0.287	40:0.287	46:0.356	51:0.356	55:0.422	60:0.458	65:0.476	68:0.476	72:0.476	75:0.476	78:0.484	80:0.484
+D	Faithful Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Falconer's Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Faridun Mask	1:0.277	16:0.513	25:0.513	33:0.63	40:0.63	46:0.732	51:0.732	55:0.822	60:0.892	65:0.927	68:0.927	72:0.927	75:0.927	78:0.942	80:0.942
+D	Feathered Mitts	1:0.193	16:0.401	25:0.439	33:0.508	40:0.548	46:0.672	51:0.672	55:0.784	60:0.851	65:0.884	68:0.884	72:0.884	75:0.884	78:0.899	80:0.899
+D	Feathered Raiment	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Feathered Robe	1:0.0695	16:0.169	25:0.18	33:0.222	40:0.222	46:0.271	51:0.271	55:0.324	60:0.407	65:0.445	68:0.445	72:0.477	75:0.497	78:0.522	80:0.542
+D	Feathered Sandals	1:0.168	16:0.318	25:0.356	33:0.415	40:0.429	46:0.491	51:0.506	55:0.616	60:0.651	65:0.695	68:0.695	72:0.695	75:0.706	78:0.706	80:0.706
+D	Feathered Targe	1:0.107	16:0.232	25:0.242	33:0.32	40:0.331	46:0.391	51:0.403	55:0.477	60:0.582	65:0.695	68:0.695	72:0.695	75:0.736	78:0.736	80:0.736
+D	Feathered Tiara	1:0.161	16:0.309	25:0.327	33:0.39	40:0.39	46:0.456	51:0.456	55:0.546	60:0.66	65:0.686	68:0.686	72:0.686	75:0.686	78:0.698	80:0.698
+D	Felt Cap	1:0.0574	16:0.152	25:0.177	33:0.238	40:0.238	46:0.307	51:0.307	55:0.373	60:0.458	65:0.476	68:0.476	72:0.476	75:0.476	78:0.484	80:0.484
+D	Fierce Greathelm	1:0.199	16:0.379	25:0.403	33:0.452	40:0.486	46:0.579	51:0.579	55:0.659	60:0.765	65:0.795	68:0.795	72:0.795	75:0.795	78:0.808	80:0.808
+D	Fine Bracers	1:0.147	16:0.331	25:0.371	33:0.478	40:0.478	46:0.597	51:0.597	55:0.708	60:0.769	65:0.799	68:0.799	72:0.799	75:0.799	78:0.812	80:0.812
+D	Firm Bracers	1:0.0585	16:0.188	25:0.228	33:0.318	40:0.318	46:0.421	51:0.421	55:0.522	60:0.566	65:0.588	68:0.588	72:0.588	75:0.588	78:0.598	80:0.598
+D	Flared Boots	1:0.168	16:0.331	25:0.379	33:0.458	40:0.474	46:0.561	51:0.578	55:0.674	60:0.712	65:0.76	68:0.76	72:0.76	75:0.773	78:0.773	80:0.773
+D	Flax Sandals	1:0.196	16:0.363	25:0.403	33:0.465	40:0.481	46:0.547	51:0.564	55:0.677	60:0.715	65:0.763	68:0.763	72:0.763	75:0.776	78:0.776	80:0.776
+D	Flexile Sabatons	1:0.218	16:0.423	25:0.442	33:0.554	40:0.573	46:0.66	51:0.68	55:0.721	60:0.762	65:0.813	68:0.813	72:0.813	75:0.827	78:0.827	80:0.827
+D	Flowing Raiment	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Forest Crown	1:0.214	16:0.407	25:0.407	33:0.512	40:0.512	46:0.601	51:0.601	55:0.681	60:0.739	65:0.768	68:0.768	72:0.768	75:0.768	78:0.781	80:0.781
+D	Fortress Sabatons	1:0.277	16:0.516	25:0.539	33:0.658	40:0.681	46:0.775	51:0.799	55:0.847	60:0.895	65:0.956	68:0.956	72:0.956	75:0.972	78:0.972	80:0.972
+D	Fortress Tower Shield	1:0.183	16:0.341	25:0.381	33:0.416	40:0.465	46:0.541	51:0.558	55:0.639	60:0.726	65:0.822	68:0.822	72:0.822	75:0.924	78:0.924	80:0.924
+D	Frayed Shoes	1:0.0774	16:0.199	25:0.208	33:0.295	40:0.305	46:0.374	51:0.386	55:0.409	60:0.432	65:0.462	68:0.462	72:0.462	75:0.469	78:0.469	80:0.469
+D	Freebooter Cap	1:0.27	16:0.497	25:0.523	33:0.624	40:0.624	46:0.731	51:0.731	55:0.822	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Full Plate	1:0.121	16:0.248	25:0.262	33:0.299	40:0.323	46:0.394	51:0.394	55:0.444	60:0.528	65:0.574	68:0.574	72:0.574	75:0.628	78:0.658	80:0.692
+D	Fur Plate	1:0.0379	16:0.113	25:0.127	33:0.16	40:0.172	46:0.228	51:0.228	55:0.269	60:0.337	65:0.377	68:0.377	72:0.377	75:0.422	78:0.449	80:0.483
+D	Fur-lined Targe	1:0.13	16:0.269	25:0.281	33:0.362	40:0.374	46:0.437	51:0.451	55:0.527	60:0.635	65:0.751	68:0.751	72:0.751	75:0.795	78:0.795	80:0.795
+D	Furtive Wraps	1:0.204	16:0.435	25:0.435	33:0.578	40:0.578	46:0.699	51:0.699	55:0.741	60:0.805	65:0.836	68:0.836	72:0.836	75:0.836	78:0.85	80:0.85
+D	Gallant Helm	1:0.244	16:0.465	25:0.465	33:0.58	40:0.58	46:0.677	51:0.677	55:0.767	60:0.832	65:0.865	68:0.865	72:0.865	75:0.865	78:0.879	80:0.879
+D	Gauze Wraps	1:0.0757	16:0.227	25:0.227	33:0.345	40:0.345	46:0.443	51:0.443	55:0.47	60:0.51	65:0.53	68:0.53	72:0.53	75:0.53	78:0.539	80:0.539
+D	Gilded Vestments	1:0.188	16:0.359	25:0.359	33:0.442	40:0.442	46:0.519	51:0.519	55:0.575	60:0.68	65:0.745	68:0.745	72:0.745	75:0.815	78:0.849	80:0.849
+D	Gilt Leggings	1:0.255	16:0.475	25:0.496	33:0.613	40:0.634	46:0.727	51:0.75	55:0.795	60:0.84	65:0.896	68:0.896	72:0.896	75:0.911	78:0.911	80:0.911
+D	Gladiator Armour	1:0.19	16:0.365	25:0.365	33:0.451	40:0.451	46:0.53	51:0.53	55:0.589	60:0.7	65:0.768	68:0.768	72:0.768	75:0.839	78:0.874	80:0.874
+D	Gladiatorial Helm	1:0.294	16:0.545	25:0.545	33:0.67	40:0.67	46:0.776	51:0.776	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Gleaming Cuffs	1:0.259	16:0.52	25:0.52	33:0.675	40:0.675	46:0.805	51:0.805	55:0.854	60:0.927	65:0.963	68:0.963	72:0.963	75:0.963	78:0.979	80:0.979
+D	Glorious Plate	1:0.201	16:0.378	25:0.392	33:0.434	40:0.468	46:0.553	51:0.553	55:0.613	60:0.711	65:0.765	68:0.765	72:0.765	75:0.827	78:0.861	80:0.894
+D	Glowering Crest Shield	1:0.178	16:0.331	25:0.346	33:0.428	40:0.443	46:0.509	51:0.525	55:0.6	60:0.709	65:0.827	68:0.827	72:0.827	75:0.875	78:0.875	80:0.875
+D	Gold Circlet	1:0.179	16:0.338	25:0.357	33:0.423	40:0.423	46:0.492	51:0.492	55:0.584	60:0.702	65:0.729	68:0.729	72:0.729	75:0.729	78:0.742	80:0.742
+D	Gold Gloves	1:0.214	16:0.423	25:0.452	33:0.545	40:0.545	46:0.642	51:0.642	55:0.78	60:0.847	65:0.88	68:0.88	72:0.88	75:0.88	78:0.895	80:0.895
+D	Goldcast Cuffs	1:0.164	16:0.366	25:0.366	33:0.504	40:0.504	46:0.617	51:0.617	55:0.654	60:0.71	65:0.738	68:0.738	72:0.738	75:0.738	78:0.75	80:0.75
+D	Golden Mail	1:0.202	16:0.383	25:0.383	33:0.471	40:0.471	46:0.553	51:0.553	55:0.613	60:0.726	65:0.795	68:0.795	72:0.795	75:0.868	78:0.903	80:0.903
+D	Golden Mantle	1:0.259	16:0.395	25:0.404	33:0.474	40:0.474	46:0.542	51:0.542	55:0.618	60:0.722	65:0.814	68:0.814	72:0.818	75:0.912	78:0.912	80:0.912
+D	Golden Targe	1:0.212	16:0.394	25:0.412	33:0.504	40:0.521	46:0.594	51:0.612	55:0.698	60:0.816	65:0.944	68:0.944	72:0.944	75:1	78:1	80:1
+D	Goldwork Sabatons	1:0.208	16:0.408	25:0.426	33:0.536	40:0.555	46:0.64	51:0.66	55:0.7	60:0.74	65:0.79	68:0.79	72:0.79	75:0.803	78:0.803	80:0.803
+D	Goldworked Tower Shield	1:0.161	16:0.306	25:0.345	33:0.379	40:0.424	46:0.497	51:0.512	55:0.591	60:0.676	65:0.768	68:0.768	72:0.768	75:0.867	78:0.867	80:0.867
+D	Goliath Greathelm	1:0.222	16:0.416	25:0.44	33:0.49	40:0.528	46:0.625	51:0.625	55:0.708	60:0.817	65:0.85	68:0.85	72:0.85	75:0.85	78:0.864	80:0.864
+D	Grand Bracers	1:0.207	16:0.428	25:0.468	33:0.586	40:0.586	46:0.715	51:0.715	55:0.834	60:0.905	65:0.941	68:0.941	72:0.941	75:0.941	78:0.957	80:0.957
+D	Grand Cuisses	1:0.29	16:0.473	25:0.493	33:0.615	40:0.615	46:0.732	51:0.732	55:0.852	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Grand Manchettes	1:0.262	16:0.442	25:0.465	33:0.596	40:0.596	46:0.721	51:0.721	55:0.852	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Grand Regalia	1:0.214	16:0.332	25:0.341	33:0.405	40:0.405	46:0.467	51:0.467	55:0.538	60:0.637	65:0.725	68:0.725	72:0.729	75:0.818	78:0.818	80:0.818
+D	Grand Targe	1:0.158	16:0.312	25:0.326	33:0.411	40:0.425	46:0.491	51:0.507	55:0.586	60:0.698	65:0.818	68:0.818	72:0.818	75:0.866	78:0.866	80:0.866
+D	Grand Visage	1:0.283	16:0.45	25:0.466	33:0.571	40:0.571	46:0.67	51:0.67	55:0.786	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Grasping Mail	1:0.214	16:0.332	25:0.341	33:0.405	40:0.405	46:0.467	51:0.467	55:0.538	60:0.637	65:0.725	68:0.725	72:0.729	75:0.818	78:0.818	80:0.818
+D	Grim Gloves	1:0.225	16:0.44	25:0.47	33:0.564	40:0.564	46:0.664	51:0.664	55:0.803	60:0.872	65:0.906	68:0.906	72:0.906	75:0.906	78:0.921	80:0.921
+D	Grinning Mask	1:0.301	16:0.551	25:0.551	33:0.673	40:0.673	46:0.78	51:0.78	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Guarded Helm	1:0.0713	16:0.185	25:0.185	33:0.268	40:0.268	46:0.333	51:0.333	55:0.402	60:0.437	65:0.454	68:0.454	72:0.454	75:0.454	78:0.462	80:0.462
+D	Guardian Greathelm	1:0.231	16:0.431	25:0.455	33:0.505	40:0.544	46:0.643	51:0.643	55:0.727	60:0.838	65:0.871	68:0.871	72:0.871	75:0.871	78:0.886	80:0.886
+D	Gutspike Buckler	1:0.159	16:0.311	25:0.355	33:0.428	40:0.442	46:0.522	51:0.539	55:0.627	60:0.723	65:0.828	68:0.828	72:0.828	75:0.936	78:0.936	80:0.936
+D	Hallowed Crown	1:0.234	16:0.439	25:0.439	33:0.547	40:0.547	46:0.64	51:0.64	55:0.723	60:0.784	65:0.815	68:0.815	72:0.815	75:0.815	78:0.829	80:0.829
+D	Hallowed Focus	1:0.169	16:0.322	25:0.34	33:0.405	40:0.405	46:0.472	51:0.472	55:0.564	60:0.68	65:0.744	68:0.744	72:0.799	75:0.799	78:0.812	80:0.812
+D	Hardened Bracers	1:0.17	16:0.368	25:0.408	33:0.519	40:0.519	46:0.642	51:0.642	55:0.756	60:0.82	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Hardleather Coat	1:0.185	16:0.351	25:0.366	33:0.442	40:0.442	46:0.525	51:0.525	55:0.584	60:0.682	65:0.737	68:0.737	72:0.737	75:0.797	78:0.832	80:0.875
+D	Hardwood Targe	1:0.0296	16:0.112	25:0.117	33:0.186	40:0.192	46:0.243	51:0.25	55:0.314	60:0.41	65:0.511	68:0.511	72:0.511	75:0.542	78:0.542	80:0.542
+D	Hatungo Garb	1:0.197	16:0.377	25:0.377	33:0.462	40:0.462	46:0.541	51:0.541	55:0.598	60:0.709	65:0.777	68:0.777	72:0.777	75:0.849	78:0.884	80:0.884
+D	Havoc Raiment	1:0.198	16:0.377	25:0.387	33:0.455	40:0.455	46:0.526	51:0.526	55:0.595	60:0.701	65:0.75	68:0.75	72:0.782	75:0.815	78:0.845	80:0.865
+D	Hawker's Jacket	1:0.206	16:0.39	25:0.39	33:0.477	40:0.477	46:0.558	51:0.558	55:0.616	60:0.728	65:0.797	68:0.797	72:0.797	75:0.87	78:0.905	80:0.905
+D	Heartcarver Mantle	1:0.21	16:0.395	25:0.395	33:0.482	40:0.482	46:0.563	51:0.563	55:0.622	60:0.731	65:0.798	68:0.798	72:0.798	75:0.87	78:0.905	80:0.905
+D	Heavy Crown	1:0.166	16:0.33	25:0.33	33:0.425	40:0.425	46:0.505	51:0.505	55:0.58	60:0.629	65:0.654	68:0.654	72:0.654	75:0.654	78:0.665	80:0.665
+D	Heavy Plate	1:0.195	16:0.369	25:0.382	33:0.425	40:0.457	46:0.542	51:0.542	55:0.601	60:0.698	65:0.752	68:0.752	72:0.752	75:0.813	78:0.846	80:0.88
+D	Heirloom Cuffs	1:0.214	16:0.447	25:0.447	33:0.594	40:0.594	46:0.716	51:0.716	55:0.759	60:0.824	65:0.856	68:0.856	72:0.856	75:0.856	78:0.871	80:0.871
+D	Heraldric Tower Shield	1:0.101	16:0.214	25:0.248	33:0.283	40:0.316	46:0.382	51:0.394	55:0.466	60:0.543	65:0.627	68:0.627	72:0.627	75:0.717	78:0.717	80:0.717
+D	Hermit Garb	1:0.0413	16:0.124	25:0.124	33:0.18	40:0.18	46:0.231	51:0.231	55:0.269	60:0.352	65:0.406	68:0.406	72:0.406	75:0.462	78:0.491	80:0.491
+D	Heroic Armour	1:0.199	16:0.379	25:0.379	33:0.467	40:0.467	46:0.547	51:0.547	55:0.607	60:0.72	65:0.789	68:0.789	72:0.789	75:0.861	78:0.896	80:0.896
+D	Hewn Mask	1:0.0713	16:0.18	25:0.18	33:0.258	40:0.258	46:0.323	51:0.323	55:0.388	60:0.421	65:0.438	68:0.438	72:0.438	75:0.438	78:0.445	80:0.445
+D	Hexer's Robe	1:0.0828	16:0.19	25:0.201	33:0.247	40:0.247	46:0.298	51:0.298	55:0.352	60:0.438	65:0.477	68:0.477	72:0.509	75:0.53	78:0.556	80:0.576
+D	Homeguard Greathelm	1:0.199	16:0.379	25:0.403	33:0.452	40:0.486	46:0.579	51:0.579	55:0.659	60:0.765	65:0.795	68:0.795	72:0.795	75:0.795	78:0.808	80:0.808
+D	Hooded Mask	1:0.105	16:0.235	25:0.235	33:0.319	40:0.319	46:0.391	51:0.391	55:0.459	60:0.499	65:0.518	68:0.518	72:0.518	75:0.518	78:0.527	80:0.527
+D	Horned Crown	1:0.0936	16:0.212	25:0.212	33:0.293	40:0.293	46:0.36	51:0.36	55:0.426	60:0.463	65:0.481	68:0.481	72:0.481	75:0.481	78:0.489	80:0.489
+D	Hunter Hood	1:0.133	16:0.274	25:0.3	33:0.375	40:0.375	46:0.457	51:0.457	55:0.532	60:0.631	65:0.656	68:0.656	72:0.656	75:0.656	78:0.667	80:0.667
+D	Hunting Bracers	1:0.147	16:0.331	25:0.371	33:0.478	40:0.478	46:0.597	51:0.597	55:0.708	60:0.769	65:0.799	68:0.799	72:0.799	75:0.799	78:0.812	80:0.812
+D	Hunting Coat	1:0.156	16:0.305	25:0.32	33:0.39	40:0.39	46:0.467	51:0.467	55:0.523	60:0.616	65:0.668	68:0.668	72:0.668	75:0.725	78:0.759	80:0.802
+D	Hunting Shoes	1:0.162	16:0.329	25:0.344	33:0.442	40:0.457	46:0.537	51:0.553	55:0.587	60:0.62	65:0.662	68:0.662	72:0.662	75:0.673	78:0.673	80:0.673
+D	Imperial Greathelm	1:0.278	16:0.507	25:0.531	33:0.585	40:0.63	46:0.737	51:0.737	55:0.826	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Imperial Robe	1:0.182	16:0.351	25:0.361	33:0.426	40:0.426	46:0.495	51:0.495	55:0.561	60:0.664	65:0.712	68:0.712	72:0.744	75:0.775	78:0.805	80:0.825
+D	Inquisitor Crown	1:0.249	16:0.464	25:0.464	33:0.575	40:0.575	46:0.67	51:0.67	55:0.755	60:0.819	65:0.852	68:0.852	72:0.852	75:0.852	78:0.866	80:0.866
+D	Intricate Crest Shield	1:0.183	16:0.34	25:0.355	33:0.438	40:0.453	46:0.52	51:0.536	55:0.612	60:0.722	65:0.84	68:0.84	72:0.84	75:0.889	78:0.889	80:0.889
+D	Intricate Gloves	1:0.159	16:0.335	25:0.364	33:0.446	40:0.446	46:0.534	51:0.534	55:0.665	60:0.722	65:0.751	68:0.751	72:0.751	75:0.751	78:0.763	80:0.763
+D	Iron Buckler	1:0.0526	16:0.147	25:0.183	33:0.242	40:0.251	46:0.318	51:0.328	55:0.403	60:0.486	65:0.575	68:0.575	72:0.575	75:0.669	78:0.669	80:0.669
+D	Iron Crown	1:0.0776	16:0.186	25:0.186	33:0.264	40:0.264	46:0.328	51:0.328	55:0.393	60:0.426	65:0.443	68:0.443	72:0.443	75:0.443	78:0.45	80:0.45
+D	Iron Cuirass	1:0.0578	16:0.146	25:0.16	33:0.194	40:0.208	46:0.268	51:0.268	55:0.311	60:0.383	65:0.424	68:0.424	72:0.424	75:0.471	78:0.499	80:0.533
+D	Iron Greaves	1:0.0739	16:0.183	25:0.221	33:0.262	40:0.293	46:0.367	51:0.378	55:0.458	60:0.484	65:0.517	68:0.517	72:0.517	75:0.526	78:0.526	80:0.526
+D	Ironclad Vestments	1:0.132	16:0.27	25:0.27	33:0.342	40:0.342	46:0.409	51:0.409	55:0.458	60:0.553	65:0.613	68:0.613	72:0.613	75:0.678	78:0.709	80:0.709
+D	Ironmail Gauntlets	1:0.17	16:0.388	25:0.388	33:0.534	40:0.534	46:0.651	51:0.651	55:0.69	60:0.749	65:0.779	68:0.779	72:0.779	75:0.779	78:0.792	80:0.792
+D	Ironwood Targe	1:0.124	16:0.259	25:0.271	33:0.351	40:0.363	46:0.425	51:0.438	55:0.513	60:0.621	65:0.736	68:0.736	72:0.736	75:0.78	78:0.78	80:0.78
+D	Itinerant Jacket	1:0.183	16:0.354	25:0.354	33:0.437	40:0.437	46:0.514	51:0.514	55:0.569	60:0.677	65:0.744	68:0.744	72:0.744	75:0.815	78:0.849	80:0.849
+D	Jade Tiara	1:0.204	16:0.379	25:0.397	33:0.468	40:0.468	46:0.542	51:0.542	55:0.637	60:0.759	65:0.789	68:0.789	72:0.789	75:0.789	78:0.802	80:0.802
+D	Jewelled Gloves	1:0.145	16:0.311	25:0.341	33:0.42	40:0.42	46:0.505	51:0.505	55:0.635	60:0.689	65:0.716	68:0.716	72:0.716	75:0.716	78:0.728	80:0.728
+D	Jingling Buckler	1:0.134	16:0.273	25:0.315	33:0.385	40:0.398	46:0.475	51:0.49	55:0.575	60:0.668	65:0.769	68:0.769	72:0.769	75:0.874	78:0.874	80:0.874
+D	Jingling Crest Shield	1:0.111	16:0.228	25:0.239	33:0.312	40:0.322	46:0.381	51:0.393	55:0.46	60:0.561	65:0.669	68:0.669	72:0.669	75:0.708	78:0.708	80:0.708
+D	Jingling Focus	1:0.146	16:0.285	25:0.303	33:0.364	40:0.364	46:0.427	51:0.427	55:0.515	60:0.627	65:0.69	68:0.69	72:0.744	75:0.744	78:0.757	80:0.757
+D	Juggernaut Plate	1:0.155	16:0.304	25:0.318	33:0.358	40:0.385	46:0.462	51:0.462	55:0.517	60:0.607	65:0.657	68:0.657	72:0.657	75:0.714	78:0.746	80:0.779
+D	Jungle Tiara	1:0.229	16:0.419	25:0.438	33:0.514	40:0.514	46:0.592	51:0.592	55:0.69	60:0.816	65:0.848	68:0.848	72:0.848	75:0.848	78:0.863	80:0.863
+D	Kalguuran Cuffs	1:0.197	16:0.419	25:0.419	33:0.563	40:0.563	46:0.682	51:0.682	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Kamasan Tiara	1:0.272	16:0.489	25:0.508	33:0.592	40:0.592	46:0.678	51:0.678	55:0.781	60:0.915	65:0.951	68:0.951	72:0.951	75:0.951	78:0.967	80:0.967
+D	Keth Raiment	1:0.122	16:0.253	25:0.264	33:0.317	40:0.317	46:0.375	51:0.375	55:0.434	60:0.526	65:0.569	68:0.569	72:0.601	75:0.626	78:0.653	80:0.673
+D	Knight Armour	1:0.153	16:0.304	25:0.304	33:0.383	40:0.383	46:0.456	51:0.456	55:0.51	60:0.614	65:0.679	68:0.679	72:0.679	75:0.746	78:0.78	80:0.78
+D	Knightly Mitts	1:0.207	16:0.424	25:0.462	33:0.532	40:0.573	46:0.7	51:0.7	55:0.814	60:0.884	65:0.918	68:0.918	72:0.918	75:0.918	78:0.934	80:0.934
+D	Lace Hood	1:0.0771	16:0.184	25:0.209	33:0.273	40:0.273	46:0.346	51:0.346	55:0.414	60:0.503	65:0.523	68:0.523	72:0.523	75:0.523	78:0.532	80:0.532
+D	Laced Boots	1:0.0623	16:0.168	25:0.208	33:0.273	40:0.283	46:0.357	51:0.368	55:0.451	60:0.477	65:0.509	68:0.509	72:0.509	75:0.517	78:0.517	80:0.517
+D	Laced Sandals	1:0.196	16:0.363	25:0.403	33:0.465	40:0.481	46:0.547	51:0.564	55:0.677	60:0.715	65:0.763	68:0.763	72:0.763	75:0.776	78:0.776	80:0.776
+D	Lamellar Mail	1:0.178	16:0.346	25:0.346	33:0.43	40:0.43	46:0.507	51:0.507	55:0.564	60:0.673	65:0.74	68:0.74	72:0.74	75:0.81	78:0.845	80:0.845
+D	Laminate Buckler	1:0.108	16:0.232	25:0.272	33:0.339	40:0.35	46:0.424	51:0.438	55:0.519	60:0.609	65:0.707	68:0.707	72:0.707	75:0.808	78:0.808	80:0.808
+D	Lattice Sandals	1:0.127	16:0.255	25:0.29	33:0.344	40:0.356	46:0.413	51:0.426	55:0.53	60:0.561	65:0.598	68:0.598	72:0.598	75:0.608	78:0.608	80:0.608
+D	Lavish Crown	1:0.234	16:0.439	25:0.439	33:0.547	40:0.547	46:0.64	51:0.64	55:0.723	60:0.784	65:0.815	68:0.815	72:0.815	75:0.815	78:0.829	80:0.829
+D	Layered Gauntlets	1:0.0869	16:0.255	25:0.255	33:0.384	40:0.384	46:0.486	51:0.486	55:0.516	60:0.56	65:0.582	68:0.582	72:0.582	75:0.582	78:0.591	80:0.591
+D	Layered Vest	1:0.173	16:0.333	25:0.348	33:0.421	40:0.421	46:0.502	51:0.502	55:0.56	60:0.656	65:0.71	68:0.71	72:0.71	75:0.769	78:0.803	80:0.846
+D	Leather Buckler	1:0.0245	16:0.103	25:0.138	33:0.193	40:0.2	46:0.264	51:0.272	55:0.344	60:0.424	65:0.509	68:0.509	72:0.509	75:0.598	78:0.598	80:0.598
+D	Leather Vest	1:0.021	16:0.0863	25:0.101	33:0.145	40:0.145	46:0.199	51:0.199	55:0.239	60:0.307	65:0.347	68:0.347	72:0.347	75:0.391	78:0.419	80:0.462
+D	Leatherbound Hood	1:0.188	16:0.363	25:0.389	33:0.474	40:0.474	46:0.567	51:0.567	55:0.649	60:0.758	65:0.787	68:0.787	72:0.787	75:0.787	78:0.801	80:0.801
+D	Leatherplate Boots	1:0.196	16:0.374	25:0.424	33:0.507	40:0.524	46:0.614	51:0.633	55:0.732	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Leyline Focus	1:0.201	16:0.374	25:0.392	33:0.463	40:0.463	46:0.536	51:0.536	55:0.631	60:0.753	65:0.82	68:0.82	72:0.875	75:0.875	78:0.89	80:0.89
+D	Linen Wraps	1:0.108	16:0.279	25:0.279	33:0.403	40:0.403	46:0.507	51:0.507	55:0.538	60:0.584	65:0.607	68:0.607	72:0.607	75:0.607	78:0.617	80:0.617
+D	Lionheart Greaves	1:0.195	16:0.371	25:0.417	33:0.459	40:0.512	46:0.601	51:0.619	55:0.714	60:0.755	65:0.806	68:0.806	72:0.806	75:0.819	78:0.819	80:0.819
+D	Lizardscale Boots	1:0.13	16:0.273	25:0.318	33:0.393	40:0.406	46:0.489	51:0.504	55:0.595	60:0.629	65:0.671	68:0.671	72:0.671	75:0.682	78:0.682	80:0.682
+D	Lizardscale Coat	1:0.196	16:0.371	25:0.385	33:0.463	40:0.463	46:0.548	51:0.548	55:0.609	60:0.709	65:0.765	68:0.765	72:0.765	75:0.826	78:0.861	80:0.904
+D	Luxurious Robe	1:0.175	16:0.34	25:0.351	33:0.414	40:0.414	46:0.481	51:0.481	55:0.547	60:0.649	65:0.696	68:0.696	72:0.728	75:0.759	78:0.788	80:0.808
+D	Luxurious Slippers	1:0.26	16:0.461	25:0.506	33:0.576	40:0.596	46:0.669	51:0.69	55:0.811	60:0.857	65:0.915	68:0.915	72:0.915	75:0.93	78:0.93	80:0.93
+D	Magus Tiara	1:0.234	16:0.427	25:0.445	33:0.522	40:0.522	46:0.601	51:0.601	55:0.699	60:0.827	65:0.859	68:0.859	72:0.859	75:0.859	78:0.874	80:0.874
+D	Mail Sabatons	1:0.0585	16:0.176	25:0.184	33:0.275	40:0.284	46:0.352	51:0.363	55:0.385	60:0.407	65:0.434	68:0.434	72:0.434	75:0.442	78:0.442	80:0.442
+D	Mail Vestments	1:0.0864	16:0.195	25:0.195	33:0.259	40:0.259	46:0.318	51:0.318	55:0.361	60:0.448	65:0.504	68:0.504	72:0.504	75:0.565	78:0.594	80:0.594
+D	Mailed Crown	1:0.204	16:0.391	25:0.391	33:0.493	40:0.493	46:0.58	51:0.58	55:0.66	60:0.716	65:0.744	68:0.744	72:0.744	75:0.744	78:0.757	80:0.757
+D	Mammoth Targe	1:0.168	16:0.326	25:0.341	33:0.427	40:0.442	46:0.509	51:0.525	55:0.605	60:0.718	65:0.84	68:0.84	72:0.84	75:0.889	78:0.889	80:0.889
+D	Mantled Mail	1:0.178	16:0.346	25:0.346	33:0.43	40:0.43	46:0.507	51:0.507	55:0.564	60:0.673	65:0.74	68:0.74	72:0.74	75:0.81	78:0.845	80:0.845
+D	Marabout Garb	1:0.082	16:0.19	25:0.19	33:0.253	40:0.253	46:0.312	51:0.312	55:0.355	60:0.445	65:0.502	68:0.502	72:0.502	75:0.563	78:0.593	80:0.593
+D	Maraketh Cuirass	1:0.0834	16:0.187	25:0.201	33:0.237	40:0.255	46:0.319	51:0.319	55:0.365	60:0.442	65:0.485	68:0.485	72:0.485	75:0.535	78:0.564	80:0.598
+D	Martyr Crown	1:0.151	16:0.305	25:0.305	33:0.397	40:0.397	46:0.475	51:0.475	55:0.548	60:0.594	65:0.618	68:0.618	72:0.618	75:0.618	78:0.628	80:0.628
+D	Masked Greathelm	1:0.256	16:0.47	25:0.494	33:0.546	40:0.588	46:0.691	51:0.691	55:0.778	60:0.894	65:0.929	68:0.929	72:0.929	75:0.929	78:0.945	80:0.945
+D	Massive Mitts	1:0.235	16:0.469	25:0.506	33:0.578	40:0.623	46:0.755	51:0.755	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Mercenary Greathelm	1:0.19	16:0.363	25:0.387	33:0.435	40:0.469	46:0.56	51:0.56	55:0.639	60:0.743	65:0.772	68:0.772	72:0.772	75:0.772	78:0.785	80:0.785
+D	Mercenary Targe	1:0.137	16:0.278	25:0.291	33:0.373	40:0.386	46:0.449	51:0.463	55:0.54	60:0.649	65:0.766	68:0.766	72:0.766	75:0.811	78:0.811	80:0.811
+D	Metalworked Tower Shield	1:0.133	16:0.263	25:0.299	33:0.334	40:0.373	46:0.443	51:0.457	55:0.532	60:0.613	65:0.702	68:0.702	72:0.702	75:0.797	78:0.797	80:0.797
+D	Monastic Garb	1:0.195	16:0.373	25:0.373	33:0.457	40:0.457	46:0.536	51:0.536	55:0.593	60:0.703	65:0.771	68:0.771	72:0.771	75:0.843	78:0.877	80:0.877
+D	Monument Greaves	1:0.205	16:0.386	25:0.433	33:0.474	40:0.53	46:0.619	51:0.639	55:0.735	60:0.776	65:0.829	68:0.829	72:0.829	75:0.843	78:0.843	80:0.843
+D	Mosaic Targe	1:0.143	16:0.288	25:0.301	33:0.384	40:0.397	46:0.462	51:0.476	55:0.553	60:0.663	65:0.781	68:0.781	72:0.781	75:0.827	78:0.827	80:0.827
+D	Moulded Mitts	1:0.127	16:0.295	25:0.332	33:0.398	40:0.429	46:0.541	51:0.541	55:0.645	60:0.7	65:0.728	68:0.728	72:0.728	75:0.728	78:0.74	80:0.74
+D	Mystic Raiment	1:0.17	16:0.331	25:0.342	33:0.404	40:0.404	46:0.471	51:0.471	55:0.536	60:0.636	65:0.684	68:0.684	72:0.715	75:0.746	78:0.774	80:0.795
+D	Narrow Hood	1:0.191	16:0.368	25:0.394	33:0.48	40:0.48	46:0.573	51:0.573	55:0.655	60:0.765	65:0.795	68:0.795	72:0.795	75:0.795	78:0.808	80:0.808
+D	Noble Circlet	1:0.216	16:0.397	25:0.416	33:0.489	40:0.489	46:0.565	51:0.565	55:0.661	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Noble Greathelm	1:0.225	16:0.421	25:0.444	33:0.495	40:0.533	46:0.63	51:0.63	55:0.714	60:0.824	65:0.856	68:0.856	72:0.856	75:0.856	78:0.871	80:0.871
+D	Noble Sabatons	1:0.267	16:0.499	25:0.521	33:0.639	40:0.661	46:0.754	51:0.777	55:0.824	60:0.871	65:0.93	68:0.93	72:0.93	75:0.945	78:0.945	80:0.945
+D	Noble Tower Shield	1:0.156	16:0.299	25:0.337	33:0.372	40:0.416	46:0.488	51:0.504	55:0.582	60:0.666	65:0.758	68:0.758	72:0.758	75:0.856	78:0.856	80:0.856
+D	Oak Buckler	1:0.108	16:0.232	25:0.272	33:0.339	40:0.35	46:0.424	51:0.438	55:0.519	60:0.609	65:0.707	68:0.707	72:0.707	75:0.808	78:0.808	80:0.808
+D	Oak Mask	1:0.199	16:0.388	25:0.388	33:0.49	40:0.49	46:0.578	51:0.578	55:0.658	60:0.715	65:0.743	68:0.743	72:0.743	75:0.743	78:0.755	80:0.755
+D	Occultist Mantle	1:0.188	16:0.359	25:0.359	33:0.442	40:0.442	46:0.519	51:0.519	55:0.575	60:0.68	65:0.745	68:0.745	72:0.745	75:0.815	78:0.849	80:0.849
+D	Oiled Jacket	1:0.168	16:0.33	25:0.33	33:0.409	40:0.409	46:0.483	51:0.483	55:0.537	60:0.643	65:0.708	68:0.708	72:0.708	75:0.777	78:0.811	80:0.811
+D	Omen Crest Shield	1:0.127	16:0.253	25:0.264	33:0.339	40:0.351	46:0.411	51:0.424	55:0.493	60:0.596	65:0.706	68:0.706	72:0.706	75:0.747	78:0.747	80:0.747
+D	Ominous Gloves	1:0.185	16:0.376	25:0.405	33:0.492	40:0.492	46:0.584	51:0.584	55:0.719	60:0.78	65:0.811	68:0.811	72:0.811	75:0.811	78:0.825	80:0.825
+D	Opulent Gloves	1:0.236	16:0.458	25:0.487	33:0.584	40:0.584	46:0.685	51:0.685	55:0.826	60:0.896	65:0.932	68:0.932	72:0.932	75:0.932	78:0.947	80:0.947
+D	Oracular Focus	1:0.162	16:0.311	25:0.329	33:0.393	40:0.393	46:0.459	51:0.459	55:0.549	60:0.664	65:0.728	68:0.728	72:0.782	75:0.782	78:0.796	80:0.796
+D	Ornate Buckler	1:0.145	16:0.291	25:0.333	33:0.405	40:0.419	46:0.497	51:0.513	55:0.599	60:0.693	65:0.796	68:0.796	72:0.796	75:0.903	78:0.903	80:0.903
+D	Ornate Cuffs	1:0.233	16:0.478	25:0.478	33:0.629	40:0.629	46:0.755	51:0.755	55:0.8	60:0.868	65:0.902	68:0.902	72:0.902	75:0.902	78:0.918	80:0.918
+D	Ornate Gauntlets	1:0.214	16:0.461	25:0.461	33:0.615	40:0.615	46:0.74	51:0.74	55:0.785	60:0.852	65:0.885	68:0.885	72:0.885	75:0.885	78:0.9	80:0.9
+D	Ornate Greaves	1:0.249	16:0.454	25:0.504	33:0.546	40:0.609	46:0.704	51:0.726	55:0.827	60:0.874	65:0.933	68:0.933	72:0.933	75:0.949	78:0.949	80:0.949
+D	Ornate Mitts	1:0.217	16:0.44	25:0.478	33:0.549	40:0.591	46:0.72	51:0.72	55:0.835	60:0.906	65:0.942	68:0.942	72:0.942	75:0.942	78:0.958	80:0.958
+D	Ornate Plate	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Overclad Armour	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Padded Leggings	1:0.093	16:0.224	25:0.235	33:0.33	40:0.341	46:0.415	51:0.428	55:0.454	60:0.48	65:0.512	68:0.512	72:0.512	75:0.52	78:0.52	80:0.52
+D	Painted Buckler	1:0.113	16:0.24	25:0.281	33:0.348	40:0.36	46:0.435	51:0.448	55:0.53	60:0.621	65:0.719	68:0.719	72:0.719	75:0.821	78:0.821	80:0.821
+D	Painted Crest Shield	1:0.143	16:0.277	25:0.29	33:0.367	40:0.38	46:0.442	51:0.456	55:0.527	60:0.632	65:0.744	68:0.744	72:0.744	75:0.788	78:0.788	80:0.788
+D	Painted Tower Shield	1:0.044	16:0.125	25:0.156	33:0.19	40:0.212	46:0.272	51:0.28	55:0.345	60:0.415	65:0.491	68:0.491	72:0.491	75:0.573	78:0.573	80:0.573
+D	Paragon Greathelm	1:0.267	16:0.488	25:0.512	33:0.565	40:0.608	46:0.713	51:0.713	55:0.802	60:0.919	65:0.955	68:0.955	72:0.955	75:0.955	78:0.971	80:0.971
+D	Pariah Mask	1:0.23	16:0.437	25:0.437	33:0.545	40:0.545	46:0.639	51:0.639	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.829	80:0.829
+D	Patchwork Vest	1:0.148	16:0.291	25:0.306	33:0.375	40:0.375	46:0.451	51:0.451	55:0.506	60:0.597	65:0.648	68:0.648	72:0.648	75:0.705	78:0.738	80:0.781
+D	Pathfinder Coat	1:0.0498	16:0.133	25:0.148	33:0.198	40:0.198	46:0.256	51:0.256	55:0.299	60:0.373	65:0.416	68:0.416	72:0.416	75:0.462	78:0.492	80:0.535
+D	Pauascale Gloves	1:0.185	16:0.376	25:0.405	33:0.492	40:0.492	46:0.584	51:0.584	55:0.719	60:0.78	65:0.811	68:0.811	72:0.811	75:0.811	78:0.825	80:0.825
+D	Pearl Buckler	1:0.117	16:0.247	25:0.288	33:0.356	40:0.368	46:0.443	51:0.457	55:0.54	60:0.631	65:0.73	68:0.73	72:0.73	75:0.832	78:0.832	80:0.832
+D	Pelage Targe	1:0.0443	16:0.135	25:0.141	33:0.211	40:0.219	46:0.271	51:0.279	55:0.345	60:0.443	65:0.546	68:0.546	72:0.546	75:0.579	78:0.579	80:0.579
+D	Pelt Leggings	1:0.183	16:0.365	25:0.381	33:0.488	40:0.505	46:0.589	51:0.608	55:0.644	60:0.681	65:0.727	68:0.727	72:0.727	75:0.739	78:0.739	80:0.739
+D	Pelt Mantle	1:0.0695	16:0.168	25:0.168	33:0.229	40:0.229	46:0.284	51:0.284	55:0.326	60:0.41	65:0.464	68:0.464	72:0.464	75:0.523	78:0.551	80:0.551
+D	Phalanx Tower Shield	1:0.145	16:0.282	25:0.32	33:0.354	40:0.396	46:0.467	51:0.482	55:0.559	60:0.641	65:0.731	68:0.731	72:0.731	75:0.828	78:0.828	80:0.828
+D	Pilgrim Vestments	1:0.0463	16:0.13	25:0.13	33:0.186	40:0.186	46:0.238	51:0.238	55:0.277	60:0.357	65:0.409	68:0.409	72:0.409	75:0.465	78:0.493	80:0.493
+D	Pious Leggings	1:0.277	16:0.51	25:0.533	33:0.652	40:0.674	46:0.77	51:0.794	55:0.842	60:0.89	65:0.95	68:0.95	72:0.95	75:0.966	78:0.966	80:0.966
+D	Plate Gauntlets	1:0.17	16:0.388	25:0.388	33:0.534	40:0.534	46:0.651	51:0.651	55:0.69	60:0.749	65:0.779	68:0.779	72:0.779	75:0.779	78:0.792	80:0.792
+D	Plated Buckler	1:0.0429	16:0.132	25:0.167	33:0.225	40:0.233	46:0.299	51:0.309	55:0.383	60:0.465	65:0.552	68:0.552	72:0.552	75:0.645	78:0.645	80:0.645
+D	Plated Greaves	1:0.177	16:0.342	25:0.387	33:0.429	40:0.479	46:0.565	51:0.583	55:0.675	60:0.714	65:0.762	68:0.762	72:0.762	75:0.774	78:0.774	80:0.774
+D	Plated Mitts	1:0.157	16:0.343	25:0.38	33:0.447	40:0.482	46:0.6	51:0.6	55:0.708	60:0.768	65:0.798	68:0.798	72:0.798	75:0.798	78:0.812	80:0.812
+D	Plated Vestments	1:0.201	16:0.382	25:0.382	33:0.467	40:0.467	46:0.546	51:0.546	55:0.604	60:0.711	65:0.778	68:0.778	72:0.778	75:0.849	78:0.883	80:0.883
+D	Plumed Cap	1:0.224	16:0.422	25:0.448	33:0.54	40:0.54	46:0.639	51:0.639	55:0.725	60:0.841	65:0.874	68:0.874	72:0.874	75:0.874	78:0.888	80:0.888
+D	Plumed Focus	1:0.121	16:0.244	25:0.263	33:0.318	40:0.318	46:0.377	51:0.377	55:0.462	60:0.57	65:0.63	68:0.63	72:0.685	75:0.685	78:0.696	80:0.696
+D	Polished Bracers	1:0.225	16:0.457	25:0.497	33:0.618	40:0.618	46:0.751	51:0.751	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Polished Targe	1:0.143	16:0.288	25:0.301	33:0.384	40:0.397	46:0.462	51:0.476	55:0.553	60:0.663	65:0.781	68:0.781	72:0.781	75:0.827	78:0.827	80:0.827
+D	Quartered Crest Shield	1:0.172	16:0.323	25:0.337	33:0.418	40:0.433	46:0.498	51:0.514	55:0.588	60:0.697	65:0.814	68:0.814	72:0.814	75:0.862	78:0.862	80:0.862
+D	Quickslip Shoes	1:0.285	16:0.521	25:0.544	33:0.658	40:0.681	46:0.775	51:0.799	55:0.847	60:0.895	65:0.956	68:0.956	72:0.956	75:0.972	78:0.972	80:0.972
+D	Quilted Vest	1:0.0292	16:0.0997	25:0.115	33:0.16	40:0.16	46:0.215	51:0.215	55:0.256	60:0.326	65:0.367	68:0.367	72:0.367	75:0.411	78:0.44	80:0.483
+D	Radiant Focus	1:0.155	16:0.3	25:0.318	33:0.38	40:0.38	46:0.445	51:0.445	55:0.535	60:0.648	65:0.712	68:0.712	72:0.766	75:0.766	78:0.779	80:0.779
+D	Raider Plate	1:0.072	16:0.169	25:0.183	33:0.217	40:0.234	46:0.296	51:0.296	55:0.341	60:0.416	65:0.458	68:0.458	72:0.458	75:0.507	78:0.535	80:0.569
+D	Rambler Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Rampart Tower Shield	1:0.0902	16:0.197	25:0.231	33:0.265	40:0.296	46:0.361	51:0.372	55:0.443	60:0.519	65:0.601	68:0.601	72:0.601	75:0.689	78:0.689	80:0.689
+D	Rawhide Boots	1:0.0316	16:0.12	25:0.158	33:0.22	40:0.227	46:0.298	51:0.307	55:0.386	60:0.408	65:0.436	68:0.436	72:0.436	75:0.443	78:0.443	80:0.443
+D	Reckoner Jacket	1:0.203	16:0.386	25:0.386	33:0.472	40:0.472	46:0.553	51:0.553	55:0.611	60:0.722	65:0.791	68:0.791	72:0.791	75:0.863	78:0.899	80:0.899
+D	Reefsteel Greaves	1:0.177	16:0.342	25:0.387	33:0.429	40:0.479	46:0.565	51:0.583	55:0.675	60:0.714	65:0.762	68:0.762	72:0.762	75:0.774	78:0.774	80:0.774
+D	Refined Bracers	1:0.17	16:0.368	25:0.408	33:0.519	40:0.519	46:0.642	51:0.642	55:0.756	60:0.82	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Revered Vestments	1:0.207	16:0.391	25:0.391	33:0.477	40:0.477	46:0.557	51:0.557	55:0.616	60:0.724	65:0.791	68:0.791	72:0.791	75:0.863	78:0.898	80:0.898
+D	Rhoahide Coat	1:0.0812	16:0.184	25:0.199	33:0.254	40:0.254	46:0.319	51:0.319	55:0.366	60:0.445	65:0.49	68:0.49	72:0.49	75:0.54	78:0.571	80:0.614
+D	Ridged Buckler	1:0.0639	16:0.164	25:0.202	33:0.262	40:0.271	46:0.34	51:0.35	55:0.427	60:0.512	65:0.603	68:0.603	72:0.603	75:0.698	78:0.698	80:0.698
+D	Riding Coat	1:0.165	16:0.319	25:0.334	33:0.405	40:0.405	46:0.485	51:0.485	55:0.542	60:0.636	65:0.689	68:0.689	72:0.689	75:0.747	78:0.781	80:0.824
+D	Righteous Cuffs	1:0.218	16:0.453	25:0.453	33:0.6	40:0.6	46:0.723	51:0.723	55:0.767	60:0.832	65:0.865	68:0.865	72:0.865	75:0.865	78:0.879	80:0.879
+D	Ring Mail	1:0.153	16:0.304	25:0.304	33:0.383	40:0.383	46:0.456	51:0.456	55:0.51	60:0.614	65:0.679	68:0.679	72:0.679	75:0.746	78:0.78	80:0.78
+D	Ringed Buckler	1:0.085	16:0.197	25:0.236	33:0.299	40:0.309	46:0.38	51:0.392	55:0.471	60:0.559	65:0.653	68:0.653	72:0.653	75:0.751	78:0.751	80:0.751
+D	Ringmail Gauntlets	1:0.0582	16:0.208	25:0.208	33:0.332	40:0.332	46:0.429	51:0.429	55:0.455	60:0.494	65:0.513	68:0.513	72:0.513	75:0.513	78:0.522	80:0.522
+D	River Raiment	1:0.182	16:0.351	25:0.361	33:0.426	40:0.426	46:0.495	51:0.495	55:0.561	60:0.664	65:0.712	68:0.712	72:0.744	75:0.775	78:0.805	80:0.825
+D	Riveted Mitts	1:0.0712	16:0.204	25:0.241	33:0.304	40:0.327	46:0.43	51:0.43	55:0.527	60:0.572	65:0.595	68:0.595	72:0.595	75:0.595	78:0.605	80:0.605
+D	Rogue Armour	1:0.0545	16:0.145	25:0.145	33:0.205	40:0.205	46:0.26	51:0.26	55:0.303	60:0.389	65:0.445	68:0.445	72:0.445	75:0.503	78:0.532	80:0.532
+D	Rope Cuffs	1:0.0877	16:0.242	25:0.242	33:0.365	40:0.365	46:0.465	51:0.465	55:0.493	60:0.535	65:0.556	68:0.556	72:0.556	75:0.556	78:0.565	80:0.565
+D	Rotted Hood	1:0.172	16:0.338	25:0.363	33:0.446	40:0.446	46:0.535	51:0.535	55:0.615	60:0.721	65:0.75	68:0.75	72:0.75	75:0.75	78:0.762	80:0.762
+D	Rough Greaves	1:0.0431	16:0.135	25:0.171	33:0.212	40:0.237	46:0.307	51:0.317	55:0.393	60:0.416	65:0.444	68:0.444	72:0.444	75:0.451	78:0.451	80:0.451
+D	Royal Tower Shield	1:0.169	16:0.318	25:0.358	33:0.392	40:0.438	46:0.512	51:0.528	55:0.608	60:0.694	65:0.787	68:0.787	72:0.787	75:0.887	78:0.887	80:0.887
+D	Rugged Cuirass	1:0.164	16:0.318	25:0.332	33:0.372	40:0.401	46:0.479	51:0.479	55:0.535	60:0.626	65:0.677	68:0.677	72:0.677	75:0.735	78:0.767	80:0.801
+D	Runed Focus	1:0.135	16:0.266	25:0.285	33:0.343	40:0.343	46:0.404	51:0.404	55:0.491	60:0.601	65:0.663	68:0.663	72:0.717	75:0.717	78:0.729	80:0.729
+D	Runeforged Abyssal Cuirass	1:0.243	16:0.446	25:0.46	33:0.505	40:0.544	46:0.637	51:0.637	55:0.702	60:0.807	65:0.865	68:0.865	72:0.865	75:0.931	78:0.966	80:1
+D	Runeforged Adherent Cuffs	1:0.267	16:0.534	25:0.534	33:0.691	40:0.691	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Adherent's Raiment	1:0.192	16:0.368	25:0.379	33:0.445	40:0.445	46:0.516	51:0.516	55:0.584	60:0.688	65:0.738	68:0.738	72:0.77	75:0.802	78:0.832	80:0.852
+D	Runeforged Adorned Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Runeforged Adorned Gloves	1:0.217	16:0.429	25:0.458	33:0.551	40:0.551	46:0.649	51:0.649	55:0.788	60:0.855	65:0.889	68:0.889	72:0.889	75:0.889	78:0.904	80:0.904
+D	Runeforged Adorned Wraps	1:0.219	16:0.459	25:0.459	33:0.605	40:0.605	46:0.729	51:0.729	55:0.773	60:0.839	65:0.872	68:0.872	72:0.872	75:0.872	78:0.886	80:0.886
+D	Runeforged Aegis Buckler	1:0.138	16:0.278	25:0.321	33:0.391	40:0.404	46:0.482	51:0.497	55:0.582	60:0.676	65:0.778	68:0.778	72:0.778	75:0.883	78:0.883	80:0.883
+D	Runeforged Aged Cuffs	1:0.119	16:0.294	25:0.294	33:0.423	40:0.423	46:0.528	51:0.528	55:0.559	60:0.607	65:0.631	68:0.631	72:0.631	75:0.631	78:0.642	80:0.642
+D	Runeforged Altar Robe	1:0.15	16:0.299	25:0.31	33:0.368	40:0.368	46:0.431	51:0.431	55:0.493	60:0.591	65:0.636	68:0.636	72:0.668	75:0.696	78:0.724	80:0.744
+D	Runeforged Ancestor Tower Shield	1:0.137	16:0.269	25:0.307	33:0.341	40:0.381	46:0.452	51:0.466	55:0.542	60:0.623	65:0.712	68:0.712	72:0.712	75:0.808	78:0.808	80:0.808
+D	Runeforged Ancestral Mail	1:0.167	16:0.327	25:0.327	33:0.409	40:0.409	46:0.484	51:0.484	55:0.54	60:0.647	65:0.713	68:0.713	72:0.713	75:0.782	78:0.816	80:0.816
+D	Runeforged Ancestral Tiara	1:0.286	16:0.511	25:0.53	33:0.616	40:0.616	46:0.705	51:0.705	55:0.81	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Anchorite Garb	1:0.128	16:0.264	25:0.264	33:0.336	40:0.336	46:0.403	51:0.403	55:0.452	60:0.55	65:0.611	68:0.611	72:0.611	75:0.676	78:0.708	80:0.708
+D	Runeforged Ancient Buckler	1:0.172	16:0.331	25:0.376	33:0.451	40:0.466	46:0.548	51:0.565	55:0.654	60:0.752	65:0.859	68:0.859	72:0.859	75:0.969	78:0.969	80:0.969
+D	Runeforged Ancient Cuffs	1:0.249	16:0.504	25:0.504	33:0.658	40:0.658	46:0.786	51:0.786	55:0.834	60:0.905	65:0.94	68:0.94	72:0.94	75:0.94	78:0.956	80:0.956
+D	Runeforged Ancient Mitts	1:0.18	16:0.38	25:0.417	33:0.486	40:0.524	46:0.646	51:0.646	55:0.756	60:0.821	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Runeforged Antler Focus	1:0.0799	16:0.178	25:0.196	33:0.244	40:0.244	46:0.295	51:0.295	55:0.376	60:0.476	65:0.532	68:0.532	72:0.587	75:0.587	78:0.597	80:0.597
+D	Runeforged Apostle Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Arcane Raiment	1:0.207	16:0.392	25:0.403	33:0.472	40:0.472	46:0.545	51:0.545	55:0.615	60:0.722	65:0.773	68:0.773	72:0.805	75:0.838	78:0.869	80:0.889
+D	Runeforged Archon Crown	1:0.256	16:0.475	25:0.475	33:0.587	40:0.587	46:0.683	51:0.683	55:0.769	60:0.834	65:0.867	68:0.867	72:0.867	75:0.867	78:0.882	80:0.882
+D	Runeforged Array Buckler	1:0.134	16:0.273	25:0.315	33:0.385	40:0.398	46:0.475	51:0.49	55:0.575	60:0.668	65:0.769	68:0.769	72:0.769	75:0.874	78:0.874	80:0.874
+D	Runeforged Arrayed Focus	1:0.151	16:0.292	25:0.311	33:0.372	40:0.372	46:0.436	51:0.436	55:0.525	60:0.638	65:0.701	68:0.701	72:0.755	75:0.755	78:0.768	80:0.768
+D	Runeforged Ascetic Garb	1:0.16	16:0.316	25:0.316	33:0.394	40:0.394	46:0.467	51:0.467	55:0.52	60:0.624	65:0.688	68:0.688	72:0.688	75:0.756	78:0.79	80:0.79
+D	Runeforged Assassin Garb	1:0.243	16:0.451	25:0.451	33:0.545	40:0.545	46:0.633	51:0.633	55:0.696	60:0.815	65:0.887	68:0.887	72:0.887	75:0.963	78:1	80:1
+D	Runeforged Attuned Focus	1:0.151	16:0.292	25:0.311	33:0.372	40:0.372	46:0.436	51:0.436	55:0.525	60:0.638	65:0.701	68:0.701	72:0.755	75:0.755	78:0.768	80:0.768
+D	Runeforged Aureate Targe	1:0.15	16:0.299	25:0.313	33:0.396	40:0.41	46:0.475	51:0.49	55:0.568	60:0.679	65:0.798	68:0.798	72:0.798	75:0.845	78:0.845	80:0.845
+D	Runeforged Austere Garb	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Runeforged Avian Mask	1:0.246	16:0.463	25:0.463	33:0.574	40:0.574	46:0.671	51:0.671	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Runeforged Avian Targe	1:0.161	16:0.315	25:0.33	33:0.415	40:0.429	46:0.495	51:0.511	55:0.59	60:0.702	65:0.823	68:0.823	72:0.823	75:0.871	78:0.871	80:0.871
+D	Runeforged Barbed Bracers	1:0.216	16:0.443	25:0.484	33:0.603	40:0.603	46:0.734	51:0.734	55:0.854	60:0.927	65:0.964	68:0.964	72:0.964	75:0.964	78:0.98	80:0.98
+D	Runeforged Baroque Gloves	1:0.203	16:0.405	25:0.435	33:0.525	40:0.525	46:0.62	51:0.62	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Runeforged Baroque Targe	1:0.182	16:0.349	25:0.365	33:0.453	40:0.468	46:0.537	51:0.554	55:0.636	60:0.751	65:0.875	68:0.875	72:0.875	75:0.926	78:0.926	80:0.926
+D	Runeforged Barricade Tower Shield	1:0.0653	16:0.158	25:0.19	33:0.225	40:0.251	46:0.313	51:0.323	55:0.39	60:0.463	65:0.541	68:0.541	72:0.541	75:0.627	78:0.627	80:0.627
+D	Runeforged Bastion Sabatons	1:0.235	16:0.45	25:0.47	33:0.584	40:0.604	46:0.693	51:0.714	55:0.757	60:0.8	65:0.854	68:0.854	72:0.854	75:0.869	78:0.869	80:0.869
+D	Runeforged Beaded Circlet	1:0.118	16:0.239	25:0.257	33:0.312	40:0.312	46:0.37	51:0.37	55:0.455	60:0.562	65:0.584	68:0.584	72:0.584	75:0.584	78:0.593	80:0.593
+D	Runeforged Belted Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Runeforged Blacksteel Crest Shield	1:0.227	16:0.408	25:0.426	33:0.514	40:0.532	46:0.604	51:0.623	55:0.704	60:0.82	65:0.944	68:0.944	72:0.944	75:1	78:1	80:1
+D	Runeforged Blacksteel Gauntlets	1:0.256	16:0.528	25:0.528	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Blacksteel Sabatons	1:0.289	16:0.534	25:0.558	33:0.679	40:0.702	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Blacksteel Tower Shield	1:0.161	16:0.306	25:0.345	33:0.379	40:0.424	46:0.497	51:0.512	55:0.591	60:0.676	65:0.768	68:0.768	72:0.768	75:0.867	78:0.867	80:0.867
+D	Runeforged Bladed Shoes	1:0.249	16:0.464	25:0.485	33:0.595	40:0.615	46:0.705	51:0.727	55:0.771	60:0.814	65:0.869	68:0.869	72:0.869	75:0.884	78:0.884	80:0.884
+D	Runeforged Bladeguard Buckler	1:0.138	16:0.278	25:0.321	33:0.391	40:0.404	46:0.482	51:0.497	55:0.582	60:0.676	65:0.778	68:0.778	72:0.778	75:0.883	78:0.883	80:0.883
+D	Runeforged Blazon Crest Shield	1:0.0562	16:0.143	25:0.15	33:0.215	40:0.223	46:0.275	51:0.283	55:0.344	60:0.439	65:0.538	68:0.538	72:0.538	75:0.57	78:0.57	80:0.57
+D	Runeforged Bold Sabatons	1:0.241	16:0.46	25:0.48	33:0.595	40:0.615	46:0.705	51:0.727	55:0.771	60:0.815	65:0.869	68:0.869	72:0.869	75:0.884	78:0.884	80:0.884
+D	Runeforged Bolstered Mitts	1:0.112	16:0.27	25:0.307	33:0.372	40:0.401	46:0.51	51:0.51	55:0.613	60:0.665	65:0.691	68:0.691	72:0.691	75:0.691	78:0.703	80:0.703
+D	Runeforged Bone Raiment	1:0.0949	16:0.21	25:0.221	33:0.268	40:0.268	46:0.322	51:0.322	55:0.378	60:0.465	65:0.506	68:0.506	72:0.537	75:0.56	78:0.586	80:0.606
+D	Runeforged Bound Bracers	1:0.0717	16:0.209	25:0.25	33:0.342	40:0.342	46:0.447	51:0.447	55:0.549	60:0.596	65:0.62	68:0.62	72:0.62	75:0.62	78:0.63	80:0.63
+D	Runeforged Bound Cuffs	1:0.249	16:0.504	25:0.504	33:0.658	40:0.658	46:0.786	51:0.786	55:0.834	60:0.905	65:0.94	68:0.94	72:0.94	75:0.94	78:0.956	80:0.956
+D	Runeforged Bound Sandals	1:0.246	16:0.439	25:0.482	33:0.551	40:0.57	46:0.641	51:0.661	55:0.78	60:0.825	65:0.88	68:0.88	72:0.88	75:0.895	78:0.895	80:0.895
+D	Runeforged Braced Sabatons	1:0.0919	16:0.228	25:0.239	33:0.334	40:0.345	46:0.417	51:0.43	55:0.456	60:0.482	65:0.514	68:0.514	72:0.514	75:0.523	78:0.523	80:0.523
+D	Runeforged Braced Tower Shield	1:0.0565	16:0.144	25:0.176	33:0.21	40:0.235	46:0.296	51:0.305	55:0.371	60:0.443	65:0.52	68:0.52	72:0.52	75:0.604	78:0.604	80:0.604
+D	Runeforged Brigand Mask	1:0.266	16:0.496	25:0.496	33:0.611	40:0.611	46:0.711	51:0.711	55:0.799	60:0.867	65:0.901	68:0.901	72:0.901	75:0.901	78:0.917	80:0.917
+D	Runeforged Brimmed Helm	1:0.0503	16:0.151	25:0.151	33:0.23	40:0.23	46:0.292	51:0.292	55:0.358	60:0.389	65:0.404	68:0.404	72:0.404	75:0.404	78:0.411	80:0.411
+D	Runeforged Bronze Greaves	1:0.0888	16:0.206	25:0.245	33:0.286	40:0.32	46:0.395	51:0.408	55:0.49	60:0.518	65:0.552	68:0.552	72:0.552	75:0.562	78:0.562	80:0.562
+D	Runeforged Buckled Wraps	1:0.184	16:0.403	25:0.403	33:0.542	40:0.542	46:0.66	51:0.66	55:0.7	60:0.759	65:0.789	68:0.789	72:0.789	75:0.789	78:0.802	80:0.802
+D	Runeforged Bulwark Greaves	1:0.238	16:0.437	25:0.487	33:0.528	40:0.59	46:0.684	51:0.705	55:0.805	60:0.851	65:0.908	68:0.908	72:0.908	75:0.923	78:0.923	80:0.923
+D	Runeforged Bulwark Tower Shield	1:0.145	16:0.282	25:0.32	33:0.354	40:0.396	46:0.467	51:0.482	55:0.559	60:0.641	65:0.731	68:0.731	72:0.731	75:0.828	78:0.828	80:0.828
+D	Runeforged Burnished Gauntlets	1:0.194	16:0.428	25:0.428	33:0.577	40:0.577	46:0.699	51:0.699	55:0.741	60:0.804	65:0.836	68:0.836	72:0.836	75:0.836	78:0.85	80:0.85
+D	Runeforged Cabalist Helm	1:0.22	16:0.426	25:0.426	33:0.537	40:0.537	46:0.63	51:0.63	55:0.716	60:0.778	65:0.808	68:0.808	72:0.808	75:0.808	78:0.822	80:0.822
+D	Runeforged Carved Greaves	1:0.22	16:0.409	25:0.457	33:0.499	40:0.557	46:0.648	51:0.668	55:0.766	60:0.81	65:0.864	68:0.864	72:0.864	75:0.879	78:0.879	80:0.879
+D	Runeforged Carved Targe	1:0.137	16:0.278	25:0.291	33:0.373	40:0.386	46:0.449	51:0.463	55:0.54	60:0.649	65:0.766	68:0.766	72:0.766	75:0.811	78:0.811	80:0.811
+D	Runeforged Cavalry Boots	1:0.241	16:0.444	25:0.497	33:0.586	40:0.606	46:0.701	51:0.723	55:0.827	60:0.874	65:0.933	68:0.933	72:0.933	75:0.949	78:0.949	80:0.949
+D	Runeforged Ceremonial Robe	1:0.199	16:0.379	25:0.39	33:0.457	40:0.457	46:0.529	51:0.529	55:0.598	60:0.704	65:0.754	68:0.754	72:0.785	75:0.818	78:0.848	80:0.869
+D	Runeforged Chain Mail	1:0.0256	16:0.0983	25:0.0983	33:0.153	40:0.153	46:0.203	51:0.203	55:0.242	60:0.323	65:0.376	68:0.376	72:0.376	75:0.431	78:0.46	80:0.46
+D	Runeforged Chain Tiara	1:0.145	16:0.283	25:0.302	33:0.362	40:0.362	46:0.425	51:0.425	55:0.513	60:0.624	65:0.648	68:0.648	72:0.648	75:0.648	78:0.659	80:0.659
+D	Runeforged Champion Cuirass	1:0.193	16:0.364	25:0.378	33:0.42	40:0.452	46:0.536	51:0.536	55:0.595	60:0.692	65:0.745	68:0.745	72:0.745	75:0.805	78:0.839	80:0.873
+D	Runeforged Champion Helm	1:0.282	16:0.526	25:0.526	33:0.649	40:0.649	46:0.752	51:0.752	55:0.847	60:0.919	65:0.955	68:0.955	72:0.955	75:0.955	78:0.971	80:0.971
+D	Runeforged Charmed Shoes	1:0.273	16:0.502	25:0.525	33:0.637	40:0.659	46:0.752	51:0.776	55:0.822	60:0.869	65:0.928	68:0.928	72:0.928	75:0.943	78:0.943	80:0.943
+D	Runeforged Chieftain Cuirass	1:0.17	16:0.327	25:0.341	33:0.382	40:0.411	46:0.491	51:0.491	55:0.547	60:0.639	65:0.691	68:0.691	72:0.691	75:0.749	78:0.782	80:0.815
+D	Runeforged Chiseled Targe	1:0.0982	16:0.219	25:0.229	33:0.306	40:0.316	46:0.375	51:0.387	55:0.459	60:0.563	65:0.675	68:0.675	72:0.675	75:0.714	78:0.714	80:0.714
+D	Runeforged Cinched Boots	1:0.23	16:0.428	25:0.48	33:0.567	40:0.587	46:0.681	51:0.702	55:0.805	60:0.851	65:0.908	68:0.908	72:0.908	75:0.923	78:0.923	80:0.923
+D	Runeforged Clandestine Jacket	1:0.183	16:0.354	25:0.354	33:0.437	40:0.437	46:0.514	51:0.514	55:0.569	60:0.677	65:0.744	68:0.744	72:0.744	75:0.815	78:0.849	80:0.849
+D	Runeforged Cleric Vestments	1:0.164	16:0.321	25:0.321	33:0.399	40:0.399	46:0.472	51:0.472	55:0.525	60:0.626	65:0.689	68:0.689	72:0.689	75:0.757	78:0.789	80:0.789
+D	Runeforged Cloaked Mail	1:0.0976	16:0.215	25:0.215	33:0.283	40:0.283	46:0.346	51:0.346	55:0.394	60:0.488	65:0.548	68:0.548	72:0.548	75:0.61	78:0.641	80:0.641
+D	Runeforged Closed Helm	1:0.189	16:0.375	25:0.375	33:0.48	40:0.48	46:0.567	51:0.567	55:0.65	60:0.705	65:0.733	68:0.733	72:0.733	75:0.733	78:0.745	80:0.745
+D	Runeforged Colosseum Plate	1:0.181	16:0.345	25:0.359	33:0.401	40:0.432	46:0.513	51:0.513	55:0.571	60:0.665	65:0.718	68:0.718	72:0.718	75:0.777	78:0.81	80:0.844
+D	Runeforged Commander Gauntlets	1:0.235	16:0.494	25:0.494	33:0.652	40:0.652	46:0.781	51:0.781	55:0.828	60:0.899	65:0.934	68:0.934	72:0.934	75:0.934	78:0.95	80:0.95
+D	Runeforged Commander Greathelm	1:0.181	16:0.349	25:0.372	33:0.42	40:0.453	46:0.542	51:0.542	55:0.62	60:0.722	65:0.75	68:0.75	72:0.75	75:0.75	78:0.763	80:0.763
+D	Runeforged Conjurer Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Runeforged Conqueror Plate	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Runeforged Corsair Cap	1:0.172	16:0.338	25:0.363	33:0.446	40:0.446	46:0.535	51:0.535	55:0.615	60:0.721	65:0.75	68:0.75	72:0.75	75:0.75	78:0.762	80:0.762
+D	Runeforged Corsair Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Runeforged Corsair Vest	1:0.148	16:0.291	25:0.306	33:0.375	40:0.375	46:0.451	51:0.451	55:0.506	60:0.597	65:0.648	68:0.648	72:0.648	75:0.705	78:0.738	80:0.781
+D	Runeforged Corvus Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Runeforged Covered Sabatons	1:0.188	16:0.377	25:0.394	33:0.501	40:0.519	46:0.602	51:0.621	55:0.658	60:0.696	65:0.742	68:0.742	72:0.742	75:0.755	78:0.755	80:0.755
+D	Runeforged Covert Hood	1:0.211	16:0.4	25:0.426	33:0.515	40:0.515	46:0.612	51:0.612	55:0.697	60:0.81	65:0.841	68:0.841	72:0.841	75:0.841	78:0.856	80:0.856
+D	Runeforged Cowled Helm	1:0.123	16:0.269	25:0.269	33:0.362	40:0.362	46:0.437	51:0.437	55:0.512	60:0.556	65:0.578	68:0.578	72:0.578	75:0.578	78:0.587	80:0.587
+D	Runeforged Crescent Targe	1:0.0835	16:0.196	25:0.205	33:0.28	40:0.29	46:0.347	51:0.358	55:0.428	60:0.53	65:0.64	68:0.64	72:0.64	75:0.677	78:0.677	80:0.677
+D	Runeforged Crucible Tower Shield	1:0.126	16:0.252	25:0.289	33:0.323	40:0.361	46:0.43	51:0.444	55:0.518	60:0.599	65:0.686	68:0.686	72:0.686	75:0.78	78:0.78	80:0.78
+D	Runeforged Cryptic Crown	1:0.305	16:0.554	25:0.554	33:0.675	40:0.675	46:0.78	51:0.78	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Cryptic Helm	1:0.27	16:0.507	25:0.507	33:0.627	40:0.627	46:0.729	51:0.729	55:0.822	60:0.892	65:0.927	68:0.927	72:0.927	75:0.927	78:0.942	80:0.942
+D	Runeforged Cryptic Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Crystal Focus	1:0.105	16:0.218	25:0.237	33:0.289	40:0.289	46:0.345	51:0.345	55:0.429	60:0.533	65:0.592	68:0.592	72:0.647	75:0.647	78:0.657	80:0.657
+D	Runeforged Cultist Crown	1:0.111	16:0.24	25:0.24	33:0.325	40:0.325	46:0.395	51:0.395	55:0.463	60:0.503	65:0.522	68:0.522	72:0.522	75:0.522	78:0.531	80:0.531
+D	Runeforged Cultist Focus	1:0.158	16:0.303	25:0.322	33:0.384	40:0.384	46:0.45	51:0.45	55:0.54	60:0.654	65:0.717	68:0.717	72:0.772	75:0.772	78:0.785	80:0.785
+D	Runeforged Cultist Gauntlets	1:0.245	16:0.511	25:0.511	33:0.671	40:0.671	46:0.802	51:0.802	55:0.85	60:0.923	65:0.959	68:0.959	72:0.959	75:0.959	78:0.975	80:0.975
+D	Runeforged Daggerfoot Shoes	1:0.297	16:0.539	25:0.563	33:0.679	40:0.702	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Dastard Armour	1:0.233	16:0.434	25:0.434	33:0.528	40:0.528	46:0.615	51:0.615	55:0.679	60:0.798	65:0.869	68:0.869	72:0.869	75:0.945	78:0.982	80:0.982
+D	Runeforged Death Mail	1:0.24	16:0.446	25:0.446	33:0.541	40:0.541	46:0.629	51:0.629	55:0.694	60:0.814	65:0.887	68:0.887	72:0.887	75:0.963	78:1	80:1
+D	Runeforged Death Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Runeforged Death Mask	1:0.251	16:0.472	25:0.472	33:0.584	40:0.584	46:0.682	51:0.682	55:0.768	60:0.834	65:0.867	68:0.867	72:0.867	75:0.867	78:0.881	80:0.881
+D	Runeforged Decorated Helm	1:0.22	16:0.426	25:0.426	33:0.537	40:0.537	46:0.63	51:0.63	55:0.716	60:0.778	65:0.808	68:0.808	72:0.808	75:0.808	78:0.822	80:0.822
+D	Runeforged Deerstalker Hood	1:0.218	16:0.411	25:0.437	33:0.528	40:0.528	46:0.625	51:0.625	55:0.711	60:0.825	65:0.858	68:0.858	72:0.858	75:0.858	78:0.872	80:0.872
+D	Runeforged Defiant Tower Shield	1:0.154	16:0.296	25:0.334	33:0.368	40:0.412	46:0.484	51:0.499	55:0.577	60:0.661	65:0.752	68:0.752	72:0.752	75:0.85	78:0.85	80:0.85
+D	Runeforged Deified Crest Shield	1:0.174	16:0.325	25:0.34	33:0.421	40:0.435	46:0.501	51:0.517	55:0.591	60:0.7	65:0.817	68:0.817	72:0.817	75:0.865	78:0.865	80:0.865
+D	Runeforged Dekharan Crest Shield	1:0.162	16:0.307	25:0.321	33:0.401	40:0.414	46:0.479	51:0.494	55:0.567	60:0.675	65:0.79	68:0.79	72:0.79	75:0.836	78:0.836	80:0.836
+D	Runeforged Desert Buckler	1:0.184	16:0.35	25:0.396	33:0.472	40:0.488	46:0.571	51:0.589	55:0.68	60:0.779	65:0.888	68:0.888	72:0.888	75:1	78:1	80:1
+D	Runeforged Desert Cap	1:0.249	16:0.461	25:0.487	33:0.584	40:0.584	46:0.687	51:0.687	55:0.776	60:0.896	65:0.931	68:0.931	72:0.931	75:0.931	78:0.947	80:0.947
+D	Runeforged Destroyer Mitts	1:0.197	16:0.408	25:0.446	33:0.516	40:0.555	46:0.681	51:0.681	55:0.793	60:0.861	65:0.895	68:0.895	72:0.895	75:0.895	78:0.91	80:0.91
+D	Runeforged Detailed Mitts	1:0.157	16:0.343	25:0.38	33:0.447	40:0.482	46:0.6	51:0.6	55:0.708	60:0.768	65:0.798	68:0.798	72:0.798	75:0.798	78:0.812	80:0.812
+D	Runeforged Divine Crown	1:0.294	16:0.536	25:0.536	33:0.656	40:0.656	46:0.759	51:0.759	55:0.849	60:0.921	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Runeforged Doubled Gauntlets	1:0.135	16:0.333	25:0.333	33:0.471	40:0.471	46:0.582	51:0.582	55:0.617	60:0.67	65:0.696	68:0.696	72:0.696	75:0.696	78:0.708	80:0.708
+D	Runeforged Dragonscale Boots	1:0.251	16:0.461	25:0.514	33:0.604	40:0.625	46:0.722	51:0.744	55:0.85	60:0.898	65:0.958	68:0.958	72:0.958	75:0.974	78:0.974	80:0.974
+D	Runeforged Drakeskin Boots	1:0.262	16:0.477	25:0.531	33:0.622	40:0.644	46:0.742	51:0.765	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Druidic Crown	1:0.27	16:0.497	25:0.497	33:0.612	40:0.612	46:0.711	51:0.711	55:0.798	60:0.866	65:0.9	68:0.9	72:0.9	75:0.9	78:0.915	80:0.915
+D	Runeforged Druidic Focus	1:0.18	16:0.34	25:0.359	33:0.426	40:0.426	46:0.495	51:0.495	55:0.588	60:0.706	65:0.772	68:0.772	72:0.826	75:0.826	78:0.84	80:0.84
+D	Runeforged Dunerunner Sandals	1:0.231	16:0.417	25:0.459	33:0.526	40:0.544	46:0.613	51:0.633	55:0.75	60:0.793	65:0.846	68:0.846	72:0.846	75:0.86	78:0.86	80:0.86
+D	Runeforged Edged Buckler	1:0.0964	16:0.215	25:0.254	33:0.319	40:0.33	46:0.402	51:0.415	55:0.495	60:0.584	65:0.68	68:0.68	72:0.68	75:0.779	78:0.779	80:0.779
+D	Runeforged Effigial Tower Shield	1:0.0756	16:0.174	25:0.207	33:0.241	40:0.27	46:0.333	51:0.343	55:0.412	60:0.486	65:0.566	68:0.566	72:0.566	75:0.652	78:0.652	80:0.652
+D	Runeforged Elaborate Sandals	1:0.234	16:0.421	25:0.463	33:0.531	40:0.549	46:0.619	51:0.638	55:0.756	60:0.799	65:0.853	68:0.853	72:0.853	75:0.867	78:0.867	80:0.867
+D	Runeforged Elegant Focus	1:0.151	16:0.292	25:0.311	33:0.372	40:0.372	46:0.436	51:0.436	55:0.525	60:0.638	65:0.701	68:0.701	72:0.755	75:0.755	78:0.768	80:0.768
+D	Runeforged Elegant Greathelm	1:0.209	16:0.395	25:0.419	33:0.468	40:0.504	46:0.598	51:0.598	55:0.68	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Runeforged Elegant Greaves	1:0.205	16:0.386	25:0.433	33:0.474	40:0.53	46:0.619	51:0.639	55:0.735	60:0.776	65:0.829	68:0.829	72:0.829	75:0.843	78:0.843	80:0.843
+D	Runeforged Elegant Plate	1:0.181	16:0.345	25:0.359	33:0.401	40:0.432	46:0.513	51:0.513	55:0.571	60:0.665	65:0.718	68:0.718	72:0.718	75:0.777	78:0.81	80:0.844
+D	Runeforged Elegant Slippers	1:0.217	16:0.394	25:0.435	33:0.501	40:0.518	46:0.586	51:0.604	55:0.719	60:0.76	65:0.812	68:0.812	72:0.812	75:0.825	78:0.825	80:0.825
+D	Runeforged Elegant Wraps	1:0.244	16:0.499	25:0.499	33:0.649	40:0.649	46:0.778	51:0.778	55:0.825	60:0.895	65:0.93	68:0.93	72:0.93	75:0.93	78:0.946	80:0.946
+D	Runeforged Elementalist Robe	1:0.16	16:0.316	25:0.327	33:0.387	40:0.387	46:0.452	51:0.452	55:0.516	60:0.615	65:0.661	68:0.661	72:0.693	75:0.722	78:0.751	80:0.771
+D	Runeforged Elite Greathelm	1:0.142	16:0.286	25:0.309	33:0.355	40:0.382	46:0.464	51:0.464	55:0.538	60:0.633	65:0.658	68:0.658	72:0.658	75:0.658	78:0.669	80:0.669
+D	Runeforged Emblem Crest Shield	1:0.0865	16:0.19	25:0.199	33:0.268	40:0.278	46:0.333	51:0.343	55:0.408	60:0.506	65:0.61	68:0.61	72:0.61	75:0.646	78:0.646	80:0.646
+D	Runeforged Embossed Boots	1:0.0777	16:0.192	25:0.233	33:0.3	40:0.311	46:0.387	51:0.399	55:0.483	60:0.511	65:0.545	68:0.545	72:0.545	75:0.555	78:0.555	80:0.555
+D	Runeforged Embroidered Boots	1:0.218	16:0.409	25:0.46	33:0.545	40:0.564	46:0.657	51:0.677	55:0.779	60:0.823	65:0.879	68:0.879	72:0.879	75:0.893	78:0.893	80:0.893
+D	Runeforged Embroidered Gloves	1:0.203	16:0.405	25:0.435	33:0.525	40:0.525	46:0.62	51:0.62	55:0.757	60:0.822	65:0.854	68:0.854	72:0.854	75:0.854	78:0.868	80:0.868
+D	Runeforged Empyreal Crest Shield	1:0.168	16:0.316	25:0.33	33:0.41	40:0.424	46:0.489	51:0.505	55:0.579	60:0.687	65:0.803	68:0.803	72:0.803	75:0.85	78:0.85	80:0.85
+D	Runeforged Engraved Bracers	1:0.188	16:0.397	25:0.437	33:0.551	40:0.551	46:0.677	51:0.677	55:0.794	60:0.861	65:0.895	68:0.895	72:0.895	75:0.895	78:0.91	80:0.91
+D	Runeforged Engraved Focus	1:0.089	16:0.192	25:0.211	33:0.26	40:0.26	46:0.313	51:0.313	55:0.395	60:0.497	65:0.554	68:0.554	72:0.609	75:0.609	78:0.619	80:0.619
+D	Runeforged Enlightened Robe	1:0.207	16:0.392	25:0.403	33:0.472	40:0.472	46:0.545	51:0.545	55:0.615	60:0.722	65:0.773	68:0.773	72:0.805	75:0.838	78:0.869	80:0.889
+D	Runeforged Explorer Armour	1:0.118	16:0.248	25:0.248	33:0.32	40:0.32	46:0.387	51:0.387	55:0.437	60:0.535	65:0.596	68:0.596	72:0.596	75:0.66	78:0.692	80:0.692
+D	Runeforged Exquisite Vest	1:0.193	16:0.366	25:0.38	33:0.458	40:0.458	46:0.542	51:0.542	55:0.602	60:0.702	65:0.757	68:0.757	72:0.757	75:0.818	78:0.854	80:0.897
+D	Runeforged Face Mask	1:0.0874	16:0.206	25:0.206	33:0.287	40:0.287	46:0.356	51:0.356	55:0.422	60:0.458	65:0.476	68:0.476	72:0.476	75:0.476	78:0.484	80:0.484
+D	Runeforged Faithful Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Falconer's Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Runeforged Faridun Mask	1:0.277	16:0.513	25:0.513	33:0.63	40:0.63	46:0.732	51:0.732	55:0.822	60:0.892	65:0.927	68:0.927	72:0.927	75:0.927	78:0.942	80:0.942
+D	Runeforged Feathered Mitts	1:0.193	16:0.401	25:0.439	33:0.508	40:0.548	46:0.672	51:0.672	55:0.784	60:0.851	65:0.884	68:0.884	72:0.884	75:0.884	78:0.899	80:0.899
+D	Runeforged Feathered Raiment	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Runeforged Feathered Robe	1:0.0695	16:0.169	25:0.18	33:0.222	40:0.222	46:0.271	51:0.271	55:0.324	60:0.407	65:0.445	68:0.445	72:0.477	75:0.497	78:0.522	80:0.542
+D	Runeforged Feathered Sandals	1:0.168	16:0.318	25:0.356	33:0.415	40:0.429	46:0.491	51:0.506	55:0.616	60:0.651	65:0.695	68:0.695	72:0.695	75:0.706	78:0.706	80:0.706
+D	Runeforged Feathered Targe	1:0.107	16:0.232	25:0.242	33:0.32	40:0.331	46:0.391	51:0.403	55:0.477	60:0.582	65:0.695	68:0.695	72:0.695	75:0.736	78:0.736	80:0.736
+D	Runeforged Feathered Tiara	1:0.161	16:0.309	25:0.327	33:0.39	40:0.39	46:0.456	51:0.456	55:0.546	60:0.66	65:0.686	68:0.686	72:0.686	75:0.686	78:0.698	80:0.698
+D	Runeforged Felt Cap	1:0.0574	16:0.152	25:0.177	33:0.238	40:0.238	46:0.307	51:0.307	55:0.373	60:0.458	65:0.476	68:0.476	72:0.476	75:0.476	78:0.484	80:0.484
+D	Runeforged Fierce Greathelm	1:0.199	16:0.379	25:0.403	33:0.452	40:0.486	46:0.579	51:0.579	55:0.659	60:0.765	65:0.795	68:0.795	72:0.795	75:0.795	78:0.808	80:0.808
+D	Runeforged Fine Bracers	1:0.147	16:0.331	25:0.371	33:0.478	40:0.478	46:0.597	51:0.597	55:0.708	60:0.769	65:0.799	68:0.799	72:0.799	75:0.799	78:0.812	80:0.812
+D	Runeforged Firm Bracers	1:0.0585	16:0.188	25:0.228	33:0.318	40:0.318	46:0.421	51:0.421	55:0.522	60:0.566	65:0.588	68:0.588	72:0.588	75:0.588	78:0.598	80:0.598
+D	Runeforged Flared Boots	1:0.168	16:0.331	25:0.379	33:0.458	40:0.474	46:0.561	51:0.578	55:0.674	60:0.712	65:0.76	68:0.76	72:0.76	75:0.773	78:0.773	80:0.773
+D	Runeforged Flax Sandals	1:0.196	16:0.363	25:0.403	33:0.465	40:0.481	46:0.547	51:0.564	55:0.677	60:0.715	65:0.763	68:0.763	72:0.763	75:0.776	78:0.776	80:0.776
+D	Runeforged Flexile Sabatons	1:0.218	16:0.423	25:0.442	33:0.554	40:0.573	46:0.66	51:0.68	55:0.721	60:0.762	65:0.813	68:0.813	72:0.813	75:0.827	78:0.827	80:0.827
+D	Runeforged Flowing Raiment	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Runeforged Fortress Sabatons	1:0.277	16:0.516	25:0.539	33:0.658	40:0.681	46:0.775	51:0.799	55:0.847	60:0.895	65:0.956	68:0.956	72:0.956	75:0.972	78:0.972	80:0.972
+D	Runeforged Fortress Tower Shield	1:0.183	16:0.341	25:0.381	33:0.416	40:0.465	46:0.541	51:0.558	55:0.639	60:0.726	65:0.822	68:0.822	72:0.822	75:0.924	78:0.924	80:0.924
+D	Runeforged Frayed Shoes	1:0.0774	16:0.199	25:0.208	33:0.295	40:0.305	46:0.374	51:0.386	55:0.409	60:0.432	65:0.462	68:0.462	72:0.462	75:0.469	78:0.469	80:0.469
+D	Runeforged Freebooter Cap	1:0.27	16:0.497	25:0.523	33:0.624	40:0.624	46:0.731	51:0.731	55:0.822	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Full Plate	1:0.121	16:0.248	25:0.262	33:0.299	40:0.323	46:0.394	51:0.394	55:0.444	60:0.528	65:0.574	68:0.574	72:0.574	75:0.628	78:0.658	80:0.692
+D	Runeforged Fur Plate	1:0.0379	16:0.113	25:0.127	33:0.16	40:0.172	46:0.228	51:0.228	55:0.269	60:0.337	65:0.377	68:0.377	72:0.377	75:0.422	78:0.449	80:0.483
+D	Runeforged Furtive Wraps	1:0.204	16:0.435	25:0.435	33:0.578	40:0.578	46:0.699	51:0.699	55:0.741	60:0.805	65:0.836	68:0.836	72:0.836	75:0.836	78:0.85	80:0.85
+D	Runeforged Gallant Helm	1:0.244	16:0.465	25:0.465	33:0.58	40:0.58	46:0.677	51:0.677	55:0.767	60:0.832	65:0.865	68:0.865	72:0.865	75:0.865	78:0.879	80:0.879
+D	Runeforged Gauze Wraps	1:0.0757	16:0.227	25:0.227	33:0.345	40:0.345	46:0.443	51:0.443	55:0.47	60:0.51	65:0.53	68:0.53	72:0.53	75:0.53	78:0.539	80:0.539
+D	Runeforged Gilded Vestments	1:0.188	16:0.359	25:0.359	33:0.442	40:0.442	46:0.519	51:0.519	55:0.575	60:0.68	65:0.745	68:0.745	72:0.745	75:0.815	78:0.849	80:0.849
+D	Runeforged Gilt Leggings	1:0.255	16:0.475	25:0.496	33:0.613	40:0.634	46:0.727	51:0.75	55:0.795	60:0.84	65:0.896	68:0.896	72:0.896	75:0.911	78:0.911	80:0.911
+D	Runeforged Gladiator Armour	1:0.19	16:0.365	25:0.365	33:0.451	40:0.451	46:0.53	51:0.53	55:0.589	60:0.7	65:0.768	68:0.768	72:0.768	75:0.839	78:0.874	80:0.874
+D	Runeforged Gladiatorial Helm	1:0.294	16:0.545	25:0.545	33:0.67	40:0.67	46:0.776	51:0.776	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Gleaming Cuffs	1:0.259	16:0.52	25:0.52	33:0.675	40:0.675	46:0.805	51:0.805	55:0.854	60:0.927	65:0.963	68:0.963	72:0.963	75:0.963	78:0.979	80:0.979
+D	Runeforged Glorious Plate	1:0.201	16:0.378	25:0.392	33:0.434	40:0.468	46:0.553	51:0.553	55:0.613	60:0.711	65:0.765	68:0.765	72:0.765	75:0.827	78:0.861	80:0.894
+D	Runeforged Glowering Crest Shield	1:0.178	16:0.331	25:0.346	33:0.428	40:0.443	46:0.509	51:0.525	55:0.6	60:0.709	65:0.827	68:0.827	72:0.827	75:0.875	78:0.875	80:0.875
+D	Runeforged Gold Circlet	1:0.179	16:0.338	25:0.357	33:0.423	40:0.423	46:0.492	51:0.492	55:0.584	60:0.702	65:0.729	68:0.729	72:0.729	75:0.729	78:0.742	80:0.742
+D	Runeforged Gold Gloves	1:0.214	16:0.423	25:0.452	33:0.545	40:0.545	46:0.642	51:0.642	55:0.78	60:0.847	65:0.88	68:0.88	72:0.88	75:0.88	78:0.895	80:0.895
+D	Runeforged Goldcast Cuffs	1:0.164	16:0.366	25:0.366	33:0.504	40:0.504	46:0.617	51:0.617	55:0.654	60:0.71	65:0.738	68:0.738	72:0.738	75:0.738	78:0.75	80:0.75
+D	Runeforged Golden Mail	1:0.202	16:0.383	25:0.383	33:0.471	40:0.471	46:0.553	51:0.553	55:0.613	60:0.726	65:0.795	68:0.795	72:0.795	75:0.868	78:0.903	80:0.903
+D	Runeforged Golden Targe	1:0.212	16:0.394	25:0.412	33:0.504	40:0.521	46:0.594	51:0.612	55:0.698	60:0.816	65:0.944	68:0.944	72:0.944	75:1	78:1	80:1
+D	Runeforged Goldworked Tower Shield	1:0.161	16:0.306	25:0.345	33:0.379	40:0.424	46:0.497	51:0.512	55:0.591	60:0.676	65:0.768	68:0.768	72:0.768	75:0.867	78:0.867	80:0.867
+D	Runeforged Goliath Greathelm	1:0.222	16:0.416	25:0.44	33:0.49	40:0.528	46:0.625	51:0.625	55:0.708	60:0.817	65:0.85	68:0.85	72:0.85	75:0.85	78:0.864	80:0.864
+D	Runeforged Grand Bracers	1:0.207	16:0.428	25:0.468	33:0.586	40:0.586	46:0.715	51:0.715	55:0.834	60:0.905	65:0.941	68:0.941	72:0.941	75:0.941	78:0.957	80:0.957
+D	Runeforged Grand Cuisses	1:0.29	16:0.473	25:0.493	33:0.615	40:0.615	46:0.732	51:0.732	55:0.852	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Runeforged Grand Manchettes	1:0.262	16:0.442	25:0.465	33:0.596	40:0.596	46:0.721	51:0.721	55:0.852	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Runeforged Grand Regalia	1:0.214	16:0.332	25:0.341	33:0.405	40:0.405	46:0.467	51:0.467	55:0.538	60:0.637	65:0.725	68:0.725	72:0.729	75:0.818	78:0.818	80:0.818
+D	Runeforged Grand Targe	1:0.158	16:0.312	25:0.326	33:0.411	40:0.425	46:0.491	51:0.507	55:0.586	60:0.698	65:0.818	68:0.818	72:0.818	75:0.866	78:0.866	80:0.866
+D	Runeforged Grand Visage	1:0.283	16:0.45	25:0.466	33:0.571	40:0.571	46:0.67	51:0.67	55:0.786	60:0.91	65:0.952	68:0.952	72:0.952	75:1	78:1	80:1
+D	Runeforged Grasping Mail	1:0.214	16:0.332	25:0.341	33:0.405	40:0.405	46:0.467	51:0.467	55:0.538	60:0.637	65:0.725	68:0.725	72:0.729	75:0.818	78:0.818	80:0.818
+D	Runeforged Grim Gloves	1:0.225	16:0.44	25:0.47	33:0.564	40:0.564	46:0.664	51:0.664	55:0.803	60:0.872	65:0.906	68:0.906	72:0.906	75:0.906	78:0.921	80:0.921
+D	Runeforged Grinning Mask	1:0.301	16:0.551	25:0.551	33:0.673	40:0.673	46:0.78	51:0.78	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Guarded Helm	1:0.0713	16:0.185	25:0.185	33:0.268	40:0.268	46:0.333	51:0.333	55:0.402	60:0.437	65:0.454	68:0.454	72:0.454	75:0.454	78:0.462	80:0.462
+D	Runeforged Guardian Greathelm	1:0.231	16:0.431	25:0.455	33:0.505	40:0.544	46:0.643	51:0.643	55:0.727	60:0.838	65:0.871	68:0.871	72:0.871	75:0.871	78:0.886	80:0.886
+D	Runeforged Gutspike Buckler	1:0.159	16:0.311	25:0.355	33:0.428	40:0.442	46:0.522	51:0.539	55:0.627	60:0.723	65:0.828	68:0.828	72:0.828	75:0.936	78:0.936	80:0.936
+D	Runeforged Hallowed Crown	1:0.234	16:0.439	25:0.439	33:0.547	40:0.547	46:0.64	51:0.64	55:0.723	60:0.784	65:0.815	68:0.815	72:0.815	75:0.815	78:0.829	80:0.829
+D	Runeforged Hallowed Focus	1:0.169	16:0.322	25:0.34	33:0.405	40:0.405	46:0.472	51:0.472	55:0.564	60:0.68	65:0.744	68:0.744	72:0.799	75:0.799	78:0.812	80:0.812
+D	Runeforged Hardened Bracers	1:0.17	16:0.368	25:0.408	33:0.519	40:0.519	46:0.642	51:0.642	55:0.756	60:0.82	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Runeforged Hardleather Coat	1:0.185	16:0.351	25:0.366	33:0.442	40:0.442	46:0.525	51:0.525	55:0.584	60:0.682	65:0.737	68:0.737	72:0.737	75:0.797	78:0.832	80:0.875
+D	Runeforged Hardwood Targe	1:0.0296	16:0.112	25:0.117	33:0.186	40:0.192	46:0.243	51:0.25	55:0.314	60:0.41	65:0.511	68:0.511	72:0.511	75:0.542	78:0.542	80:0.542
+D	Runeforged Hatungo Garb	1:0.197	16:0.377	25:0.377	33:0.462	40:0.462	46:0.541	51:0.541	55:0.598	60:0.709	65:0.777	68:0.777	72:0.777	75:0.849	78:0.884	80:0.884
+D	Runeforged Havoc Raiment	1:0.198	16:0.377	25:0.387	33:0.455	40:0.455	46:0.526	51:0.526	55:0.595	60:0.701	65:0.75	68:0.75	72:0.782	75:0.815	78:0.845	80:0.865
+D	Runeforged Hawker's Jacket	1:0.206	16:0.39	25:0.39	33:0.477	40:0.477	46:0.558	51:0.558	55:0.616	60:0.728	65:0.797	68:0.797	72:0.797	75:0.87	78:0.905	80:0.905
+D	Runeforged Heartcarver Mantle	1:0.21	16:0.395	25:0.395	33:0.482	40:0.482	46:0.563	51:0.563	55:0.622	60:0.731	65:0.798	68:0.798	72:0.798	75:0.87	78:0.905	80:0.905
+D	Runeforged Heavy Crown	1:0.166	16:0.33	25:0.33	33:0.425	40:0.425	46:0.505	51:0.505	55:0.58	60:0.629	65:0.654	68:0.654	72:0.654	75:0.654	78:0.665	80:0.665
+D	Runeforged Heavy Plate	1:0.195	16:0.369	25:0.382	33:0.425	40:0.457	46:0.542	51:0.542	55:0.601	60:0.698	65:0.752	68:0.752	72:0.752	75:0.813	78:0.846	80:0.88
+D	Runeforged Heraldric Tower Shield	1:0.101	16:0.214	25:0.248	33:0.283	40:0.316	46:0.382	51:0.394	55:0.466	60:0.543	65:0.627	68:0.627	72:0.627	75:0.717	78:0.717	80:0.717
+D	Runeforged Hermit Garb	1:0.0413	16:0.124	25:0.124	33:0.18	40:0.18	46:0.231	51:0.231	55:0.269	60:0.352	65:0.406	68:0.406	72:0.406	75:0.462	78:0.491	80:0.491
+D	Runeforged Heroic Armour	1:0.199	16:0.379	25:0.379	33:0.467	40:0.467	46:0.547	51:0.547	55:0.607	60:0.72	65:0.789	68:0.789	72:0.789	75:0.861	78:0.896	80:0.896
+D	Runeforged Hewn Mask	1:0.0713	16:0.18	25:0.18	33:0.258	40:0.258	46:0.323	51:0.323	55:0.388	60:0.421	65:0.438	68:0.438	72:0.438	75:0.438	78:0.445	80:0.445
+D	Runeforged Hexer's Robe	1:0.0828	16:0.19	25:0.201	33:0.247	40:0.247	46:0.298	51:0.298	55:0.352	60:0.438	65:0.477	68:0.477	72:0.509	75:0.53	78:0.556	80:0.576
+D	Runeforged Hooded Mask	1:0.105	16:0.235	25:0.235	33:0.319	40:0.319	46:0.391	51:0.391	55:0.459	60:0.499	65:0.518	68:0.518	72:0.518	75:0.518	78:0.527	80:0.527
+D	Runeforged Horned Crown	1:0.0936	16:0.212	25:0.212	33:0.293	40:0.293	46:0.36	51:0.36	55:0.426	60:0.463	65:0.481	68:0.481	72:0.481	75:0.481	78:0.489	80:0.489
+D	Runeforged Hunter Hood	1:0.133	16:0.274	25:0.3	33:0.375	40:0.375	46:0.457	51:0.457	55:0.532	60:0.631	65:0.656	68:0.656	72:0.656	75:0.656	78:0.667	80:0.667
+D	Runeforged Hunting Shoes	1:0.162	16:0.329	25:0.344	33:0.442	40:0.457	46:0.537	51:0.553	55:0.587	60:0.62	65:0.662	68:0.662	72:0.662	75:0.673	78:0.673	80:0.673
+D	Runeforged Imperial Greathelm	1:0.278	16:0.507	25:0.531	33:0.585	40:0.63	46:0.737	51:0.737	55:0.826	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Imperial Robe	1:0.182	16:0.351	25:0.361	33:0.426	40:0.426	46:0.495	51:0.495	55:0.561	60:0.664	65:0.712	68:0.712	72:0.744	75:0.775	78:0.805	80:0.825
+D	Runeforged Inquisitor Crown	1:0.249	16:0.464	25:0.464	33:0.575	40:0.575	46:0.67	51:0.67	55:0.755	60:0.819	65:0.852	68:0.852	72:0.852	75:0.852	78:0.866	80:0.866
+D	Runeforged Intricate Crest Shield	1:0.183	16:0.34	25:0.355	33:0.438	40:0.453	46:0.52	51:0.536	55:0.612	60:0.722	65:0.84	68:0.84	72:0.84	75:0.889	78:0.889	80:0.889
+D	Runeforged Intricate Gloves	1:0.159	16:0.335	25:0.364	33:0.446	40:0.446	46:0.534	51:0.534	55:0.665	60:0.722	65:0.751	68:0.751	72:0.751	75:0.751	78:0.763	80:0.763
+D	Runeforged Iron Buckler	1:0.0526	16:0.147	25:0.183	33:0.242	40:0.251	46:0.318	51:0.328	55:0.403	60:0.486	65:0.575	68:0.575	72:0.575	75:0.669	78:0.669	80:0.669
+D	Runeforged Iron Crown	1:0.0776	16:0.186	25:0.186	33:0.264	40:0.264	46:0.328	51:0.328	55:0.393	60:0.426	65:0.443	68:0.443	72:0.443	75:0.443	78:0.45	80:0.45
+D	Runeforged Iron Cuirass	1:0.0578	16:0.146	25:0.16	33:0.194	40:0.208	46:0.268	51:0.268	55:0.311	60:0.383	65:0.424	68:0.424	72:0.424	75:0.471	78:0.499	80:0.533
+D	Runeforged Iron Greaves	1:0.0739	16:0.183	25:0.221	33:0.262	40:0.293	46:0.367	51:0.378	55:0.458	60:0.484	65:0.517	68:0.517	72:0.517	75:0.526	78:0.526	80:0.526
+D	Runeforged Ironclad Vestments	1:0.132	16:0.27	25:0.27	33:0.342	40:0.342	46:0.409	51:0.409	55:0.458	60:0.553	65:0.613	68:0.613	72:0.613	75:0.678	78:0.709	80:0.709
+D	Runeforged Itinerant Jacket	1:0.183	16:0.354	25:0.354	33:0.437	40:0.437	46:0.514	51:0.514	55:0.569	60:0.677	65:0.744	68:0.744	72:0.744	75:0.815	78:0.849	80:0.849
+D	Runeforged Jade Tiara	1:0.204	16:0.379	25:0.397	33:0.468	40:0.468	46:0.542	51:0.542	55:0.637	60:0.759	65:0.789	68:0.789	72:0.789	75:0.789	78:0.802	80:0.802
+D	Runeforged Jewelled Gloves	1:0.145	16:0.311	25:0.341	33:0.42	40:0.42	46:0.505	51:0.505	55:0.635	60:0.689	65:0.716	68:0.716	72:0.716	75:0.716	78:0.728	80:0.728
+D	Runeforged Jingling Buckler	1:0.134	16:0.273	25:0.315	33:0.385	40:0.398	46:0.475	51:0.49	55:0.575	60:0.668	65:0.769	68:0.769	72:0.769	75:0.874	78:0.874	80:0.874
+D	Runeforged Jingling Crest Shield	1:0.111	16:0.228	25:0.239	33:0.312	40:0.322	46:0.381	51:0.393	55:0.46	60:0.561	65:0.669	68:0.669	72:0.669	75:0.708	78:0.708	80:0.708
+D	Runeforged Juggernaut Plate	1:0.155	16:0.304	25:0.318	33:0.358	40:0.385	46:0.462	51:0.462	55:0.517	60:0.607	65:0.657	68:0.657	72:0.657	75:0.714	78:0.746	80:0.779
+D	Runeforged Jungle Tiara	1:0.229	16:0.419	25:0.438	33:0.514	40:0.514	46:0.592	51:0.592	55:0.69	60:0.816	65:0.848	68:0.848	72:0.848	75:0.848	78:0.863	80:0.863
+D	Runeforged Kalguuran Cuffs	1:0.197	16:0.419	25:0.419	33:0.563	40:0.563	46:0.682	51:0.682	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Runeforged Kamasan Tiara	1:0.272	16:0.489	25:0.508	33:0.592	40:0.592	46:0.678	51:0.678	55:0.781	60:0.915	65:0.951	68:0.951	72:0.951	75:0.951	78:0.967	80:0.967
+D	Runeforged Keth Raiment	1:0.122	16:0.253	25:0.264	33:0.317	40:0.317	46:0.375	51:0.375	55:0.434	60:0.526	65:0.569	68:0.569	72:0.601	75:0.626	78:0.653	80:0.673
+D	Runeforged Knight Armour	1:0.153	16:0.304	25:0.304	33:0.383	40:0.383	46:0.456	51:0.456	55:0.51	60:0.614	65:0.679	68:0.679	72:0.679	75:0.746	78:0.78	80:0.78
+D	Runeforged Knightly Mitts	1:0.207	16:0.424	25:0.462	33:0.532	40:0.573	46:0.7	51:0.7	55:0.814	60:0.884	65:0.918	68:0.918	72:0.918	75:0.918	78:0.934	80:0.934
+D	Runeforged Lace Hood	1:0.0771	16:0.184	25:0.209	33:0.273	40:0.273	46:0.346	51:0.346	55:0.414	60:0.503	65:0.523	68:0.523	72:0.523	75:0.523	78:0.532	80:0.532
+D	Runeforged Laced Boots	1:0.0623	16:0.168	25:0.208	33:0.273	40:0.283	46:0.357	51:0.368	55:0.451	60:0.477	65:0.509	68:0.509	72:0.509	75:0.517	78:0.517	80:0.517
+D	Runeforged Lamellar Mail	1:0.178	16:0.346	25:0.346	33:0.43	40:0.43	46:0.507	51:0.507	55:0.564	60:0.673	65:0.74	68:0.74	72:0.74	75:0.81	78:0.845	80:0.845
+D	Runeforged Laminate Buckler	1:0.108	16:0.232	25:0.272	33:0.339	40:0.35	46:0.424	51:0.438	55:0.519	60:0.609	65:0.707	68:0.707	72:0.707	75:0.808	78:0.808	80:0.808
+D	Runeforged Lattice Sandals	1:0.127	16:0.255	25:0.29	33:0.344	40:0.356	46:0.413	51:0.426	55:0.53	60:0.561	65:0.598	68:0.598	72:0.598	75:0.608	78:0.608	80:0.608
+D	Runeforged Lavish Crown	1:0.234	16:0.439	25:0.439	33:0.547	40:0.547	46:0.64	51:0.64	55:0.723	60:0.784	65:0.815	68:0.815	72:0.815	75:0.815	78:0.829	80:0.829
+D	Runeforged Layered Gauntlets	1:0.0869	16:0.255	25:0.255	33:0.384	40:0.384	46:0.486	51:0.486	55:0.516	60:0.56	65:0.582	68:0.582	72:0.582	75:0.582	78:0.591	80:0.591
+D	Runeforged Layered Vest	1:0.173	16:0.333	25:0.348	33:0.421	40:0.421	46:0.502	51:0.502	55:0.56	60:0.656	65:0.71	68:0.71	72:0.71	75:0.769	78:0.803	80:0.846
+D	Runeforged Leather Buckler	1:0.0245	16:0.103	25:0.138	33:0.193	40:0.2	46:0.264	51:0.272	55:0.344	60:0.424	65:0.509	68:0.509	72:0.509	75:0.598	78:0.598	80:0.598
+D	Runeforged Leather Vest	1:0.021	16:0.0863	25:0.101	33:0.145	40:0.145	46:0.199	51:0.199	55:0.239	60:0.307	65:0.347	68:0.347	72:0.347	75:0.391	78:0.419	80:0.462
+D	Runeforged Leatherbound Hood	1:0.188	16:0.363	25:0.389	33:0.474	40:0.474	46:0.567	51:0.567	55:0.649	60:0.758	65:0.787	68:0.787	72:0.787	75:0.787	78:0.801	80:0.801
+D	Runeforged Leatherplate Boots	1:0.196	16:0.374	25:0.424	33:0.507	40:0.524	46:0.614	51:0.633	55:0.732	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Runeforged Leyline Focus	1:0.201	16:0.374	25:0.392	33:0.463	40:0.463	46:0.536	51:0.536	55:0.631	60:0.753	65:0.82	68:0.82	72:0.875	75:0.875	78:0.89	80:0.89
+D	Runeforged Linen Wraps	1:0.108	16:0.279	25:0.279	33:0.403	40:0.403	46:0.507	51:0.507	55:0.538	60:0.584	65:0.607	68:0.607	72:0.607	75:0.607	78:0.617	80:0.617
+D	Runeforged Lizardscale Boots	1:0.13	16:0.273	25:0.318	33:0.393	40:0.406	46:0.489	51:0.504	55:0.595	60:0.629	65:0.671	68:0.671	72:0.671	75:0.682	78:0.682	80:0.682
+D	Runeforged Lizardscale Coat	1:0.196	16:0.371	25:0.385	33:0.463	40:0.463	46:0.548	51:0.548	55:0.609	60:0.709	65:0.765	68:0.765	72:0.765	75:0.826	78:0.861	80:0.904
+D	Runeforged Luxurious Slippers	1:0.26	16:0.461	25:0.506	33:0.576	40:0.596	46:0.669	51:0.69	55:0.811	60:0.857	65:0.915	68:0.915	72:0.915	75:0.93	78:0.93	80:0.93
+D	Runeforged Magus Focus	1:0.137	16:0.27	25:0.288	33:0.347	40:0.347	46:0.409	51:0.409	55:0.496	60:0.606	65:0.668	68:0.668	72:0.723	75:0.723	78:0.735	80:0.735
+D	Runeforged Magus Tiara	1:0.234	16:0.427	25:0.445	33:0.522	40:0.522	46:0.601	51:0.601	55:0.699	60:0.827	65:0.859	68:0.859	72:0.859	75:0.859	78:0.874	80:0.874
+D	Runeforged Mail Sabatons	1:0.0585	16:0.176	25:0.184	33:0.275	40:0.284	46:0.352	51:0.363	55:0.385	60:0.407	65:0.434	68:0.434	72:0.434	75:0.442	78:0.442	80:0.442
+D	Runeforged Mail Vestments	1:0.0864	16:0.195	25:0.195	33:0.259	40:0.259	46:0.318	51:0.318	55:0.361	60:0.448	65:0.504	68:0.504	72:0.504	75:0.565	78:0.594	80:0.594
+D	Runeforged Mammoth Targe	1:0.168	16:0.326	25:0.341	33:0.427	40:0.442	46:0.509	51:0.525	55:0.605	60:0.718	65:0.84	68:0.84	72:0.84	75:0.889	78:0.889	80:0.889
+D	Runeforged Mantled Mail	1:0.178	16:0.346	25:0.346	33:0.43	40:0.43	46:0.507	51:0.507	55:0.564	60:0.673	65:0.74	68:0.74	72:0.74	75:0.81	78:0.845	80:0.845
+D	Runeforged Marabout Garb	1:0.082	16:0.19	25:0.19	33:0.253	40:0.253	46:0.312	51:0.312	55:0.355	60:0.445	65:0.502	68:0.502	72:0.502	75:0.563	78:0.593	80:0.593
+D	Runeforged Maraketh Cuirass	1:0.0834	16:0.187	25:0.201	33:0.237	40:0.255	46:0.319	51:0.319	55:0.365	60:0.442	65:0.485	68:0.485	72:0.485	75:0.535	78:0.564	80:0.598
+D	Runeforged Martyr Crown	1:0.151	16:0.305	25:0.305	33:0.397	40:0.397	46:0.475	51:0.475	55:0.548	60:0.594	65:0.618	68:0.618	72:0.618	75:0.618	78:0.628	80:0.628
+D	Runeforged Masked Greathelm	1:0.256	16:0.47	25:0.494	33:0.546	40:0.588	46:0.691	51:0.691	55:0.778	60:0.894	65:0.929	68:0.929	72:0.929	75:0.929	78:0.945	80:0.945
+D	Runeforged Massive Mitts	1:0.235	16:0.469	25:0.506	33:0.578	40:0.623	46:0.755	51:0.755	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Monastic Garb	1:0.195	16:0.373	25:0.373	33:0.457	40:0.457	46:0.536	51:0.536	55:0.593	60:0.703	65:0.771	68:0.771	72:0.771	75:0.843	78:0.877	80:0.877
+D	Runeforged Monument Greaves	1:0.205	16:0.386	25:0.433	33:0.474	40:0.53	46:0.619	51:0.639	55:0.735	60:0.776	65:0.829	68:0.829	72:0.829	75:0.843	78:0.843	80:0.843
+D	Runeforged Mosaic Targe	1:0.143	16:0.288	25:0.301	33:0.384	40:0.397	46:0.462	51:0.476	55:0.553	60:0.663	65:0.781	68:0.781	72:0.781	75:0.827	78:0.827	80:0.827
+D	Runeforged Moulded Mitts	1:0.127	16:0.295	25:0.332	33:0.398	40:0.429	46:0.541	51:0.541	55:0.645	60:0.7	65:0.728	68:0.728	72:0.728	75:0.728	78:0.74	80:0.74
+D	Runeforged Mystic Raiment	1:0.17	16:0.331	25:0.342	33:0.404	40:0.404	46:0.471	51:0.471	55:0.536	60:0.636	65:0.684	68:0.684	72:0.715	75:0.746	78:0.774	80:0.795
+D	Runeforged Noble Circlet	1:0.216	16:0.397	25:0.416	33:0.489	40:0.489	46:0.565	51:0.565	55:0.661	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Runeforged Noble Greathelm	1:0.225	16:0.421	25:0.444	33:0.495	40:0.533	46:0.63	51:0.63	55:0.714	60:0.824	65:0.856	68:0.856	72:0.856	75:0.856	78:0.871	80:0.871
+D	Runeforged Noble Sabatons	1:0.267	16:0.499	25:0.521	33:0.639	40:0.661	46:0.754	51:0.777	55:0.824	60:0.871	65:0.93	68:0.93	72:0.93	75:0.945	78:0.945	80:0.945
+D	Runeforged Noble Tower Shield	1:0.156	16:0.299	25:0.337	33:0.372	40:0.416	46:0.488	51:0.504	55:0.582	60:0.666	65:0.758	68:0.758	72:0.758	75:0.856	78:0.856	80:0.856
+D	Runeforged Occultist Mantle	1:0.188	16:0.359	25:0.359	33:0.442	40:0.442	46:0.519	51:0.519	55:0.575	60:0.68	65:0.745	68:0.745	72:0.745	75:0.815	78:0.849	80:0.849
+D	Runeforged Omen Crest Shield	1:0.127	16:0.253	25:0.264	33:0.339	40:0.351	46:0.411	51:0.424	55:0.493	60:0.596	65:0.706	68:0.706	72:0.706	75:0.747	78:0.747	80:0.747
+D	Runeforged Opulent Gloves	1:0.236	16:0.458	25:0.487	33:0.584	40:0.584	46:0.685	51:0.685	55:0.826	60:0.896	65:0.932	68:0.932	72:0.932	75:0.932	78:0.947	80:0.947
+D	Runeforged Ornate Buckler	1:0.145	16:0.291	25:0.333	33:0.405	40:0.419	46:0.497	51:0.513	55:0.599	60:0.693	65:0.796	68:0.796	72:0.796	75:0.903	78:0.903	80:0.903
+D	Runeforged Ornate Cuffs	1:0.233	16:0.478	25:0.478	33:0.629	40:0.629	46:0.755	51:0.755	55:0.8	60:0.868	65:0.902	68:0.902	72:0.902	75:0.902	78:0.918	80:0.918
+D	Runeforged Ornate Gauntlets	1:0.214	16:0.461	25:0.461	33:0.615	40:0.615	46:0.74	51:0.74	55:0.785	60:0.852	65:0.885	68:0.885	72:0.885	75:0.885	78:0.9	80:0.9
+D	Runeforged Ornate Greaves	1:0.249	16:0.454	25:0.504	33:0.546	40:0.609	46:0.704	51:0.726	55:0.827	60:0.874	65:0.933	68:0.933	72:0.933	75:0.949	78:0.949	80:0.949
+D	Runeforged Ornate Mitts	1:0.217	16:0.44	25:0.478	33:0.549	40:0.591	46:0.72	51:0.72	55:0.835	60:0.906	65:0.942	68:0.942	72:0.942	75:0.942	78:0.958	80:0.958
+D	Runeforged Ornate Plate	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Runeforged Overclad Armour	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Runeforged Padded Leggings	1:0.093	16:0.224	25:0.235	33:0.33	40:0.341	46:0.415	51:0.428	55:0.454	60:0.48	65:0.512	68:0.512	72:0.512	75:0.52	78:0.52	80:0.52
+D	Runeforged Painted Tower Shield	1:0.044	16:0.125	25:0.156	33:0.19	40:0.212	46:0.272	51:0.28	55:0.345	60:0.415	65:0.491	68:0.491	72:0.491	75:0.573	78:0.573	80:0.573
+D	Runeforged Paragon Greathelm	1:0.267	16:0.488	25:0.512	33:0.565	40:0.608	46:0.713	51:0.713	55:0.802	60:0.919	65:0.955	68:0.955	72:0.955	75:0.955	78:0.971	80:0.971
+D	Runeforged Pariah Mask	1:0.23	16:0.437	25:0.437	33:0.545	40:0.545	46:0.639	51:0.639	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.829	80:0.829
+D	Runeforged Pathfinder Coat	1:0.0498	16:0.133	25:0.148	33:0.198	40:0.198	46:0.256	51:0.256	55:0.299	60:0.373	65:0.416	68:0.416	72:0.416	75:0.462	78:0.492	80:0.535
+D	Runeforged Pauascale Gloves	1:0.185	16:0.376	25:0.405	33:0.492	40:0.492	46:0.584	51:0.584	55:0.719	60:0.78	65:0.811	68:0.811	72:0.811	75:0.811	78:0.825	80:0.825
+D	Runeforged Pearl Buckler	1:0.117	16:0.247	25:0.288	33:0.356	40:0.368	46:0.443	51:0.457	55:0.54	60:0.631	65:0.73	68:0.73	72:0.73	75:0.832	78:0.832	80:0.832
+D	Runeforged Pelage Targe	1:0.0443	16:0.135	25:0.141	33:0.211	40:0.219	46:0.271	51:0.279	55:0.345	60:0.443	65:0.546	68:0.546	72:0.546	75:0.579	78:0.579	80:0.579
+D	Runeforged Pelt Leggings	1:0.183	16:0.365	25:0.381	33:0.488	40:0.505	46:0.589	51:0.608	55:0.644	60:0.681	65:0.727	68:0.727	72:0.727	75:0.739	78:0.739	80:0.739
+D	Runeforged Pelt Mantle	1:0.0695	16:0.168	25:0.168	33:0.229	40:0.229	46:0.284	51:0.284	55:0.326	60:0.41	65:0.464	68:0.464	72:0.464	75:0.523	78:0.551	80:0.551
+D	Runeforged Phalanx Tower Shield	1:0.145	16:0.282	25:0.32	33:0.354	40:0.396	46:0.467	51:0.482	55:0.559	60:0.641	65:0.731	68:0.731	72:0.731	75:0.828	78:0.828	80:0.828
+D	Runeforged Pilgrim Vestments	1:0.0463	16:0.13	25:0.13	33:0.186	40:0.186	46:0.238	51:0.238	55:0.277	60:0.357	65:0.409	68:0.409	72:0.409	75:0.465	78:0.493	80:0.493
+D	Runeforged Pious Leggings	1:0.277	16:0.51	25:0.533	33:0.652	40:0.674	46:0.77	51:0.794	55:0.842	60:0.89	65:0.95	68:0.95	72:0.95	75:0.966	78:0.966	80:0.966
+D	Runeforged Plate Gauntlets	1:0.17	16:0.388	25:0.388	33:0.534	40:0.534	46:0.651	51:0.651	55:0.69	60:0.749	65:0.779	68:0.779	72:0.779	75:0.779	78:0.792	80:0.792
+D	Runeforged Plated Buckler	1:0.0429	16:0.132	25:0.167	33:0.225	40:0.233	46:0.299	51:0.309	55:0.383	60:0.465	65:0.552	68:0.552	72:0.552	75:0.645	78:0.645	80:0.645
+D	Runeforged Plated Vestments	1:0.201	16:0.382	25:0.382	33:0.467	40:0.467	46:0.546	51:0.546	55:0.604	60:0.711	65:0.778	68:0.778	72:0.778	75:0.849	78:0.883	80:0.883
+D	Runeforged Plumed Cap	1:0.224	16:0.422	25:0.448	33:0.54	40:0.54	46:0.639	51:0.639	55:0.725	60:0.841	65:0.874	68:0.874	72:0.874	75:0.874	78:0.888	80:0.888
+D	Runeforged Plumed Focus	1:0.121	16:0.244	25:0.263	33:0.318	40:0.318	46:0.377	51:0.377	55:0.462	60:0.57	65:0.63	68:0.63	72:0.685	75:0.685	78:0.696	80:0.696
+D	Runeforged Polished Bracers	1:0.225	16:0.457	25:0.497	33:0.618	40:0.618	46:0.751	51:0.751	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Polished Targe	1:0.143	16:0.288	25:0.301	33:0.384	40:0.397	46:0.462	51:0.476	55:0.553	60:0.663	65:0.781	68:0.781	72:0.781	75:0.827	78:0.827	80:0.827
+D	Runeforged Quartered Crest Shield	1:0.172	16:0.323	25:0.337	33:0.418	40:0.433	46:0.498	51:0.514	55:0.588	60:0.697	65:0.814	68:0.814	72:0.814	75:0.862	78:0.862	80:0.862
+D	Runeforged Quickslip Shoes	1:0.285	16:0.521	25:0.544	33:0.658	40:0.681	46:0.775	51:0.799	55:0.847	60:0.895	65:0.956	68:0.956	72:0.956	75:0.972	78:0.972	80:0.972
+D	Runeforged Quilted Vest	1:0.0292	16:0.0997	25:0.115	33:0.16	40:0.16	46:0.215	51:0.215	55:0.256	60:0.326	65:0.367	68:0.367	72:0.367	75:0.411	78:0.44	80:0.483
+D	Runeforged Raider Plate	1:0.072	16:0.169	25:0.183	33:0.217	40:0.234	46:0.296	51:0.296	55:0.341	60:0.416	65:0.458	68:0.458	72:0.458	75:0.507	78:0.535	80:0.569
+D	Runeforged Rambler Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Runeforged Rampart Tower Shield	1:0.0902	16:0.197	25:0.231	33:0.265	40:0.296	46:0.361	51:0.372	55:0.443	60:0.519	65:0.601	68:0.601	72:0.601	75:0.689	78:0.689	80:0.689
+D	Runeforged Rawhide Boots	1:0.0316	16:0.12	25:0.158	33:0.22	40:0.227	46:0.298	51:0.307	55:0.386	60:0.408	65:0.436	68:0.436	72:0.436	75:0.443	78:0.443	80:0.443
+D	Runeforged Reckoner Jacket	1:0.203	16:0.386	25:0.386	33:0.472	40:0.472	46:0.553	51:0.553	55:0.611	60:0.722	65:0.791	68:0.791	72:0.791	75:0.863	78:0.899	80:0.899
+D	Runeforged Reefsteel Greaves	1:0.177	16:0.342	25:0.387	33:0.429	40:0.479	46:0.565	51:0.583	55:0.675	60:0.714	65:0.762	68:0.762	72:0.762	75:0.774	78:0.774	80:0.774
+D	Runeforged Refined Bracers	1:0.17	16:0.368	25:0.408	33:0.519	40:0.519	46:0.642	51:0.642	55:0.756	60:0.82	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Runeforged Revered Vestments	1:0.207	16:0.391	25:0.391	33:0.477	40:0.477	46:0.557	51:0.557	55:0.616	60:0.724	65:0.791	68:0.791	72:0.791	75:0.863	78:0.898	80:0.898
+D	Runeforged Rhoahide Coat	1:0.0812	16:0.184	25:0.199	33:0.254	40:0.254	46:0.319	51:0.319	55:0.366	60:0.445	65:0.49	68:0.49	72:0.49	75:0.54	78:0.571	80:0.614
+D	Runeforged Ridged Buckler	1:0.0639	16:0.164	25:0.202	33:0.262	40:0.271	46:0.34	51:0.35	55:0.427	60:0.512	65:0.603	68:0.603	72:0.603	75:0.698	78:0.698	80:0.698
+D	Runeforged Righteous Cuffs	1:0.218	16:0.453	25:0.453	33:0.6	40:0.6	46:0.723	51:0.723	55:0.767	60:0.832	65:0.865	68:0.865	72:0.865	75:0.865	78:0.879	80:0.879
+D	Runeforged Ringed Buckler	1:0.085	16:0.197	25:0.236	33:0.299	40:0.309	46:0.38	51:0.392	55:0.471	60:0.559	65:0.653	68:0.653	72:0.653	75:0.751	78:0.751	80:0.751
+D	Runeforged Ringmail Gauntlets	1:0.0582	16:0.208	25:0.208	33:0.332	40:0.332	46:0.429	51:0.429	55:0.455	60:0.494	65:0.513	68:0.513	72:0.513	75:0.513	78:0.522	80:0.522
+D	Runeforged River Raiment	1:0.182	16:0.351	25:0.361	33:0.426	40:0.426	46:0.495	51:0.495	55:0.561	60:0.664	65:0.712	68:0.712	72:0.744	75:0.775	78:0.805	80:0.825
+D	Runeforged Riveted Mitts	1:0.0712	16:0.204	25:0.241	33:0.304	40:0.327	46:0.43	51:0.43	55:0.527	60:0.572	65:0.595	68:0.595	72:0.595	75:0.595	78:0.605	80:0.605
+D	Runeforged Rogue Armour	1:0.0545	16:0.145	25:0.145	33:0.205	40:0.205	46:0.26	51:0.26	55:0.303	60:0.389	65:0.445	68:0.445	72:0.445	75:0.503	78:0.532	80:0.532
+D	Runeforged Rope Cuffs	1:0.0877	16:0.242	25:0.242	33:0.365	40:0.365	46:0.465	51:0.465	55:0.493	60:0.535	65:0.556	68:0.556	72:0.556	75:0.556	78:0.565	80:0.565
+D	Runeforged Rough Greaves	1:0.0431	16:0.135	25:0.171	33:0.212	40:0.237	46:0.307	51:0.317	55:0.393	60:0.416	65:0.444	68:0.444	72:0.444	75:0.451	78:0.451	80:0.451
+D	Runeforged Royal Tower Shield	1:0.169	16:0.318	25:0.358	33:0.392	40:0.438	46:0.512	51:0.528	55:0.608	60:0.694	65:0.787	68:0.787	72:0.787	75:0.887	78:0.887	80:0.887
+D	Runeforged Runed Focus	1:0.135	16:0.266	25:0.285	33:0.343	40:0.343	46:0.404	51:0.404	55:0.491	60:0.601	65:0.663	68:0.663	72:0.717	75:0.717	78:0.729	80:0.729
+D	Runeforged Runner Vest	1:0.188	16:0.356	25:0.371	33:0.447	40:0.447	46:0.531	51:0.531	55:0.59	60:0.689	65:0.744	68:0.744	72:0.744	75:0.804	78:0.839	80:0.882
+D	Runeforged Rusted Cuirass	1:0.0293	16:0.0996	25:0.113	33:0.146	40:0.157	46:0.211	51:0.211	55:0.251	60:0.318	65:0.356	68:0.356	72:0.356	75:0.401	78:0.428	80:0.462
+D	Runeforged Rusted Greathelm	1:0.0389	16:0.119	25:0.143	33:0.182	40:0.196	46:0.26	51:0.26	55:0.321	60:0.398	65:0.413	68:0.413	72:0.413	75:0.413	78:0.42	80:0.42
+D	Runeforged Sacramental Robe	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Runeforged Sacred Focus	1:0.224	16:0.411	25:0.429	33:0.504	40:0.504	46:0.582	51:0.582	55:0.679	60:0.805	65:0.875	68:0.875	72:0.929	75:0.929	78:0.945	80:0.945
+D	Runeforged Sacrificial Mantle	1:0.139	16:0.281	25:0.281	33:0.354	40:0.354	46:0.422	51:0.422	55:0.472	60:0.569	65:0.63	68:0.63	72:0.63	75:0.695	78:0.726	80:0.726
+D	Runeforged Sacrificial Regalia	1:0.301	16:0.454	25:0.463	33:0.539	40:0.539	46:0.612	51:0.612	55:0.693	60:0.802	65:0.898	68:0.898	72:0.902	75:1	78:1	80:1
+D	Runeforged Saintly Crown	1:0.281	16:0.515	25:0.515	33:0.632	40:0.632	46:0.732	51:0.732	55:0.821	60:0.891	65:0.926	68:0.926	72:0.926	75:0.926	78:0.942	80:0.942
+D	Runeforged Sandsworn Sandals	1:0.275	16:0.484	25:0.529	33:0.602	40:0.622	46:0.697	51:0.719	55:0.841	60:0.889	65:0.949	68:0.949	72:0.949	75:0.965	78:0.965	80:0.965
+D	Runeforged Sandsworn Tiara	1:0.216	16:0.397	25:0.416	33:0.489	40:0.489	46:0.565	51:0.565	55:0.661	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Runeforged Scale Mail	1:0.13	16:0.267	25:0.267	33:0.341	40:0.341	46:0.41	51:0.41	55:0.461	60:0.561	65:0.624	68:0.624	72:0.624	75:0.689	78:0.722	80:0.722
+D	Runeforged Scalper's Jacket	1:0.143	16:0.289	25:0.289	33:0.364	40:0.364	46:0.433	51:0.433	55:0.484	60:0.585	65:0.648	68:0.648	72:0.648	75:0.715	78:0.747	80:0.747
+D	Runeforged Scholar's Raiment	1:0.191	16:0.366	25:0.377	33:0.443	40:0.443	46:0.513	51:0.513	55:0.581	60:0.685	65:0.735	68:0.735	72:0.766	75:0.799	78:0.828	80:0.848
+D	Runeforged Scoundrel Jacket	1:0.16	16:0.316	25:0.316	33:0.394	40:0.394	46:0.467	51:0.467	55:0.52	60:0.624	65:0.688	68:0.688	72:0.688	75:0.756	78:0.79	80:0.79
+D	Runeforged Scout's Vest	1:0.113	16:0.235	25:0.25	33:0.311	40:0.311	46:0.381	51:0.381	55:0.432	60:0.517	65:0.565	68:0.565	72:0.565	75:0.618	78:0.65	80:0.693
+D	Runeforged Seastorm Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Runeforged Sectarian Crest Shield	1:0.121	16:0.244	25:0.255	33:0.329	40:0.341	46:0.4	51:0.413	55:0.481	60:0.584	65:0.693	68:0.693	72:0.693	75:0.733	78:0.733	80:0.733
+D	Runeforged Sectioned Bracers	1:0.103	16:0.259	25:0.3	33:0.398	40:0.398	46:0.509	51:0.509	55:0.615	60:0.667	65:0.694	68:0.694	72:0.694	75:0.694	78:0.705	80:0.705
+D	Runeforged Secured Leggings	1:0.13	16:0.281	25:0.294	33:0.394	40:0.407	46:0.486	51:0.501	55:0.531	60:0.561	65:0.599	68:0.599	72:0.599	75:0.609	78:0.609	80:0.609
+D	Runeforged Secured Wraps	1:0.266	16:0.535	25:0.535	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Seer Crest Shield	1:0.153	16:0.293	25:0.306	33:0.385	40:0.398	46:0.461	51:0.476	55:0.548	60:0.654	65:0.768	68:0.768	72:0.768	75:0.813	78:0.813	80:0.813
+D	Runeforged Sekhema Sandals	1:0.289	16:0.506	25:0.552	33:0.627	40:0.649	46:0.725	51:0.748	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Sekheman Crest Shield	1:0.198	16:0.363	25:0.379	33:0.463	40:0.479	46:0.548	51:0.565	55:0.642	60:0.754	65:0.875	68:0.875	72:0.875	75:0.926	78:0.926	80:0.926
+D	Runeforged Sentinel Greathelm	1:0.209	16:0.395	25:0.419	33:0.468	40:0.504	46:0.598	51:0.598	55:0.68	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Runeforged Serpentscale Boots	1:0.212	16:0.4	25:0.45	33:0.535	40:0.554	46:0.646	51:0.666	55:0.767	60:0.81	65:0.865	68:0.865	72:0.865	75:0.879	78:0.879	80:0.879
+D	Runeforged Serpentscale Coat	1:0.121	16:0.249	25:0.264	33:0.327	40:0.327	46:0.399	51:0.399	55:0.45	60:0.537	65:0.586	68:0.586	72:0.586	75:0.64	78:0.672	80:0.715
+D	Runeforged Shabby Hood	1:0.028	16:0.104	25:0.13	33:0.185	40:0.185	46:0.248	51:0.248	55:0.311	60:0.391	65:0.406	68:0.406	72:0.406	75:0.406	78:0.413	80:0.413
+D	Runeforged Shaded Mask	1:0.23	16:0.437	25:0.437	33:0.545	40:0.545	46:0.639	51:0.639	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.829	80:0.829
+D	Runeforged Shaman Mantle	1:0.118	16:0.247	25:0.247	33:0.317	40:0.317	46:0.381	51:0.381	55:0.428	60:0.521	65:0.58	68:0.58	72:0.58	75:0.643	78:0.674	80:0.674
+D	Runeforged Shamanistic Leggings	1:0.271	16:0.5	25:0.523	33:0.641	40:0.663	46:0.758	51:0.782	55:0.829	60:0.876	65:0.935	68:0.935	72:0.935	75:0.951	78:0.951	80:0.951
+D	Runeforged Shielded Helm	1:0.147	16:0.308	25:0.308	33:0.405	40:0.405	46:0.484	51:0.484	55:0.562	60:0.61	65:0.634	68:0.634	72:0.634	75:0.634	78:0.645	80:0.645
+D	Runeforged Shrouded Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Runeforged Shrouded Vest	1:0.0637	16:0.156	25:0.17	33:0.223	40:0.223	46:0.284	51:0.284	55:0.329	60:0.405	65:0.449	68:0.449	72:0.449	75:0.497	78:0.527	80:0.57
+D	Runeforged Sigil Crest Shield	1:0.0704	16:0.165	25:0.173	33:0.24	40:0.249	46:0.302	51:0.311	55:0.374	60:0.47	65:0.572	68:0.572	72:0.572	75:0.605	78:0.605	80:0.605
+D	Runeforged Signet Cuffs	1:0.24	16:0.488	25:0.488	33:0.64	40:0.64	46:0.767	51:0.767	55:0.813	60:0.883	65:0.917	68:0.917	72:0.917	75:0.917	78:0.933	80:0.933
+D	Runeforged Silk Robe	1:0.108	16:0.232	25:0.242	33:0.293	40:0.293	46:0.348	51:0.348	55:0.406	60:0.496	65:0.537	68:0.537	72:0.569	75:0.593	78:0.62	80:0.64
+D	Runeforged Silk Slippers	1:0.153	16:0.296	25:0.332	33:0.389	40:0.403	46:0.463	51:0.477	55:0.585	60:0.619	65:0.66	68:0.66	72:0.66	75:0.671	78:0.671	80:0.671
+D	Runeforged Sirenscale Gloves	1:0.257	16:0.493	25:0.523	33:0.623	40:0.623	46:0.729	51:0.729	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Skycrown Tiara	1:0.243	16:0.441	25:0.46	33:0.538	40:0.538	46:0.619	51:0.619	55:0.719	60:0.847	65:0.881	68:0.881	72:0.881	75:0.881	78:0.896	80:0.896
+D	Runeforged Sleek Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Runeforged Slipstrike Vest	1:0.234	16:0.433	25:0.447	33:0.532	40:0.532	46:0.624	51:0.624	55:0.689	60:0.796	65:0.855	68:0.855	72:0.855	75:0.92	78:0.957	80:1
+D	Runeforged Smuggler Coat	1:0.165	16:0.319	25:0.334	33:0.405	40:0.405	46:0.485	51:0.485	55:0.542	60:0.636	65:0.689	68:0.689	72:0.689	75:0.747	78:0.781	80:0.824
+D	Runeforged Soaring Mask	1:0.29	16:0.534	25:0.534	33:0.654	40:0.654	46:0.758	51:0.758	55:0.849	60:0.922	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Runeforged Soaring Targe	1:0.197	16:0.372	25:0.388	33:0.478	40:0.495	46:0.566	51:0.583	55:0.667	60:0.783	65:0.909	68:0.909	72:0.909	75:0.963	78:0.963	80:0.963
+D	Runeforged Soldier Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Runeforged Soldier Greathelm	1:0.0743	16:0.177	25:0.2	33:0.242	40:0.26	46:0.33	51:0.33	55:0.396	60:0.479	65:0.498	68:0.498	72:0.498	75:0.498	78:0.506	80:0.506
+D	Runeforged Solid Mask	1:0.199	16:0.388	25:0.388	33:0.49	40:0.49	46:0.578	51:0.578	55:0.658	60:0.715	65:0.743	68:0.743	72:0.743	75:0.743	78:0.755	80:0.755
+D	Runeforged Sombre Gloves	1:0.116	16:0.264	25:0.294	33:0.367	40:0.367	46:0.447	51:0.447	55:0.574	60:0.623	65:0.647	68:0.647	72:0.647	75:0.647	78:0.658	80:0.658
+D	Runeforged Sorcerous Tiara	1:0.259	16:0.467	25:0.486	33:0.567	40:0.567	46:0.651	51:0.651	55:0.752	60:0.884	65:0.919	68:0.919	72:0.919	75:0.919	78:0.934	80:0.934
+D	Runeforged Spiked Bracers	1:0.183	16:0.389	25:0.43	33:0.543	40:0.543	46:0.668	51:0.668	55:0.784	60:0.851	65:0.884	68:0.884	72:0.884	75:0.884	78:0.899	80:0.899
+D	Runeforged Spiked Buckler	1:0.0718	16:0.177	25:0.214	33:0.276	40:0.285	46:0.355	51:0.366	55:0.444	60:0.529	65:0.621	68:0.621	72:0.621	75:0.717	78:0.717	80:0.717
+D	Runeforged Spikeward Buckler	1:0.124	16:0.258	25:0.299	33:0.368	40:0.381	46:0.456	51:0.471	55:0.555	60:0.647	65:0.746	68:0.746	72:0.746	75:0.85	78:0.85	80:0.85
+D	Runeforged Spined Bracers	1:0.116	16:0.281	25:0.321	33:0.422	40:0.422	46:0.535	51:0.535	55:0.643	60:0.697	65:0.725	68:0.725	72:0.725	75:0.725	78:0.737	80:0.737
+D	Runeforged Spiral Wraps	1:0.151	16:0.349	25:0.349	33:0.482	40:0.482	46:0.593	51:0.593	55:0.629	60:0.683	65:0.71	68:0.71	72:0.71	75:0.71	78:0.722	80:0.722
+D	Runeforged Spired Greathelm	1:0.122	16:0.254	25:0.278	33:0.322	40:0.347	46:0.426	51:0.426	55:0.497	60:0.588	65:0.612	68:0.612	72:0.612	75:0.612	78:0.622	80:0.622
+D	Runeforged Spiritbone Crown	1:0.204	16:0.391	25:0.391	33:0.493	40:0.493	46:0.58	51:0.58	55:0.66	60:0.716	65:0.744	68:0.744	72:0.744	75:0.744	78:0.757	80:0.757
+D	Runeforged Splintered Tower Shield	1:0.033	16:0.108	25:0.138	33:0.172	40:0.193	46:0.251	51:0.258	55:0.322	60:0.391	65:0.464	68:0.464	72:0.464	75:0.545	78:0.545	80:0.545
+D	Runeforged Stacked Sabatons	1:0.148	16:0.315	25:0.329	33:0.432	40:0.447	46:0.525	51:0.542	55:0.574	60:0.607	65:0.648	68:0.648	72:0.648	75:0.659	78:0.659	80:0.659
+D	Runeforged Stalking Bracers	1:0.198	16:0.414	25:0.455	33:0.571	40:0.571	46:0.699	51:0.699	55:0.816	60:0.886	65:0.921	68:0.921	72:0.921	75:0.921	78:0.936	80:0.936
+D	Runeforged Steel Plate	1:0.104	16:0.22	25:0.234	33:0.271	40:0.292	46:0.36	51:0.36	55:0.408	60:0.488	65:0.534	68:0.534	72:0.534	75:0.585	78:0.615	80:0.649
+D	Runeforged Steelmail Gauntlets	1:0.225	16:0.478	25:0.478	33:0.634	40:0.634	46:0.761	51:0.761	55:0.806	60:0.875	65:0.91	68:0.91	72:0.91	75:0.91	78:0.925	80:0.925
+D	Runeforged Steelpoint Shoes	1:0.2	16:0.389	25:0.406	33:0.509	40:0.526	46:0.61	51:0.629	55:0.667	60:0.705	65:0.753	68:0.753	72:0.753	75:0.765	78:0.765	80:0.765
+D	Runeforged Stitched Gloves	1:0.127	16:0.282	25:0.311	33:0.387	40:0.387	46:0.469	51:0.469	55:0.597	60:0.647	65:0.673	68:0.673	72:0.673	75:0.673	78:0.684	80:0.684
+D	Runeforged Stocky Mitts	1:0.046	16:0.163	25:0.201	33:0.261	40:0.282	46:0.38	51:0.38	55:0.474	60:0.515	65:0.535	68:0.535	72:0.535	75:0.535	78:0.544	80:0.544
+D	Runeforged Stoic Crest Shield	1:0.162	16:0.307	25:0.321	33:0.401	40:0.414	46:0.479	51:0.494	55:0.567	60:0.675	65:0.79	68:0.79	72:0.79	75:0.836	78:0.836	80:0.836
+D	Runeforged Stone Cuirass	1:0.204	16:0.382	25:0.396	33:0.439	40:0.473	46:0.559	51:0.559	55:0.619	60:0.718	65:0.772	68:0.772	72:0.772	75:0.834	78:0.868	80:0.902
+D	Runeforged Stone Greaves	1:0.141	16:0.286	25:0.329	33:0.37	40:0.414	46:0.495	51:0.511	55:0.599	60:0.633	65:0.676	68:0.676	72:0.676	75:0.687	78:0.687	80:0.687
+D	Runeforged Stone Targe	1:0.154	16:0.306	25:0.319	33:0.404	40:0.418	46:0.483	51:0.498	55:0.577	60:0.688	65:0.808	68:0.808	72:0.808	75:0.856	78:0.856	80:0.856
+D	Runeforged Stone Tower Shield	1:0.107	16:0.223	25:0.258	33:0.292	40:0.327	46:0.394	51:0.406	55:0.478	60:0.556	65:0.641	68:0.641	72:0.641	75:0.732	78:0.732	80:0.732
+D	Runeforged Stratified Targe	1:0.124	16:0.259	25:0.271	33:0.351	40:0.363	46:0.425	51:0.438	55:0.513	60:0.621	65:0.736	68:0.736	72:0.736	75:0.78	78:0.78	80:0.78
+D	Runeforged Straw Sandals	1:0.0896	16:0.197	25:0.229	33:0.278	40:0.288	46:0.34	51:0.351	55:0.451	60:0.477	65:0.509	68:0.509	72:0.509	75:0.517	78:0.517	80:0.517
+D	Runeforged Strider Vest	1:0.173	16:0.333	25:0.348	33:0.421	40:0.421	46:0.502	51:0.502	55:0.56	60:0.656	65:0.71	68:0.71	72:0.71	75:0.769	78:0.803	80:0.846
+D	Runeforged Studded Boots	1:0.196	16:0.374	25:0.424	33:0.507	40:0.524	46:0.614	51:0.633	55:0.732	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Runeforged Studded Sandals	1:0.217	16:0.394	25:0.435	33:0.501	40:0.518	46:0.586	51:0.604	55:0.719	60:0.76	65:0.812	68:0.812	72:0.812	75:0.825	78:0.825	80:0.825
+D	Runeforged Studded Targe	1:0.0618	16:0.162	25:0.17	33:0.242	40:0.25	46:0.305	51:0.314	55:0.382	60:0.482	65:0.588	68:0.588	72:0.588	75:0.623	78:0.623	80:0.623
+D	Runeforged Studded Vest	1:0.0925	16:0.202	25:0.217	33:0.275	40:0.275	46:0.341	51:0.341	55:0.39	60:0.471	65:0.517	68:0.517	72:0.517	75:0.568	78:0.6	80:0.642
+D	Runeforged Suede Bracers	1:0.0334	16:0.147	25:0.188	33:0.272	40:0.272	46:0.371	51:0.371	55:0.469	60:0.509	65:0.529	68:0.529	72:0.529	75:0.529	78:0.538	80:0.538
+D	Runeforged Swathed Cap	1:0.11	16:0.236	25:0.262	33:0.332	40:0.332	46:0.41	51:0.41	55:0.483	60:0.578	65:0.601	68:0.601	72:0.601	75:0.601	78:0.611	80:0.611
+D	Runeforged Swiftstalker Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Runeforged Tasalian Focus	1:0.247	16:0.448	25:0.466	33:0.545	40:0.545	46:0.627	51:0.627	55:0.727	60:0.857	65:0.929	68:0.929	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Tasalian Greaves	1:0.27	16:0.487	25:0.538	33:0.58	40:0.648	46:0.745	51:0.768	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Tattered Robe	1:0.0601	16:0.154	25:0.165	33:0.206	40:0.206	46:0.253	51:0.253	55:0.304	60:0.386	65:0.423	68:0.423	72:0.455	75:0.474	78:0.498	80:0.519
+D	Runeforged Tawhoan Tower Shield	1:0.213	16:0.388	25:0.43	33:0.465	40:0.519	46:0.599	51:0.617	55:0.703	60:0.793	65:0.894	68:0.894	72:0.894	75:1	78:1	80:1
+D	Runeforged Tempered Mitts	1:0.0833	16:0.224	25:0.261	33:0.324	40:0.349	46:0.454	51:0.454	55:0.553	60:0.6	65:0.623	68:0.623	72:0.623	75:0.623	78:0.634	80:0.634
+D	Runeforged Thane Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Runeforged Threaded Shoes	1:0.112	16:0.252	25:0.263	33:0.355	40:0.367	46:0.44	51:0.454	55:0.481	60:0.509	65:0.543	68:0.543	72:0.543	75:0.552	78:0.552	80:0.552
+D	Runeforged Tideseer Mantle	1:0.18	16:0.348	25:0.348	33:0.429	40:0.429	46:0.505	51:0.505	55:0.56	60:0.664	65:0.728	68:0.728	72:0.728	75:0.798	78:0.831	80:0.831
+D	Runeforged Titan Mitts	1:0.18	16:0.38	25:0.417	33:0.486	40:0.524	46:0.646	51:0.646	55:0.756	60:0.821	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Runeforged Tonal Focus	1:0.0982	16:0.207	25:0.226	33:0.277	40:0.277	46:0.332	51:0.332	55:0.414	60:0.518	65:0.576	68:0.576	72:0.63	75:0.63	78:0.641	80:0.641
+D	Runeforged Torn Gloves	1:0.0942	16:0.229	25:0.258	33:0.328	40:0.328	46:0.404	51:0.404	55:0.528	60:0.573	65:0.595	68:0.595	72:0.595	75:0.595	78:0.605	80:0.605
+D	Runeforged Totemic Greaves	1:0.226	16:0.418	25:0.467	33:0.508	40:0.568	46:0.66	51:0.681	55:0.779	60:0.823	65:0.879	68:0.879	72:0.879	75:0.894	78:0.894	80:0.894
+D	Runeforged Tournament Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Runeforged Trailblazer Armour	1:0.193	16:0.369	25:0.369	33:0.455	40:0.455	46:0.535	51:0.535	55:0.594	60:0.706	65:0.774	68:0.774	72:0.774	75:0.846	78:0.881	80:0.881
+D	Runeforged Trapper Hood	1:0.26	16:0.48	25:0.505	33:0.604	40:0.604	46:0.71	51:0.71	55:0.8	60:0.922	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Runeforged Treerunner Shoes	1:0.242	16:0.454	25:0.474	33:0.583	40:0.603	46:0.692	51:0.713	55:0.756	60:0.799	65:0.853	68:0.853	72:0.853	75:0.867	78:0.867	80:0.867
+D	Runeforged Tribal Mask	1:0.162	16:0.327	25:0.327	33:0.422	40:0.422	46:0.503	51:0.503	55:0.579	60:0.629	65:0.653	68:0.653	72:0.653	75:0.653	78:0.664	80:0.664
+D	Runeforged Trimmed Greaves	1:0.122	16:0.258	25:0.299	33:0.34	40:0.38	46:0.46	51:0.474	55:0.56	60:0.592	65:0.632	68:0.632	72:0.632	75:0.643	78:0.643	80:0.643
+D	Runeforged Twig Circlet	1:0.0817	16:0.18	25:0.199	33:0.247	40:0.247	46:0.298	51:0.298	55:0.378	60:0.478	65:0.497	68:0.497	72:0.497	75:0.497	78:0.505	80:0.505
+D	Runeforged Twig Focus	1:0.0662	16:0.155	25:0.174	33:0.219	40:0.219	46:0.268	51:0.268	55:0.347	60:0.444	65:0.5	68:0.5	72:0.554	75:0.554	78:0.564	80:0.564
+D	Runeforged Twilight Tiara	1:0.229	16:0.419	25:0.438	33:0.514	40:0.514	46:0.592	51:0.592	55:0.69	60:0.816	65:0.848	68:0.848	72:0.848	75:0.848	78:0.863	80:0.863
+D	Runeforged Umbral Garb	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Runeforged Utility Wraps	1:0.227	16:0.471	25:0.471	33:0.618	40:0.618	46:0.744	51:0.744	55:0.788	60:0.856	65:0.889	68:0.889	72:0.889	75:0.889	78:0.904	80:0.904
+D	Runeforged Utzaal Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Runeforged Vaal Crest Shield	1:0.212	16:0.385	25:0.403	33:0.489	40:0.505	46:0.576	51:0.594	55:0.673	60:0.787	65:0.91	68:0.91	72:0.91	75:0.963	78:0.963	80:0.963
+D	Runeforged Vaal Cuirass	1:0.132	16:0.266	25:0.28	33:0.319	40:0.343	46:0.416	51:0.416	55:0.468	60:0.554	65:0.602	68:0.602	72:0.602	75:0.656	78:0.687	80:0.721
+D	Runeforged Vaal Gloves	1:0.246	16:0.476	25:0.505	33:0.604	40:0.604	46:0.707	51:0.707	55:0.849	60:0.921	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Runeforged Vaal Greaves	1:0.259	16:0.47	25:0.521	33:0.563	40:0.629	46:0.725	51:0.747	55:0.85	60:0.898	65:0.958	68:0.958	72:0.958	75:0.974	78:0.974	80:0.974
+D	Runeforged Vaal Mitts	1:0.226	16:0.455	25:0.492	33:0.563	40:0.607	46:0.737	51:0.737	55:0.853	60:0.926	65:0.963	68:0.963	72:0.963	75:0.963	78:0.979	80:0.979
+D	Runeforged Vaal Tower Shield	1:0.199	16:0.365	25:0.406	33:0.441	40:0.493	46:0.571	51:0.588	55:0.672	60:0.761	65:0.859	68:0.859	72:0.859	75:0.963	78:0.963	80:0.963
+D	Runeforged Vaal Wraps	1:0.254	16:0.515	25:0.515	33:0.667	40:0.667	46:0.798	51:0.798	55:0.846	60:0.918	65:0.954	68:0.954	72:0.954	75:0.954	78:0.97	80:0.97
+D	Runeforged Vagabond Armour	1:0.0691	16:0.169	25:0.169	33:0.232	40:0.232	46:0.289	51:0.289	55:0.334	60:0.423	65:0.48	68:0.48	72:0.48	75:0.539	78:0.569	80:0.569
+D	Runeforged Veiled Mask	1:0.146	16:0.301	25:0.301	33:0.393	40:0.393	46:0.471	51:0.471	55:0.545	60:0.592	65:0.615	68:0.615	72:0.615	75:0.615	78:0.625	80:0.625
+D	Runeforged Velour Shoes	1:0.227	16:0.431	25:0.451	33:0.557	40:0.576	46:0.663	51:0.684	55:0.725	60:0.766	65:0.818	68:0.818	72:0.818	75:0.832	78:0.832	80:0.832
+D	Runeforged Velvet Cap	1:0.201	16:0.384	25:0.41	33:0.498	40:0.498	46:0.592	51:0.592	55:0.676	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Runeforged Venerated Mantle	1:0.196	16:0.373	25:0.373	33:0.458	40:0.458	46:0.536	51:0.536	55:0.593	60:0.699	65:0.765	68:0.765	72:0.765	75:0.836	78:0.87	80:0.87
+D	Runeforged Vermeil Circlet	1:0.193	16:0.36	25:0.379	33:0.448	40:0.448	46:0.52	51:0.52	55:0.613	60:0.733	65:0.762	68:0.762	72:0.762	75:0.762	78:0.775	80:0.775
+D	Runeforged Veteran Sabatons	1:0.255	16:0.481	25:0.502	33:0.619	40:0.64	46:0.731	51:0.754	55:0.799	60:0.845	65:0.902	68:0.902	72:0.902	75:0.917	78:0.917	80:0.917
+D	Runeforged Vile Robe	1:0.251	16:0.463	25:0.474	33:0.551	40:0.551	46:0.633	51:0.633	55:0.708	60:0.823	65:0.878	68:0.878	72:0.909	75:0.948	78:0.98	80:1
+D	Runeforged Viper Cap	1:0.149	16:0.3	25:0.326	33:0.403	40:0.403	46:0.489	51:0.489	55:0.566	60:0.668	65:0.694	68:0.694	72:0.694	75:0.694	78:0.706	80:0.706
+D	Runeforged Visored Helm	1:0.0882	16:0.212	25:0.212	33:0.298	40:0.298	46:0.367	51:0.367	55:0.438	60:0.475	65:0.494	68:0.494	72:0.494	75:0.494	78:0.502	80:0.502
+D	Runeforged Voodoo Focus	1:0.116	16:0.237	25:0.255	33:0.31	40:0.31	46:0.368	51:0.368	55:0.453	60:0.559	65:0.619	68:0.619	72:0.674	75:0.674	78:0.685	80:0.685
+D	Runeforged Votive Raiment	1:0.134	16:0.273	25:0.284	33:0.339	40:0.339	46:0.399	51:0.399	55:0.46	60:0.554	65:0.598	68:0.598	72:0.63	75:0.656	78:0.684	80:0.704
+D	Runeforged Wanderer Shoes	1:0.261	16:0.484	25:0.506	33:0.617	40:0.638	46:0.729	51:0.752	55:0.798	60:0.843	65:0.9	68:0.9	72:0.9	75:0.915	78:0.915	80:0.915
+D	Runeforged War Wraps	1:0.266	16:0.535	25:0.535	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Runeforged Warded Helm	1:0.258	16:0.488	25:0.488	33:0.606	40:0.606	46:0.705	51:0.705	55:0.796	60:0.864	65:0.898	68:0.898	72:0.898	75:0.898	78:0.913	80:0.913
+D	Runeforged Warlock Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Runeforged Warlord Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Runeforged Warmonger Greathelm	1:0.244	16:0.452	25:0.476	33:0.527	40:0.568	46:0.669	51:0.669	55:0.755	60:0.868	65:0.902	68:0.902	72:0.902	75:0.902	78:0.918	80:0.918
+D	Runeforged Warrior Greathelm	1:0.151	16:0.302	25:0.325	33:0.371	40:0.4	46:0.484	51:0.484	55:0.558	60:0.655	65:0.681	68:0.681	72:0.681	75:0.681	78:0.692	80:0.692
+D	Runeforged Waxed Jacket	1:0.0681	16:0.167	25:0.167	33:0.228	40:0.228	46:0.284	51:0.284	55:0.326	60:0.413	65:0.469	68:0.469	72:0.469	75:0.529	78:0.558	80:0.558
+D	Runeforged Wayfarer Jacket	1:0.114	16:0.241	25:0.241	33:0.311	40:0.311	46:0.375	51:0.375	55:0.422	60:0.518	65:0.578	68:0.578	72:0.578	75:0.642	78:0.674	80:0.674
+D	Runeforged Wayward Crest Shield	1:0.143	16:0.277	25:0.29	33:0.367	40:0.38	46:0.442	51:0.456	55:0.527	60:0.632	65:0.744	68:0.744	72:0.744	75:0.788	78:0.788	80:0.788
+D	Runeforged Weaver Leggings	1:0.225	16:0.429	25:0.449	33:0.561	40:0.58	46:0.67	51:0.691	55:0.733	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Runeforged Whorl Focus	1:0.146	16:0.285	25:0.303	33:0.364	40:0.364	46:0.427	51:0.427	55:0.515	60:0.627	65:0.69	68:0.69	72:0.744	75:0.744	78:0.757	80:0.757
+D	Runeforged Wicker Tiara	1:0.104	16:0.217	25:0.235	33:0.288	40:0.288	46:0.343	51:0.343	55:0.426	60:0.53	65:0.551	68:0.551	72:0.551	75:0.551	78:0.56	80:0.56
+D	Runeforged Wolfskin Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Runeforged Wooden Buckler	1:0.0315	16:0.114	25:0.149	33:0.205	40:0.212	46:0.277	51:0.286	55:0.359	60:0.44	65:0.525	68:0.525	72:0.525	75:0.616	78:0.616	80:0.616
+D	Runeforged Woven Cap	1:0.237	16:0.443	25:0.469	33:0.563	40:0.563	46:0.664	51:0.664	55:0.752	60:0.87	65:0.904	68:0.904	72:0.904	75:0.904	78:0.92	80:0.92
+D	Runeforged Woven Focus	1:0.0731	16:0.166	25:0.185	33:0.231	40:0.231	46:0.282	51:0.282	55:0.361	60:0.46	65:0.516	68:0.516	72:0.571	75:0.571	78:0.58	80:0.58
+D	Runeforged Wrapped Cap	1:0.201	16:0.384	25:0.41	33:0.498	40:0.498	46:0.592	51:0.592	55:0.676	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Runeforged Wrapped Greathelm	1:0.0875	16:0.198	25:0.222	33:0.264	40:0.284	46:0.357	51:0.357	55:0.423	60:0.509	65:0.529	68:0.529	72:0.529	75:0.529	78:0.538	80:0.538
+D	Runeforged Wrapped Sandals	1:0.113	16:0.233	25:0.267	33:0.319	40:0.33	46:0.385	51:0.397	55:0.5	60:0.528	65:0.564	68:0.564	72:0.564	75:0.573	78:0.573	80:0.573
+D	Runeforged Wyrmscale Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Runeforged Zealot Gauntlets	1:0.209	16:0.452	25:0.452	33:0.604	40:0.604	46:0.729	51:0.729	55:0.773	60:0.838	65:0.871	68:0.871	72:0.871	75:0.871	78:0.886	80:0.886
+D	Runeforged Zenith Vestments	1:0.248	16:0.456	25:0.456	33:0.551	40:0.551	46:0.638	51:0.638	55:0.701	60:0.817	65:0.888	68:0.888	72:0.888	75:0.964	78:1	80:1
+D	Runner Vest	1:0.188	16:0.356	25:0.371	33:0.447	40:0.447	46:0.531	51:0.531	55:0.59	60:0.689	65:0.744	68:0.744	72:0.744	75:0.804	78:0.839	80:0.882
+D	Rusted Cuirass	1:0.0293	16:0.0996	25:0.113	33:0.146	40:0.157	46:0.211	51:0.211	55:0.251	60:0.318	65:0.356	68:0.356	72:0.356	75:0.401	78:0.428	80:0.462
+D	Rusted Greathelm	1:0.0389	16:0.119	25:0.143	33:0.182	40:0.196	46:0.26	51:0.26	55:0.321	60:0.398	65:0.413	68:0.413	72:0.413	75:0.413	78:0.42	80:0.42
+D	Sacramental Robe	1:0.227	16:0.424	25:0.435	33:0.508	40:0.508	46:0.585	51:0.585	55:0.657	60:0.768	65:0.82	68:0.82	72:0.852	75:0.888	78:0.919	80:0.939
+D	Sacred Focus	1:0.224	16:0.411	25:0.429	33:0.504	40:0.504	46:0.582	51:0.582	55:0.679	60:0.805	65:0.875	68:0.875	72:0.929	75:0.929	78:0.945	80:0.945
+D	Sacrificial Mantle	1:0.139	16:0.281	25:0.281	33:0.354	40:0.354	46:0.422	51:0.422	55:0.472	60:0.569	65:0.63	68:0.63	72:0.63	75:0.695	78:0.726	80:0.726
+D	Sacrificial Regalia	1:0.301	16:0.454	25:0.463	33:0.539	40:0.539	46:0.612	51:0.612	55:0.693	60:0.802	65:0.898	68:0.898	72:0.902	75:1	78:1	80:1
+D	Saintly Crown	1:0.281	16:0.515	25:0.515	33:0.632	40:0.632	46:0.732	51:0.732	55:0.821	60:0.891	65:0.926	68:0.926	72:0.926	75:0.926	78:0.942	80:0.942
+D	Sandsworn Cuirass	1:0.173	16:0.332	25:0.345	33:0.386	40:0.416	46:0.496	51:0.496	55:0.553	60:0.646	65:0.697	68:0.697	72:0.697	75:0.756	78:0.789	80:0.823
+D	Sandsworn Sandals	1:0.275	16:0.484	25:0.529	33:0.602	40:0.622	46:0.697	51:0.719	55:0.841	60:0.889	65:0.949	68:0.949	72:0.949	75:0.965	78:0.965	80:0.965
+D	Sandsworn Tiara	1:0.216	16:0.397	25:0.416	33:0.489	40:0.489	46:0.565	51:0.565	55:0.661	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.83	80:0.83
+D	Scale Mail	1:0.13	16:0.267	25:0.267	33:0.341	40:0.341	46:0.41	51:0.41	55:0.461	60:0.561	65:0.624	68:0.624	72:0.624	75:0.689	78:0.722	80:0.722
+D	Scalper's Jacket	1:0.143	16:0.289	25:0.289	33:0.364	40:0.364	46:0.433	51:0.433	55:0.484	60:0.585	65:0.648	68:0.648	72:0.648	75:0.715	78:0.747	80:0.747
+D	Scholar's Raiment	1:0.191	16:0.366	25:0.377	33:0.443	40:0.443	46:0.513	51:0.513	55:0.581	60:0.685	65:0.735	68:0.735	72:0.766	75:0.799	78:0.828	80:0.848
+D	Scoundrel Armour	1:0.162	16:0.318	25:0.318	33:0.399	40:0.399	46:0.473	51:0.473	55:0.529	60:0.635	65:0.7	68:0.7	72:0.7	75:0.768	78:0.802	80:0.802
+D	Scoundrel Jacket	1:0.16	16:0.316	25:0.316	33:0.394	40:0.394	46:0.467	51:0.467	55:0.52	60:0.624	65:0.688	68:0.688	72:0.688	75:0.756	78:0.79	80:0.79
+D	Scout's Vest	1:0.113	16:0.235	25:0.25	33:0.311	40:0.311	46:0.381	51:0.381	55:0.432	60:0.517	65:0.565	68:0.565	72:0.565	75:0.618	78:0.65	80:0.693
+D	Seastorm Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Sectarian Crest Shield	1:0.121	16:0.244	25:0.255	33:0.329	40:0.341	46:0.4	51:0.413	55:0.481	60:0.584	65:0.693	68:0.693	72:0.693	75:0.733	78:0.733	80:0.733
+D	Sectioned Bracers	1:0.103	16:0.259	25:0.3	33:0.398	40:0.398	46:0.509	51:0.509	55:0.615	60:0.667	65:0.694	68:0.694	72:0.694	75:0.694	78:0.705	80:0.705
+D	Secured Leggings	1:0.13	16:0.281	25:0.294	33:0.394	40:0.407	46:0.486	51:0.501	55:0.531	60:0.561	65:0.599	68:0.599	72:0.599	75:0.609	78:0.609	80:0.609
+D	Secured Wraps	1:0.266	16:0.535	25:0.535	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Seer Crest Shield	1:0.153	16:0.293	25:0.306	33:0.385	40:0.398	46:0.461	51:0.476	55:0.548	60:0.654	65:0.768	68:0.768	72:0.768	75:0.813	78:0.813	80:0.813
+D	Sekhema Sandals	1:0.289	16:0.506	25:0.552	33:0.627	40:0.649	46:0.725	51:0.748	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Sekheman Crest Shield	1:0.198	16:0.363	25:0.379	33:0.463	40:0.479	46:0.548	51:0.565	55:0.642	60:0.754	65:0.875	68:0.875	72:0.875	75:0.926	78:0.926	80:0.926
+D	Sentinel Greathelm	1:0.209	16:0.395	25:0.419	33:0.468	40:0.504	46:0.598	51:0.598	55:0.68	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Serpentscale Boots	1:0.212	16:0.4	25:0.45	33:0.535	40:0.554	46:0.646	51:0.666	55:0.767	60:0.81	65:0.865	68:0.865	72:0.865	75:0.879	78:0.879	80:0.879
+D	Serpentscale Coat	1:0.121	16:0.249	25:0.264	33:0.327	40:0.327	46:0.399	51:0.399	55:0.45	60:0.537	65:0.586	68:0.586	72:0.586	75:0.64	78:0.672	80:0.715
+D	Shabby Hood	1:0.028	16:0.104	25:0.13	33:0.185	40:0.185	46:0.248	51:0.248	55:0.311	60:0.391	65:0.406	68:0.406	72:0.406	75:0.406	78:0.413	80:0.413
+D	Shaded Mask	1:0.23	16:0.437	25:0.437	33:0.545	40:0.545	46:0.639	51:0.639	55:0.723	60:0.785	65:0.816	68:0.816	72:0.816	75:0.816	78:0.829	80:0.829
+D	Shaman Mantle	1:0.118	16:0.247	25:0.247	33:0.317	40:0.317	46:0.381	51:0.381	55:0.428	60:0.521	65:0.58	68:0.58	72:0.58	75:0.643	78:0.674	80:0.674
+D	Shamanistic Leggings	1:0.271	16:0.5	25:0.523	33:0.641	40:0.663	46:0.758	51:0.782	55:0.829	60:0.876	65:0.935	68:0.935	72:0.935	75:0.951	78:0.951	80:0.951
+D	Shielded Helm	1:0.147	16:0.308	25:0.308	33:0.405	40:0.405	46:0.484	51:0.484	55:0.562	60:0.61	65:0.634	68:0.634	72:0.634	75:0.634	78:0.645	80:0.645
+D	Shrouded Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Shrouded Vest	1:0.0637	16:0.156	25:0.17	33:0.223	40:0.223	46:0.284	51:0.284	55:0.329	60:0.405	65:0.449	68:0.449	72:0.449	75:0.497	78:0.527	80:0.57
+D	Sigil Crest Shield	1:0.0704	16:0.165	25:0.173	33:0.24	40:0.249	46:0.302	51:0.311	55:0.374	60:0.47	65:0.572	68:0.572	72:0.572	75:0.605	78:0.605	80:0.605
+D	Signet Cuffs	1:0.24	16:0.488	25:0.488	33:0.64	40:0.64	46:0.767	51:0.767	55:0.813	60:0.883	65:0.917	68:0.917	72:0.917	75:0.917	78:0.933	80:0.933
+D	Silk Robe	1:0.108	16:0.232	25:0.242	33:0.293	40:0.293	46:0.348	51:0.348	55:0.406	60:0.496	65:0.537	68:0.537	72:0.569	75:0.593	78:0.62	80:0.64
+D	Silk Slippers	1:0.153	16:0.296	25:0.332	33:0.389	40:0.403	46:0.463	51:0.477	55:0.585	60:0.619	65:0.66	68:0.66	72:0.66	75:0.671	78:0.671	80:0.671
+D	Silverbuckled Shoes	1:0.219	16:0.419	25:0.438	33:0.543	40:0.562	46:0.648	51:0.668	55:0.709	60:0.749	65:0.799	68:0.799	72:0.799	75:0.813	78:0.813	80:0.813
+D	Sirenscale Gloves	1:0.257	16:0.493	25:0.523	33:0.623	40:0.623	46:0.729	51:0.729	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Skulking Mask	1:0.219	16:0.42	25:0.42	33:0.526	40:0.526	46:0.618	51:0.618	55:0.7	60:0.76	65:0.79	68:0.79	72:0.79	75:0.79	78:0.803	80:0.803
+D	Skycrown Tiara	1:0.243	16:0.441	25:0.46	33:0.538	40:0.538	46:0.619	51:0.619	55:0.719	60:0.847	65:0.881	68:0.881	72:0.881	75:0.881	78:0.896	80:0.896
+D	Sleek Boots	1:0.187	16:0.361	25:0.41	33:0.492	40:0.508	46:0.598	51:0.616	55:0.714	60:0.755	65:0.805	68:0.805	72:0.805	75:0.819	78:0.819	80:0.819
+D	Sleek Jacket	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Slipstrike Vest	1:0.234	16:0.433	25:0.447	33:0.532	40:0.532	46:0.624	51:0.624	55:0.689	60:0.796	65:0.855	68:0.855	72:0.855	75:0.92	78:0.957	80:1
+D	Smuggler Coat	1:0.165	16:0.319	25:0.334	33:0.405	40:0.405	46:0.485	51:0.485	55:0.542	60:0.636	65:0.689	68:0.689	72:0.689	75:0.747	78:0.781	80:0.824
+D	Soaring Mask	1:0.29	16:0.534	25:0.534	33:0.654	40:0.654	46:0.758	51:0.758	55:0.849	60:0.922	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Soaring Targe	1:0.197	16:0.372	25:0.388	33:0.478	40:0.495	46:0.566	51:0.583	55:0.667	60:0.783	65:0.909	68:0.909	72:0.909	75:0.963	78:0.963	80:0.963
+D	Soldier Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Soldier Greathelm	1:0.0743	16:0.177	25:0.2	33:0.242	40:0.26	46:0.33	51:0.33	55:0.396	60:0.479	65:0.498	68:0.498	72:0.498	75:0.498	78:0.506	80:0.506
+D	Soldier Helm	1:0.209	16:0.408	25:0.408	33:0.517	40:0.517	46:0.607	51:0.607	55:0.693	60:0.752	65:0.781	68:0.781	72:0.781	75:0.781	78:0.795	80:0.795
+D	Soldiering Sabatons	1:0.188	16:0.377	25:0.394	33:0.501	40:0.519	46:0.602	51:0.621	55:0.658	60:0.696	65:0.742	68:0.742	72:0.742	75:0.755	78:0.755	80:0.755
+D	Solid Mask	1:0.199	16:0.388	25:0.388	33:0.49	40:0.49	46:0.578	51:0.578	55:0.658	60:0.715	65:0.743	68:0.743	72:0.743	75:0.743	78:0.755	80:0.755
+D	Sombre Gloves	1:0.116	16:0.264	25:0.294	33:0.367	40:0.367	46:0.447	51:0.447	55:0.574	60:0.623	65:0.647	68:0.647	72:0.647	75:0.647	78:0.658	80:0.658
+D	Sorcerous Tiara	1:0.259	16:0.467	25:0.486	33:0.567	40:0.567	46:0.651	51:0.651	55:0.752	60:0.884	65:0.919	68:0.919	72:0.919	75:0.919	78:0.934	80:0.934
+D	Spiked Bracers	1:0.183	16:0.389	25:0.43	33:0.543	40:0.543	46:0.668	51:0.668	55:0.784	60:0.851	65:0.884	68:0.884	72:0.884	75:0.884	78:0.899	80:0.899
+D	Spiked Buckler	1:0.0718	16:0.177	25:0.214	33:0.276	40:0.285	46:0.355	51:0.366	55:0.444	60:0.529	65:0.621	68:0.621	72:0.621	75:0.717	78:0.717	80:0.717
+D	Spikeward Buckler	1:0.124	16:0.258	25:0.299	33:0.368	40:0.381	46:0.456	51:0.471	55:0.555	60:0.647	65:0.746	68:0.746	72:0.746	75:0.85	78:0.85	80:0.85
+D	Spined Bracers	1:0.116	16:0.281	25:0.321	33:0.422	40:0.422	46:0.535	51:0.535	55:0.643	60:0.697	65:0.725	68:0.725	72:0.725	75:0.725	78:0.737	80:0.737
+D	Spiral Wraps	1:0.151	16:0.349	25:0.349	33:0.482	40:0.482	46:0.593	51:0.593	55:0.629	60:0.683	65:0.71	68:0.71	72:0.71	75:0.71	78:0.722	80:0.722
+D	Spired Greathelm	1:0.122	16:0.254	25:0.278	33:0.322	40:0.347	46:0.426	51:0.426	55:0.497	60:0.588	65:0.612	68:0.612	72:0.612	75:0.612	78:0.622	80:0.622
+D	Spiritbone Crown	1:0.204	16:0.391	25:0.391	33:0.493	40:0.493	46:0.58	51:0.58	55:0.66	60:0.716	65:0.744	68:0.744	72:0.744	75:0.744	78:0.757	80:0.757
+D	Splintered Tower Shield	1:0.033	16:0.108	25:0.138	33:0.172	40:0.193	46:0.251	51:0.258	55:0.322	60:0.391	65:0.464	68:0.464	72:0.464	75:0.545	78:0.545	80:0.545
+D	Stacked Sabatons	1:0.148	16:0.315	25:0.329	33:0.432	40:0.447	46:0.525	51:0.542	55:0.574	60:0.607	65:0.648	68:0.648	72:0.648	75:0.659	78:0.659	80:0.659
+D	Staghorn Focus	1:0.142	16:0.277	25:0.296	33:0.355	40:0.355	46:0.418	51:0.418	55:0.506	60:0.617	65:0.679	68:0.679	72:0.734	75:0.734	78:0.746	80:0.746
+D	Stalking Bracers	1:0.198	16:0.414	25:0.455	33:0.571	40:0.571	46:0.699	51:0.699	55:0.816	60:0.886	65:0.921	68:0.921	72:0.921	75:0.921	78:0.936	80:0.936
+D	Steel Plate	1:0.104	16:0.22	25:0.234	33:0.271	40:0.292	46:0.36	51:0.36	55:0.408	60:0.488	65:0.534	68:0.534	72:0.534	75:0.585	78:0.615	80:0.649
+D	Steelmail Gauntlets	1:0.225	16:0.478	25:0.478	33:0.634	40:0.634	46:0.761	51:0.761	55:0.806	60:0.875	65:0.91	68:0.91	72:0.91	75:0.91	78:0.925	80:0.925
+D	Steelpoint Shoes	1:0.2	16:0.389	25:0.406	33:0.509	40:0.526	46:0.61	51:0.629	55:0.667	60:0.705	65:0.753	68:0.753	72:0.753	75:0.765	78:0.765	80:0.765
+D	Stitched Gloves	1:0.127	16:0.282	25:0.311	33:0.387	40:0.387	46:0.469	51:0.469	55:0.597	60:0.647	65:0.673	68:0.673	72:0.673	75:0.673	78:0.684	80:0.684
+D	Stocky Mitts	1:0.046	16:0.163	25:0.201	33:0.261	40:0.282	46:0.38	51:0.38	55:0.474	60:0.515	65:0.535	68:0.535	72:0.535	75:0.535	78:0.544	80:0.544
+D	Stoic Crest Shield	1:0.162	16:0.307	25:0.321	33:0.401	40:0.414	46:0.479	51:0.494	55:0.567	60:0.675	65:0.79	68:0.79	72:0.79	75:0.836	78:0.836	80:0.836
+D	Stone Cuirass	1:0.204	16:0.382	25:0.396	33:0.439	40:0.473	46:0.559	51:0.559	55:0.619	60:0.718	65:0.772	68:0.772	72:0.772	75:0.834	78:0.868	80:0.902
+D	Stone Greaves	1:0.141	16:0.286	25:0.329	33:0.37	40:0.414	46:0.495	51:0.511	55:0.599	60:0.633	65:0.676	68:0.676	72:0.676	75:0.687	78:0.687	80:0.687
+D	Stone Targe	1:0.154	16:0.306	25:0.319	33:0.404	40:0.418	46:0.483	51:0.498	55:0.577	60:0.688	65:0.808	68:0.808	72:0.808	75:0.856	78:0.856	80:0.856
+D	Stone Tower Shield	1:0.107	16:0.223	25:0.258	33:0.292	40:0.327	46:0.394	51:0.406	55:0.478	60:0.556	65:0.641	68:0.641	72:0.641	75:0.732	78:0.732	80:0.732
+D	Stratified Targe	1:0.124	16:0.259	25:0.271	33:0.351	40:0.363	46:0.425	51:0.438	55:0.513	60:0.621	65:0.736	68:0.736	72:0.736	75:0.78	78:0.78	80:0.78
+D	Straw Sandals	1:0.0896	16:0.197	25:0.229	33:0.278	40:0.288	46:0.34	51:0.351	55:0.451	60:0.477	65:0.509	68:0.509	72:0.509	75:0.517	78:0.517	80:0.517
+D	Strider Vest	1:0.173	16:0.333	25:0.348	33:0.421	40:0.421	46:0.502	51:0.502	55:0.56	60:0.656	65:0.71	68:0.71	72:0.71	75:0.769	78:0.803	80:0.846
+D	Studded Boots	1:0.196	16:0.374	25:0.424	33:0.507	40:0.524	46:0.614	51:0.633	55:0.732	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Studded Sandals	1:0.217	16:0.394	25:0.435	33:0.501	40:0.518	46:0.586	51:0.604	55:0.719	60:0.76	65:0.812	68:0.812	72:0.812	75:0.825	78:0.825	80:0.825
+D	Studded Targe	1:0.0618	16:0.162	25:0.17	33:0.242	40:0.25	46:0.305	51:0.314	55:0.382	60:0.482	65:0.588	68:0.588	72:0.588	75:0.623	78:0.623	80:0.623
+D	Studded Vest	1:0.0925	16:0.202	25:0.217	33:0.275	40:0.275	46:0.341	51:0.341	55:0.39	60:0.471	65:0.517	68:0.517	72:0.517	75:0.568	78:0.6	80:0.642
+D	Suede Bracers	1:0.0334	16:0.147	25:0.188	33:0.272	40:0.272	46:0.371	51:0.371	55:0.469	60:0.509	65:0.529	68:0.529	72:0.529	75:0.529	78:0.538	80:0.538
+D	Swathed Cap	1:0.11	16:0.236	25:0.262	33:0.332	40:0.332	46:0.41	51:0.41	55:0.483	60:0.578	65:0.601	68:0.601	72:0.601	75:0.601	78:0.611	80:0.611
+D	Swift Bracers	1:0.162	16:0.356	25:0.397	33:0.506	40:0.506	46:0.627	51:0.627	55:0.741	60:0.804	65:0.836	68:0.836	72:0.836	75:0.836	78:0.85	80:0.85
+D	Swiftstalker Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Tasalian Focus	1:0.247	16:0.448	25:0.466	33:0.545	40:0.545	46:0.627	51:0.627	55:0.727	60:0.857	65:0.929	68:0.929	72:0.983	75:0.983	78:1	80:1
+D	Tasalian Greaves	1:0.27	16:0.487	25:0.538	33:0.58	40:0.648	46:0.745	51:0.768	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Tattered Robe	1:0.0601	16:0.154	25:0.165	33:0.206	40:0.206	46:0.253	51:0.253	55:0.304	60:0.386	65:0.423	68:0.423	72:0.455	75:0.474	78:0.498	80:0.519
+D	Tawhoan Tower Shield	1:0.213	16:0.388	25:0.43	33:0.465	40:0.519	46:0.599	51:0.617	55:0.703	60:0.793	65:0.894	68:0.894	72:0.894	75:1	78:1	80:1
+D	Tempered Mitts	1:0.0833	16:0.224	25:0.261	33:0.324	40:0.349	46:0.454	51:0.454	55:0.553	60:0.6	65:0.623	68:0.623	72:0.623	75:0.623	78:0.634	80:0.634
+D	Templar Vestments	1:0.164	16:0.321	25:0.321	33:0.399	40:0.399	46:0.472	51:0.472	55:0.525	60:0.626	65:0.689	68:0.689	72:0.689	75:0.757	78:0.789	80:0.789
+D	Thane Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Threaded Shoes	1:0.112	16:0.252	25:0.263	33:0.355	40:0.367	46:0.44	51:0.454	55:0.481	60:0.509	65:0.543	68:0.543	72:0.543	75:0.552	78:0.552	80:0.552
+D	Tideseer Mantle	1:0.18	16:0.348	25:0.348	33:0.429	40:0.429	46:0.505	51:0.505	55:0.56	60:0.664	65:0.728	68:0.728	72:0.728	75:0.798	78:0.831	80:0.831
+D	Titan Mitts	1:0.18	16:0.38	25:0.417	33:0.486	40:0.524	46:0.646	51:0.646	55:0.756	60:0.821	65:0.853	68:0.853	72:0.853	75:0.853	78:0.867	80:0.867
+D	Tonal Focus	1:0.0982	16:0.207	25:0.226	33:0.277	40:0.277	46:0.332	51:0.332	55:0.414	60:0.518	65:0.576	68:0.576	72:0.63	75:0.63	78:0.641	80:0.641
+D	Torn Gloves	1:0.0942	16:0.229	25:0.258	33:0.328	40:0.328	46:0.404	51:0.404	55:0.528	60:0.573	65:0.595	68:0.595	72:0.595	75:0.595	78:0.605	80:0.605
+D	Totemic Greaves	1:0.226	16:0.418	25:0.467	33:0.508	40:0.568	46:0.66	51:0.681	55:0.779	60:0.823	65:0.879	68:0.879	72:0.879	75:0.894	78:0.894	80:0.894
+D	Tournament Mail	1:0.21	16:0.398	25:0.398	33:0.487	40:0.487	46:0.57	51:0.57	55:0.632	60:0.746	65:0.816	68:0.816	72:0.816	75:0.89	78:0.925	80:0.925
+D	Trailblazer Armour	1:0.193	16:0.369	25:0.369	33:0.455	40:0.455	46:0.535	51:0.535	55:0.594	60:0.706	65:0.774	68:0.774	72:0.774	75:0.846	78:0.881	80:0.881
+D	Trapper Hood	1:0.26	16:0.48	25:0.505	33:0.604	40:0.604	46:0.71	51:0.71	55:0.8	60:0.922	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Treerunner Shoes	1:0.242	16:0.454	25:0.474	33:0.583	40:0.603	46:0.692	51:0.713	55:0.756	60:0.799	65:0.853	68:0.853	72:0.853	75:0.867	78:0.867	80:0.867
+D	Tribal Mask	1:0.162	16:0.327	25:0.327	33:0.422	40:0.422	46:0.503	51:0.503	55:0.579	60:0.629	65:0.653	68:0.653	72:0.653	75:0.653	78:0.664	80:0.664
+D	Trimmed Greaves	1:0.122	16:0.258	25:0.299	33:0.34	40:0.38	46:0.46	51:0.474	55:0.56	60:0.592	65:0.632	68:0.632	72:0.632	75:0.643	78:0.643	80:0.643
+D	Twig Circlet	1:0.0817	16:0.18	25:0.199	33:0.247	40:0.247	46:0.298	51:0.298	55:0.378	60:0.478	65:0.497	68:0.497	72:0.497	75:0.497	78:0.505	80:0.505
+D	Twig Focus	1:0.0662	16:0.155	25:0.174	33:0.219	40:0.219	46:0.268	51:0.268	55:0.347	60:0.444	65:0.5	68:0.5	72:0.554	75:0.554	78:0.564	80:0.564
+D	Twilight Tiara	1:0.229	16:0.419	25:0.438	33:0.514	40:0.514	46:0.592	51:0.592	55:0.69	60:0.816	65:0.848	68:0.848	72:0.848	75:0.848	78:0.863	80:0.863
+D	Umbral Garb	1:0.214	16:0.404	25:0.404	33:0.492	40:0.492	46:0.574	51:0.574	55:0.634	60:0.747	65:0.817	68:0.817	72:0.817	75:0.891	78:0.926	80:0.926
+D	Utility Wraps	1:0.227	16:0.471	25:0.471	33:0.618	40:0.618	46:0.744	51:0.744	55:0.788	60:0.856	65:0.889	68:0.889	72:0.889	75:0.889	78:0.904	80:0.904
+D	Utzaal Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Vaal Crest Shield	1:0.212	16:0.385	25:0.403	33:0.489	40:0.505	46:0.576	51:0.594	55:0.673	60:0.787	65:0.91	68:0.91	72:0.91	75:0.963	78:0.963	80:0.963
+D	Vaal Cuirass	1:0.132	16:0.266	25:0.28	33:0.319	40:0.343	46:0.416	51:0.416	55:0.468	60:0.554	65:0.602	68:0.602	72:0.602	75:0.656	78:0.687	80:0.721
+D	Vaal Gloves	1:0.246	16:0.476	25:0.505	33:0.604	40:0.604	46:0.707	51:0.707	55:0.849	60:0.921	65:0.958	68:0.958	72:0.958	75:0.958	78:0.974	80:0.974
+D	Vaal Greaves	1:0.259	16:0.47	25:0.521	33:0.563	40:0.629	46:0.725	51:0.747	55:0.85	60:0.898	65:0.958	68:0.958	72:0.958	75:0.974	78:0.974	80:0.974
+D	Vaal Mitts	1:0.226	16:0.455	25:0.492	33:0.563	40:0.607	46:0.737	51:0.737	55:0.853	60:0.926	65:0.963	68:0.963	72:0.963	75:0.963	78:0.979	80:0.979
+D	Vaal Tower Shield	1:0.199	16:0.365	25:0.406	33:0.441	40:0.493	46:0.571	51:0.588	55:0.672	60:0.761	65:0.859	68:0.859	72:0.859	75:0.963	78:0.963	80:0.963
+D	Vaal Wraps	1:0.254	16:0.515	25:0.515	33:0.667	40:0.667	46:0.798	51:0.798	55:0.846	60:0.918	65:0.954	68:0.954	72:0.954	75:0.954	78:0.97	80:0.97
+D	Vagabond Armour	1:0.0691	16:0.169	25:0.169	33:0.232	40:0.232	46:0.289	51:0.289	55:0.334	60:0.423	65:0.48	68:0.48	72:0.48	75:0.539	78:0.569	80:0.569
+D	Veiled Mask	1:0.146	16:0.301	25:0.301	33:0.393	40:0.393	46:0.471	51:0.471	55:0.545	60:0.592	65:0.615	68:0.615	72:0.615	75:0.615	78:0.625	80:0.625
+D	Velour Shoes	1:0.227	16:0.431	25:0.451	33:0.557	40:0.576	46:0.663	51:0.684	55:0.725	60:0.766	65:0.818	68:0.818	72:0.818	75:0.832	78:0.832	80:0.832
+D	Velvet Cap	1:0.201	16:0.384	25:0.41	33:0.498	40:0.498	46:0.592	51:0.592	55:0.676	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Venerated Mantle	1:0.196	16:0.373	25:0.373	33:0.458	40:0.458	46:0.536	51:0.536	55:0.593	60:0.699	65:0.765	68:0.765	72:0.765	75:0.836	78:0.87	80:0.87
+D	Vermeil Circlet	1:0.193	16:0.36	25:0.379	33:0.448	40:0.448	46:0.52	51:0.52	55:0.613	60:0.733	65:0.762	68:0.762	72:0.762	75:0.762	78:0.775	80:0.775
+D	Veteran Sabatons	1:0.255	16:0.481	25:0.502	33:0.619	40:0.64	46:0.731	51:0.754	55:0.799	60:0.845	65:0.902	68:0.902	72:0.902	75:0.917	78:0.917	80:0.917
+D	Vile Robe	1:0.251	16:0.463	25:0.474	33:0.551	40:0.551	46:0.633	51:0.633	55:0.708	60:0.823	65:0.878	68:0.878	72:0.909	75:0.948	78:0.98	80:1
+D	Viper Cap	1:0.149	16:0.3	25:0.326	33:0.403	40:0.403	46:0.489	51:0.489	55:0.566	60:0.668	65:0.694	68:0.694	72:0.694	75:0.694	78:0.706	80:0.706
+D	Visored Helm	1:0.0882	16:0.212	25:0.212	33:0.298	40:0.298	46:0.367	51:0.367	55:0.438	60:0.475	65:0.494	68:0.494	72:0.494	75:0.494	78:0.502	80:0.502
+D	Voodoo Focus	1:0.116	16:0.237	25:0.255	33:0.31	40:0.31	46:0.368	51:0.368	55:0.453	60:0.559	65:0.619	68:0.619	72:0.674	75:0.674	78:0.685	80:0.685
+D	Votive Raiment	1:0.134	16:0.273	25:0.284	33:0.339	40:0.339	46:0.399	51:0.399	55:0.46	60:0.554	65:0.598	68:0.598	72:0.63	75:0.656	78:0.684	80:0.704
+D	Wanderer Armour	1:0.17	16:0.332	25:0.332	33:0.414	40:0.414	46:0.489	51:0.489	55:0.546	60:0.653	65:0.719	68:0.719	72:0.719	75:0.788	78:0.823	80:0.823
+D	Wanderer Shoes	1:0.261	16:0.484	25:0.506	33:0.617	40:0.638	46:0.729	51:0.752	55:0.798	60:0.843	65:0.9	68:0.9	72:0.9	75:0.915	78:0.915	80:0.915
+D	War Wraps	1:0.266	16:0.535	25:0.535	33:0.69	40:0.69	46:0.822	51:0.822	55:0.872	60:0.946	65:0.983	68:0.983	72:0.983	75:0.983	78:1	80:1
+D	Warded Helm	1:0.258	16:0.488	25:0.488	33:0.606	40:0.606	46:0.705	51:0.705	55:0.796	60:0.864	65:0.898	68:0.898	72:0.898	75:0.898	78:0.913	80:0.913
+D	Warlock Leggings	1:0.291	16:0.532	25:0.556	33:0.677	40:0.7	46:0.798	51:0.822	55:0.872	60:0.921	65:0.983	68:0.983	72:0.983	75:1	78:1	80:1
+D	Warlord Cuirass	1:0.213	16:0.397	25:0.411	33:0.454	40:0.489	46:0.577	51:0.577	55:0.638	60:0.738	65:0.793	68:0.793	72:0.793	75:0.856	78:0.89	80:0.924
+D	Warmonger Greathelm	1:0.244	16:0.452	25:0.476	33:0.527	40:0.568	46:0.669	51:0.669	55:0.755	60:0.868	65:0.902	68:0.902	72:0.902	75:0.902	78:0.918	80:0.918
+D	Warrior Greathelm	1:0.151	16:0.302	25:0.325	33:0.371	40:0.4	46:0.484	51:0.484	55:0.558	60:0.655	65:0.681	68:0.681	72:0.681	75:0.681	78:0.692	80:0.692
+D	Waxed Jacket	1:0.0681	16:0.167	25:0.167	33:0.228	40:0.228	46:0.284	51:0.284	55:0.326	60:0.413	65:0.469	68:0.469	72:0.469	75:0.529	78:0.558	80:0.558
+D	Wayfarer Jacket	1:0.114	16:0.241	25:0.241	33:0.311	40:0.311	46:0.375	51:0.375	55:0.422	60:0.518	65:0.578	68:0.578	72:0.578	75:0.642	78:0.674	80:0.674
+D	Wayfarer Shoes	1:0.2	16:0.389	25:0.406	33:0.509	40:0.526	46:0.61	51:0.629	55:0.667	60:0.705	65:0.753	68:0.753	72:0.753	75:0.765	78:0.765	80:0.765
+D	Wayward Crest Shield	1:0.143	16:0.277	25:0.29	33:0.367	40:0.38	46:0.442	51:0.456	55:0.527	60:0.632	65:0.744	68:0.744	72:0.744	75:0.788	78:0.788	80:0.788
+D	Weaver Leggings	1:0.225	16:0.429	25:0.449	33:0.561	40:0.58	46:0.67	51:0.691	55:0.733	60:0.774	65:0.826	68:0.826	72:0.826	75:0.84	78:0.84	80:0.84
+D	Whorl Focus	1:0.146	16:0.285	25:0.303	33:0.364	40:0.364	46:0.427	51:0.427	55:0.515	60:0.627	65:0.69	68:0.69	72:0.744	75:0.744	78:0.757	80:0.757
+D	Wicker Tiara	1:0.104	16:0.217	25:0.235	33:0.288	40:0.288	46:0.343	51:0.343	55:0.426	60:0.53	65:0.551	68:0.551	72:0.551	75:0.551	78:0.56	80:0.56
+D	Wolfskin Mantle	1:0.218	16:0.409	25:0.409	33:0.498	40:0.498	46:0.58	51:0.58	55:0.639	60:0.75	65:0.818	68:0.818	72:0.818	75:0.891	78:0.926	80:0.926
+D	Wooden Buckler	1:0.0315	16:0.114	25:0.149	33:0.205	40:0.212	46:0.277	51:0.286	55:0.359	60:0.44	65:0.525	68:0.525	72:0.525	75:0.616	78:0.616	80:0.616
+D	Wool Cap	1:0.181	16:0.352	25:0.378	33:0.462	40:0.462	46:0.553	51:0.553	55:0.634	60:0.742	65:0.771	68:0.771	72:0.771	75:0.771	78:0.784	80:0.784
+D	Woven Cap	1:0.237	16:0.443	25:0.469	33:0.563	40:0.563	46:0.664	51:0.664	55:0.752	60:0.87	65:0.904	68:0.904	72:0.904	75:0.904	78:0.92	80:0.92
+D	Woven Focus	1:0.0731	16:0.166	25:0.185	33:0.231	40:0.231	46:0.282	51:0.282	55:0.361	60:0.46	65:0.516	68:0.516	72:0.571	75:0.571	78:0.58	80:0.58
+D	Wrapped Cap	1:0.201	16:0.384	25:0.41	33:0.498	40:0.498	46:0.592	51:0.592	55:0.676	60:0.787	65:0.818	68:0.818	72:0.818	75:0.818	78:0.832	80:0.832
+D	Wrapped Greathelm	1:0.0875	16:0.198	25:0.222	33:0.264	40:0.284	46:0.357	51:0.357	55:0.423	60:0.509	65:0.529	68:0.529	72:0.529	75:0.529	78:0.538	80:0.538
+D	Wrapped Sandals	1:0.113	16:0.233	25:0.267	33:0.319	40:0.33	46:0.385	51:0.397	55:0.5	60:0.528	65:0.564	68:0.564	72:0.564	75:0.573	78:0.573	80:0.573
+D	Wreath Focus	1:0.135	16:0.266	25:0.285	33:0.343	40:0.343	46:0.404	51:0.404	55:0.491	60:0.601	65:0.663	68:0.663	72:0.717	75:0.717	78:0.729	80:0.729
+D	Wyrmscale Coat	1:0.205	16:0.384	25:0.399	33:0.478	40:0.478	46:0.565	51:0.565	55:0.626	60:0.728	65:0.784	68:0.784	72:0.784	75:0.847	78:0.882	80:0.925
+D	Zealot Crown	1:0.224	16:0.423	25:0.423	33:0.529	40:0.529	46:0.619	51:0.619	55:0.701	60:0.761	65:0.791	68:0.791	72:0.791	75:0.791	78:0.804	80:0.804
+D	Zealot Gauntlets	1:0.209	16:0.452	25:0.452	33:0.604	40:0.604	46:0.729	51:0.729	55:0.773	60:0.838	65:0.871	68:0.871	72:0.871	75:0.871	78:0.886	80:0.886
+D	Zenith Vestments	1:0.248	16:0.456	25:0.456	33:0.551	40:0.551	46:0.638	51:0.638	55:0.701	60:0.817	65:0.888	68:0.888	72:0.888	75:0.964	78:1	80:1

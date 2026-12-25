@@ -1,0 +1,11 @@
+Item Class: Tablet
+Rarity: Magic
+Breeding Ritual Precursor Tablet of Phobia
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
+Adds Ritual Altars to a Map
+--------
+{ Prefix Modifier "Breeding" (Tier: 1) }
+9(4-10)% increased Pack Size in Map

@@ -1,0 +1,18 @@
+Item Class: Rings
+Rarity: Rare
+Doom Loop
+Sapphire Ring
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
++25(20-30)% to Cold Resistance
+--------
+{ Prefix Modifier "Virile" (Tier: 3) }
++95(85-99) to maximum Life
+{ Prefix Modifier "Veiled" }
+Desecrated Prefix
+{ Suffix Modifier "of the Volcano" (Tier: 2) }
++38(36-40)% to Fire Resistance
+--------
+Mirrored

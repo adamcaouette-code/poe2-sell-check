@@ -1,0 +1,199 @@
+P	# to dexterity	10	25
+P	# to intelligence	10	25
+P	# to maximum darkness	3	7
+P	# to strength	10	25
+P	#% faster start of energy shield recharge	6	14
+P	#% increased accuracy rating	15	35
+P	#% increased amount of life leeched	10	20
+P	#% increased area of effect	6	12
+P	#% increased attack damage	15	30
+P	#% increased blind effect	15	30
+P	#% increased block chance	5	15
+P	#% increased chaos damage	13	31
+P	#% increased cooldown recovery rate	10	15
+P	#% increased critical damage bonus	12	28
+P	#% increased critical hit chance	6	20
+P	#% increased curse magnitudes	6	10
+P	#% increased damage with ambushing skills	15	35
+P	#% increased damage with hits against rare and unique enemies	15	30
+P	#% increased damage with shades	15	35
+P	#% increased duration of damaging ailments on enemies	10	25
+P	#% increased effect of your mark skills	15	35
+P	#% increased electrocute buildup	15	35
+P	#% increased electrocution duration	5	12
+P	#% increased elemental ailment threshold	15	40
+P	#% increased elemental damage	15	30
+P	#% increased evasion rating	15	30
+P	#% increased freeze buildup	15	35
+P	#% increased freeze duration on enemies	5	12
+P	#% increased global armour, evasion and energy shield	10	25
+P	#% increased global physical damage	15	30
+P	#% increased glory generation	15	35
+P	#% increased impale magnitude	12	25
+P	#% increased life and mana recovery from flasks	15	35
+P	#% increased life regeneration rate	10	19
+P	#% increased magnitude of ailments you inflict	10	25
+P	#% increased mana cost efficiency	10	20
+P	#% increased mana regeneration rate	10	19
+P	#% increased maximum energy shield	15	30
+P	#% increased maximum life	3	7
+P	#% increased maximum mana	3	7
+P	#% increased movement speed	2	6
+P	#% increased movement speed while in stealth	4	7
+P	#% increased pin buildup	15	35
+P	#% increased pin duration	5	12
+P	#% increased projectile speed	12	22
+P	#% increased shade duration	15	35
+P	#% increased skill effect duration	8	20
+P	#% increased stun buildup	15	35
+P	#% increased stun threshold	15	40
+P	#% increased warcry speed	15	40
+P	#% increased withered magnitude	10	25
+P	#% of damage taken recouped as life	4	12
+P	#% surpassing chance to extract an additional impale	12	25
+P	#% to chaos resistance	3	11
+P	#% to cold resistance	6	15
+P	#% to fire resistance	6	15
+P	#% to lightning resistance	6	15
+P	damage penetrates #% elemental resistances	6	15
+P	damaging ailments deal damage #% faster	5	15
+P	empowered attacks deal #% increased damage	15	30
+P	gain #% of damage as extra cold damage	4	8
+P	gain #% of damage as extra fire damage	4	8
+P	gain #% of damage as extra lightning damage	4	8
+P	gain deflection rating equal to #% of evasion rating	8	18
+P	meta skills gain #% increased energy	8	20
+P	recover #% of maximum life on kill	1	3
+P	recover #% of maximum mana on kill	1	3
+P	remnants can be collected from #% further away	15	35
+P	remnants you create have #% increased effect	10	18
+P	shades have #% increased maximum life	15	35
+P	you can apply # maximum impales on targets	2	4
+S	# to maximum darkness	4	5
+S	# to maximum rage	6	10
+S	# to spirit for each of your empty charm slots	12	18
+S	#% additional physical damage reduction	2	4
+S	#% chance for remnants you pick up to count as picking up an additional remnant	15	25
+S	#% chance on shocking enemies to created shocked ground	5	7
+S	#% chance to build an additional combo on hit	40	50
+S	#% chance when collecting an elemental infusion to gain another different elemental infusion	30	50
+S	#% chance when you gain a frenzy charge to gain an additional frenzy charge	20	30
+S	#% chance when you gain a power charge to gain an additional power charge	15	25
+S	#% faster start of energy shield recharge	8	12
+S	#% increased amount of life leeched	30	40
+S	#% increased amount of mana leeched	30	40
+S	#% increased armour from equipped body armour	60	80
+S	#% increased blind effect	30	50
+S	#% increased block chance	20	30
+S	#% increased bonuses gained from equipped rings and amulets	10	12
+S	#% increased chance to inflict ailments	40	50
+S	#% increased cooldown recovery rate	15	30
+S	#% increased cost efficiency of skills used by totems	20	50
+S	#% increased damage for each type of elemental ailment on enemy	10	15
+S	#% increased damage while channelling	40	50
+S	#% increased damage while your companion is in your presence	30	50
+S	#% increased damage with shades	40	60
+S	#% increased damage with unarmed attacks	40	60
+S	#% increased dexterity	7	10
+S	#% increased effect of arcane surge on you per ten percent missing mana	8	10
+S	#% increased effect of fully broken armour	30	40
+S	#% increased effect of small passive skills	10	14
+S	#% increased effect of your mark skills	25	30
+S	#% increased elemental damage	20	30
+S	#% increased energy shield from equipped body armour	60	80
+S	#% increased energy shield recharge rate	20	30
+S	#% increased energy shield recovery rate	20	30
+S	#% increased evasion rating from equipped body armour	60	80
+S	#% increased exposure effect	10	20
+S	#% increased flask effect duration	60	80
+S	#% increased immobilisation buildup	35	45
+S	#% increased intelligence	7	10
+S	#% increased life recovery rate per #% missing unreserved life	5	6
+S	#% increased magnitude of chill you inflict	30	40
+S	#% increased magnitude of critical weakness inflicted	40	50
+S	#% increased magnitude of poison you inflict per shade you have	8	10
+S	#% increased magnitude of shock you inflict	30	40
+S	#% increased mana cost efficiency of skills used by totems	50	100
+S	#% increased maximum life	4	6
+S	#% increased reservation efficiency of skills	30	40
+S	#% increased reservation efficiency of skills per idol in your equipment	1	2
+S	#% increased skill effect duration	20	30
+S	#% increased spirit	10	15
+S	#% increased strength	7	10
+S	#% less damage taken of each elemental damage type per matching adaptation	4	5
+S	#% more armour from equipped body armour	16	24
+S	#% more damage against heavy stunned enemies	7	10
+S	#% more energy shield recharge rate while on low energy shield	14	20
+S	#% more ignite duration	15	20
+S	#% more immobilisation buildup	15	18
+S	#% of blood loss on enemies leeched as life on killing blow	15	20
+S	#% of cold damage from hits taken as fire damage	18	30
+S	#% of damage from hits is taken from your nearest totem's life before you	8	12
+S	#% of damage is taken from mana before life	15	30
+S	#% of damage taken bypasses energy shield	12	18
+S	#% of elemental damage is taken from mana before life	30	50
+S	#% of evasion rating also grants elemental damage reduction	15	20
+S	#% of life loss from hits is prevented, then that much life is lost over # seconds instead	6	10
+S	#% of life recovery from flasks also applies to mana	40	50
+S	#% of lightning damage from hits taken as fire damage	18	30
+S	#% of mana recovery from flasks also applies to life	80	100
+S	#% of physical damage from hits taken as fire damage	6	10
+S	#% of physical damage taken as chaos damage	5	10
+S	#% of skill mana costs converted to life costs	30	50
+S	#% of spell damage leeched as life	5	7.5
+S	#% of your current energy shield is added to your armour for	15	20
+S	#% reduced movement speed penalty from using skills while moving	10	15
+S	#% reduced slowing potency of debuffs on you	25	40
+S	#% surpassing chance for slam skills you use yourself to cause an aftershock	10	15
+S	#% surpassing chance to fire an additional projectile	40	50
+S	#% to all elemental resistances	10	12
+S	#% to all elemental resistances per rune in your equipment	1	2
+S	#% to all maximum resistances	1	3
+S	#% to block chance	8	10
+S	#% to maximum block chance	2	4
+S	#% to maximum chaos resistance	3	5
+S	#% to quality of all skills	6	10
+S	#% to spell critical hit chance	1.5	3
+S	ambushing hits inflict corrupted blood equal to #% of damage	15	25
+S	ancestrally boosted attacks deal #% increased damage	40	60
+S	apply # critical weakness to enemies when consuming a mark on them	2	3
+S	benefits from consuming frenzy charges for your skills have #% chance to be doubled	15	20
+S	break #% increased armour	30	40
+S	cascadable spells have #% chance to echo	8	15
+S	companions deal #% increased damage	40	60
+S	companions deal #% increased damage per idol in your equipment	6	8
+S	companions gain added attack damage equal to #% of your main hand weapon's damage	20	25
+S	empowered attacks deal #% increased damage	40	60
+S	enemies take #% increased cold damage for each time you have consumed freeze from them in the past # seconds	4	5
+S	equipment and skill gems have #% reduced attribute requirements	15	20
+S	gain #% of damage as extra cold damage	5	10
+S	gain #% of damage as extra lightning damage	5	10
+S	gain #% of evasion rating as extra ailment threshold	50	60
+S	gain #% of evasion rating as extra armour	12	18
+S	gain #% of physical damage as extra damage of a random element	10	15
+S	gain additional maximum life equal to #% of the item energy shield on equipped body armour	15	30
+S	gain deflection rating equal to #% of armour	8	10
+S	gain deflection rating equal to #% of evasion rating	10	15
+S	gain guard for # seconds equal to #% of damage blocked	10	12
+S	herald skills deal #% increased damage	40	60
+S	hits have #% chance to ignore enemy monster physical damage reduction	35	50
+S	meta skills gain #% increased energy	40	50
+S	meta skills have #% increased reservation efficiency	20	30
+S	minions cause #% increased stun buildup	50	100
+S	minions revive #% faster if all your minions are companions	25	35
+S	projectiles deal #% more hit damage to targets in the first # metres of their movement, scaling down with distance travelled to reach #% after # metres	7	10
+S	projectiles deal #% more hit damage to targets in the first # metres of their movement, scaling up with distance travelled to reach #% after # metres	7	10
+S	projectiles have #% additional chance to chain	30	50
+S	remnants you create have #% increased effect	20	50
+S	repeatable attacks have #% chance to repeat an additional time	10	15
+S	repeatable spells have #% chance to repeat an additional time	8	10
+S	skills deal #% increased damage per connected red support gem	10	12
+S	skills have #% increased critical hit chance per connected blue support gem	6	8
+S	skills have #% increased skill speed per connected green support gem	3	4
+S	slam skills you use yourself have #% increased aftershock area of effect	15	25
+S	spells which do not already consume power charges consume a power charge if able to deal #% more damage	10	15
+S	targets cursed by you have #% reduced life regeneration rate	50	100
+S	to #% of the accuracy rating on the weapon	8	11
+S	to #% of your main hand weapon's damage	10	12
+S	triggered spells deal #% increased spell damage	40	50
+S	warcries explode corpses dealing #% of their life as physical damage	5	8
