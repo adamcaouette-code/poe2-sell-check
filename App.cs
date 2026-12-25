@@ -106,7 +106,7 @@ class Config {
   // Settings come from a file anyone can edit, so only values this program could have written itself are used.
   public static bool TriggerOk(string t) { if (t == "Mouse:1" || t == "Mouse:2" || t == "Mouse:M") return true; Keys k; return t.StartsWith("Key:") && t.Length < 40 && Enum.TryParse(t.Substring(4), out k) && k.ToString() == t.Substring(4) && (k & Keys.Modifiers) == 0 && !Settings.Bad.Contains(k); }
   public static bool LeagueOk(string l) { return l.Length <= 100 && !l.Any(char.IsControl); }
-  public bool Save() { string k; try { k = Sage.Lock(Key); } catch (Exception) { k = ""; } return Files.Save(f, tmp => File.WriteAllLines(tmp, new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + k, "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture) })); }
+  public bool Save() { string k; try { k = Sage.Lock(Key); } catch (Exception) { return false; } return Files.Save(f, tmp => File.WriteAllLines(tmp, new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + k, "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture) })); }
   public static string Nice(string t) { return t == "Mouse:1" ? "Mouse side button (back)" : t == "Mouse:2" ? "Mouse side button (forward)" : t == "Mouse:M" ? "Middle mouse button" : t.StartsWith("Key:") ? t.Substring(4) : "none"; }
 }
 
@@ -290,7 +290,7 @@ class Settings : Framed {
 
 class Main2 : Form {
   readonly Config cfg; PriceBook pb; readonly string pdir; readonly Popup pop = new Popup(); readonly NotifyIcon tray; readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 300 }, poll = new System.Windows.Forms.Timer { Interval = 15 }, after = new System.Windows.Forms.Timer { Interval = 200 };
-  bool reg, front, paused, setup; readonly MouseWatch mouse; ClipKeep before; int tries; uint seq, itemSeq; string lastText = "", itemText = ""; readonly Stopwatch waited = new Stopwatch(); Point at; readonly Icon icon; Recent recent;
+  bool reg, front, paused, setup; readonly MouseWatch mouse; ClipKeep before; int tries; bool carried; uint seq, itemSeq; string lastText = "", itemText = ""; readonly Stopwatch waited = new Stopwatch(); Point at; readonly Icon icon; Recent recent;
   protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
   public Main2(string dir, string note) {
     var h = Handle; cfg = new Config(Path.Combine(dir, "settings.txt")); Sage.LogFile = Path.Combine(dir, "stashsage.log"); pdir = Path.Combine(dir, "prices"); pb = new PriceBook(pdir); pop.Book = () => pb; icon = MakeIcon(); History.Load(Path.Combine(dir, "history.tsv")); mouse = new MouseWatch(() => { try { BeginInvoke((Action)Press); } catch { } });
@@ -344,13 +344,14 @@ class Main2 : Form {
   }
   void Forget() { if (before != null) before.Dispose(); before = null; itemText = ""; tries = 0; }
   void Press() {
-    if (poll.Enabled || !Native.GameInFront()) return; at = Cursor.Position; if (after.Enabled) After(); if (before == null) { before = ClipKeep.Take(Handle); if (before != null && before.TooBig) Sage.Note("the clipboard held something too big to put back"); } seq = Native.GetClipboardSequenceNumber(); waited.Restart(); poll.Start(); Native.CtrlC();
+    if (poll.Enabled || !Native.GameInFront()) return; at = Cursor.Position; if (after.Enabled) After(); carried = before != null; if (!carried) { before = ClipKeep.Take(Handle); if (before != null && before.TooBig) Sage.Note("the clipboard held something too big to put back"); } seq = Native.GetClipboardSequenceNumber(); waited.Restart(); poll.Start(); Native.CtrlC();
   }
   // The game answers by putting the item's text on the clipboard, and Windows says so right away. If the clipboard never changes, no item was under the mouse.
   void Poll() {
     string t = null; Item it = null; uint got = 0;
     if (Native.GetClipboardSequenceNumber() != seq) { t = ClipKeep.Text(Handle, out got); try { it = Item.Parse(t); } catch { poll.Stop(); Forget(); throw; } } if (it == null && waited.ElapsedMilliseconds < 700) return;
-    poll.Stop(); itemSeq = got; itemText = it != null ? t : ""; if (it == null) Forget(); Finish(it != null ? t : null, it, false); after.Start();
+    poll.Stop(); if (it != null) { itemSeq = got; itemText = t; } else if (!carried) Forget(); // carried: the last item's text is still on the clipboard and the original is still waiting to go back
+    Finish(it != null ? t : null, it, false); after.Start();
   }
   void Finish(string t, Item it, bool manual) {
     if (it == null) t = null; if (t != null && pop.Open && t == lastText && !manual) { pop.OpenListings(); return; }
