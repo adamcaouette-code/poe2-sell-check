@@ -1,0 +1,50 @@
+{
+ "core": {
+  "primary": "divine",
+  "rates": {
+   "exalted": 291.3,
+   "chaos": 23.73
+  }
+ },
+ "items": [],
+ "lines": [
+  {
+   "name": "Nightfall",
+   "baseType": "Runemastered Glacial Fortress",
+   "primaryValue": 10,
+   "listingCount": 8,
+   "explicitModifiers": [],
+   "sparkLine": {
+    "totalChange": -3,
+    "data": [
+     0,
+     0,
+     0,
+     -1,
+     -2,
+     -3,
+     -3
+    ]
+   }
+  },
+  {
+   "name": "Nightfall",
+   "baseType": "Glacial Fortress",
+   "primaryValue": 0.04,
+   "listingCount": 50,
+   "explicitModifiers": [],
+   "sparkLine": {
+    "totalChange": -3,
+    "data": [
+     0,
+     0,
+     0,
+     -1,
+     -2,
+     -3,
+     -3
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,244 @@
+{
+ "core": {
+  "primary": "divine",
+  "rates": {
+   "exalted": 291.3,
+   "chaos": 23.73
+  }
+ },
+ "items": [
+  {
+   "id": "divine",
+   "name": "Divine Orb"
+  },
+  {
+   "id": "chaos",
+   "name": "Chaos Orb"
+  },
+  {
+   "id": "exalted",
+   "name": "Exalted Orb"
+  },
+  {
+   "id": "regal",
+   "name": "Regal Orb"
+  },
+  {
+   "id": "art",
+   "name": "Artificer's Orb"
+  },
+  {
+   "id": "chance",
+   "name": "Orb of Chance"
+  },
+  {
+   "id": "scrap",
+   "name": "Armourer's Scrap"
+  },
+  {
+   "id": "stone",
+   "name": "Blacksmith's Whetstone"
+  },
+  {
+   "id": "etch",
+   "name": "Arcanist's Etcher"
+  },
+  {
+   "id": "wis",
+   "name": "Scroll of Wisdom"
+  },
+  {
+   "id": "mirror",
+   "name": "Mirror of Kalandra"
+  }
+ ],
+ "lines": [
+  {
+   "id": "divine",
+   "primaryValue": 1,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "chaos",
+   "primaryValue": 0.0421,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "exalted",
+   "primaryValue": 0.00343,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "regal",
+   "primaryValue": 0.00347,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "art",
+   "primaryValue": 0.00364,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "chance",
+   "primaryValue": 0.0532,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "scrap",
+   "primaryValue": 0.00786,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "stone",
+   "primaryValue": 0.0066,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "etch",
+   "primaryValue": 0.005,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "wis",
+   "primaryValue": 1e-05,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "mirror",
+   "primaryValue": 900,
+   "volumePrimaryValue": 100,
+   "sparkline": {
+    "totalChange": 2,
+    "data": [
+     0,
+     1,
+     1,
+     2,
+     2,
+     2,
+     2
+    ]
+   }
+  }
+ ]
+}
