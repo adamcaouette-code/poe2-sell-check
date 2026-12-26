@@ -322,6 +322,10 @@ static class Run {
     static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
     [DllImport("user32.dll")]
     static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
     static bool Until(int ms, Func<bool> ok) {
         var sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < ms) {
@@ -427,6 +431,12 @@ static class Run {
                 press();
                 Is(Until(2000, () => card("Nightfall")), "and the next check works as usual");
                 string flog = Path.Combine(tmp, "fake.log");
+                if (missed > 0) {
+                    uint pid;
+                    GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+                    Console.WriteLine("        in front: process " + pid + ", game: " + game.Id + ", me: " + Process.GetCurrentProcess().Id +
+                        ". What the game saw: " + (File.Exists(flog) ? string.Join(", ", File.ReadAllLines(flog).Take(40).ToArray()) : "nothing"));
+                }
                 int grumbles = File.Exists(flog) ? File.ReadAllLines(flog).Count(l => l.Contains("copy failed")) : 0;
                 Is(grumbles <= 3, "the game reported " + grumbles + " clipboard clashes in about 105 copies (none lost an item)");
             } finally {
