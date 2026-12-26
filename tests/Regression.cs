@@ -326,24 +326,6 @@ static class Run {
     static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
-    [StructLayout(LayoutKind.Sequential)]
-    struct GuiInfo {
-        public int size, flags;
-        public IntPtr active, focus, capture, menu, move, caret;
-        public int l, t, r, b;
-    }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-    [DllImport("user32.dll")]
-    static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo g);
-    [DllImport("user32.dll")]
-    static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
-    [DllImport("user32.dll")]
-    static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
-    [DllImport("user32.dll")]
-    static extern bool SetCursorPos(int x, int y);
     static bool Until(int ms, Func<bool> ok) {
         var sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < ms) {
@@ -451,31 +433,6 @@ static class Run {
                 string flog = Path.Combine(tmp, "fake.log");
                 if (missed > 0) {
                     uint pid;
-                    var gi = new GuiInfo { size = Marshal.SizeOf(typeof(GuiInfo)) };
-                    GetGUIThreadInfo(GetWindowThreadProcessId(win, out pid), ref gi);
-                    Console.WriteLine("        focus " + gi.focus + ", active " + gi.active + ", window " + win + ", flags " + gi.flags);
-                    foreach (var h in new[] { win, gi.active, gi.focus, GetForegroundWindow() }) {
-                        var tt = new StringBuilder(400);
-                        var cc = new StringBuilder(200);
-                        uint wp;
-                        uint th = GetWindowThreadProcessId(h, out wp);
-                        GetWindowText(h, tt, 400);
-                        GetClassName(h, cc, 200);
-                        Console.WriteLine("        window " + h + " title '" + tt + "' class " + cc + " process " + wp + " thread " + th);
-                    }
-                    Native.CtrlC();
-                    Console.WriteLine("        sending again: " + Native.CtrlC() + ", error " + Marshal.GetLastWin32Error());
-                    keybd_event(0x7B, 0, 0, IntPtr.Zero);
-                    keybd_event(0x7B, 0, 2, IntPtr.Zero);
-                    Until(500, () => false);
-                    Console.WriteLine("        after another way of pressing F12: " + (File.Exists(flog) ? File.ReadAllText(flog) : "nothing"));
-                    SetCursorPos(300, 300);
-                    mouse_event(2, 0, 0, 0, IntPtr.Zero);
-                    mouse_event(4, 0, 0, 0, IntPtr.Zero);
-                    Until(500, () => false);
-                    Native.CtrlC();
-                    Until(500, () => false);
-                    Console.WriteLine("        after a click: " + (File.Exists(flog) ? File.ReadAllText(flog).Replace("\r\n", ", ") : "nothing"));
                     GetWindowThreadProcessId(GetForegroundWindow(), out pid);
                     Console.WriteLine("        in front: process " + pid + ", game: " + game.Id + ", me: " + Process.GetCurrentProcess().Id +
                         ". What the game saw: " + (File.Exists(flog) ? string.Join(", ", File.ReadAllLines(flog).Take(40).ToArray()) : "nothing"));
