@@ -21,7 +21,7 @@ class App : Form {
     readonly MouseWatch mouse;
     ClipKeep before;
     int tries;
-    bool carried, late, keyTakenShown; /* told: the "key is taken" message has been shown */
+    bool carried, late, keyTakenShown;
     uint seq, itemSeq;
     string lastText = "", itemText = "";
     readonly Stopwatch waited = new Stopwatch();
