@@ -16,228 +16,1004 @@ using System.Windows.Forms;
 
 namespace SellCheck.Tests {
 static class Clip {
-  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h); [DllImport("user32.dll")] static extern bool CloseClipboard(); [DllImport("user32.dll")] static extern bool EmptyClipboard(); [DllImport("user32.dll")] public static extern bool IsClipboardFormatAvailable(uint f);
-  [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f); [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint f, IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterClipboardFormat(string n);
-  [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint f, UIntPtr n); [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h); [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h); [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr h);
-  static void Open(IntPtr w) { for (int i = 0; i < 100; i++) { if (OpenClipboard(w)) return; Thread.Sleep(20); } throw new Exception("clipboard stayed busy"); }
-  public static uint F(string n) { return RegisterClipboardFormat(n); }
-  public static KeyValuePair<uint,byte[]> Text(string s) { return new KeyValuePair<uint,byte[]>(13, Encoding.Unicode.GetBytes(s + "\0")); }
-  public static KeyValuePair<uint,byte[]> Raw(uint f, byte[] b) { return new KeyValuePair<uint,byte[]>(f, b); }
-  public static void Set(IntPtr w, params KeyValuePair<uint,byte[]>[] parts) { Open(w); try { EmptyClipboard(); foreach (var p in parts) { IntPtr h = GlobalAlloc(2, (UIntPtr)(uint)Math.Max(1, p.Value.Length)), a = GlobalLock(h); Marshal.Copy(p.Value, 0, a, p.Value.Length); GlobalUnlock(h); SetClipboardData(p.Key, h); } } finally { CloseClipboard(); } }
-  public static byte[] Get(IntPtr w, uint f) { Open(w); try { if (!IsClipboardFormatAvailable(f)) return null; IntPtr h = GetClipboardData(f); if (h == IntPtr.Zero) return new byte[0]; var b = new byte[(int)GlobalSize(h).ToUInt32()]; IntPtr p = GlobalLock(h); Marshal.Copy(p, b, 0, b.Length); GlobalUnlock(h); return b; } finally { CloseClipboard(); } }
-  public static string Str(IntPtr w) { var b = Get(w, 13); return b == null ? null : Encoding.Unicode.GetString(b).Split('\0')[0]; }
+    [DllImport("user32.dll")]
+    static extern bool OpenClipboard(IntPtr h);
+    [DllImport("user32.dll")]
+    static extern bool CloseClipboard();
+    [DllImport("user32.dll")]
+    static extern bool EmptyClipboard();
+    [DllImport("user32.dll")]
+    public static extern bool IsClipboardFormatAvailable(uint f);
+    [DllImport("user32.dll")]
+    static extern IntPtr GetClipboardData(uint f);
+    [DllImport("user32.dll")]
+    static extern IntPtr SetClipboardData(uint f, IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern uint RegisterClipboardFormat(string n);
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GlobalAlloc(uint f, UIntPtr n);
+    [DllImport("kernel32.dll")]
+    static extern IntPtr GlobalLock(IntPtr h);
+    [DllImport("kernel32.dll")]
+    static extern bool GlobalUnlock(IntPtr h);
+    [DllImport("kernel32.dll")]
+    static extern UIntPtr GlobalSize(IntPtr h);
+    static void Open(IntPtr w) {
+        for (int i = 0; i < 100; i++) {
+            if (OpenClipboard(w)) return;
+            Thread.Sleep(20);
+        }
+        throw new Exception("clipboard stayed busy");
+    }
+    public static uint F(string n) { return RegisterClipboardFormat(n); }
+    public static KeyValuePair<uint, byte[]> Text(string s) {
+        return new KeyValuePair<uint, byte[]>(13, Encoding.Unicode.GetBytes(s + "\0"));
+    }
+    public static KeyValuePair<uint, byte[]> Raw(uint f, byte[] b) { return new KeyValuePair<uint, byte[]>(f, b); }
+    public static void Set(IntPtr w, params KeyValuePair<uint, byte[]>[] parts) {
+        Open(w);
+        try {
+            EmptyClipboard();
+            foreach (var p in parts) {
+                IntPtr h = GlobalAlloc(2, (UIntPtr)(uint)Math.Max(1, p.Value.Length)), a = GlobalLock(h);
+                Marshal.Copy(p.Value, 0, a, p.Value.Length);
+                GlobalUnlock(h);
+                SetClipboardData(p.Key, h);
+            }
+        } finally {
+            CloseClipboard();
+        }
+    }
+    public static byte[] Get(IntPtr w, uint f) {
+        Open(w);
+        try {
+            if (!IsClipboardFormatAvailable(f)) return null;
+            IntPtr h = GetClipboardData(f);
+            if (h == IntPtr.Zero) return new byte[0];
+            var b = new byte[(int)GlobalSize(h).ToUInt32()];
+            IntPtr p = GlobalLock(h);
+            Marshal.Copy(p, b, 0, b.Length);
+            GlobalUnlock(h);
+            return b;
+        } finally {
+            CloseClipboard();
+        }
+    }
+    public static string Str(IntPtr w) {
+        var b = Get(w, 13);
+        return b == null ? null : Encoding.Unicode.GetString(b).Split('\0')[0];
+    }
 }
 
 // A stand-in for StashSage and poe.ninja on this computer. Each test says what it should answer.
 class Server : IDisposable {
-  readonly TcpListener l = new TcpListener(IPAddress.Loopback, 0); public Func<string,string,byte[]> Answer; public Action<NetworkStream> Raw; public readonly List<string> Heads = new List<string>(), Bodies = new List<string>(); bool stop;
-  public string Url { get { return "http://127.0.0.1:" + ((IPEndPoint)l.LocalEndpoint).Port; } }
-  public Server() { l.Start(); new Thread(() => { while (!stop) { try { var c = l.AcceptTcpClient(); new Thread(() => { try { One(c); } catch { } finally { c.Close(); } }) { IsBackground = true }.Start(); } catch { } } }) { IsBackground = true }.Start(); }
-  void One(TcpClient c) {
-    var s = c.GetStream(); var head = new StringBuilder(); int b; while (!head.ToString().EndsWith("\r\n\r\n") && (b = s.ReadByte()) >= 0) head.Append((char)b); string h = head.ToString(); int len = 0; foreach (var x in h.Split('\n')) if (x.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) len = int.Parse(x.Substring(15).Trim());
-    var body = new byte[len]; int n = 0; while (n < len) { int k = s.Read(body, n, len - n); if (k <= 0) break; n += k; } string t = Encoding.UTF8.GetString(body); lock (Heads) { Heads.Add(h); Bodies.Add(t); }
-    if (Raw != null) { Raw(s); return; } var a = Answer(h.Split('\r')[0], t); s.Write(a, 0, a.Length); s.Flush();
-  }
-  public static byte[] Http(int code, string body, string extra = "") { return Http(code, Encoding.UTF8.GetBytes(body), extra); }
-  public static byte[] Http(int code, byte[] body, string extra = "") { return Encoding.ASCII.GetBytes("HTTP/1.1 " + code + " X\r\n" + extra + "Content-Type: application/json\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n").Concat(body).ToArray(); }
-  public void Dispose() { stop = true; l.Stop(); }
+    readonly TcpListener l = new TcpListener(IPAddress.Loopback, 0);
+    public Func<string, string, byte[]> Answer;
+    public Action<NetworkStream> Raw;
+    public readonly List<string> Heads = new List<string>(), Bodies = new List<string>();
+    bool stop;
+    public string Url {
+        get { return "http://127.0.0.1:" + ((IPEndPoint)l.LocalEndpoint).Port; }
+    }
+    public Server() {
+        l.Start();
+        new Thread(() => {
+            while (!stop) {
+                try {
+                    var c = l.AcceptTcpClient();
+                    new Thread(() => {
+                        try {
+                            One(c);
+                        } catch {
+                        } finally {
+                            c.Close();
+                        }
+                    }) { IsBackground = true }
+                        .Start();
+                } catch {}
+            }
+        }) { IsBackground = true }
+            .Start();
+    }
+    void One(TcpClient c) {
+        var s = c.GetStream();
+        var head = new StringBuilder();
+        int b;
+        while (!head.ToString().EndsWith("\r\n\r\n") && (b = s.ReadByte()) >= 0) head.Append((char)b);
+        string h = head.ToString();
+        int len = 0;
+        foreach (var x in h.Split('\n'))
+            if (x.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) len = int.Parse(x.Substring(15).Trim());
+        var body = new byte[len];
+        int n = 0;
+        while (n < len) {
+            int k = s.Read(body, n, len - n);
+            if (k <= 0) break;
+            n += k;
+        }
+        string t = Encoding.UTF8.GetString(body);
+        lock (Heads) {
+            Heads.Add(h);
+            Bodies.Add(t);
+        }
+        if (Raw != null) {
+            Raw(s);
+            return;
+        }
+        var a = Answer(h.Split('\r')[0], t);
+        s.Write(a, 0, a.Length);
+        s.Flush();
+    }
+    public static byte[] Http(int code, string body, string extra = "") { return Http(code, Encoding.UTF8.GetBytes(body), extra); }
+    public static byte[] Http(int code, byte[] body, string extra = "") {
+        return Encoding.ASCII
+            .GetBytes("HTTP/1.1 " + code + " X\r\n" + extra + "Content-Type: application/json\r\nContent-Length: " + body.Length +
+                "\r\nConnection: close\r\n\r\n")
+            .Concat(body)
+            .ToArray();
+    }
+    public void Dispose() {
+        stop = true;
+        l.Stop();
+    }
 }
 
 static class Run {
-  static int good, bad; static string area = ""; static readonly CultureInfo IC = CultureInfo.InvariantCulture;
-  static void Area(string s) { area = s; Console.WriteLine("\n" + s); }
-  static void Is(bool ok, string what) { if (ok) good++; else bad++; Console.WriteLine((ok ? "  ok    " : "  FAIL  ") + what); }
-  static void Try(string what, Action a) { try { a(); } catch (Exception e) { Is(false, what + " threw " + e.GetType().Name + ": " + e.Message); } }
-  const string FakeKey = "synthetic-key-0123456789-not-real", Secret = "Synthetic-Passw0rd-not-real";
-  static string tmp; static string Item(string name) { return File.ReadAllText(Path.Combine(Path.Combine("tests", "items"), name + ".txt")); }
-
-  [STAThread] static int Main(string[] a) {
-    if (a.Length > 0 && a[0] == "--sleep") { Thread.Sleep(30000); return 0; }
-    AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(2)); Program.LoadIds();
-    tmp = Path.Combine(Path.GetTempPath(), "sellcheck-tests-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp);
-    if (a.Length > 0 && a[0] == "--app") { WholeApp(); return bad; }
-    if (a.Length > 0 && a[0] == "--golden") { Golden(true); return 0; }
-    try {
-      Try("pricing", Pricing); Try("decisions", Decisions); Try("clipboard", Clipboard2); Try("malformed", Malformed); Try("credentials", Keys2); Try("network", Network); Try("files", Files2); Try("install", Install); Try("input", Input); Try("links", Links2); Try("speed", Speed); Try("app", WholeApp);
-    } finally { try { Directory.Delete(tmp, true); } catch { } }
-    Console.WriteLine("\n" + good + " passed, " + bad + " failed, on " + Environment.OSVersion + ", .NET " + Environment.Version); return bad == 0 ? 0 : 1;
-  }
-
-  // 1 and 14. The answers in golden.tsv were made by version 2.0.0.
-  static string One(string f, PriceBook pb) {
-    var it = SellCheck.Item.Parse(File.ReadAllText(f)); if (it == null) return "not an item"; var r = Brain.Check(it, pb, "Test League");
-    if (it.Rarity == "Rare" && !it.Unid && Sage.Can(it.Class)) Sage.Apply(r, new Estimate { A = 400, B = 90, DivEx = 240, ChaosEx = 11, Count = 3, Cur = 'd' }, it, pb);
-    Brain.Decide(r, it, pb, 10); return string.Join(" | ", new[] { r.Verdict, r.Price, r.Act, r.Big, r.Why, r.Craft, string.Join(" / ", r.Lines.Select(l => l.Kind + l.Text).ToArray()), r.Url }).Replace('\n', ' ').Replace('\t', ' ');
-  }
-  static void Golden(bool write) {
-    var pb = new PriceBook(Path.Combine("tests", "prices")); pb.Load("Test League"); var now = Directory.GetFiles(Path.Combine("tests", "items"), "*.txt").OrderBy(f => f, StringComparer.Ordinal).Select(f => Path.GetFileName(f) + "\t" + One(f, pb)).ToArray(); string g = Path.Combine("tests", "golden.tsv");
-    if (write) { File.WriteAllText(g, string.Join("\n", now) + "\n", new UTF8Encoding(false)); Console.WriteLine(now.Length + " answers saved"); return; }
-    var was = File.ReadAllText(g).Replace("\r", "").Trim().Split('\n'); int same = 0; for (int i = 0; i < Math.Min(was.Length, now.Length); i++) if (Uri.UnescapeDataString(was[i]) == Uri.UnescapeDataString(now[i])) same++; // Windows leaves ( ) in links, Wine writes %28 %29
-       else Console.WriteLine("    was " + was[i] + "\n    now " + now[i]);
-    Is(same == was.Length && was.Length == now.Length, same + " of " + was.Length + " items get the same answer, price and trade link as version 2.0.0"); Is(!pb.Empty && pb.DivEx > 0, "prices load from saved lists");
-  }
-  static void Pricing() { Area("1, 14  Price checking"); Golden(false); }
-
-  // What the card tells you to do. Breaking an item can't be undone, so that needs a real price.
-  static Result Decide(string text, Estimate e, PriceBook pb, string noPrice = "", double min = 10) { var it = SellCheck.Item.Parse(text); var r = Brain.Check(it, pb, "Test League"); r.NoPrice = noPrice; if (e != null) Sage.Apply(r, e, it, pb); Brain.Decide(r, it, pb, min); return r; }
-  static void Decisions() {
-    Area("What to do"); var pb = new PriceBook(Path.Combine("tests", "prices")); pb.Load("Test League"); var none = new PriceBook(Path.Combine(tmp, "noprices")); none.Load("Test League"); string good = Item("B_boots_MS"); Func<double,double,Estimate> est = (x, y) => new Estimate { A = x, B = y, DivEx = 291, ChaosEx = 12.3, Count = 3, Cur = 'd' };
-    string weak = "Item Class: Boots\nRarity: Rare\nDread Trail\nDunerunner Sandals\n--------\nQuality: +20%\nEvasion Rating: 100\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"A\" (Tier: 5) }\n+40(30-49) to maximum Life"; Func<Result,bool> scrap = r => r.Act == "Disenchant" || r.Act == "Salvage" || r.Act == "Vendor";
-    var a = Decide(weak, new Estimate { Error = "Couldn't reach StashSage (Timeout)." }, pb); Is(a.Act == "Check" && a.Why.Contains("Couldn't reach StashSage"), "StashSage didn't answer: says Check and why, never scrap"); a = Decide(weak, null, pb, "No price without a StashSage key. Look at listings first"); Is(a.Act == "Check" && a.Why.Contains("key"), "no StashSage key: says Check and why"); Is(Decide(weak, null, pb).Act == "Check", "no price for any other reason: says Check");
-    a = Decide(good, est(600, 620), none); Is(a.Act == "Sell" && a.Big == "2 divine", "2 divine boots while the currency prices are missing: says Sell"); a = Decide(good, est(600, 620), pb); Is(a.Act == "Sell" && a.Big == "2 divine", "and the same with them");
-    a = Decide(weak, est(5, 120), pb); Is(a.Act == "Check" && a.Big.EndsWith("?") && a.Why.Contains("5 exalted"), "estimates of 5 and 120 exalted: says Check and shows both (" + a.Big + ", " + a.Why + ")"); Is(scrap(Decide(weak, est(5, 12), pb)), "estimates of 5 and 12 exalted: still scrap"); Is(scrap(Decide(weak, est(4, 4), pb)) && scrap(Decide(weak, est(0.3, 0.4), pb)), "a real low price: scrap");
-    int rares = 0, bad2 = 0; foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) { var it = SellCheck.Item.Parse(File.ReadAllText(f)); if (it == null || it.Rarity != "Rare" || it.Class == "Waystones") continue; rares++; foreach (var p in new[] { pb, none }) if (scrap(Decide(File.ReadAllText(f), null, p))) bad2++; } Is(bad2 == 0, "none of the " + rares + " sample rares is scrapped without a price");
-  }
-
-  // The real program in front of a stand-in game window: many checks in a row, a slow game, and a key another program holds.
-  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l); [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk); [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
-  static bool Until(int ms, Func<bool> ok) { var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); if (ok()) return true; Thread.Sleep(5); } return ok(); }
-  static void WholeApp() {
-    Area("The whole app, with a stand-in game"); string fake = Path.Combine("tests", "PathOfExileFake.exe"), dir = Path.Combine(tmp, "app2"), prices = Path.Combine(dir, "prices"); if (!File.Exists(fake)) { Console.WriteLine("  skip  tests/PathOfExileFake.exe is missing"); return; } Directory.CreateDirectory(prices);
-    foreach (var t in PriceBook.Ex.Concat(PriceBook.St)) File.WriteAllText(Path.Combine(prices, "Test_League." + t + ".json"), "{}"); foreach (var f in Directory.GetFiles(Path.Combine("tests", "prices"))) { string to = Path.Combine(prices, Path.GetFileName(f)); File.Copy(f, to, true); File.SetLastWriteTime(to, DateTime.Now); } // fresh, so nothing is downloaded
-    File.WriteAllLines(Path.Combine(dir, "settings.txt"), new[] { "trigger=Key:F5", "league=Test League", "stashsage=", "min=10" }); string[] files = { "uni_runemastered", "cur_regal", "B_boots_MS" }, names = { "Nightfall", "Regal Orb", "Dread Trail" };
-    using (var game = Process.Start(new ProcessStartInfo(Path.GetFullPath(fake), string.Join(" ", files.Select(f => "\"" + Path.GetFullPath(Path.Combine(Path.Combine("tests", "items"), f + ".txt")) + "\"").ToArray())) { UseShellExecute = false, WorkingDirectory = tmp })) using (var me = new Form()) {
-      Main2 app = null; try {
-        Until(20000, () => { game.Refresh(); return game.MainWindowHandle != IntPtr.Zero; }); IntPtr win = game.MainWindowHandle, mine = me.Handle; bool taken = RegisterHotKey(mine, 9, 0, 0x74); app = new Main2(dir, ""); Until(15000, () => { SetForegroundWindow(win); return Native.GameInFront(); }); if (!Native.GameInFront()) { Is(false, "the stand-in game could be brought to the front"); return; }
-        Until(1500, () => false); Is(taken && !app.HotkeyOn, "a key held by another program isn't taken over"); UnregisterHotKey(mine, 9); Is(Until(3000, () => app.HotkeyOn), "and it starts working as soon as that program lets go");
-        Action press = () => SendMessage(app.Handle, 0x312, IntPtr.Zero, IntPtr.Zero); Func<string,bool> card = n => app.Card.Open && app.Card.Now != null && app.Card.Now.Title == n; Func<string,bool> back = t => { Until(3000, () => app.Idle); return Clip.Str(mine) == t; }; /* looks once, after the app is done, so the test itself never holds the clipboard while the game needs it */ int missed = 0, lost = 0; var times = new List<double>();
-        for (int i = 0; i < 100; i++) { int k = i % 3; SendMessage(win, 0x8001, (IntPtr)k, IntPtr.Zero); Clip.Set(mine, Clip.Text("my text " + i)); app.Card.Close2(); var sw = Stopwatch.StartNew(); press(); if (Until(2000, () => card(names[k]))) times.Add(sw.Elapsed.TotalMilliseconds); else missed++; if (!back("my text " + i)) lost++; if (missed > 5) break; }
-        times.Sort(); Is(missed == 0 && lost == 0, "100 checks in a row: " + missed + " missed, clipboard lost " + lost + " times, typical " + (times.Count > 0 ? times[times.Count / 2].ToString("0") : "?") + " ms");
-        SendMessage(win, 0x8001, IntPtr.Zero, IntPtr.Zero); SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero); Clip.Set(mine, Clip.Text("slow test")); app.Card.Close2(); press(); Is(Until(1200, () => app.Card.Open && app.Card.Now.Verdict == "NO ITEM FOUND"), "a slow game: says so after 0.7 seconds"); Is(Until(2500, () => card("Nightfall")), "and still shows the item when it answers after 1.5 seconds"); Is(back("slow test"), "and gives the clipboard back");
-        SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero); app.Card.Close2(); press(); Until(900, () => false); Clip.Set(mine, Clip.Text("copied meanwhile")); Until(300, () => false); Is(Clip.Str(mine) == "copied meanwhile", "something you copy while it waits is left alone"); Until(3500, () => false);
-        SendMessage(win, 0x8002, (IntPtr)6000, IntPtr.Zero); Clip.Set(mine, Clip.Text("very slow")); app.Card.Close2(); press(); Until(3600, () => false); Is(!app.Waiting && Clip.Str(mine) == "very slow", "it stops waiting after 3 seconds"); SendMessage(win, 0x8002, IntPtr.Zero, IntPtr.Zero); Until(3000, () => false); app.Card.Close2(); press(); Is(Until(2000, () => card("Nightfall")), "and the next check works as usual"); string flog = Path.Combine(tmp, "fake.log"); int grumbles = File.Exists(flog) ? File.ReadAllLines(flog).Count(l => l.Contains("copy failed")) : 0; Is(grumbles <= 3, "the game reported " + grumbles + " clipboard clashes in about 105 copies (none lost an item)");
-      } finally { if (app != null) app.Quit(); try { game.Kill(); game.WaitForExit(3000); } catch { } }
+    static int good, bad;
+    static string area = "";
+    static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+    static void Area(string s) {
+        area = s;
+        Console.WriteLine("\n" + s);
     }
-  }
-
-  // 2, 3 and 4
-  static void Clipboard2() {
-    Area("2, 3, 4  Clipboard"); using (var form = new Form()) {
-      IntPtr w = form.Handle; uint hide = Clip.F("ExcludeClipboardContentFromMonitorProcessing"), hist = Clip.F("CanIncludeInClipboardHistory"), cloud = Clip.F("CanUploadToCloudClipboard"), html = Clip.F("HTML Format"), png = Clip.F("PNG"); var no = BitConverter.GetBytes(0); var yes = BitConverter.GetBytes(1); string item = "Item Class: Boots\r\nRarity: Rare";
-      // What the program does around one item check.
-      Func<Action,ClipKeep.Back> check = between => { using (var k = ClipKeep.Take(w)) { Clip.Set(w, Clip.Text(item)); uint seq; string t = ClipKeep.Text(out seq); if (between != null) between(); return k == null ? ClipKeep.Back.Done : k.Put(w, seq, t); } };
-      Clip.Set(w, Clip.Text("my notes"), Clip.Raw(html, Encoding.ASCII.GetBytes("<b>my notes</b>"))); Is(check(null) == ClipKeep.Back.Done && Clip.Str(w) == "my notes" && Clip.Get(w, html) != null, "ordinary text and its formatting come back"); Is(Clip.Get(w, hide) == null && Clip.Get(w, hist) == null && Clip.Get(w, cloud) == null, "ordinary text gets no privacy markers it didn't have");
-      Clip.Set(w, Clip.Text(Secret), Clip.Raw(hide, no), Clip.Raw(hist, no), Clip.Raw(cloud, no)); using (var k = ClipKeep.Take(w)) Is(k.Protected, "a password manager's copy is recognised as protected");
-      check(null); Is(Clip.Str(w) == Secret, "the password comes back"); Is(Clip.Get(w, hide) != null, "ExcludeClipboardContentFromMonitorProcessing comes back"); Is((Clip.Get(w, hist) ?? yes)[0] == 0, "CanIncludeInClipboardHistory = 0 comes back"); Is((Clip.Get(w, cloud) ?? yes)[0] == 0, "CanUploadToCloudClipboard = 0 comes back");
-      foreach (var one in new[] { hide, hist, cloud }) { Clip.Set(w, Clip.Text(Secret), Clip.Raw(one, no)); check(null); check(null); Is(Clip.Str(w) == Secret && Clip.Get(w, one) != null && Clip.Get(w, one)[0] == 0, "one marker alone survives two checks in a row"); }
-      Clip.Set(w, Clip.Text("allowed"), Clip.Raw(hist, yes)); using (var k = ClipKeep.Take(w)) Is(!k.Protected, "a marker that says yes isn't treated as protected"); Clip.Set(w, Clip.Text(Secret), Clip.Raw(hist, new byte[] { 1 })); using (var k = ClipKeep.Take(w)) Is(k.Protected, "a marker that can't be read counts as protected");
-      uint n; Clip.Set(w, Clip.Text("Item Class: Boots\r\n" + Secret), Clip.Raw(hide, no)); Is(ClipKeep.Text(out n) == "", "protected text is never read as an item");
-      Clip.Set(w, Clip.Text("old")); Is(check(() => Clip.Set(w, Clip.Text("newer copy"))) == ClipKeep.Back.Newer && Clip.Str(w) == "newer copy", "something copied during the check is never overwritten"); Clip.Set(w, Clip.Text("old")); Is(check(() => Clip.Set(w, Clip.Text(Secret), Clip.Raw(hide, no))) == ClipKeep.Back.Newer && Clip.Str(w) == Secret && Clip.Get(w, hide) != null, "a password copied during the check is left alone, marker included");
-      Clip.Set(w, Clip.Text("old")); Is(check(() => Clip.Set(w, Clip.Raw(png, new byte[100]))) == ClipKeep.Back.Newer && Clip.Get(w, png) != null, "a picture copied during the check is left alone");
-      // Another program that copies the slow way (announce first, deliver after) must never be blocked or lose its copy.
-      int lost = 0, miss = 0; var gate = new AutoResetEvent(false); var other = new Thread(() => { while (true) { while (!gate.WaitOne(0)) { Application.DoEvents(); Thread.Sleep(1); } try { Clipboard.SetText(item); } catch (ExternalException) { Interlocked.Increment(ref lost); } } }) { IsBackground = true }; other.SetApartmentState(ApartmentState.STA); other.Start();
-      for (int i = 0; i < 60; i++) { Clip.Set(w, Clip.Text("mine " + i)); using (var k = ClipKeep.Take(w)) { uint was = Native.GetClipboardSequenceNumber(), seq = 0; string t = null; gate.Set(); var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < 2000 && t != item) { if (Native.GetClipboardSequenceNumber() != was) t = ClipKeep.Text(out seq); Application.DoEvents(); if (t != item) Thread.Sleep(15); } if (t != item) miss++; Thread.Sleep(60); if (k.Put(w, seq, t) != ClipKeep.Back.Done || Clip.Str(w) != "mine " + i) miss++; } }
-      Is(lost == 0 && miss == 0, "60 checks against a program that copies in two steps: " + lost + " of its copies failed, " + miss + " checks missed");
-      var shot = new byte[40 + 3840 * 2160 * 4]; shot[0] = 40; shot[shot.Length - 5] = 77; Clip.Set(w, Clip.Raw(8, shot)); check(null); var back = Clip.Get(w, 8); Is(back != null && back.Length >= shot.Length && back[shot.Length - 5] == 77, "a 4K screenshot (32 MB) comes back whole"); back = null;
-      Clip.Set(w, Clip.Raw(8, new byte[110 << 20]), Clip.Text("caption")); using (var k = ClipKeep.Take(w)) Is(k.TooBig && k.Bytes < 1 << 20, "a 110 MB picture is skipped without being copied, the text with it is kept"); check(null); Is(Clip.Str(w) == "caption", "and the text comes back");
-      Clip.Set(w, Clip.Raw(8, new byte[90 << 20]), Clip.Raw(png, new byte[31 << 20]), Clip.Raw(html, new byte[8 << 20])); using (var k = ClipKeep.Take(w)) Is(k.Bytes <= ClipKeep.MaxTotal && k.TooBig, "everything together stays under 128 MB"); shot = null;
-      Clip.Set(w, Clip.Text(new string('x', 200000))); Is(ClipKeep.Text(out n) == "", "very long text is not read as an item"); check(null); Is((Clip.Str(w) ?? "").Length == 200000, "but it still comes back");
-      Clip.Set(w, Clip.Raw(13, new byte[] { 65 })); Is((ClipKeep.Text(out n) ?? "").Length <= 1, "broken text is handled"); check(null); Clip.Set(w); using (var k = ClipKeep.Take(w)) Is(k == null, "an empty clipboard is fine");
-      var gone = ClipKeep.Take(w); if (gone != null) gone.Dispose(); Clip.Set(w, Clip.Text("a")); gone = ClipKeep.Take(w); gone.Dispose(); gone.Dispose(); Is(gone.Bytes == 0 && gone.Put(w, 0, "") == ClipKeep.Back.Done, "memory is released, and releasing twice is safe");
-      Clip.Set(w, Clip.Text(new string('y', 1000000))); long before = Process.GetCurrentProcess().PrivateMemorySize64; for (int i = 0; i < 150; i++) check(null); GC.Collect(); GC.WaitForPendingFinalizers(); long grew = (Process.GetCurrentProcess().PrivateMemorySize64 - before) >> 20; Is(grew < 60, "150 checks with 2 MB on the clipboard don't leak (grew " + grew + " MB, would be about 300)");
-      Clip.Set(w, Clip.Text("done"));
+    static void Is(bool ok, string what) {
+        if (ok)
+            good++;
+        else
+            bad++;
+        Console.WriteLine((ok ? "  ok    " : "  FAIL  ") + what);
     }
-  }
-
-  // 5
-  static void Malformed() {
-    Area("5  Malformed items"); var pb = new PriceBook(Path.Combine("tests", "prices")); pb.Load("Test League"); string head = "Item Class: Boots\nRarity: Rare\nA\nRough Greaves\n--------\n";
-    foreach (var t in new[] { null, "", "hello", "Item Class:", "Rarity: Rare", head, head + "Item Level: 99999999999999999999", head + "Item Level: 80\n--------\n{ Prefix Modifier \"A\" (Tier: 99999999999) }\n+1 to maximum Life", "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 999999999999999999/20", "Item Class: Waystones\nRarity: Rare\nX\nWaystone (Tier 99999999999)\n--------\nItem Level: 80", head + "Grants Skill: Level 99999999999 Fireball", head + "Attacks per Second: " + new string('9', 400) })
-      try { var it = SellCheck.Item.Parse(t); if (it != null) Brain.Decide(Brain.Check(it, pb, "Test League"), it, pb, 10); good++; } catch (Exception e) { Is(false, "threw " + e.GetType().Name + " on: " + (t ?? "null").Replace("\n", "\\n")); }
-    Is(SellCheck.Item.Parse("Item Class: Boots\n" + new string('a', 40000)) == null, "text too long to be an item is refused"); Is(SellCheck.Item.Parse("Item Class: Boots\n" + string.Join("\n", Enumerable.Repeat("x", 500).ToArray())) == null, "too many lines are refused");
-    var src = Directory.GetFiles(Path.Combine("tests", "items"), "*.txt").Select(File.ReadAllText).ToArray(); var rnd = new Random(7); int crashes = 0, seen = 0; string first = ""; var sw = Stopwatch.StartNew(); long worst = 0;
-    for (int i = 0; i < 4000; i++) {
-      var s = new StringBuilder(src[rnd.Next(src.Length)]); for (int k = rnd.Next(1, 12); k > 0 && s.Length > 30; k--) { int at = rnd.Next(12, s.Length); switch (rnd.Next(5)) { case 0: s.Remove(at, Math.Min(rnd.Next(1, 40), s.Length - at)); break; case 1: s.Insert(at, "0123456789()-%+\n{}~\t\u2014"[rnd.Next(21)]); break; case 2: s.Insert(at, new string('9', rnd.Next(1, 40))); break; case 3: s[at] = (char)rnd.Next(1, 700); break; default: s.Insert(at, new string(" -("[rnd.Next(3)], rnd.Next(1, 300))); break; } }
-      long t0 = sw.ElapsedMilliseconds; try { var it = SellCheck.Item.Parse(s.ToString()); if (it != null) { seen++; Brain.Decide(Brain.Check(it, pb, "Test League"), it, pb, 10); } Sage.Outgoing(s.ToString()); } catch (Exception e) { crashes++; if (first == "") first = e.ToString(); } worst = Math.Max(worst, sw.ElapsedMilliseconds - t0);
+    static void Try(string what, Action a) {
+        try {
+            a();
+        } catch (Exception e) {
+            Is(false, what + " threw " + e.GetType().Name + ": " + e.Message);
+        }
     }
-    Is(crashes == 0, "4,000 scrambled items (" + seen + " still read as items), " + crashes + " crashes" + (first == "" ? "" : "\n" + first)); Is(worst < 1500, "slowest one took " + worst + " ms");
-  }
+    const string FakeKey = "synthetic-key-0123456789-not-real", Secret = "Synthetic-Passw0rd-not-real";
+    static string tmp;
+    static string Item(string name) { return File.ReadAllText(Path.Combine(Path.Combine("tests", "items"), name + ".txt")); }
 
-  static string LogText() { try { return File.ReadAllText(Sage.LogFile); } catch { return ""; } }
-  const string Answer = "{\"release\":{\"training_data_as_of\":\"2026-12-22T14:06:02+00:00\"},\"currency_conversions\":{\"divine_to_exalt\":240,\"chaos_to_exalt\":11},\"xgb\":{\"predictions\":{\"xgb\":500}},\"knn\":{\"neighbors\":[{\"price_exalts\":480,\"price_simple\":\"2d\",\"mods\":[]}]}}";
-  static Estimate Ask(Server s, string text, string key = FakeKey) { Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", s.Url); return Sage.Ask(text, "Test League", key, false, "Boots"); }
-  static int turn; static string Fresh() { return "Item Class: Boots\r\nRarity: Rare\r\nDread Trail\r\nDunerunner Sandals\r\n--------\r\nItem Level: " + (10 + turn++) + "\r\n--------\r\n{ Prefix Modifier \"A\" (Tier: 1) }\r\n+100(90-110) to maximum Life"; }
-
-  // 6
-  static void Keys2() {
-    Area("6  StashSage key"); Sage.LogFile = Path.Combine(tmp, "stashsage.log"); bool ok; string locked = Sage.Lock(FakeKey); Is(locked != "" && !locked.Contains(FakeKey) && Sage.Unlock(locked) == FakeKey, "the key is encrypted and can be read back by this Windows user"); Is(Sage.Unlock("not base64!") == "" && Sage.Unlock(Convert.ToBase64String(new byte[64])) == "", "a damaged stored key gives no key instead of a crash");
-    string set = Path.Combine(tmp, "settings.txt"); var c = new Config(set) { Trigger = "Mouse:1", League = "Test League", Key = FakeKey, Min = 25 }; Is(c.Save() && !File.ReadAllText(set).Contains(FakeKey) && !File.Exists(set + ".new"), "settings.txt never holds the key itself"); var d = new Config(set); Is(d.Key == FakeKey && d.Trigger == "Mouse:1" && d.League == "Test League" && d.Min == 25, "settings are read back");
-    using (var s = new Server()) {
-      s.Answer = (l, b) => Server.Http(401, "{\"error\":{\"code\":\"unauthorized\",\"message\":\"" + FakeKey + "\"}}"); Is(Ask(s, Fresh()).Error.Contains("didn't accept your key"), "a wrong key gets a clear message"); s.Answer = (l, b) => Server.Http(403, "{\"error\":{\"code\":\"key_expired\"}}"); Is(Ask(s, Fresh()).Error.Contains("didn't accept your key"), "an expired key gets a clear message");
-      s.Answer = (l, b) => Server.Http(500, "{\"error\":{\"code\":\"" + FakeKey + "\"}}"); var e = Ask(s, Fresh()); Is(!e.Error.Contains("synthetic") && !e.Code.Contains("synthetic"), "a server that echoes the key back can't get it into a message"); s.Answer = (l, b) => Server.Http(200, FakeKey + " not json"); e = Ask(s, Fresh()); Is(e.Error != "" && !e.Error.Contains("synthetic"), "nor through a broken answer"); string m = Sage.Test(FakeKey, "Test League", out ok); Is(!ok && !m.Contains("synthetic"), "nor through the key test");
-      int n = s.Heads.Count; Is(Ask(s, Fresh(), "").Error != "" && Ask(s, Fresh(), "bad\r\nX-Evil: 1").Error != "" && Ask(s, Fresh(), new string('k', 600)).Error != "" && s.Heads.Count == n, "a missing or malformed key is never sent");
+    [STAThread]
+    static int Main(string[] a) {
+        if (a.Length > 0 && a[0] == "--sleep") {
+            Thread.Sleep(30000);
+            return 0;
+        }
+        AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromSeconds(2));
+        Program.LoadIds();
+        tmp = Path.Combine(Path.GetTempPath(), "sellcheck-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmp);
+        if (a.Length > 0 && a[0] == "--app") {
+            WholeApp();
+            return bad;
+        }
+        if (a.Length > 0 && a[0] == "--golden") {
+            Golden(true);
+            return 0;
+        }
+        try {
+            Try("pricing", Pricing);
+            Try("decisions", Decisions);
+            Try("clipboard", Clipboard2);
+            Try("malformed", Malformed);
+            Try("credentials", Keys2);
+            Try("network", Network);
+            Try("files", Files2);
+            Try("install", Install);
+            Try("input", Input);
+            Try("links", Links2);
+            Try("speed", Speed);
+            Try("app", WholeApp);
+        } finally {
+            try {
+                Directory.Delete(tmp, true);
+            } catch {}
+        }
+        Console.WriteLine("\n" + good + " passed, " + bad + " failed, on " + Environment.OSVersion + ", .NET " + Environment.Version);
+        return bad == 0 ? 0 : 1;
     }
-    Is(LogText().Length > 0 && !LogText().Contains("synthetic"), "the log has the requests but not the key");
-  }
 
-  // 7, 8 and 9
-  static void Network() {
-    Area("7, 8, 9  Network"); var ep = new[] { "http://" + Net.SageHost + "/", "https://" + Net.SageHost + ".evil.example/", "https://evil.example/", "https://user@" + Net.SageHost + "/", "https://" + Net.SageHost + ":444/", "https://" + Net.NinjaHost + "/", "http://127.0.0.1.evil.example/", "http://localhost/", "file:///c:/x" };
-    Is(ep.All(u => { try { Net.Open(u, Net.SageHost, 1000); return false; } catch (NetProblem) { return true; } }), "only https://" + Net.SageHost + " is accepted for the key"); Is(Net.Approved(new Uri("https://" + Net.SageHost + "/predict"), Net.SageHost), "and that one works");
-    using (var other = new Server { Answer = (l, b) => Server.Http(200, Answer) }) using (var s = new Server()) {
-      foreach (int code in new[] { 301, 302, 303, 307, 308 }) { s.Answer = (l, b) => Server.Http(code, "", "Location: " + other.Url + "/steal\r\n"); var e = Ask(s, Fresh()); Is(e.Error != "" && other.Heads.Count == 0, code + " redirect: not followed, key and item stay put"); }
-      s.Answer = (l, b) => Server.Http(200, Answer); var g = Ask(s, Fresh() + "\r\n--------\r\nNote: ~b/o 5 divine my private note"); Is(g.Error == "" && g.A == 500 && g.B == 480 && g.Cur == 'd', "a normal answer still works"); Is(s.Bodies.Last().Contains("maximum Life") && !s.Bodies.Last().Contains("private note") && !s.Bodies.Last().Contains("Note:"), "the seller's note is not sent");
-      Ask(s, Fresh() + "\r\n\r\nDear diary, " + Secret); Is(!s.Bodies.Last().Contains("diary") && !s.Bodies.Last().Contains(Secret), "text pasted after an item is not sent"); int n = s.Heads.Count; Is(Ask(s, "my bank details " + Secret).Error != "" && Ask(s, "Rarity: Rare\n" + Secret).Error != "" && s.Heads.Count == n, "text that isn't an item is not sent at all"); Is(s.Heads.All(h => !h.Contains("Authorization") && !h.Contains("Cookie")), "no cookies or Windows login are sent");
-      foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) { string t = File.ReadAllText(f); var it = SellCheck.Item.Parse(t); if (it == null || it.Rarity != "Rare" || it.Class == "" || it.ILvl == 0) continue; var x = SellCheck.Item.Parse(Sage.Outgoing(t)); if (x == null || x.Mods.Count != it.Mods.Count || x.Base != it.Base || x.Props.Count != it.Props.Count) { Is(false, "sending " + Path.GetFileName(f) + " would lose part of the item"); } } Is(true, "real items are sent with every modifier and property");
-      foreach (var bad2 in new[] { "", "null", "[]", "{", "<html>", "{\"xgb\":[],\"knn\":5}", "{\"xgb\":{\"predictions\":{\"xgb\":1e400}}}", "{\"xgb\":{\"predictions\":{\"xgb\":-5}},\"knn\":{\"neighbors\":[null,3,{\"price_exalts\":\"NaN\"}]}}", string.Concat(Enumerable.Repeat("[", 5000).ToArray()) }) { s.Answer = (l, b) => Server.Http(200, bad2); var e = Ask(s, Fresh()); Is(e.Error != "", "malformed answer handled: " + (bad2.Length > 40 ? bad2.Substring(0, 40) + "..." : bad2)); }
-      s.Raw = x => { var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"xgb\""); x.Write(h, 0, h.Length); }; Is(Ask(s, Fresh()).Error != "", "an answer cut off halfway is handled"); s.Raw = null;
-      Func<byte[],byte[]> zip = b => { using (var ms = new MemoryStream()) { using (var z = new GZipStream(ms, CompressionMode.Compress)) z.Write(b, 0, b.Length); return ms.ToArray(); } };
-      s.Answer = (l, b) => Server.Http(200, zip(Encoding.UTF8.GetBytes(Answer)), "Content-Encoding: gzip\r\n"); Is(Ask(s, Fresh()).A == 500, "a compressed answer works"); var bomb = zip(new byte[200 << 20]); long mem = GC.GetTotalMemory(true); s.Answer = (l, b) => Server.Http(200, bomb, "Content-Encoding: gzip\r\n"); var be = Ask(s, Fresh()); Is(be.Error.Contains("too big"), "a " + (bomb.Length >> 10) + " KB answer that unpacks to 200 MB is stopped at 4 MB"); Is(GC.GetTotalMemory(true) - mem < 20 << 20, "without filling memory");
-      s.Answer = (l, b) => Server.Http(200, new byte[6 << 20]); Is(Ask(s, Fresh()).Error.Contains("too big"), "a 6 MB answer is refused"); s.Answer = (l, b) => Server.Http(500, zip(new byte[50 << 20]), "Content-Encoding: gzip\r\n"); Is(Ask(s, Fresh()).Error != "", "an oversized error page is handled");
-      s.Raw = x => { var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n"); x.Write(h, 0, h.Length); for (int i = 0; i < 100; i++) { x.WriteByte(32); x.Flush(); Thread.Sleep(100); } }; var sw = Stopwatch.StartNew(); string why = ""; try { var r = Net.Open(s.Url + "/", Net.SageHost, 1500); using (var resp = r.GetResponse()) Net.Body(r, resp, 1 << 20, 1500); } catch (Exception e) { why = Net.Why(e); } Is(why != "" && sw.ElapsedMilliseconds < 4000, "a server that trickles its answer is cut off (" + why + ", " + sw.ElapsedMilliseconds + " ms)");
-      s.Raw = x => { var h = Encoding.ASCII.GetBytes("HTTP/1.1 500 X\r\nContent-Length: 60000\r\n\r\n"); x.Write(h, 0, h.Length); for (int i = 0; i < 200; i++) { x.WriteByte(32); x.Flush(); Thread.Sleep(100); } }; sw.Restart(); Net.Limit = 1500; var te = Ask(s, Fresh()); Net.Limit = 30000; Is(te.Error != "" && sw.ElapsedMilliseconds < 7000, "an error page that trickles in is cut off too (" + te.Error + " " + sw.ElapsedMilliseconds + " ms with one retry)");
-      s.Raw = x => Thread.Sleep(6000); sw.Restart(); why = ""; try { var r = Net.Open(s.Url + "/", Net.SageHost, 1000); r.GetResponse(); } catch (Exception e) { why = Net.Why(e); } Is(why == "Timeout" && sw.ElapsedMilliseconds < 4000, "a silent server times out"); s.Raw = null;
-      s.Answer = (l, b) => l.Contains("/a") ? Server.Http(302, "", "Location: https://evil.example/x\r\n") : Server.Http(302, "", "Location: /loop\r\n"); foreach (var p in new[] { "/a", "/loop" }) { why = ""; try { Net.Public(s.Url + p); } catch (Exception e) { why = Net.Why(e); } Is(why != "", "poe.ninja redirect " + (p == "/a" ? "to another site" : "loop") + " refused (" + why + ")"); }
+    // 1 and 14. The answers in golden.tsv were made by version 2.0.0.
+    static string One(string f, PriceBook pb) {
+        var it = SellCheck.Item.Parse(File.ReadAllText(f));
+        if (it == null) return "not an item";
+        var r = Brain.Check(it, pb, "Test League");
+        if (it.Rarity == "Rare" && !it.Unid && Sage.Can(it.Class))
+            Sage.Apply(r, new Estimate { A = 400, B = 90, DivEx = 240, ChaosEx = 11, Count = 3, Cur = 'd' }, it, pb);
+        Brain.Decide(r, it, pb, 10);
+        return string
+            .Join(" | ",
+                new[] { r.Verdict, r.Price, r.Act, r.Big, r.Why, r.Craft,
+                    string.Join(" / ", r.Lines.Select(l => l.Kind + l.Text).ToArray()), r.Url })
+            .Replace('\n', ' ')
+            .Replace('\t', ' ');
     }
-    Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", "http://127.0.0.1:1"); Is(Sage.Ask(Fresh(), "Test League", FakeKey, false, "Boots").Error.StartsWith("Couldn't reach StashSage"), "no connection gives a clear message"); Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", "http://evil.example"); Is(Sage.Ask(Fresh(), "Test League", FakeKey, false, "Boots").Error.Contains("not allowed"), "even a test build only talks to this computer");
-    Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", null);
-  }
-
-  // 10
-  static void Files2() {
-    Area("10  Settings, history and log files"); string set = Path.Combine(tmp, "s.txt"), h = Path.Combine(tmp, "history.tsv"); var rnd = new Random(3); var junk = new byte[5000]; rnd.NextBytes(junk);
-    foreach (var t in new[] { junk, new byte[0], Encoding.UTF8.GetBytes("trigger=Mouse:9\nleague=" + new string('L', 5000) + "\nstashsage=????\nmin=NaN\n=\n===\nmin=-4\nmin=1e300"), Encoding.UTF8.GetBytes("trigger=Key:C\nmin=Infinity"), new byte[1 << 20] }) { File.WriteAllBytes(set, t); var c = new Config(set); Is(c.Trigger == "" && c.League == "" && c.Key == "" && c.Min == 10, "damaged settings fall back to safe values"); }
-    File.WriteAllText(set, "trigger=Key:F5\r\nleague=Conquerors of Wraeclast\r\nstashsage=" + Sage.Lock(FakeKey) + "\r\nmin=25\r\n"); var ok = new Config(set); Is(ok.Trigger == "Key:F5" && ok.League == "Conquerors of Wraeclast" && ok.Key == FakeKey && ok.Min == 25, "settings from version 2.0.0 still work"); File.WriteAllText(set, "trigger=Mouse:1\r\nleague=Standard\r\nstashsage=\r\n"); ok = new Config(set); Is(ok.Trigger == "Mouse:1" && ok.Min == 10, "and from older versions");
-    string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", IC), row = now + "\tkey1\t5\t2\tNightfall\tSell\t10 divine\thttps://www.pathofexile.com/trade2/search/poe2/X?q=1\tUnique\tMarket price\t";
-    foreach (var t in new[] { junk, new byte[0], new byte[5 << 20] }) { File.WriteAllBytes(h, t); History.Load(h); Is(History.All.Count == 0, "damaged history loads as empty"); }
-    File.WriteAllText(h, "junk\n" + row + "\n" + now + "\tk\tNaN\t2\tA\tB\tC\tfile:///c:/windows\n9999-01-01 00:00:00\tk2\t1\t1\ta\tb\tc\td\n2020-01-01 00:00:00\tk3\t1\t1\ta\tb\tc\td\n" + now + "\tshort\n"); History.Load(h); Is(History.All.Count == 2 && History.All[0].Name == "Nightfall", "good rows are kept; broken, old and future ones are dropped"); Is(!Links.Ok(History.All[1].Url), "a bad link in the file can't be opened");
-    File.WriteAllLines(h, Enumerable.Range(0, 900).Select(i => row.Replace("key1", "k" + i)).ToArray()); History.Load(h); for (int i = 0; i < 30; i++) History.Add("Item Class: Boots\n" + i, new Result { Title = "A\tB\nC", Rarity = "Rare\t", Sure = "x\ty" }); History.Flush(); Is(History.All.Count <= 500 && File.ReadAllLines(h).Length <= 500, "history never holds more than 500 checks"); Is(File.ReadAllLines(h).All(l => l.Split('\t').Length == 11), "text with tabs can't break the file");
-    History.All[0].T = DateTime.Now.AddDays(-20); History.Add("Item Class: Boots\nnew", new Result { Title = "N" }); Is(History.All.All(s => s.T > DateTime.Now.AddDays(-15)), "checks older than two weeks are dropped while it runs, not only at the start");
-    Sage.LogFile = Path.Combine(tmp, "l.log"); File.WriteAllBytes(Sage.LogFile, new byte[3 << 20]); Sage.Note("first"); Is(new FileInfo(Sage.LogFile).Length < 1000, "an oversized log is replaced"); for (int i = 0; i < 260; i++) Sage.Note("line " + i + "\r\nfake line " + new string('z', 2000)); var log = File.ReadAllLines(Sage.LogFile); Is(log.Length <= 200 && log.All(l => l.Length < 360), "the log stays at 200 short lines, and text can't start a new line in it");
-    History.Clear(); Is(File.ReadAllText(h).Trim() == "" && !File.Exists(Sage.LogFile), "Clear all empties the history file and deletes the log"); Is(Directory.GetFiles(tmp, "*.new").Length == 0, "no temporary files are left behind");
-    using (new FileStream(h, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { History.Load(h); History.Add("Item Class: X\n", new Result { Title = "T" }); History.Flush(); } Is(true, "a locked history file doesn't crash the program");
-    string msg = Program.Trouble(new Exception(@"C:\Users\someone\" + Secret)); Is(!msg.Contains(Secret) && !msg.Contains("Users") && !msg.Contains("Claude"), "the error window shows no paths or private text");
-  }
-
-  // 11
-  static void Install() {
-    Area("11  Installing and updating"); string dir = Path.Combine(tmp, "app"), target = Path.Combine(dir, "PoE2SellCheck.exe"), why, self = System.Reflection.Assembly.GetExecutingAssembly().Location; var rel = File.Exists("PoE2SellCheck.exe") ? File.ReadAllBytes("PoE2SellCheck.exe") : null; var one = Encoding.ASCII.GetBytes("version one"); var two = Encoding.ASCII.GetBytes("version two");
-    Is(Installer.Replace(one, target, 1, out why) && File.ReadAllText(target) == "version one", "first install works in a folder that didn't exist"); File.WriteAllText(Path.Combine(dir, "settings.txt"), "keep me"); Is(Installer.Replace(two, target, 1, out why) && File.ReadAllText(target) == "version two" && File.ReadAllText(Path.Combine(dir, "settings.txt")) == "keep me", "an update replaces the program and keeps settings"); Is(Directory.GetFiles(dir, "*.new").Length == 0, "no half-written files are left");
-    using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read)) Is(!Installer.Replace(one, target, 2, out why) && why.Contains("in use"), "a locked old version gives a clear message"); Is(File.ReadAllText(target) == "version two" && Directory.GetFiles(dir, "*.new").Length == 0, "and is left exactly as it was");
-    Is(!Installer.Launch(target, "", one), "a file that isn't the one just written is not started"); Is(!Installer.Launch(Path.Combine(dir, "missing.exe"), "", null), "a missing file is handled"); Is(Installer.VersionOf(target) == new Version(0, 0) && Installer.VersionOf(self) == new Version(0, 0), "another program in its place isn't mistaken for a newer version");
-    if (rel != null) {
-      Installer.Replace(rel, target, 1, out why); Is(Installer.VersionOf(target) >= new Version(2, 0, 1), "the real program is recognised"); Installer.Replace(two, target, 1, out why); Is(File.ReadAllText(target) == "version two" && Installer.Restore(target) && Installer.VersionOf(target) >= new Version(2, 0, 1), "a bad update can be rolled back to the version before it");
-    } else Console.WriteLine("  skip  rollback (build PoE2SellCheck.exe first)");
-    string cut = Path.Combine(dir, "PoE2SellCheck." + Guid.NewGuid().ToString("N") + ".new"); File.WriteAllText(cut, "half"); File.SetLastWriteTime(cut, DateTime.Now.AddHours(-1)); File.WriteAllText(target + ".new", "x"); File.WriteAllText(target + ".old", "x"); Installer.Tidy(target); Is(!File.Exists(cut) && !File.Exists(target + ".new") && !File.Exists(target + ".old") && File.Exists(target), "leftovers from an interrupted update are cleaned up");
-    string away = Path.Combine(tmp, "elsewhere"); Directory.CreateDirectory(away); string twin = Path.Combine(away, "PoE2SellCheck.exe"); File.Copy(self, twin); using (var p = Process.Start(new ProcessStartInfo(twin, "--sleep") { UseShellExecute = false, CreateNoWindow = true })) {
-      Thread.Sleep(1500); Is(Installer.Same(Installer.PathOf(p.Id), twin), "a program's real location can be read"); Installer.StopRunning(target); Is(!p.HasExited, "another program with the same name is left running"); Installer.StopRunning(twin); Is(p.WaitForExit(5000), "the installed copy is closed for an update");
+    static void Golden(bool write) {
+        var pb = new PriceBook(Path.Combine("tests", "prices"));
+        pb.Load("Test League");
+        var now = Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")
+                      .OrderBy(f => f, StringComparer.Ordinal)
+                      .Select(f => Path.GetFileName(f) + "\t" + One(f, pb))
+                      .ToArray();
+        string g = Path.Combine("tests", "golden.tsv");
+        if (write) {
+            File.WriteAllText(g, string.Join("\n", now) + "\n", new UTF8Encoding(false));
+            Console.WriteLine(now.Length + " answers saved");
+            return;
+        }
+        var was = File.ReadAllText(g).Replace("\r", "").Trim().Split('\n');
+        int same = 0;
+        for (int i = 0; i < Math.Min(was.Length, now.Length); i++)
+            if (Uri.UnescapeDataString(was[i]) == Uri.UnescapeDataString(now[i]))
+                same++; // Windows leaves ( ) in links, Wine writes %28 %29
+            else
+                Console.WriteLine("    was " + was[i] + "\n    now " + now[i]);
+        Is(same == was.Length && was.Length == now.Length,
+            same + " of " + was.Length + " items get the same answer, price and trade link as version 2.0.0");
+        Is(!pb.Empty && pb.DivEx > 0, "prices load from saved lists");
     }
-  }
+    static void Pricing() {
+        Area("1, 14  Price checking");
+        Golden(false);
+    }
 
-  // 12 (the buttons themselves are tested against a stand-in game window)
-  static void Input() { Area("12  Buttons"); Is(new[] { "Mouse:1", "Mouse:2", "Mouse:M", "Key:F5", "Key:Insert", "Key:NumPad0", "Key:OemMinus", "Key:D5" }.All(Config.TriggerOk), "every button Settings can save is accepted"); Is(!new[] { "", "Mouse:3", "Key:", "Key:C", "Key:ControlKey", "Key:Escape", "Key:65", "Key:F5, Shift", "Key:nope", "x" }.Any(Config.TriggerOk), "anything else in the file is ignored"); }
+    // What the card tells you to do. Breaking an item can't be undone, so that needs a real price.
+    static Result Decide(string text, Estimate e, PriceBook pb, string noPrice = "", double min = 10) {
+        var it = SellCheck.Item.Parse(text);
+        var r = Brain.Check(it, pb, "Test League");
+        r.NoPrice = noPrice;
+        if (e != null) Sage.Apply(r, e, it, pb);
+        Brain.Decide(r, it, pb, min);
+        return r;
+    }
+    static void Decisions() {
+        Area("What to do");
+        var pb = new PriceBook(Path.Combine("tests", "prices"));
+        pb.Load("Test League");
+        var none = new PriceBook(Path.Combine(tmp, "noprices"));
+        none.Load("Test League");
+        string good = Item("B_boots_MS");
+        Func<double, double, Estimate> est = (x, y) => new Estimate { A = x, B = y, DivEx = 291, ChaosEx = 12.3, Count = 3, Cur = 'd' };
+        string weak =
+            "Item Class: Boots\nRarity: Rare\nDread Trail\nDunerunner Sandals\n--------\nQuality: +20%\nEvasion Rating: 100\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"A\" (Tier: 5) }\n+40(30-49) to maximum Life";
+        Func<Result, bool> scrap = r => r.Act == "Disenchant" || r.Act == "Salvage" || r.Act == "Vendor";
+        var a = Decide(weak, new Estimate { Error = "Couldn't reach StashSage (Timeout)." }, pb);
+        Is(a.Act == "Check" && a.Why.Contains("Couldn't reach StashSage"), "StashSage didn't answer: says Check and why, never scrap");
+        a = Decide(weak, null, pb, "No price without a StashSage key. Look at listings first");
+        Is(a.Act == "Check" && a.Why.Contains("key"), "no StashSage key: says Check and why");
+        Is(Decide(weak, null, pb).Act == "Check", "no price for any other reason: says Check");
+        a = Decide(good, est(600, 620), none);
+        Is(a.Act == "Sell" && a.Big == "2 divine", "2 divine boots while the currency prices are missing: says Sell");
+        a = Decide(good, est(600, 620), pb);
+        Is(a.Act == "Sell" && a.Big == "2 divine", "and the same with them");
+        a = Decide(weak, est(5, 120), pb);
+        Is(a.Act == "Check" && a.Big.EndsWith("?") && a.Why.Contains("5 exalted"),
+            "estimates of 5 and 120 exalted: says Check and shows both (" + a.Big + ", " + a.Why + ")");
+        Is(scrap(Decide(weak, est(5, 12), pb)), "estimates of 5 and 12 exalted: still scrap");
+        Is(scrap(Decide(weak, est(4, 4), pb)) && scrap(Decide(weak, est(0.3, 0.4), pb)), "a real low price: scrap");
+        int rares = 0, bad2 = 0;
+        foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
+            var it = SellCheck.Item.Parse(File.ReadAllText(f));
+            if (it == null || it.Rarity != "Rare" || it.Class == "Waystones") continue;
+            rares++;
+            foreach (var p in new[] { pb, none })
+                if (scrap(Decide(File.ReadAllText(f), null, p))) bad2++;
+        }
+        Is(bad2 == 0, "none of the " + rares + " sample rares is scrapped without a price");
+    }
 
-  static void Links2() {
-    Area("Links"); Is(new[] { Links.SageHelp, "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A1%7D" }.All(Links.Ok), "trade links and the StashSage help page open");
-    Is(!new[] { null, "", "http://www.pathofexile.com/trade2/search/poe2/X", "https://www.pathofexile.com.evil.example/trade2/search/poe2/X", "https://evil.example/https://www.pathofexile.com/trade2/search/poe2/", "https://user@www.pathofexile.com/trade2/search/poe2/X", "https://www.pathofexile.com@evil.example/trade2/search/poe2/X", "https://www.pathofexile.com:8443/trade2/search/poe2/X", "https://www.pathofexile.com/logout", "https://www.pathofexile.com/trade2/search/poe2/../../../logout", "file:///c:/windows/system32/calc.exe", "calc.exe", "javascript:alert(1)", "https://www.pathofexile.com/trade2/search/poe2/X\" --flag", Links.SageHelp + "x", "https://www.pathofexile.com/trade2/search/poe2/" + new string('a', 20000) }.Any(Links.Ok), "everything else is refused");
-  }
+    // The real program in front of a stand-in game window: many checks in a row, a slow game, and a key another program holds.
+    [DllImport("user32.dll")]
+    static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr h, int id);
+    static bool Until(int ms, Func<bool> ok) {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < ms) {
+            Application.DoEvents();
+            if (ok()) return true;
+            Thread.Sleep(5);
+        }
+        return ok();
+    }
+    static void WholeApp() {
+        Area("The whole app, with a stand-in game");
+        string fake = Path.Combine("tests", "PathOfExileFake.exe"), dir = Path.Combine(tmp, "app2"), prices = Path.Combine(dir, "prices");
+        if (!File.Exists(fake)) {
+            Console.WriteLine("  skip  tests/PathOfExileFake.exe is missing");
+            return;
+        }
+        Directory.CreateDirectory(prices);
+        foreach (var t in PriceBook.Ex.Concat(PriceBook.St)) File.WriteAllText(Path.Combine(prices, "Test_League." + t + ".json"), "{}");
+        foreach (var f in Directory.GetFiles(Path.Combine("tests", "prices"))) {
+            string to = Path.Combine(prices, Path.GetFileName(f));
+            File.Copy(f, to, true);
+            File.SetLastWriteTime(to, DateTime.Now);
+        } // fresh, so nothing is downloaded
+        File.WriteAllLines(Path.Combine(dir, "settings.txt"), new[] { "trigger=Key:F5", "league=Test League", "stashsage=", "min=10" });
+        string[] files = { "uni_runemastered", "cur_regal", "B_boots_MS" }, names = { "Nightfall", "Regal Orb", "Dread Trail" };
+        using (var game = Process.Start(new ProcessStartInfo(Path.GetFullPath(fake),
+                   string.Join(" ",
+                       files.Select(f => "\"" + Path.GetFullPath(Path.Combine(Path.Combine("tests", "items"), f + ".txt")) + "\"")
+                           .ToArray())) { UseShellExecute = false, WorkingDirectory = tmp })) using (var me = new Form()) {
+            Main2 app = null;
+            try {
+                Until(20000, () => {
+                    game.Refresh();
+                    return game.MainWindowHandle != IntPtr.Zero;
+                });
+                IntPtr win = game.MainWindowHandle, mine = me.Handle;
+                bool taken = RegisterHotKey(mine, 9, 0, 0x74);
+                app = new Main2(dir, "");
+                Until(15000, () => {
+                    SetForegroundWindow(win);
+                    return Native.GameInFront();
+                });
+                if (!Native.GameInFront()) {
+                    Is(false, "the stand-in game could be brought to the front");
+                    return;
+                }
+                Until(1500, () => false);
+                Is(taken && !app.HotkeyOn, "a key held by another program isn't taken over");
+                UnregisterHotKey(mine, 9);
+                Is(Until(3000, () => app.HotkeyOn), "and it starts working as soon as that program lets go");
+                Action press = () => SendMessage(app.Handle, 0x312, IntPtr.Zero, IntPtr.Zero);
+                Func<string, bool> card = n => app.Card.Open && app.Card.Now != null && app.Card.Now.Title == n;
+                Func<string, bool> back = t => {
+                    Until(3000, () => app.Idle);
+                    return Clip.Str(mine) == t;
+                }; /* looks once, after the app is done, so the test itself never holds the clipboard while the game needs it */
+                int missed = 0, lost = 0;
+                var times = new List<double>();
+                for (int i = 0; i < 100; i++) {
+                    int k = i % 3;
+                    SendMessage(win, 0x8001, (IntPtr)k, IntPtr.Zero);
+                    Clip.Set(mine, Clip.Text("my text " + i));
+                    app.Card.Close2();
+                    var sw = Stopwatch.StartNew();
+                    press();
+                    if (Until(2000, () => card(names[k])))
+                        times.Add(sw.Elapsed.TotalMilliseconds);
+                    else
+                        missed++;
+                    if (!back("my text " + i)) lost++;
+                    if (missed > 5) break;
+                }
+                times.Sort();
+                Is(missed == 0 && lost == 0,
+                    "100 checks in a row: " + missed + " missed, clipboard lost " + lost + " times, typical " +
+                        (times.Count > 0 ? times[times.Count / 2].ToString("0") : "?") + " ms");
+                SendMessage(win, 0x8001, IntPtr.Zero, IntPtr.Zero);
+                SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero);
+                Clip.Set(mine, Clip.Text("slow test"));
+                app.Card.Close2();
+                press();
+                Is(Until(1200, () => app.Card.Open && app.Card.Now.Verdict == "NO ITEM FOUND"), "a slow game: says so after 0.7 seconds");
+                Is(Until(2500, () => card("Nightfall")), "and still shows the item when it answers after 1.5 seconds");
+                Is(back("slow test"), "and gives the clipboard back");
+                SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero);
+                app.Card.Close2();
+                press();
+                Until(900, () => false);
+                Clip.Set(mine, Clip.Text("copied meanwhile"));
+                Until(300, () => false);
+                Is(Clip.Str(mine) == "copied meanwhile", "something you copy while it waits is left alone");
+                Until(3500, () => false);
+                SendMessage(win, 0x8002, (IntPtr)6000, IntPtr.Zero);
+                Clip.Set(mine, Clip.Text("very slow"));
+                app.Card.Close2();
+                press();
+                Until(3600, () => false);
+                Is(!app.Waiting && Clip.Str(mine) == "very slow", "it stops waiting after 3 seconds");
+                SendMessage(win, 0x8002, IntPtr.Zero, IntPtr.Zero);
+                Until(3000, () => false);
+                app.Card.Close2();
+                press();
+                Is(Until(2000, () => card("Nightfall")), "and the next check works as usual");
+                string flog = Path.Combine(tmp, "fake.log");
+                int grumbles = File.Exists(flog) ? File.ReadAllLines(flog).Count(l => l.Contains("copy failed")) : 0;
+                Is(grumbles <= 3, "the game reported " + grumbles + " clipboard clashes in about 105 copies (none lost an item)");
+            } finally {
+                if (app != null) app.Quit();
+                try {
+                    game.Kill();
+                    game.WaitForExit(3000);
+                } catch {}
+            }
+        }
+    }
 
-  // 13
-  static void Speed() {
-    Area("13  Speed"); Func<int,Action,double> ms = (n, a) => { var t = new List<double>(); for (int i = 0; i < n; i++) { var sw = Stopwatch.StartNew(); a(); t.Add(sw.Elapsed.TotalMilliseconds); } t.Sort(); return t[t.Count / 2]; };
-    var pb = new PriceBook(Path.Combine("tests", "prices")); pb.Load("Test League"); string item = Item("B_boots_MS"); var it = SellCheck.Item.Parse(item); double p1 = ms(200, () => { var x = SellCheck.Item.Parse(item); Brain.Decide(Brain.Check(x, pb, "Test League"), x, pb, 10); }), p2 = ms(200, () => Sage.Outgoing(item));
-    using (var f = new Form()) { IntPtr w = f.Handle; Clip.Set(w, Clip.Text("some notes")); double c1 = ms(50, () => { using (var k = ClipKeep.Take(w)) { } }); Clip.Set(w, Clip.Raw(8, new byte[40 + 3840 * 2160 * 4])); double c2 = ms(9, () => { using (var k = ClipKeep.Take(w)) { } }); Clip.Set(w, Clip.Text("done"));
-      Console.WriteLine(string.Format(IC, "        read and price an item {0:0.00} ms, prepare it for StashSage {1:0.00} ms, copy text from the clipboard {2:0.00} ms, copy a 4K screenshot {3:0.0} ms", p1, p2, c1, c2)); Is(p1 < 20 && p2 < 5 && c1 < 5 && c2 < 80, "all within limits"); }
-  }
+    // 2, 3 and 4
+    static void Clipboard2() {
+        Area("2, 3, 4  Clipboard");
+        using (var form = new Form()) {
+            IntPtr w = form.Handle;
+            uint hide = Clip.F("ExcludeClipboardContentFromMonitorProcessing"), hist = Clip.F("CanIncludeInClipboardHistory"),
+                 cloud = Clip.F("CanUploadToCloudClipboard"), html = Clip.F("HTML Format"), png = Clip.F("PNG");
+            var no = BitConverter.GetBytes(0);
+            var yes = BitConverter.GetBytes(1);
+            string item = "Item Class: Boots\r\nRarity: Rare";
+            // What the program does around one item check.
+            Func<Action, ClipKeep.Back> check = between => {
+                using (var k = ClipKeep.Take(w)) {
+                    Clip.Set(w, Clip.Text(item));
+                    uint seq;
+                    string t = ClipKeep.Text(out seq);
+                    if (between != null) between();
+                    return k == null ? ClipKeep.Back.Done : k.Put(w, seq, t);
+                }
+            };
+            Clip.Set(w, Clip.Text("my notes"), Clip.Raw(html, Encoding.ASCII.GetBytes("<b>my notes</b>")));
+            Is(check(null) == ClipKeep.Back.Done && Clip.Str(w) == "my notes" && Clip.Get(w, html) != null,
+                "ordinary text and its formatting come back");
+            Is(Clip.Get(w, hide) == null && Clip.Get(w, hist) == null && Clip.Get(w, cloud) == null,
+                "ordinary text gets no privacy markers it didn't have");
+            Clip.Set(w, Clip.Text(Secret), Clip.Raw(hide, no), Clip.Raw(hist, no), Clip.Raw(cloud, no));
+            using (var k = ClipKeep.Take(w)) Is(k.Protected, "a password manager's copy is recognised as protected");
+            check(null);
+            Is(Clip.Str(w) == Secret, "the password comes back");
+            Is(Clip.Get(w, hide) != null, "ExcludeClipboardContentFromMonitorProcessing comes back");
+            Is((Clip.Get(w, hist) ?? yes)[0] == 0, "CanIncludeInClipboardHistory = 0 comes back");
+            Is((Clip.Get(w, cloud) ?? yes)[0] == 0, "CanUploadToCloudClipboard = 0 comes back");
+            foreach (var one in new[] { hide, hist, cloud }) {
+                Clip.Set(w, Clip.Text(Secret), Clip.Raw(one, no));
+                check(null);
+                check(null);
+                Is(Clip.Str(w) == Secret && Clip.Get(w, one) != null && Clip.Get(w, one)[0] == 0,
+                    "one marker alone survives two checks in a row");
+            }
+            Clip.Set(w, Clip.Text("allowed"), Clip.Raw(hist, yes));
+            using (var k = ClipKeep.Take(w)) Is(!k.Protected, "a marker that says yes isn't treated as protected");
+            Clip.Set(w, Clip.Text(Secret), Clip.Raw(hist, new byte[] { 1 }));
+            using (var k = ClipKeep.Take(w)) Is(k.Protected, "a marker that can't be read counts as protected");
+            uint n;
+            Clip.Set(w, Clip.Text("Item Class: Boots\r\n" + Secret), Clip.Raw(hide, no));
+            Is(ClipKeep.Text(out n) == "", "protected text is never read as an item");
+            Clip.Set(w, Clip.Text("old"));
+            Is(check(() => Clip.Set(w, Clip.Text("newer copy"))) == ClipKeep.Back.Newer && Clip.Str(w) == "newer copy",
+                "something copied during the check is never overwritten");
+            Clip.Set(w, Clip.Text("old"));
+            Is(check(() => Clip.Set(w, Clip.Text(Secret), Clip.Raw(hide, no))) == ClipKeep.Back.Newer && Clip.Str(w) == Secret &&
+                    Clip.Get(w, hide) != null,
+                "a password copied during the check is left alone, marker included");
+            Clip.Set(w, Clip.Text("old"));
+            Is(check(() => Clip.Set(w, Clip.Raw(png, new byte[100]))) == ClipKeep.Back.Newer && Clip.Get(w, png) != null,
+                "a picture copied during the check is left alone");
+            // Another program that copies the slow way (announce first, deliver after) must never be blocked or lose its copy.
+            int lost = 0, miss = 0;
+            var gate = new AutoResetEvent(false);
+            var other = new Thread(() => {
+                while (true) {
+                    while (!gate.WaitOne(0)) {
+                        Application.DoEvents();
+                        Thread.Sleep(1);
+                    }
+                    try {
+                        Clipboard.SetText(item);
+                    } catch (ExternalException) {
+                        Interlocked.Increment(ref lost);
+                    }
+                }
+            }) { IsBackground = true };
+            other.SetApartmentState(ApartmentState.STA);
+            other.Start();
+            for (int i = 0; i < 60; i++) {
+                Clip.Set(w, Clip.Text("mine " + i));
+                using (var k = ClipKeep.Take(w)) {
+                    uint was = Native.GetClipboardSequenceNumber(), seq = 0;
+                    string t = null;
+                    gate.Set();
+                    var sw = Stopwatch.StartNew();
+                    while (sw.ElapsedMilliseconds < 2000 && t != item) {
+                        if (Native.GetClipboardSequenceNumber() != was) t = ClipKeep.Text(out seq);
+                        Application.DoEvents();
+                        if (t != item) Thread.Sleep(15);
+                    }
+                    if (t != item) miss++;
+                    Thread.Sleep(60);
+                    if (k.Put(w, seq, t) != ClipKeep.Back.Done || Clip.Str(w) != "mine " + i) miss++;
+                }
+            }
+            Is(lost == 0 && miss == 0,
+                "60 checks against a program that copies in two steps: " + lost + " of its copies failed, " + miss + " checks missed");
+            var shot = new byte[40 + 3840 * 2160 * 4];
+            shot[0] = 40;
+            shot[shot.Length - 5] = 77;
+            Clip.Set(w, Clip.Raw(8, shot));
+            check(null);
+            var back = Clip.Get(w, 8);
+            Is(back != null && back.Length >= shot.Length && back[shot.Length - 5] == 77, "a 4K screenshot (32 MB) comes back whole");
+            back = null;
+            Clip.Set(w, Clip.Raw(8, new byte[110 << 20]), Clip.Text("caption"));
+            using (var k = ClipKeep.Take(w))
+                Is(k.TooBig && k.Bytes < 1 << 20, "a 110 MB picture is skipped without being copied, the text with it is kept");
+            check(null);
+            Is(Clip.Str(w) == "caption", "and the text comes back");
+            Clip.Set(w, Clip.Raw(8, new byte[90 << 20]), Clip.Raw(png, new byte[31 << 20]), Clip.Raw(html, new byte[8 << 20]));
+            using (var k = ClipKeep.Take(w)) Is(k.Bytes <= ClipKeep.MaxTotal && k.TooBig, "everything together stays under 128 MB");
+            shot = null;
+            Clip.Set(w, Clip.Text(new string('x', 200000)));
+            Is(ClipKeep.Text(out n) == "", "very long text is not read as an item");
+            check(null);
+            Is((Clip.Str(w) ?? "").Length == 200000, "but it still comes back");
+            Clip.Set(w, Clip.Raw(13, new byte[] { 65 }));
+            Is((ClipKeep.Text(out n) ?? "").Length <= 1, "broken text is handled");
+            check(null);
+            Clip.Set(w);
+            using (var k = ClipKeep.Take(w)) Is(k == null, "an empty clipboard is fine");
+            var gone = ClipKeep.Take(w);
+            if (gone != null) gone.Dispose();
+            Clip.Set(w, Clip.Text("a"));
+            gone = ClipKeep.Take(w);
+            gone.Dispose();
+            gone.Dispose();
+            Is(gone.Bytes == 0 && gone.Put(w, 0, "") == ClipKeep.Back.Done, "memory is released, and releasing twice is safe");
+            Clip.Set(w, Clip.Text(new string('y', 1000000)));
+            long before = Process.GetCurrentProcess().PrivateMemorySize64;
+            for (int i = 0; i < 150; i++) check(null);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            long grew = (Process.GetCurrentProcess().PrivateMemorySize64 - before) >> 20;
+            Is(grew < 60, "150 checks with 2 MB on the clipboard don't leak (grew " + grew + " MB, would be about 300)");
+            Clip.Set(w, Clip.Text("done"));
+        }
+    }
+
+    // 5
+    static void Malformed() {
+        Area("5  Malformed items");
+        var pb = new PriceBook(Path.Combine("tests", "prices"));
+        pb.Load("Test League");
+        string head = "Item Class: Boots\nRarity: Rare\nA\nRough Greaves\n--------\n";
+        foreach (var t in new[] { null, "", "hello", "Item Class:", "Rarity: Rare", head, head + "Item Level: 99999999999999999999",
+                     head + "Item Level: 80\n--------\n{ Prefix Modifier \"A\" (Tier: 99999999999) }\n+1 to maximum Life",
+                     "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 999999999999999999/20",
+                     "Item Class: Waystones\nRarity: Rare\nX\nWaystone (Tier 99999999999)\n--------\nItem Level: 80",
+                     head + "Grants Skill: Level 99999999999 Fireball", head + "Attacks per Second: " + new string('9', 400) })
+            try {
+                var it = SellCheck.Item.Parse(t);
+                if (it != null) Brain.Decide(Brain.Check(it, pb, "Test League"), it, pb, 10);
+                good++;
+            } catch (Exception e) {
+                Is(false, "threw " + e.GetType().Name + " on: " + (t ?? "null").Replace("\n", "\\n"));
+            }
+        Is(SellCheck.Item.Parse("Item Class: Boots\n" + new string('a', 40000)) == null, "text too long to be an item is refused");
+        Is(SellCheck.Item.Parse("Item Class: Boots\n" + string.Join("\n", Enumerable.Repeat("x", 500).ToArray())) == null,
+            "too many lines are refused");
+        var src = Directory.GetFiles(Path.Combine("tests", "items"), "*.txt").Select(File.ReadAllText).ToArray();
+        var rnd = new Random(7);
+        int crashes = 0, seen = 0;
+        string first = "";
+        var sw = Stopwatch.StartNew();
+        long worst = 0;
+        for (int i = 0; i < 4000; i++) {
+            var s = new StringBuilder(src[rnd.Next(src.Length)]);
+            for (int k = rnd.Next(1, 12); k > 0 && s.Length > 30; k--) {
+                int at = rnd.Next(12, s.Length);
+                switch (rnd.Next(5)) {
+                    case 0: s.Remove(at, Math.Min(rnd.Next(1, 40), s.Length - at)); break;
+                    case 1: s.Insert(at, "0123456789()-%+\n{}~\t\u2014"[rnd.Next(21)]); break;
+                    case 2: s.Insert(at, new string('9', rnd.Next(1, 40))); break;
+                    case 3: s[at] = (char)rnd.Next(1, 700); break;
+                    default: s.Insert(at, new string(" -("[rnd.Next(3)], rnd.Next(1, 300))); break;
+                }
+            }
+            long t0 = sw.ElapsedMilliseconds;
+            try {
+                var it = SellCheck.Item.Parse(s.ToString());
+                if (it != null) {
+                    seen++;
+                    Brain.Decide(Brain.Check(it, pb, "Test League"), it, pb, 10);
+                }
+                Sage.Outgoing(s.ToString());
+            } catch (Exception e) {
+                crashes++;
+                if (first == "") first = e.ToString();
+            }
+            worst = Math.Max(worst, sw.ElapsedMilliseconds - t0);
+        }
+        Is(crashes == 0,
+            "4,000 scrambled items (" + seen + " still read as items), " + crashes + " crashes" + (first == "" ? "" : "\n" + first));
+        Is(worst < 1500, "slowest one took " + worst + " ms");
+    }
+
+    static string LogText() {
+        try {
+            return File.ReadAllText(Sage.LogFile);
+        } catch {
+            return "";
+        }
+    }
+    const string Answer =
+        "{\"release\":{\"training_data_as_of\":\"2026-12-22T14:06:02+00:00\"},\"currency_conversions\":{\"divine_to_exalt\":240,\"chaos_to_exalt\":11},\"xgb\":{\"predictions\":{\"xgb\":500}},\"knn\":{\"neighbors\":[{\"price_exalts\":480,\"price_simple\":\"2d\",\"mods\":[]}]}}";
+    static Estimate Ask(Server s, string text, string key = FakeKey) {
+        Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", s.Url);
+        return Sage.Ask(text, "Test League", key, false, "Boots");
+    }
+    static int turn;
+    static string Fresh() {
+        return "Item Class: Boots\r\nRarity: Rare\r\nDread Trail\r\nDunerunner Sandals\r\n--------\r\nItem Level: " + (10 + turn++) +
+            "\r\n--------\r\n{ Prefix Modifier \"A\" (Tier: 1) }\r\n+100(90-110) to maximum Life";
+    }
+
+    // 6
+    static void Keys2() {
+        Area("6  StashSage key");
+        Sage.LogFile = Path.Combine(tmp, "stashsage.log");
+        bool ok;
+        string locked = Sage.Lock(FakeKey);
+        Is(locked != "" && !locked.Contains(FakeKey) && Sage.Unlock(locked) == FakeKey,
+            "the key is encrypted and can be read back by this Windows user");
+        Is(Sage.Unlock("not base64!") == "" && Sage.Unlock(Convert.ToBase64String(new byte[64])) == "",
+            "a damaged stored key gives no key instead of a crash");
+        string set = Path.Combine(tmp, "settings.txt");
+        var c = new Config(set) { Trigger = "Mouse:1", League = "Test League", Key = FakeKey, Min = 25 };
+        Is(c.Save() && !File.ReadAllText(set).Contains(FakeKey) && !File.Exists(set + ".new"), "settings.txt never holds the key itself");
+        var d = new Config(set);
+        Is(d.Key == FakeKey && d.Trigger == "Mouse:1" && d.League == "Test League" && d.Min == 25, "settings are read back");
+        using (var s = new Server()) {
+            s.Answer = (l, b) => Server.Http(401, "{\"error\":{\"code\":\"unauthorized\",\"message\":\"" + FakeKey + "\"}}");
+            Is(Ask(s, Fresh()).Error.Contains("didn't accept your key"), "a wrong key gets a clear message");
+            s.Answer = (l, b) => Server.Http(403, "{\"error\":{\"code\":\"key_expired\"}}");
+            Is(Ask(s, Fresh()).Error.Contains("didn't accept your key"), "an expired key gets a clear message");
+            s.Answer = (l, b) => Server.Http(500, "{\"error\":{\"code\":\"" + FakeKey + "\"}}");
+            var e = Ask(s, Fresh());
+            Is(!e.Error.Contains("synthetic") && !e.Code.Contains("synthetic"),
+                "a server that echoes the key back can't get it into a message");
+            s.Answer = (l, b) => Server.Http(200, FakeKey + " not json");
+            e = Ask(s, Fresh());
+            Is(e.Error != "" && !e.Error.Contains("synthetic"), "nor through a broken answer");
+            string m = Sage.Test(FakeKey, "Test League", out ok);
+            Is(!ok && !m.Contains("synthetic"), "nor through the key test");
+            int n = s.Heads.Count;
+            Is(Ask(s, Fresh(), "").Error != "" && Ask(s, Fresh(), "bad\r\nX-Evil: 1").Error != "" &&
+                    Ask(s, Fresh(), new string('k', 600)).Error != "" && s.Heads.Count == n,
+                "a missing or malformed key is never sent");
+        }
+        Is(LogText().Length > 0 && !LogText().Contains("synthetic"), "the log has the requests but not the key");
+    }
+
+    // 7, 8 and 9
+    static void Network() {
+        Area("7, 8, 9  Network");
+        var ep = new[] { "http://" + Net.SageHost + "/", "https://" + Net.SageHost + ".evil.example/", "https://evil.example/",
+            "https://user@" + Net.SageHost + "/", "https://" + Net.SageHost + ":444/", "https://" + Net.NinjaHost + "/",
+            "http://127.0.0.1.evil.example/", "http://localhost/", "file:///c:/x" };
+        Is(ep.All(u => {
+            try {
+                Net.Open(u, Net.SageHost, 1000);
+                return false;
+            } catch (NetProblem) {
+                return true;
+            }
+        }),
+            "only https://" + Net.SageHost + " is accepted for the key");
+        Is(Net.Approved(new Uri("https://" + Net.SageHost + "/predict"), Net.SageHost), "and that one works");
+        using (var other = new Server { Answer = (l, b) => Server.Http(200, Answer) }) using (var s = new Server()) {
+            foreach (int code in new[] { 301, 302, 303, 307, 308 }) {
+                s.Answer = (l, b) => Server.Http(code, "", "Location: " + other.Url + "/steal\r\n");
+                var e = Ask(s, Fresh());
+                Is(e.Error != "" && other.Heads.Count == 0, code + " redirect: not followed, key and item stay put");
+            }
+            s.Answer = (l, b) => Server.Http(200, Answer);
+            var g = Ask(s, Fresh() + "\r\n--------\r\nNote: ~b/o 5 divine my private note");
+            Is(g.Error == "" && g.A == 500 && g.B == 480 && g.Cur == 'd', "a normal answer still works");
+            Is(s.Bodies.Last().Contains("maximum Life") && !s.Bodies.Last().Contains("private note") && !s.Bodies.Last().Contains("Note:"),
+                "the seller's note is not sent");
+            Ask(s, Fresh() + "\r\n\r\nDear diary, " + Secret);
+            Is(!s.Bodies.Last().Contains("diary") && !s.Bodies.Last().Contains(Secret), "text pasted after an item is not sent");
+            int n = s.Heads.Count;
+            Is(Ask(s, "my bank details " + Secret).Error != "" && Ask(s, "Rarity: Rare\n" + Secret).Error != "" && s.Heads.Count == n,
+                "text that isn't an item is not sent at all");
+            Is(s.Heads.All(h => !h.Contains("Authorization") && !h.Contains("Cookie")), "no cookies or Windows login are sent");
+            foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
+                string t = File.ReadAllText(f);
+                var it = SellCheck.Item.Parse(t);
+                if (it == null || it.Rarity != "Rare" || it.Class == "" || it.ILvl == 0) continue;
+                var x = SellCheck.Item.Parse(Sage.Outgoing(t));
+                if (x == null || x.Mods.Count != it.Mods.Count || x.Base != it.Base || x.Props.Count != it.Props.Count) {
+                    Is(false, "sending " + Path.GetFileName(f) + " would lose part of the item");
+                }
+            }
+            Is(true, "real items are sent with every modifier and property");
+            foreach (var bad2 in new[] { "", "null", "[]", "{", "<html>", "{\"xgb\":[],\"knn\":5}",
+                         "{\"xgb\":{\"predictions\":{\"xgb\":1e400}}}",
+                         "{\"xgb\":{\"predictions\":{\"xgb\":-5}},\"knn\":{\"neighbors\":[null,3,{\"price_exalts\":\"NaN\"}]}}",
+                         string.Concat(Enumerable.Repeat("[", 5000).ToArray()) }) {
+                s.Answer = (l, b) => Server.Http(200, bad2);
+                var e = Ask(s, Fresh());
+                Is(e.Error != "", "malformed answer handled: " + (bad2.Length > 40 ? bad2.Substring(0, 40) + "..." : bad2));
+            }
+            s.Raw = x => {
+                var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n{\"xgb\"");
+                x.Write(h, 0, h.Length);
+            };
+            Is(Ask(s, Fresh()).Error != "", "an answer cut off halfway is handled");
+            s.Raw = null;
+            Func<byte[], byte[]> zip = b => {
+                using (var ms = new MemoryStream()) {
+                    using (var z = new GZipStream(ms, CompressionMode.Compress)) z.Write(b, 0, b.Length);
+                    return ms.ToArray();
+                }
+            };
+            s.Answer = (l, b) => Server.Http(200, zip(Encoding.UTF8.GetBytes(Answer)), "Content-Encoding: gzip\r\n");
+            Is(Ask(s, Fresh()).A == 500, "a compressed answer works");
+            var bomb = zip(new byte[200 << 20]);
+            long mem = GC.GetTotalMemory(true);
+            s.Answer = (l, b) => Server.Http(200, bomb, "Content-Encoding: gzip\r\n");
+            var be = Ask(s, Fresh());
+            Is(be.Error.Contains("too big"), "a " + (bomb.Length >> 10) + " KB answer that unpacks to 200 MB is stopped at 4 MB");
+            Is(GC.GetTotalMemory(true) - mem < 20 << 20, "without filling memory");
+            s.Answer = (l, b) => Server.Http(200, new byte[6 << 20]);
+            Is(Ask(s, Fresh()).Error.Contains("too big"), "a 6 MB answer is refused");
+            s.Answer = (l, b) => Server.Http(500, zip(new byte[50 << 20]), "Content-Encoding: gzip\r\n");
+            Is(Ask(s, Fresh()).Error != "", "an oversized error page is handled");
+            s.Raw = x => {
+                var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n");
+                x.Write(h, 0, h.Length);
+                for (int i = 0; i < 100; i++) {
+                    x.WriteByte(32);
+                    x.Flush();
+                    Thread.Sleep(100);
+                }
+            };
+            var sw = Stopwatch.StartNew();
+            string why = "";
+            try {
+                var r = Net.Open(s.Url + "/", Net.SageHost, 1500);
+                using (var resp = r.GetResponse()) Net.Body(r, resp, 1 << 20, 1500);
+            } catch (Exception e) {
+                why = Net.Why(e);
+            }
+            Is(why != "" && sw.ElapsedMilliseconds < 4000,
+                "a server that trickles its answer is cut off (" + why + ", " + sw.ElapsedMilliseconds + " ms)");
+            s.Raw = x => {
+                var h = Encoding.ASCII.GetBytes("HTTP/1.1 500 X\r\nContent-Length: 60000\r\n\r\n");
+                x.Write(h, 0, h.Length);
+                for (int i = 0; i < 200; i++) {
+                    x.WriteByte(32);
+                    x.Flush();
+                    Thread.Sleep(100);
+                }
+            };
+            sw.Restart();
+            Net.Limit = 1500;
+            var te = Ask(s, Fresh());
+            Net.Limit = 30000;
+            Is(te.Error != "" && sw.ElapsedMilliseconds < 7000,
+                "an error page that trickles in is cut off too (" + te.Error + " " + sw.ElapsedMilliseconds + " ms with one retry)");
+            s.Raw = x => Thread.Sleep(6000);
+            sw.Restart();
+            why = "";
+            try {
+                var r = Net.Open(s.Url + "/", Net.SageHost, 1000);
+                r.GetResponse();
+            } catch (Exception e) {
+                why = Net.Why(e);
+            }
+            Is(why == "Timeout" && sw.ElapsedMilliseconds < 4000, "a silent server times out");
+            s.Raw = null;
+            s.Answer = (l, b) => l.Contains("/a") ? Server.Http(302, "", "Location: https://evil.example/x\r\n")
+                                                  : Server.Http(302, "", "Location: /loop\r\n");
+            foreach (var p in new[] { "/a", "/loop" }) {
+                why = "";
+                try {
+                    Net.Public(s.Url + p);
+                } catch (Exception e) {
+                    why = Net.Why(e);
+                }
+                Is(why != "", "poe.ninja redirect " + (p == "/a" ? "to another site" : "loop") + " refused (" + why + ")");
+            }
+        }
+        Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", "http://127.0.0.1:1");
+        Is(Sage.Ask(Fresh(), "Test League", FakeKey, false, "Boots").Error.StartsWith("Couldn't reach StashSage"),
+            "no connection gives a clear message");
+        Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", "http://evil.example");
+        Is(Sage.Ask(Fresh(), "Test League", FakeKey, false, "Boots").Error.Contains("not allowed"),
+            "even a test build only talks to this computer");
+        Environment.SetEnvironmentVariable("SELLCHECK_TEST_API", null);
+    }
+
+    // 10
+    static void Files2() {
+        Area("10  Settings, history and log files");
+        string set = Path.Combine(tmp, "s.txt"), h = Path.Combine(tmp, "history.tsv");
+        var rnd = new Random(3);
+        var junk = new byte[5000];
+        rnd.NextBytes(junk);
+        foreach (var t in new[] { junk, new byte[0],
+                     Encoding.UTF8.GetBytes(
+                         "trigger=Mouse:9\nleague=" + new string('L', 5000) + "\nstashsage=????\nmin=NaN\n=\n===\nmin=-4\nmin=1e300"),
+                     Encoding.UTF8.GetBytes("trigger=Key:C\nmin=Infinity"), new byte[1 << 20] }) {
+            File.WriteAllBytes(set, t);
+            var c = new Config(set);
+            Is(c.Trigger == "" && c.League == "" && c.Key == "" && c.Min == 10, "damaged settings fall back to safe values");
+        }
+        File.WriteAllText(set, "trigger=Key:F5\r\nleague=Conquerors of Wraeclast\r\nstashsage=" + Sage.Lock(FakeKey) + "\r\nmin=25\r\n");
+        var ok = new Config(set);
+        Is(ok.Trigger == "Key:F5" && ok.League == "Conquerors of Wraeclast" && ok.Key == FakeKey && ok.Min == 25,
+            "settings from version 2.0.0 still work");
+        File.WriteAllText(set, "trigger=Mouse:1\r\nleague=Standard\r\nstashsage=\r\n");
+        ok = new Config(set);
+        Is(ok.Trigger == "Mouse:1" && ok.Min == 10, "and from older versions");
+        string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", IC),
+               row = now +
+            "\tkey1\t5\t2\tNightfall\tSell\t10 divine\thttps://www.pathofexile.com/trade2/search/poe2/X?q=1\tUnique\tMarket price\t";
+        foreach (var t in new[] { junk, new byte[0], new byte[5 << 20] }) {
+            File.WriteAllBytes(h, t);
+            History.Load(h);
+            Is(History.All.Count == 0, "damaged history loads as empty");
+        }
+        File.WriteAllText(h,
+            "junk\n" + row + "\n" + now +
+                "\tk\tNaN\t2\tA\tB\tC\tfile:///c:/windows\n9999-01-01 00:00:00\tk2\t1\t1\ta\tb\tc\td\n2020-01-01 00:00:00\tk3\t1\t1\ta\tb\tc\td\n" +
+                now + "\tshort\n");
+        History.Load(h);
+        Is(History.All.Count == 2 && History.All[0].Name == "Nightfall", "good rows are kept; broken, old and future ones are dropped");
+        Is(!Links.Ok(History.All[1].Url), "a bad link in the file can't be opened");
+        File.WriteAllLines(h, Enumerable.Range(0, 900).Select(i => row.Replace("key1", "k" + i)).ToArray());
+        History.Load(h);
+        for (int i = 0; i < 30; i++)
+            History.Add("Item Class: Boots\n" + i, new Result { Title = "A\tB\nC", Rarity = "Rare\t", Sure = "x\ty" });
+        History.Flush();
+        Is(History.All.Count <= 500 && File.ReadAllLines(h).Length <= 500, "history never holds more than 500 checks");
+        Is(File.ReadAllLines(h).All(l => l.Split('\t').Length == 11), "text with tabs can't break the file");
+        History.All[0].T = DateTime.Now.AddDays(-20);
+        History.Add("Item Class: Boots\nnew", new Result { Title = "N" });
+        Is(History.All.All(s => s.T > DateTime.Now.AddDays(-15)),
+            "checks older than two weeks are dropped while it runs, not only at the start");
+        Sage.LogFile = Path.Combine(tmp, "l.log");
+        File.WriteAllBytes(Sage.LogFile, new byte[3 << 20]);
+        Sage.Note("first");
+        Is(new FileInfo(Sage.LogFile).Length < 1000, "an oversized log is replaced");
+        for (int i = 0; i < 260; i++) Sage.Note("line " + i + "\r\nfake line " + new string('z', 2000));
+        var log = File.ReadAllLines(Sage.LogFile);
+        Is(log.Length <= 200 && log.All(l => l.Length < 360), "the log stays at 200 short lines, and text can't start a new line in it");
+        History.Clear();
+        Is(File.ReadAllText(h).Trim() == "" && !File.Exists(Sage.LogFile), "Clear all empties the history file and deletes the log");
+        Is(Directory.GetFiles(tmp, "*.new").Length == 0, "no temporary files are left behind");
+        using (new FileStream(h, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) {
+            History.Load(h);
+            History.Add("Item Class: X\n", new Result { Title = "T" });
+            History.Flush();
+        }
+        Is(true, "a locked history file doesn't crash the program");
+        string msg = Program.Trouble(new Exception(@"C:\Users\someone\" + Secret));
+        Is(!msg.Contains(Secret) && !msg.Contains("Users") && !msg.Contains("Claude"), "the error window shows no paths or private text");
+    }
+
+    // 11
+    static void Install() {
+        Area("11  Installing and updating");
+        string dir = Path.Combine(tmp, "app"), target = Path.Combine(dir, "PoE2SellCheck.exe"), why,
+               self = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        var rel = File.Exists("PoE2SellCheck.exe") ? File.ReadAllBytes("PoE2SellCheck.exe") : null;
+        var one = Encoding.ASCII.GetBytes("version one");
+        var two = Encoding.ASCII.GetBytes("version two");
+        Is(Installer.Replace(one, target, 1, out why) && File.ReadAllText(target) == "version one",
+            "first install works in a folder that didn't exist");
+        File.WriteAllText(Path.Combine(dir, "settings.txt"), "keep me");
+        Is(Installer.Replace(two, target, 1, out why) && File.ReadAllText(target) == "version two" &&
+                File.ReadAllText(Path.Combine(dir, "settings.txt")) == "keep me",
+            "an update replaces the program and keeps settings");
+        Is(Directory.GetFiles(dir, "*.new").Length == 0, "no half-written files are left");
+        using (new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Is(!Installer.Replace(one, target, 2, out why) && why.Contains("in use"), "a locked old version gives a clear message");
+        Is(File.ReadAllText(target) == "version two" && Directory.GetFiles(dir, "*.new").Length == 0, "and is left exactly as it was");
+        Is(!Installer.Launch(target, "", one), "a file that isn't the one just written is not started");
+        Is(!Installer.Launch(Path.Combine(dir, "missing.exe"), "", null), "a missing file is handled");
+        Is(Installer.VersionOf(target) == new Version(0, 0) && Installer.VersionOf(self) == new Version(0, 0),
+            "another program in its place isn't mistaken for a newer version");
+        if (rel != null) {
+            Installer.Replace(rel, target, 1, out why);
+            Is(Installer.VersionOf(target) >= new Version(2, 0, 1), "the real program is recognised");
+            Installer.Replace(two, target, 1, out why);
+            Is(File.ReadAllText(target) == "version two" && Installer.Restore(target) &&
+                    Installer.VersionOf(target) >= new Version(2, 0, 1),
+                "a bad update can be rolled back to the version before it");
+        } else
+            Console.WriteLine("  skip  rollback (build PoE2SellCheck.exe first)");
+        string cut = Path.Combine(dir, "PoE2SellCheck." + Guid.NewGuid().ToString("N") + ".new");
+        File.WriteAllText(cut, "half");
+        File.SetLastWriteTime(cut, DateTime.Now.AddHours(-1));
+        File.WriteAllText(target + ".new", "x");
+        File.WriteAllText(target + ".old", "x");
+        Installer.Tidy(target);
+        Is(!File.Exists(cut) && !File.Exists(target + ".new") && !File.Exists(target + ".old") && File.Exists(target),
+            "leftovers from an interrupted update are cleaned up");
+        string away = Path.Combine(tmp, "elsewhere");
+        Directory.CreateDirectory(away);
+        string twin = Path.Combine(away, "PoE2SellCheck.exe");
+        File.Copy(self, twin);
+        using (var p = Process.Start(new ProcessStartInfo(twin, "--sleep") { UseShellExecute = false, CreateNoWindow = true })) {
+            Thread.Sleep(1500);
+            Is(Installer.Same(Installer.PathOf(p.Id), twin), "a program's real location can be read");
+            Installer.StopRunning(target);
+            Is(!p.HasExited, "another program with the same name is left running");
+            Installer.StopRunning(twin);
+            Is(p.WaitForExit(5000), "the installed copy is closed for an update");
+        }
+    }
+
+    // 12 (the buttons themselves are tested against a stand-in game window)
+    static void Input() {
+        Area("12  Buttons");
+        Is(new[] { "Mouse:1", "Mouse:2", "Mouse:M", "Key:F5", "Key:Insert", "Key:NumPad0", "Key:OemMinus", "Key:D5" }.All(Config.TriggerOk),
+            "every button Settings can save is accepted");
+        Is(!new[] { "", "Mouse:3", "Key:", "Key:C", "Key:ControlKey", "Key:Escape", "Key:65", "Key:F5, Shift", "Key:nope", "x" }.Any(
+               Config.TriggerOk),
+            "anything else in the file is ignored");
+    }
+
+    static void Links2() {
+        Area("Links");
+        Is(new[] { Links.SageHelp, "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A1%7D" }
+                .All(Links.Ok),
+            "trade links and the StashSage help page open");
+        Is(!new[] { null, "", "http://www.pathofexile.com/trade2/search/poe2/X",
+            "https://www.pathofexile.com.evil.example/trade2/search/poe2/X",
+            "https://evil.example/https://www.pathofexile.com/trade2/search/poe2/", "https://user@www.pathofexile.com/trade2/search/poe2/X",
+            "https://www.pathofexile.com@evil.example/trade2/search/poe2/X", "https://www.pathofexile.com:8443/trade2/search/poe2/X",
+            "https://www.pathofexile.com/logout", "https://www.pathofexile.com/trade2/search/poe2/../../../logout",
+            "file:///c:/windows/system32/calc.exe", "calc.exe", "javascript:alert(1)",
+            "https://www.pathofexile.com/trade2/search/poe2/X\" --flag", Links.SageHelp + "x",
+            "https://www.pathofexile.com/trade2/search/poe2/" + new string('a', 20000) }
+                .Any(Links.Ok),
+            "everything else is refused");
+    }
+
+    // 13
+    static void Speed() {
+        Area("13  Speed");
+        Func<int, Action, double> ms = (n, a) => {
+            var t = new List<double>();
+            for (int i = 0; i < n; i++) {
+                var sw = Stopwatch.StartNew();
+                a();
+                t.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            t.Sort();
+            return t[t.Count / 2];
+        };
+        var pb = new PriceBook(Path.Combine("tests", "prices"));
+        pb.Load("Test League");
+        string item = Item("B_boots_MS");
+        var it = SellCheck.Item.Parse(item);
+        double p1 = ms(200, () => {
+            var x = SellCheck.Item.Parse(item);
+            Brain.Decide(Brain.Check(x, pb, "Test League"), x, pb, 10);
+        }), p2 = ms(200, () => Sage.Outgoing(item));
+        using (var f = new Form()) {
+            IntPtr w = f.Handle;
+            Clip.Set(w, Clip.Text("some notes"));
+            double c1 = ms(50, () => {
+                using (var k = ClipKeep.Take(w)) {}
+            });
+            Clip.Set(w, Clip.Raw(8, new byte[40 + 3840 * 2160 * 4]));
+            double c2 = ms(9, () => {
+                using (var k = ClipKeep.Take(w)) {}
+            });
+            Clip.Set(w, Clip.Text("done"));
+            Console.WriteLine(string.Format(IC,
+                "        read and price an item {0:0.00} ms, prepare it for StashSage {1:0.00} ms, copy text from the clipboard {2:0.00} ms, copy a 4K screenshot {3:0.0} ms",
+                p1, p2, c1, c2));
+            Is(p1 < 20 && p2 < 5 && c1 < 5 && c2 < 80, "all within limits");
+        }
+    }
 }
 }
