@@ -24,9 +24,9 @@ public class Price {
 }
 
 public class PriceBook {
-    public static readonly string[] Ex = { "Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores",
-        "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks" };
-    public static readonly string[] St = { "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms",
+    public static readonly string[] ExchangeLists = { "Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences",
+        "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks" };
+    public static readonly string[] ItemLists = { "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms",
         "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets" };
     const string Host = "https://poe.ninja/poe2/api/economy/";
     readonly string dir;
@@ -50,18 +50,18 @@ public class PriceBook {
         var o = Net.Json(Get(Host + "leagues"), Net.NinjaMax) as object[];
         var l = (o ?? new object[0])
                     .OfType<IDictionary<string, object>>()
-                    .Select(x => S(x, "id"))
+                    .Select(x => Text(x, "id"))
                     .Where(x => x != "" && x.Length <= 100)
                     .Take(100)
                     .ToList();
         if (l.Count == 0) throw new NetProblem("empty answer");
         return l;
     }
-    static string S(IDictionary<string, object> d, string k) {
+    static string Text(IDictionary<string, object> d, string k) {
         object v;
         return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : "";
     }
-    static double D(IDictionary<string, object> d, string k) {
+    static double Number(IDictionary<string, object> d, string k) {
         object v;
         if (!d.TryGetValue(k, out v) || v == null) return 0;
         try {
@@ -71,11 +71,11 @@ public class PriceBook {
             return 0;
         }
     }
-    static IDictionary<string, object> O(IDictionary<string, object> d, string k) {
+    static IDictionary<string, object> Child(IDictionary<string, object> d, string k) {
         object v;
         return d.TryGetValue(k, out v) ? v as IDictionary<string, object> : null;
     }
-    static object[] A(IDictionary<string, object> d, string k) {
+    static object[] List(IDictionary<string, object> d, string k) {
         object v;
         return d.TryGetValue(k, out v) && v is object[] ? (object[])v : new object[0];
     }
@@ -87,15 +87,15 @@ public class PriceBook {
         return Regex.Replace(t, @"[+]?\d+(?:\.\d+)?", "#").Trim().ToLowerInvariant();
     }
     static void ReadMods(IDictionary<string, object> l, Price p) {
-        foreach (var o in A(l, "explicitModifiers")) {
+        foreach (var o in List(l, "explicitModifiers")) {
             var m = o as IDictionary<string, object>;
             if (m == null) continue;
-            if (S(m, "optional") == "True") {
+            if (Text(m, "optional") == "True") {
                 p.Random++;
                 continue;
             }
             p.Always++;
-            foreach (var t in S(m, "text").Split('\n')) p.Fixed.Add(ModKey(t));
+            foreach (var t in Text(m, "text").Split('\n')) p.Fixed.Add(ModKey(t));
         }
     }
 
@@ -108,30 +108,30 @@ public class PriceBook {
     }
     readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
     readonly Dictionary<string, DateTime> failed = new Dictionary<string, DateTime>();
-    Dictionary<string, Price> exch = new Dictionary<string, Price>();
-    Dictionary<string, List<Price>> uniq = new Dictionary<string, List<Price>>();
+    Dictionary<string, Price> byName = new Dictionary<string, Price>();
+    Dictionary<string, List<Price>> uniques = new Dictionary<string, List<Price>>();
     public DateTime RatesAt = DateTime.MinValue; // how old the currency rates are, which can differ from the other lists
     static Part Read(string type, string json, DateTime at) {
         var root = Net.Json(json, Net.NinjaMax) as IDictionary<string, object>;
         if (root == null) throw new NetProblem("answer not readable");
-        var core = O(root, "core");
+        var core = Child(root, "core");
         var part = new Part { At = at };
-        bool ex = Array.IndexOf(Ex, type) >= 0;
+        bool ex = Array.IndexOf(ExchangeLists, type) >= 0;
         var names = new Dictionary<string, string>();
         if (core != null) {
-            part.Primary = S(core, "primary");
+            part.Primary = Text(core, "primary");
             part.Rates = new Dictionary<string, double>();
-            var r = O(core, "rates");
+            var r = Child(core, "rates");
             if (r != null)
-                foreach (var k in r.Keys) part.Rates[k] = D(r, k);
+                foreach (var k in r.Keys) part.Rates[k] = Number(r, k);
         }
-        foreach (IDictionary<string, object> i in A(root, "items")) names[S(i, "id")] = S(i, "name");
-        foreach (IDictionary<string, object> l in A(root, "lines")) {
-            var p = new Price { Type = type, Value = D(l, "primaryValue"), At = at };
-            var sp = O(l, ex ? "sparkline" : "sparkLine");
+        foreach (IDictionary<string, object> i in List(root, "items")) names[Text(i, "id")] = Text(i, "name");
+        foreach (IDictionary<string, object> l in List(root, "lines")) {
+            var p = new Price { Type = type, Value = Number(l, "primaryValue"), At = at };
+            var sp = Child(l, ex ? "sparkline" : "sparkLine");
             if (sp != null) {
-                p.Change = D(sp, "totalChange");
-                var pts = A(sp, "data");
+                p.Change = Number(sp, "totalChange");
+                var pts = List(sp, "data");
                 if (pts.Length >= 7 && pts[4] != null && pts[6] != null) {
                     double a0 = 100 + Convert.ToDouble(pts[4], CultureInfo.InvariantCulture),
                            a1 = 100 + Convert.ToDouble(pts[6], CultureInfo.InvariantCulture);
@@ -140,26 +140,26 @@ public class PriceBook {
             }
             if (ex) {
                 string nm;
-                if (!names.TryGetValue(S(l, "id"), out nm)) continue;
+                if (!names.TryGetValue(Text(l, "id"), out nm)) continue;
                 p.Name = nm;
                 p.Base = "";
-                p.Volume = D(l, "volumePrimaryValue");
+                p.Volume = Number(l, "volumePrimaryValue");
             } else {
-                p.Name = S(l, "name");
-                p.Base = S(l, "baseType");
-                p.Listings = (int)D(l, "listingCount");
-                p.Variant = S(l, "variant");
-                p.Corrupted = S(l, "corrupted") == "True";
+                p.Name = Text(l, "name");
+                p.Base = Text(l, "baseType");
+                p.Listings = (int)Number(l, "listingCount");
+                p.Variant = Text(l, "variant");
+                p.Corrupted = Text(l, "corrupted") == "True";
                 ReadMods(l, p);
             }
-            p.LowName = N(p.Name);
-            p.LowBase = N(p.Base);
+            p.LowName = Plain(p.Name);
+            p.LowBase = Plain(p.Base);
             if (p.Value > 0) part.L.Add(p);
         }
         return part;
     }
     public void Load(string league) {
-        var types = Ex.Concat(St).ToArray();
+        var types = ExchangeLists.Concat(ItemLists).ToArray();
         var got = new Part[types.Length];
         System.Threading.Tasks.Parallel.For(0, types.Length, i => {
             var f = FileFor(league, types[i]);
@@ -187,7 +187,7 @@ public class PriceBook {
             Dictionary<string, double> rt = null;
             string prim = "divine";
             DateTime newest = DateTime.MinValue, ra = DateTime.MinValue;
-            foreach (var type in Ex.Concat(St)) {
+            foreach (var type in ExchangeLists.Concat(ItemLists)) {
                 Part p;
                 if (!parts.TryGetValue(type, out p)) continue;
                 if (rt == null && p.Rates != null && p.Rates.Count > 0) {
@@ -207,8 +207,8 @@ public class PriceBook {
                     }
             }
             all = list;
-            exch = ix;
-            uniq = un;
+            byName = ix;
+            uniques = un;
             rates = rt ?? new Dictionary<string, double>();
             primary = prim;
             Updated = newest;
@@ -217,7 +217,7 @@ public class PriceBook {
     }
     // Prices change about hourly at the source, so each list is fetched at most once an hour, only when the tool is in use. A list that failed is tried again after a few minutes; the others aren't.
     List<string> Old() {
-        lock (gate) return Ex.Concat(St)
+        lock (gate) return ExchangeLists.Concat(ItemLists)
             .Where(t => {
                 Part p;
                 DateTime f;
@@ -238,7 +238,7 @@ public class PriceBook {
                 string err = "";
                 foreach (var t in need) {
                     try {
-                        var body = Get(Host + (Ex.Contains(t) ? "exchange/current/overview" : "stash/current/item/overview") +
+                        var body = Get(Host + (ExchangeLists.Contains(t) ? "exchange/current/overview" : "stash/current/item/overview") +
                             "?league=" + Uri.EscapeDataString(league) + "&type=" + t);
                         var part = Read(t, body, DateTime.Now);
                         Part had;
@@ -276,29 +276,29 @@ public class PriceBook {
     public bool Empty {
         get { lock (gate) return all.Count == 0; }
     }
-    static string N(string s) { return s.Replace('\u2019', '\'').Trim().ToLowerInvariant(); }
+    static string Plain(string s) { return s.Replace('\u2019', '\'').Trim().ToLowerInvariant(); }
     public Price Exchange(string name) {
-        string n = N(name);
+        string n = Plain(name);
         Price p;
-        lock (gate) return exch.TryGetValue(n, out p) ? p : null;
+        lock (gate) return byName.TryGetValue(n, out p) ? p : null;
     }
     static List<Price> Exact(List<Price> l, string bas) {
-        string b = N(bas);
+        string b = Plain(bas);
         var e = l.Where(p => p.LowBase == b).ToList();
         return e.Count > 0 ? e : l;
     }
     // Runeforged and Runemastered copies are separate entries, often worth far more, so the exact base always wins.
     public List<Price> Uniques(string name, string bas) {
-        string nb = N(bas);
+        string nb = Plain(bas);
         lock (gate) {
             List<Price> l;
-            if (!uniq.TryGetValue(N(name), out l)) return new List<Price>();
+            if (!uniques.TryGetValue(Plain(name), out l)) return new List<Price>();
             var b = l.Where(p => bas == "" || p.Base == "" || nb.EndsWith(p.LowBase, StringComparison.Ordinal)).ToList();
             return Exact(b.Count > 0 ? b : l, bas);
         }
     }
     public List<Price> UniquesOnBase(string bas) {
-        string nb = N(bas);
+        string nb = Plain(bas);
         lock (gate) return Exact(all.Where(p => p.Listings >= 0 && p.Type != "PrecursorTablets" && p.Base != "" &&
                                             nb.EndsWith(p.LowBase, StringComparison.Ordinal))
                                      .ToList(),
@@ -306,9 +306,9 @@ public class PriceBook {
             .OrderByDescending(p => p.Value)
             .ToList();
     }
-    public bool SameBase(Price p, string bas) { return p.LowBase == N(bas); }
+    public bool SameBase(Price p, string bas) { return p.LowBase == Plain(bas); }
     public Price Tablet(Item it) {
-        string t = (N(it.Base) + " " + N(it.Name)).Replace("precursor ", "");
+        string t = (Plain(it.Base) + " " + Plain(it.Name)).Replace("precursor ", "");
         lock (gate) return all.FirstOrDefault(p => p.Type == "PrecursorTablets" && p.Variant == it.Rarity && t.Contains(p.LowBase));
     }
     public double DivEx {
@@ -332,10 +332,10 @@ public class PriceBook {
             if (rates.TryGetValue(cur, out r)) return v * r;
             // no rate given: use the orb's own price
             Price p;
-            return exch.TryGetValue(cur + " orb", out p) && p.Value > 0 ? v / p.Value : 0;
+            return byName.TryGetValue(cur + " orb", out p) && p.Value > 0 ? v / p.Value : 0;
         }
     }
-    public static string F(double v) {
+    public static string Short(double v) {
         return v >= 100 ? v.ToString("#,0", CultureInfo.InvariantCulture)
             : v >= 10   ? v.ToString("0", CultureInfo.InvariantCulture)
             : v >= 1    ? v.ToString("0.#", CultureInfo.InvariantCulture)
@@ -343,9 +343,9 @@ public class PriceBook {
     }
     public string Fmt(double v) {
         double d = In(v, "divine"), c = In(v, "chaos"), e = In(v, "exalted");
-        if (d >= 1) return F(d) + " divine";
-        if (c >= 1) return F(c) + " chaos";
-        if (e >= 0.01) return F(e) + " exalted";
+        if (d >= 1) return Short(d) + " divine";
+        if (c >= 1) return Short(c) + " chaos";
+        if (e >= 0.01) return Short(e) + " exalted";
         return "almost nothing";
     }
 }

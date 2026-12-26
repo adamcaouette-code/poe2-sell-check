@@ -6,13 +6,13 @@ using System.Linq;
 using System.Windows.Forms;
 
 namespace SellCheck {
-class Recent : Framed {
+class RecentWindow : BronzeWindow {
     // Double buffered, so the list doesn't flicker when it's redrawn.
-    class List2 : ListView {
-        public List2() { SetStyle(ControlStyles.OptimizedDoubleBuffer, true); }
+    class SmoothList : ListView {
+        public SmoothList() { SetStyle(ControlStyles.OptimizedDoubleBuffer, true); }
     }
     static readonly Color Bg = Art.Bg, Fg = Art.Fg, Dim = Art.Dim;
-    readonly Font fb = Type2.Title(17 * Art.K), fh = Type2.Semi(14 * Art.K);
+    readonly Font fb = Fonts.Title(17 * Art.K), fh = Fonts.Semi(14 * Art.K);
     static readonly string[] Heads = { "Item", "Price", "What to do", "How sure", "Checked", "In shop" };
     static readonly int[] Share = { 34, 14, 18, 13, 10, 11 };
     readonly ListView lv;
@@ -20,16 +20,16 @@ class Recent : Framed {
     readonly Button mark;
     int by = 2;
     bool down = true;
-    public Recent(Icon ic) {
+    public RecentWindow(Icon ic) {
         Text = "Recent checks";
         Icon = ic;
         CanSize = true;
-        Font = Type2.Body(15 * Art.K);
+        Font = Fonts.Body(15 * Art.K);
         ClientSize = new Size(Art.Px(900), Art.Px(540));
         MinimumSize = new Size(Art.Px(700), Art.Px(340));
-        int top = Top2, pad = Art.Px(14);
-        lv = new List2 { View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None, OwnerDraw = true,
-            BackColor = Bg, ForeColor = Fg,
+        int top = BarHeight, pad = Art.Px(14);
+        lv = new SmoothList { View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None,
+            OwnerDraw = true, BackColor = Bg, ForeColor = Fg,
             Bounds = new Rectangle(pad, top + Art.Px(8), ClientSize.Width - pad * 2, ClientSize.Height - top - Art.Px(70)),
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
         lv.DrawColumnHeader += (s, e) => Head(e);
@@ -37,7 +37,7 @@ class Recent : Framed {
         lv.DrawSubItem += (s, e) => Cell(e);
         foreach (var x in Heads) lv.Columns.Add(x, 100);
         lv.DoubleClick += (s, e) => OpenSel();
-        lv.SelectedIndexChanged += (s, e) => Name2();
+        lv.SelectedIndexChanged += (s, e) => UpdateMarkButton();
         Controls.Add(lv);
         Load += (s, e) => Fit();
         lv.Resize += (s, e) => Fit();
@@ -50,7 +50,7 @@ class Recent : Framed {
             }
             Fill();
         };
-        Controls.Add(new BronzeScroll(lv) { Visible = true, Size = new Size(1, 1) });
+        Controls.Add(new BronzeScrollBar(lv) { Visible = true, Size = new Size(1, 1) });
         none = new Label { Text = "Items you check in the game show up here.", ForeColor = Dim, AutoSize = true,
             Location = new Point(Art.Px(26), top + Art.Px(46)), BackColor = Bg };
         Controls.Add(none);
@@ -125,7 +125,7 @@ class Recent : Framed {
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
     List<Seen> Sel() { return lv.SelectedItems.Cast<ListViewItem>().Select(i => (Seen)i.Tag).ToList(); }
-    void Name2() {
+    void UpdateMarkButton() {
         var x = Sel();
         mark.Text = x.Count > 0 && x.All(s => s.Listed != DateTime.MinValue) ? "Not in shop" : "Mark as in shop";
     }
@@ -138,16 +138,16 @@ class Recent : Framed {
             : t.Date == DateTime.Today ? t.ToString("h:mm tt", CultureInfo.InvariantCulture)
                                        : t.ToString("MMM d", CultureInfo.InvariantCulture);
     }
-    static Color WorthC(Seen s) {
+    static Color ActionColor(Seen s) {
         switch (s.Verdict) {
             case "VALUABLE":
             case "DON'T SELL THIS CHEAP":
             case "GOOD SALE": return Art.Good;
             case "Sell":
-            case "Worth": return Art.Good;
-            case "Salvage": return Color.FromArgb(226, 150, 72);
-            case "Disenchant": return Color.FromArgb(120, 170, 215);
-            case "Check": return Art.Care;
+            case "Worth":
+            case "Salvage":
+            case "Disenchant":
+            case "Check": return Art.ForAction(s.Verdict);
             case "DECENT SALE":
             case "PROBABLY WORTH SELLING": return Art.Fair;
             case "CHECK THE LISTINGS":
@@ -172,12 +172,12 @@ class Recent : Framed {
             var it = new ListViewItem(s.Name) { Tag = s, UseItemStyleForSubItems = false, Selected = keep.Contains(s.Key),
                 ForeColor = shop     ? Dim
                     : s.Rarity == "" ? Fg
-                                     : Popup.RarityOf(s.Rarity),
+                                     : Card.RarityColor(s.Rarity),
                 BackColor = Bg };
             Action<string, Color> add = (t, col) => it.SubItems.Add(t, shop ? Dim : col, Bg, lv.Font);
             add(s.Price != "" ? s.Price : "No price", s.Price != "" ? Fg : Dim);
-            add(Popup.Sentence(s.Verdict), WorthC(s));
-            add(s.Sure, Popup.SureC(s.Sure));
+            add(Card.Sentence(s.Verdict), ActionColor(s));
+            add(s.Sure, Card.SureColor(s.Sure));
             add(When(s.T), Dim);
             it.SubItems.Add(When(s.Listed), Art.Link, Bg, lv.Font);
             lv.Items.Add(it);
@@ -189,7 +189,7 @@ class Recent : Framed {
         Fit();
         lv.Invalidate(true);
         none.Visible = lv.Items.Count == 0;
-        Name2();
+        UpdateMarkButton();
     }
 }
 }

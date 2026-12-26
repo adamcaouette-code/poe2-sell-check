@@ -26,7 +26,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 - Judges mods, DPS and defences against what's possible **at that item level**.
 - Compares selling with the salvage or disenchant value, and skips sales below a minimum you choose.
 - Converts currency to divine, chaos and exalted.
-- Says "Check" when the estimates disagree, rather than guessing. It never suggests scrapping an item if either estimate is high.
+- Says "Check" when the estimates disagree or there's no price, rather than guessing. It never suggests scrapping a rare without a real price.
 
 ## What it doesn't do
 
@@ -42,7 +42,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 | Where | What is sent | When |
 |---|---|---|
 | `poe.ninja` | The league name and which price list is wanted | About once an hour while you play, and when Settings opens |
-| `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings to test it (no item), then for each rare you check |
+| `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings, to test it (no item), then for each rare you check |
 | `www.pathofexile.com` | A trade search for the item, opened in your own browser | Only when you press a second time or click a listing |
 | `rheinze08.github.io` | Nothing but the page visit, in your own browser | Only when you click "How to get a free key" |
 
@@ -67,22 +67,30 @@ Recent checks > Clear all empties the history and deletes the log. To remove eve
 
 ## How the code fits together
 
-| File | Job |
+Everything the program is made of is in `src/`, one job per file.
+
+| Files | Job |
 |---|---|
-| `Core.cs` | Reads the item text (`Item`), holds market prices (`PriceBook`), scores items and picks the action (`Brain`) |
-| `Sage.cs` | Asks StashSage about rares and decides what to do when its two estimates disagree |
-| `Safe.cs` | The only place that talks to the network or opens links, with the allowed addresses and limits |
+| `Program.cs`, `App.cs` | Startup, and the main flow: button pressed, item read, card shown, clipboard given back |
+| `Item.cs` | Turns the game's text into an item |
+| `PriceBook.cs`, `Money.cs` | Market prices from poe.ninja, and prices you can actually type into a shop |
+| `Brain.cs` | Works out what an item is and hands it to the right judge: `PricedItems.cs`, `RareItems.cs` or `OtherItems.cs` |
+| `Rules.cs` | What buyers want on each kind of gear, adjusted to the item level |
+| `Sage.cs` | Asks StashSage about rares, and settles it when its two estimates disagree |
+| `Decide.cs` | Turns all of that into one action: Sell, Salvage, Disenchant, Vendor or Check |
+| `TradeLinks.cs` | Builds the "See matching listings" searches |
+| `Card.cs`, `CardLayout.cs` | The card: how it behaves, and what's written on it |
+| `SettingsWindow.cs`, `RecentWindow.cs`, `Controls.cs`, `Art.cs`, `Fonts.cs` | The other windows and the bronze look |
 | `Clip.cs` | Holds the clipboard during a check and puts it back |
-| `Install.cs` | Copies a new version into place safely |
-| `App.cs` | Button, card, Settings and tray icon |
-| `History.cs` | The Recent checks window |
-| `Art.cs`, `Type.cs` | Drawing, bronze frame and fonts |
-| `stats.txt`, `coins.txt`, `bases.txt`, `weapons.txt`, `gear.txt` | Game data built by the scripts in `tools/` |
-| `tests/` | Regression and security tests, sample items, a stand-in game window and a stand-in StashSage server |
+| `Net.cs`, `Links.cs` | The only places that use the network or open the browser, with the allowed addresses and limits |
+| `Files.cs`, `History.cs`, `Config.cs`, `Install.cs` | Saved files, recent checks, settings, and safe updates |
+| `Native.cs`, `MouseWatch.cs` | Calls into Windows, and the mouse button |
 
-One press goes: `Ctrl+C` → `Item.Parse` → `Brain.Check` → `Sage.Apply` (rares only) → `Brain.Decide` → card.
+Outside `src/`: `data/` is game data built by the scripts in `tools/`, `art/` and `fonts/` go inside the program, and `tests/` has the tests, sample items and a stand-in game window.
 
-Good places to start a review: `Brain.Rare` and `Brain.Fit` (scoring), `Sage.Apply` (disagreeing estimates) and `Brain.Decide` (the final action).
+One press goes: `App.Press` → `Item.Parse` → `Brain.Check` → `Sage.Apply` (rares only) → `Brain.Decide` → `Card.ShowResult`.
+
+Good places to start a review: `RareItems.cs` and `Rules.cs` (scoring), `Sage.Apply` (disagreeing estimates) and `Decide.cs` (the final action). `.clang-format` has the code style: run `clang-format -i src/*.cs` after a change.
 
 ## Building
 
@@ -92,7 +100,7 @@ It's C# WinForms with no packages. On Linux with Mono:
 ./build.sh
 ```
 
-This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`.
+This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`. Run them inside `data/`, because they write their files where you are.
 
 ## Checking your download
 

@@ -7,12 +7,12 @@ using System.Runtime.InteropServices;
 
 namespace SellCheck {
 // The app's fonts, carried inside the program: Barlow for everything, Alegreya SC for item names. Both use the SIL Open Font License.
-static class Type2 {
+static class Fonts {
     [DllImport("gdi32.dll")]
     static extern IntPtr AddFontMemResourceEx(IntPtr data, uint size, IntPtr reserved, ref uint count);
     static readonly PrivateFontCollection own = new PrivateFontCollection();
     static readonly FontFamily body, semi, title;
-    static Type2() {
+    static Fonts() {
         foreach (var n in new[] { "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf", "AlegreyaSC_700Bold.ttf" }) try {
                 byte[] b;
                 using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(n)) using (var m = new MemoryStream()) {

@@ -23,7 +23,7 @@ public static partial class Brain {
         }
     }
     // Whatever the estimate, an item without the thing buyers look for first isn't called valuable.
-    public static void Cap(Result r) {
+    public static void CapVerdict(Result r) {
         if (r.Miss != "" && r.Verdict == "VALUABLE") {
             r.Tone = Tone.Maybe;
             r.Verdict = "CHECK BEFORE SELLING";
@@ -80,11 +80,11 @@ public static partial class Brain {
             foreach (var c in new[] { "divine", "chaos", "exalted" })
                 if (ex.LowName == c + " orb" && r.Price.EndsWith(" " + c)) {
                     string other = c == "chaos" ? "exalted" : "chaos";
-                    r.Price = PriceBook.F(pb.In(tot, other)) + " " + other;
+                    r.Price = PriceBook.Short(pb.In(tot, other)) + " " + other;
                 }
             r.Amount = r.Price;
             r.Price += it.Stack > 1 ? " for all " + it.Stack : " each";
-            Convert3(r, ex, it.Stack, pb);
+            AddCurrencyTable(r, ex, it.Stack, pb);
             r.Lines.Add(new Line('i', "Sell on the Currency Exchange. " + Trend(ex)));
             if (pb.In(ex.Volume, "divine") < 5) r.Lines.Add(new Line('i', "Very few of these trade, so the price is shaky."));
             r.Source = Source(ex);
@@ -109,18 +109,18 @@ public static partial class Brain {
         r.Tone = Tone.Info;
         r.Verdict = "CHECK THE LISTINGS";
         r.Lines.Add(new Line('i', NoPrices(pb, "Nobody publishes a price for this one. The listings are the best guide.")));
-        var q = Q();
+        var q = NewQuery();
         var ws = Regex.Match(it.Base, @"Waystone \(Tier \d+\)");
         q["type"] = ws.Success ? ws.Value : it.Base;
-        var f = new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object>()) } };
-        Same(it, f);
+        var f = new Dictionary<string, object> { { "type_filters", Filters(new Dictionary<string, object>()) } };
+        SameCorruption(it, f);
         q["filters"] = f;
         q["stats"] = Stats();
-        r.Url = U(league, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
     // What one is worth in each main currency, and how many it takes to buy one of them. Buying rounds up, because you can't trade part of an orb.
-    static void Convert3(Result r, Price ex, int stack, PriceBook pb) {
+    static void AddCurrencyTable(Result r, Price ex, int stack, PriceBook pb) {
         string me = ex.LowName;
         var rows = new List<string[]>();
         foreach (var c in new[] { "divine", "chaos", "exalted" }) {

@@ -290,7 +290,7 @@ static class Run {
         Func<Result, bool> scrap = r => r.Act == "Disenchant" || r.Act == "Salvage" || r.Act == "Vendor";
         var a = Decide(weak, new Estimate { Error = "Couldn't reach StashSage (Timeout)." }, pb);
         Is(a.Act == "Check" && a.Why.Contains("Couldn't reach StashSage"), "StashSage didn't answer: says Check and why, never scrap");
-        a = Decide(weak, null, pb, "No price without a StashSage key. Look at listings first");
+        a = Decide(weak, null, pb, "Needs a StashSage key for a price");
         Is(a.Act == "Check" && a.Why.Contains("key"), "no StashSage key: says Check and why");
         Is(Decide(weak, null, pb).Act == "Check", "no price for any other reason: says Check");
         a = Decide(good, est(600, 620), none);
@@ -339,7 +339,8 @@ static class Run {
             return;
         }
         Directory.CreateDirectory(prices);
-        foreach (var t in PriceBook.Ex.Concat(PriceBook.St)) File.WriteAllText(Path.Combine(prices, "Test_League." + t + ".json"), "{}");
+        foreach (var t in PriceBook.ExchangeLists.Concat(PriceBook.ItemLists))
+            File.WriteAllText(Path.Combine(prices, "Test_League." + t + ".json"), "{}");
         foreach (var f in Directory.GetFiles(Path.Combine("tests", "prices"))) {
             string to = Path.Combine(prices, Path.GetFileName(f));
             File.Copy(f, to, true);
@@ -351,7 +352,7 @@ static class Run {
                    string.Join(" ",
                        files.Select(f => "\"" + Path.GetFullPath(Path.Combine(Path.Combine("tests", "items"), f + ".txt")) + "\"")
                            .ToArray())) { UseShellExecute = false, WorkingDirectory = tmp })) using (var me = new Form()) {
-            Main2 app = null;
+            App app = null;
             try {
                 Until(20000, () => {
                     game.Refresh();
@@ -359,7 +360,7 @@ static class Run {
                 });
                 IntPtr win = game.MainWindowHandle, mine = me.Handle;
                 bool taken = RegisterHotKey(mine, 9, 0, 0x74);
-                app = new Main2(dir, "");
+                app = new App(dir, "");
                 Until(15000, () => {
                     SetForegroundWindow(win);
                     return Native.GameInFront();
@@ -384,7 +385,7 @@ static class Run {
                     int k = i % 3;
                     SendMessage(win, 0x8001, (IntPtr)k, IntPtr.Zero);
                     Clip.Set(mine, Clip.Text("my text " + i));
-                    app.Card.Close2();
+                    app.Card.Dismiss();
                     var sw = Stopwatch.StartNew();
                     press();
                     if (Until(2000, () => card(names[k])))
@@ -401,13 +402,13 @@ static class Run {
                 SendMessage(win, 0x8001, IntPtr.Zero, IntPtr.Zero);
                 SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero);
                 Clip.Set(mine, Clip.Text("slow test"));
-                app.Card.Close2();
+                app.Card.Dismiss();
                 press();
                 Is(Until(1200, () => app.Card.Open && app.Card.Now.Verdict == "NO ITEM FOUND"), "a slow game: says so after 0.7 seconds");
                 Is(Until(2500, () => card("Nightfall")), "and still shows the item when it answers after 1.5 seconds");
                 Is(back("slow test"), "and gives the clipboard back");
                 SendMessage(win, 0x8002, (IntPtr)1500, IntPtr.Zero);
-                app.Card.Close2();
+                app.Card.Dismiss();
                 press();
                 Until(900, () => false);
                 Clip.Set(mine, Clip.Text("copied meanwhile"));
@@ -416,13 +417,13 @@ static class Run {
                 Until(3500, () => false);
                 SendMessage(win, 0x8002, (IntPtr)6000, IntPtr.Zero);
                 Clip.Set(mine, Clip.Text("very slow"));
-                app.Card.Close2();
+                app.Card.Dismiss();
                 press();
                 Until(3600, () => false);
                 Is(!app.Waiting && Clip.Str(mine) == "very slow", "it stops waiting after 3 seconds");
                 SendMessage(win, 0x8002, IntPtr.Zero, IntPtr.Zero);
                 Until(3000, () => false);
-                app.Card.Close2();
+                app.Card.Dismiss();
                 press();
                 Is(Until(2000, () => card("Nightfall")), "and the next check works as usual");
                 string flog = Path.Combine(tmp, "fake.log");

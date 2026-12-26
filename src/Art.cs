@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 namespace SellCheck {
 // The bronze look. Every piece is a ready-made picture; nothing is sculpted or lit while the app runs. See art/bake.py.
 static class Art {
-    public static readonly float K = Type2.Scale;
+    public static readonly float K = Fonts.Scale;
     static readonly Dictionary<string, Bitmap> have = new Dictionary<string, Bitmap>();
     public static readonly Color Bg = Color.FromArgb(11, 9, 7), Field = Color.FromArgb(20, 16, 12), Strip = Color.FromArgb(23, 18, 12),
                                  Line = Color.FromArgb(74, 58, 34), Bronze = Color.FromArgb(138, 109, 63),
@@ -18,6 +18,22 @@ static class Art {
                                  Fg = Color.FromArgb(230, 220, 198), Dim = Color.FromArgb(163, 150, 128),
                                  Good = Color.FromArgb(127, 191, 116), Fair = Color.FromArgb(180, 199, 154),
                                  Care = Color.FromArgb(224, 173, 76), Bad = Color.FromArgb(214, 98, 74);
+    public static readonly Color Salvage = Color.FromArgb(226, 150, 72), Disenchant = Color.FromArgb(120, 170, 215),
+                                 Divine = Color.FromArgb(230, 217, 168), Chaos = Color.FromArgb(201, 138, 75),
+                                 Exalted = Color.FromArgb(176, 160, 128);
+    // Each action on the card has its own colour.
+    public static Color ForAction(string act) {
+        switch (act) {
+            case "Sell":
+            case "Worth": return Good;
+            case "Salvage": return Salvage;
+            case "Disenchant": return Disenchant;
+            case "Check": return Care;
+            case "Checking":
+            case "Identify": return Link;
+            default: return Dim; // Vendor, Run it
+        }
+    }
     public static int Px(double v) { return (int)Math.Round(v * K); }
     // Loaded once at the size this screen needs, then kept.
     public static Bitmap Get(string name) {
@@ -80,9 +96,6 @@ static class Art {
             g.DrawString(s, f, b, new RectangleF(r.X, r.Y + d, r.Width, r.Height), mid);
         using (var b = new SolidBrush(c)) g.DrawString(s, f, b, r, mid);
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-    }
-    public static StringFormat Mid {
-        get { return mid; }
     }
 }
 

@@ -84,15 +84,11 @@ static class Native {
     [DllImport("user32.dll")]
     public static extern bool AddClipboardFormatListener(IntPtr h);
     [DllImport("user32.dll")]
-    public static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
-    [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")]
     public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")]
     public static extern bool ClipCursor(IntPtr none);
-    [DllImport("user32.dll")]
-    public static extern bool ReleaseCapture();
     public static bool AnyMouseButton() {
         foreach (int k in new[] { 1, 2, 4, 5, 6 })
             if ((GetAsyncKeyState(k) & 0x8000) != 0) return true;

@@ -7,7 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace SellCheck {
-class Settings : Framed {
+class SettingsWindow : BronzeWindow {
     readonly Button key;
     readonly TextBox sage;
     readonly ComboBox league;
@@ -30,21 +30,21 @@ class Settings : Framed {
     public double Min {
         get { return Floors[Math.Max(0, floor.SelectedIndex)]; }
     }
-    public Settings(string t, string lg, string sk, double min, Icon ic) {
+    public SettingsWindow(string t, string lg, string sk, double min, Icon ic) {
         trig = t;
         Text = "Sell Check " + Program.Ver;
         Icon = ic;
-        Font = Type2.Body(15 * Art.K);
+        Font = Fonts.Body(15 * Art.K);
         ClientSize = new Size(Art.Px(430), Art.Px(502));
         KeyPreview = true;
-        var f13 = Type2.Body(13 * Art.K);
-        var fb = Type2.Title(17 * Art.K);
+        var f13 = Fonts.Body(13 * Art.K);
+        var fb = Fonts.Title(17 * Art.K);
         int L = 24, W = 382;
         Say("Button that checks an item (click it to change)", L, 62, Art.Fg, Font);
         key = new BronzeButton { Bounds = At(L, 88, W, 36), Font = fb };
         key.Click += (s, e) => {
             wait = true;
-            Cap();
+            CapVerdict();
         };
         Controls.Add(key);
         Say("Pick one the game doesn't use, like a mouse side button.", L, 129, Art.Dim, f13);
@@ -70,28 +70,8 @@ class Settings : Framed {
         Controls.Add(msg);
         var ok = new BronzeButton { Text = "Save", Bounds = At(L + W - 120, 450, 120, 36), Font = fb };
         ok.Click += (s, e) => {
-            if (trig == "") {
-                msg.Text = "Choose a button first.";
-                return;
-            }
-            if (league.Text.Trim() == "" || !Config.LeagueOk(league.Text.Trim())) {
-                msg.Text = "Choose your league.";
-                return;
-            }
-            if (SageKey != "" && !Sage.KeyOk(SageKey)) {
-                msg.Text = "That StashSage key doesn't look right. Paste it again.";
-                return;
-            }
-            var names = league.Items.Cast<object>().Select(x => x.ToString()).ToList();
-            if (names.Count > 0) {
-                var hit = names.FirstOrDefault(x => string.Equals(x, league.Text.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (hit == null) {
-                    msg.Text = "That league isn't on poe.ninja. Pick yours from the list.";
-                    return;
-                }
-                league.Text = hit;
-            }
-            DialogResult = DialogResult.OK;
+            msg.Text = Problem();
+            if (msg.Text == "") DialogResult = DialogResult.OK;
         };
         Controls.Add(ok);
         MouseEventHandler mh = (s, e) => {
@@ -103,7 +83,7 @@ class Settings : Framed {
             if (m != "") {
                 trig = m;
                 wait = false;
-                Cap();
+                CapVerdict();
             }
         };
         MouseDown += mh;
@@ -111,7 +91,7 @@ class Settings : Framed {
             c.MouseDown += mh;
             foreach (Control d in c.Controls) d.MouseDown += mh;
         }
-        Cap();
+        CapVerdict();
         Shown += (s, e) => new Thread(() => {
             try {
                 var l = PriceBook.Leagues();
@@ -130,6 +110,19 @@ class Settings : Framed {
             }
         }) { IsBackground = true }
                                .Start();
+    }
+    // What still has to be fixed before saving, or "".
+    string Problem() {
+        string lg = league.Text.Trim();
+        if (trig == "") return "Choose a button first.";
+        if (lg == "" || !Config.LeagueOk(lg)) return "Choose your league.";
+        if (SageKey != "" && !Sage.KeyOk(SageKey)) return "That StashSage key doesn't look right. Paste it again.";
+        var names = league.Items.Cast<object>().Select(x => x.ToString()).ToList();
+        if (names.Count == 0) return ""; // the list couldn't be loaded, so there's nothing to compare with
+        var hit = names.FirstOrDefault(x => string.Equals(x, lg, StringComparison.OrdinalIgnoreCase));
+        if (hit == null) return "That league isn't on poe.ninja. Pick yours from the list.";
+        league.Text = hit;
+        return "";
     }
     static Rectangle At(int x, int y, int w, int h) { return new Rectangle(Art.Px(x), Art.Px(y), Art.Px(w), Art.Px(h)); }
     Label Say(string t, int x, int y, Color c, Font f) {
@@ -189,7 +182,7 @@ class Settings : Framed {
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
         }
     }
-    void Cap() {
+    void CapVerdict() {
         key.Text = wait ? "Press a key or mouse button now..." : trig == "" ? "Click here, then press your button" : Config.Nice(trig);
         msg.Text = "";
     }
@@ -198,7 +191,7 @@ class Settings : Framed {
         var code = k & Keys.KeyCode;
         if (code == Keys.Escape) {
             wait = false;
-            Cap();
+            CapVerdict();
             return true;
         }
         if (Bad.Contains(code) || (k & Keys.Modifiers) != 0) {
@@ -207,7 +200,7 @@ class Settings : Framed {
         }
         trig = "Key:" + code;
         wait = false;
-        Cap();
+        CapVerdict();
         return true;
     }
 }

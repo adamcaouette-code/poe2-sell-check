@@ -9,11 +9,11 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("PoE2 Sell Check")]
-[assembly: AssemblyVersion("2.0.1.0")]
-[assembly: AssemblyFileVersion("2.0.1.0")]
+[assembly:AssemblyTitle("PoE2 Sell Check")]
+[assembly:AssemblyVersion("2.0.1.0")]
+[assembly:AssemblyFileVersion("2.0.1.0")]
 // Windows libraries only ever come from Windows itself, never from the folder this was downloaded to.
-[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+[assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace SellCheck {
 static class Program {
@@ -130,7 +130,7 @@ static class Program {
         }
         foreach (var l in Res("coins.txt")) {
             var p = l.Split(new[] { '\t' });
-            if (p.Length == 4) Brain.Coins2[p[0] + p[1]] = new[] { Item.Num(p[2]), Item.Num(p[3]) };
+            if (p.Length == 4) Brain.CoinRolls[p[0] + p[1]] = new[] { Item.Num(p[2]), Item.Num(p[3]) };
         }
         foreach (var l in Res("bases.txt")) {
             var p = l.Split(new[] { '\t' });
@@ -208,7 +208,7 @@ static class Program {
         if (a.Length >= 3 && a[0] == "--test") {
             var pb = new PriceBook(a[1]);
             pb.Load("Conquerors of Wraeclast");
-            using (var p = new Popup { Book = () => pb }) foreach (var f in a.Skip(2)) {
+            using (var p = new Card { Book = () => pb }) foreach (var f in a.Skip(2)) {
                 if (Item.Parse(File.ReadAllText(f)) == null) {
                     Console.WriteLine("== " + f + " not an item");
                     continue;
@@ -235,7 +235,7 @@ static class Program {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoE2SellCheck");
             Directory.CreateDirectory(dir);
             Installer.Tidy(Path.Combine(dir, "PoE2SellCheck.exe"));
-            var m = new Main2(dir, a.Length > 0 && a[0] == "--updated" ? "Updated to version " + Ver + ". Your settings were kept." : "");
+            var m = new App(dir, a.Length > 0 && a[0] == "--updated" ? "Updated to version " + Ver + ". Your settings were kept." : "");
             Application.Run();
             GC.KeepAlive(m);
         }

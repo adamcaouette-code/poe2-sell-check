@@ -36,7 +36,7 @@ public static partial class Brain {
         var sl = SlotFor(cls);
         var t = new Dictionary<string, double>();
         var u = new HashSet<Mod>();
-        foreach (var m in it.Mods) Feed(it, m, t, u);
+        foreach (var m in it.Mods) AddModTo(it, m, t, u);
         var g = sl.Stats.Where(x => t.ContainsKey(x.Id))
                     .Select(x => x.Id + ":" +
                             (t[x.Id] >= x.Great         ? 2
@@ -64,7 +64,7 @@ public static partial class Brain {
                 if (p == null) return "";
                 t += pb.In(p.Value, "exalted");
             }
-            return " Costs about " + PriceBook.F(t) + " exalted";
+            return " Costs about " + PriceBook.Short(t) + " exalted";
         };
         if (it.Rarity == "Magic") {
             if (it.Fixed || r.TopMods == 0 || it.ILvl < 80) return;
@@ -101,7 +101,7 @@ public static partial class Brain {
             "." + cost(new[] { "Exalted Orb" });
     }
 
-    static string Want(Item it, Slot sl, Dictionary<string, double> tot, Dictionary<string, double> full, string forLv) {
+    static string WhatIsMissing(Item it, Slot sl, Dictionary<string, double> tot, Dictionary<string, double> full, string forLv) {
         Func<string, string> g = id => sl.Stats.First(x => x.Id == id).Good.ToString("0");
         if (it.Class == "Amulets" && full.Count > 0)
             return "Missing +" + g("lvl") + " skill levels, " + g("spirit") + "+ Spirit or " + g("life") + "+ life, which is what's good" +
@@ -182,7 +182,7 @@ public static partial class Brain {
         var sl = SlotFor(it.Class);
         var tot = new Dictionary<string, double>();
         var used = new HashSet<Mod>();
-        foreach (var m in it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant")) Feed(it, m, tot, used);
+        foreach (var m in it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant")) AddModTo(it, m, tot, used);
         double dps = it.Dps(true);
         if (dps > 0) tot["dps"] = dps;
         double df = DefPct(it);
@@ -197,18 +197,18 @@ public static partial class Brain {
             if (it.Class == "Jewels") {
                 r.Lines.Clear();
                 var good = Jewel(it, r);
-                Locked(it, r);
+                AddLockedNotes(it, r);
                 r.Url = RareUrl(it, null, tot, new List<Stat>(), used, league, false, "", good.Count > 0 ? good : null);
                 return r;
             }
             if (it.Class != "Waystones")
                 foreach (var m in it.Mods.Where(m => it.Explicit(m) && m.Tier == 1).Take(3))
                     r.Lines.Add(new Line('+', "Top tier: " + m.Text));
-            Locked(it, r);
+            AddLockedNotes(it, r);
             r.Url = RareUrl(it, null, tot, new List<Stat>(), used, league, false);
             return r;
         }
-        var full = Fit(it, sl); // the end-game cutoffs, for stats where this item level can't reach them
+        var full = FitToItemLevel(it, sl); // the end-game cutoffs, for stats where this item level can't reach them
         var hits = sl.Stats.Where(s => tot.ContainsKey(s.Id) && tot[s.Id] >= s.Good).ToList();
         var young = hits.Where(h => full.ContainsKey(h.Id) && tot[h.Id] < full[h.Id]).ToList();
         string forLv = " at item level " +
@@ -230,8 +230,8 @@ public static partial class Brain {
                     : it.Class == "Boots" ? "Only " + tot["ms"].ToString("0") + "% movement speed. " +
                         (full.ContainsKey("ms") ? "A good one" + forLv + " has " + sl.Stats[0].Good.ToString("0") + "%+."
                                                 : "Buyers want 25-30%+.")
-                    : Want(it, sl, tot, full, forLv) != "" ? Want(it, sl, tot, full, forLv)
-                    : wep                                  ? "Only " + dps.ToString("0") + " total DPS. " +
+                    : WhatIsMissing(it, sl, tot, full, forLv) != "" ? WhatIsMissing(it, sl, tot, full, forLv)
+                    : wep                                           ? "Only " + dps.ToString("0") + " total DPS. " +
                         (lower ? "A good one with this base and item level " + it.ILvl + " has about " + okDps.ToString("0") + "+."
                                : "Buyers want about " + endGood.ToString("0") + "+.")
                           : "Missing " + sl.MustText + "."));
@@ -324,7 +324,7 @@ public static partial class Brain {
                 r.Verdict = "CHECK BEFORE SELLING";
             }
         }
-        Locked(it, r);
+        AddLockedNotes(it, r);
         r.Url = RareUrl(it, sl, tot, hits, used, league, noMs);
         r.Fits = must;
         r.GoodMods = hits.Count + odd.Count;

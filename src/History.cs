@@ -26,8 +26,7 @@ static class History {
     static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace("\r", ""); }
     static string Id(string text) {
         using (var h = System.Security.Cryptography.SHA256.Create()) return Convert.ToBase64String(
-            h.ComputeHash(Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(text, @"-+\s*Note:[^\n]*\s*$", "").Trim())),
-            0, 12);
+            h.ComputeHash(Encoding.UTF8.GetBytes(Item.WithoutNote(text))), 0, 12);
     }
     public static void Load(string file) {
         FilePath = file;

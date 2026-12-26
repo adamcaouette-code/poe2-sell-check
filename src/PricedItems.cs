@@ -60,20 +60,20 @@ public static partial class Brain {
         if (r.Tone == Tone.Low)
             r.Lines.Add(
                 new Line('-', "Plain white items mostly sell at item level 80+ on the best bases, or with extra sockets or quality."));
-        Locked(it, r);
+        AddLockedNotes(it, r);
         r.Lines = r.Lines.OrderBy(l => l.Kind == 'i').ToList();
-        var q = Q();
+        var q = NewQuery();
         q["type"] = it.Base;
         q["stats"] = Stats();
-        var tf = new Dictionary<string, object> { { "rarity", Opt("normal") } };
+        var tf = new Dictionary<string, object> { { "rarity", Option("normal") } };
         int il = it.ILvl >= 82 ? 82 : it.ILvl >= 80 ? 80 : it.ILvl >= 75 ? 75 : 0;
-        if (il > 0) tf["ilvl"] = Min(il);
-        if (over) tf["quality"] = Min(ql);
-        var f = new Dictionary<string, object> { { "type_filters", Fil(tf) } };
-        if (extra) f["equipment_filters"] = Fil(new Dictionary<string, object> { { "rune_sockets", Min(so) } });
-        Same(it, f);
+        if (il > 0) tf["ilvl"] = AtLeast(il);
+        if (over) tf["quality"] = AtLeast(ql);
+        var f = new Dictionary<string, object> { { "type_filters", Filters(tf) } };
+        if (extra) f["equipment_filters"] = Filters(new Dictionary<string, object> { { "rune_sockets", AtLeast(so) } });
+        SameCorruption(it, f);
         q["filters"] = f;
-        r.Url = U(league, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 
@@ -94,20 +94,20 @@ public static partial class Brain {
             r.Verdict = "PROBABLY LOW VALUE";
             r.Lines.Add(new Line('-', "Buyers mostly look for level 19+, 16%+ quality or 5 sockets."));
         }
-        Locked(it, r);
-        var q = Q();
+        AddLockedNotes(it, r);
+        var q = NewQuery();
         q["type"] = it.Name;
         q["stats"] = Stats();
         var f = new Dictionary<string, object>();
-        Same(it, f);
+        SameCorruption(it, f);
         var mf = f.ContainsKey("misc_filters") ? (Dictionary<string, object>)((Dictionary<string, object>)f["misc_filters"])["filters"]
                                                : new Dictionary<string, object>();
-        if (lv >= 19) mf["gem_level"] = Min(lv);
-        if (so >= 5) mf["gem_sockets"] = Min(so);
-        f["misc_filters"] = Fil(mf);
-        if (ql >= 16) f["type_filters"] = Fil(new Dictionary<string, object> { { "quality", Min(ql) } });
+        if (lv >= 19) mf["gem_level"] = AtLeast(lv);
+        if (so >= 5) mf["gem_sockets"] = AtLeast(so);
+        f["misc_filters"] = Filters(mf);
+        if (ql >= 16) f["type_filters"] = Filters(new Dictionary<string, object> { { "quality", AtLeast(ql) } });
         q["filters"] = f;
-        r.Url = U(league, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 
@@ -125,18 +125,18 @@ public static partial class Brain {
         if (p.Listings < 10) r.Lines.Add(new Line('i', "Only " + p.Listings + " listed, so the price is shaky."));
         AddDrop(r, pb, p.Value);
         r.Lines.Add(new Line('i', Trend(p)));
-        Locked(it, r);
+        AddLockedNotes(it, r);
         if (plain) r.Source = Source(p);
         CheckAsk(r, it, pb, ex, ex);
         if (plain) {
-            var q = Q();
+            var q = NewQuery();
             q["type"] = p.Base;
             q["stats"] = Stats();
-            var f =
-                new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object> { { "rarity", Opt("normal") } }) } };
-            Same(it, f);
+            var f = new Dictionary<string, object> { { "type_filters",
+                Filters(new Dictionary<string, object> { { "rarity", Option("normal") } }) } };
+            SameCorruption(it, f);
             q["filters"] = f;
-            r.Url = U(league, q);
+            r.Url = TradeUrl(league, q);
         } else
             r.Url = RareUrl(it, null, new Dictionary<string, double>(), new List<Stat>(), new HashSet<Mod>(), league, false, p.Base);
         return r;
@@ -145,7 +145,7 @@ public static partial class Brain {
         string d = Coins.DropLine(pb.Ask(v), pb.DivEx, pb.ChaosEx);
         if (r.Price.StartsWith("List for about ")) r.Drop = d;
     }
-    static void Locked(Item it, Result r) {
+    static void AddLockedNotes(Item it, Result r) {
         if (it.Hidden > 0)
             r.Lines.Add(new Line('i',
                 it.Hidden + " of its mods " + (it.Hidden == 1 ? "is" : "are") + " still hidden. Revealing " +
@@ -185,22 +185,22 @@ public static partial class Brain {
             var ids = own.Where(x => TradeIds.ContainsKey(x.Key)).Take(5).ToList();
             if (ids.Count > 0)
                 groups.Add(new Dictionary<string, object> { { "type", "count" },
-                    { "value", Min(ids.Count <= 2 ? ids.Count : (ids.Count + 2) / 2) },
+                    { "value", AtLeast(ids.Count <= 2 ? ids.Count : (ids.Count + 2) / 2) },
                     { "filters",
-                        ids.SelectMany(x => Ids(x.Key).Split(',').Select(id => (object)SF(id,
-                                                                             x.V.Length != 1    ? 0
-                                                                                 : x.V[0] <= 10 ? x.V[0]
-                                                                                                : x.V[0] * 0.85)))
+                        ids.SelectMany(x => TradeId(x.Key).Split(',').Select(id => (object)StatFilter(id,
+                                                                                 x.V.Length != 1    ? 0
+                                                                                     : x.V[0] <= 10 ? x.V[0]
+                                                                                                    : x.V[0] * 0.85)))
                             .ToList() } });
         }
-        var q = Q();
+        var q = NewQuery();
         q["name"] = it.Name;
         q["type"] = it.Base;
         q["stats"] = groups;
         var f = new Dictionary<string, object>();
-        Same(it, f);
+        SameCorruption(it, f);
         q["filters"] = f;
-        r.Url = U(league, q);
+        r.Url = TradeUrl(league, q);
         if (m.Count == 0) {
             r.Tone = Tone.Info;
             r.Verdict = "NO PRICE FOUND";
@@ -256,7 +256,7 @@ public static partial class Brain {
                 r.Lines.Add(new Line('+', "Easier: disenchant it. The Chance Shard sells for about " + pb.Fmt(shard.Value) + "."));
         }
         if (it.Corrupted && !m.Any(p => p.Corrupted)) r.Lines.Add(new Line('i', "Yours is corrupted, which can change the price a lot."));
-        if (it.Hidden > 0) Locked(it, r);
+        if (it.Hidden > 0) AddLockedNotes(it, r);
         AddDrop(r, pb, m[0].Value);
         r.Lines.Add(new Line('i', Trend(m[0])));
         if (lst < 10) r.Lines.Add(new Line('i', "Only " + lst + " listed, so the price is shaky."));

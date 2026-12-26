@@ -85,14 +85,12 @@ public static class Sage {
         ok = false;
         string msg;
         try {
-            {
-                var o = Net.Json(Net.Private(Req("/leagues", key), Net.SageMax), Net.SageMax);
-                ok = Arr(Get(o, "leagues"))
-                         .Any(l => string.Equals(Get(l, "id") as string, league, StringComparison.OrdinalIgnoreCase) ||
-                                 string.Equals(Get(l, "label") as string, league, StringComparison.OrdinalIgnoreCase));
-                msg = ok ? "StashSage is connected and covers your league. Rares will show a price."
-                         : "Your StashSage key works, but it doesn't list your league (" + league + ").";
-            }
+            var o = Net.Json(Net.Private(Req("/leagues", key), Net.SageMax), Net.SageMax);
+            ok = Arr(Get(o, "leagues"))
+                     .Any(l => string.Equals(Get(l, "id") as string, league, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(Get(l, "label") as string, league, StringComparison.OrdinalIgnoreCase));
+            msg = ok ? "StashSage is connected and covers your league. Rares will show a price."
+                     : "Your StashSage key works, but it doesn't list your league (" + league + ").";
         } catch (WebException x) {
             msg = Explain(x).Error;
         } catch (Exception x) {
@@ -208,11 +206,10 @@ public static class Sage {
     }
     // The same item is only sent once every half hour.
     static readonly Dictionary<string, KeyValuePair<DateTime, Estimate>> saved = new Dictionary<string, KeyValuePair<DateTime, Estimate>>();
-    static readonly Regex Asking = new Regex(@"-+\s*Note:[^\n]*\s*$"); // putting a price on the item doesn't make it a different item
     // Item types StashSage has said it can't price. They aren't sent again until the program restarts.
     static readonly HashSet<string> cant = new HashSet<string> { "Waystones" };
     public static bool Can(string cls) { lock (saved) return !cant.Contains(cls); }
-    static string Id(string item, string league) { return league + "\n" + Asking.Replace(item, "").Trim(); }
+    static string Id(string item, string league) { return league + "\n" + Item.WithoutNote(item); }
     public static Estimate Known(string item, string league) {
         lock (saved) {
             KeyValuePair<DateTime, Estimate> v;
@@ -368,7 +365,7 @@ public static class Sage {
             (e.AsOf == DateTime.MinValue
                     ? ""
                     : ", " + e.AsOf.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture) + (days >= 4 ? " (old)" : ""));
-        Brain.Cap(r);
+        Brain.CapVerdict(r);
         Brain.CheckAsk(r, it, pb, lo, split ? list : hi);
         Brain.Craft(r, it, pb);
     }
