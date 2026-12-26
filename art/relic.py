@@ -107,4 +107,4 @@ if __name__=='__main__':
         return im
     A=card((242,223,98),'Dread Trail','Dunerunner Sandals','Valuable','Fairly sure','2 divine','No sale in a day? Drop to 40-43 chaos',['-No movement speed','+160 energy shield','+112 life (tier 3)','+78% elemental resistance'],'StashSage, data to Dec 22')
     U=card((217,129,74),'Nightfall','Runemastered Glacial Fortress','Valuable','Market price','10 divine','No sale in a day? Drop to 9 divine',["-You're asking 1 exalted. Too low.",'+Up 100% this week'],'poe.ninja')
-    o=Image.new('RGB',(1720,860)); o.paste(A,(0,0)); o.paste(U,(860,0)); o.save('/tmp/relic.png')
+    o=Image.new('RGB',(1720,860)); o.paste(A,(0,0)); o.paste(U,(860,0)); o.save('relic-preview.png')

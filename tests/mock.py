@@ -1,3 +1,4 @@
+# Stand-in for StashSage, for trying a dev build by hand: ./build.sh dev, then set SELLCHECK_TEST_API=http://127.0.0.1:8099. The key is 'testkey'.
 import json,http.server,time,os
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a): pass
@@ -6,7 +7,6 @@ class H(http.server.BaseHTTPRequestHandler):
         b=json.dumps(o).encode(); s.send_response(200 if ok else 401); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)
     def do_POST(s):
         q=json.loads(s.rfile.read(int(s.headers['Content-Length']))); t=q['item_text']
-        open('/tmp/mock.log','a').write(f"{s.path} key={s.headers['X-API-Key']} league={q['league']} src={q['source']} len={len(t)} start={t[:18]!r}\n")
         if s.headers['X-API-Key']!='testkey': c,o=401,{"error":{"code":"unauthorized","message":"x"}}
         else:
             time.sleep(float(os.environ.get('MOCK_DELAY','0')))
