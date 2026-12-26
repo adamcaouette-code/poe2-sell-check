@@ -41,7 +41,7 @@ jobs:
           for word in SELLCHECK_TEST_API 127.0.0.1 --audit; do
             if strings -el PoE2SellCheck.exe | grep -qF -- "$word" || strings PoE2SellCheck.exe | grep -qF -- "$word"; then echo "::error::found $word in the release build"; exit 1; fi
           done
-          version=$(sed -n 's/^\[assembly: AssemblyFileVersion("\([0-9.]*\)\.0")\].*/\1/p' App.cs)
+          version=$(sed -n 's/^\[assembly: AssemblyFileVersion("\([0-9.]*\)\.0")\].*/\1/p' src/Program.cs)
           echo "version $version"
           if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then echo "::error::tag $REF_NAME doesn't match version $version"; exit 1; fi
       - name: Package

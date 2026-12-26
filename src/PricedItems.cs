@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SellCheck {
+// Items with a market price: uniques, tablets, gems, and plain bases.
+public static partial class Brain {
+    // White items sell as something to craft on, or to gamble on with an Orb of Chance.
+    static readonly Dictionary<string, string> Gamble = new Dictionary<string, string> { { "Heavy Belt", "Headhunter" },
+        { "Utility Belt", "Mageblood" }, { "Stellar Amulet", "Astramentis" } };
+    static Result White(Item it, PriceBook pb, string league, Result r) {
+        int so = it.Sockets('S'), norm = NormalSockets(it.Class);
+        double ql = it.Prop("Quality");
+        bool jewel = it.Class == "Rings" || it.Class == "Amulets" || it.Class == "Belts", extra = norm > 0 && so > norm, over = ql > 20,
+             top = TopBase(it.Base);
+        string un;
+        Price win = !it.Fixed && Gamble.TryGetValue(it.Base, out un)
+            ? pb.Uniques(un, it.Base).OrderByDescending(p => p.Value).FirstOrDefault()
+            : null;
+        if (win != null && pb.In(win.Value, "divine") < 5) win = null;
+        var big = win != null || it.Fixed
+            ? null
+            : pb.UniquesOnBase(it.Base).FirstOrDefault(p => pb.SameBase(p, it.Base) && pb.In(p.Value, "divine") >= 20);
+        r.Tone = Tone.Low;
+        r.Verdict = "LOW VALUE";
+        Action maybe = () => {
+            if (r.Tone == Tone.Low) {
+                r.Tone = Tone.Maybe;
+                r.Verdict = "CHECK THE LISTINGS";
+            }
+        };
+        if (extra || over || it.Exceptional) {
+            r.Tone = Tone.High;
+            r.Verdict = "DON'T SELL THIS CHEAP";
+            if (extra) r.Lines.Add(new Line('+', so + " sockets. The usual number is " + norm + "."));
+            if (over) r.Lines.Add(new Line('+', ql.ToString("0") + "% quality. The usual limit is 20%."));
+            if (!extra && !over) r.Lines.Add(new Line('+', "Exceptional base."));
+            r.Lines.Add(new Line('i', "Crafters pay extra for these, so check the listings before you price it."));
+        }
+        if (win != null) {
+            maybe();
+            r.Lines.Add(new Line('+', "People buy plain ones to gamble for a " + win.Name + " (" + pb.Fmt(win.Value) + ")."));
+        }
+        if (it.ILvl >= 80 && (top || jewel)) {
+            maybe();
+            r.Lines.Add(new Line('+',
+                "Item level " + it.ILvl + (jewel ? ". Crafters want 80 or higher." : " on one of the best bases. Crafters buy these.")));
+        }
+        if (it.SkillLv >= 20) {
+            maybe();
+            r.Lines.Add(new Line('+', "Comes with level " + it.SkillLv + " " + it.Skill + "."));
+        }
+        if (big != null) {
+            maybe();
+            r.Lines.Add(
+                new Line('i', big.Name + " (" + pb.Fmt(big.Value) + ") uses this base, so plain ones may sell to people trying for it."));
+        }
+        if (r.Tone == Tone.High && it.ILvl > 0 && it.ILvl < 75)
+            r.Lines.Add(new Line('-', "Item level " + it.ILvl + " is low, which cuts the price."));
+        if (r.Tone == Tone.Low)
+            r.Lines.Add(
+                new Line('-', "Plain white items mostly sell at item level 80+ on the best bases, or with extra sockets or quality."));
+        Locked(it, r);
+        r.Lines = r.Lines.OrderBy(l => l.Kind == 'i').ToList();
+        var q = Q();
+        q["type"] = it.Base;
+        q["stats"] = Stats();
+        var tf = new Dictionary<string, object> { { "rarity", Opt("normal") } };
+        int il = it.ILvl >= 82 ? 82 : it.ILvl >= 80 ? 80 : it.ILvl >= 75 ? 75 : 0;
+        if (il > 0) tf["ilvl"] = Min(il);
+        if (over) tf["quality"] = Min(ql);
+        var f = new Dictionary<string, object> { { "type_filters", Fil(tf) } };
+        if (extra) f["equipment_filters"] = Fil(new Dictionary<string, object> { { "rune_sockets", Min(so) } });
+        Same(it, f);
+        q["filters"] = f;
+        r.Url = U(league, q);
+        return r;
+    }
+
+    static Result Gem(Item it, PriceBook pb, string league, Result r) {
+        int lv = (int)it.Prop("Level"), so = it.Sockets('G');
+        double ql = it.Prop("Quality");
+        var orb = pb.Exchange("Perfect Jeweller's Orb");
+        if (lv >= 19) r.Lines.Add(new Line('+', "Level " + lv + "."));
+        if (ql >= 16) r.Lines.Add(new Line('+', ql.ToString("0") + "% quality."));
+        if (so >= 5)
+            r.Lines.Add(
+                new Line('+', so + " sockets." + (orb != null ? " The orb for the fifth costs about " + pb.Fmt(orb.Value) + "." : "")));
+        if (r.Lines.Count > 0) {
+            r.Tone = Tone.Maybe;
+            r.Verdict = "CHECK THE LISTINGS";
+        } else {
+            r.Tone = Tone.Low;
+            r.Verdict = "PROBABLY LOW VALUE";
+            r.Lines.Add(new Line('-', "Buyers mostly look for level 19+, 16%+ quality or 5 sockets."));
+        }
+        Locked(it, r);
+        var q = Q();
+        q["type"] = it.Name;
+        q["stats"] = Stats();
+        var f = new Dictionary<string, object>();
+        Same(it, f);
+        var mf = f.ContainsKey("misc_filters") ? (Dictionary<string, object>)((Dictionary<string, object>)f["misc_filters"])["filters"]
+                                               : new Dictionary<string, object>();
+        if (lv >= 19) mf["gem_level"] = Min(lv);
+        if (so >= 5) mf["gem_sockets"] = Min(so);
+        f["misc_filters"] = Fil(mf);
+        if (ql >= 16) f["type_filters"] = Fil(new Dictionary<string, object> { { "quality", Min(ql) } });
+        q["filters"] = f;
+        r.Url = U(league, q);
+        return r;
+    }
+
+    static Result Tablet(Item it, Price p, PriceBook pb, string league, Result r) {
+        double ex = pb.In(p.Value, "exalted");
+        Worth(r, pb, ex);
+        r.Ask = pb.Quote(p.Value);
+        r.Price = "List for about " + pb.Ask(p.Value);
+        r.Sure = p.Listings < 10 ? "Rough guess" : it.Rarity == "Normal" ? "Market price" : "Average price";
+        bool plain = it.Rarity == "Normal";
+        if (!plain)
+            r.Lines.Add(new Line('i',
+                "poe.ninja's average for a " + it.Rarity.ToLowerInvariant() + " " + p.Base + " is " + pb.Ask(p.Value) +
+                    ". Mods can move yours up or down."));
+        if (p.Listings < 10) r.Lines.Add(new Line('i', "Only " + p.Listings + " listed, so the price is shaky."));
+        AddDrop(r, pb, p.Value);
+        r.Lines.Add(new Line('i', Trend(p)));
+        Locked(it, r);
+        if (plain) r.Source = Source(p);
+        CheckAsk(r, it, pb, ex, ex);
+        if (plain) {
+            var q = Q();
+            q["type"] = p.Base;
+            q["stats"] = Stats();
+            var f =
+                new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object> { { "rarity", Opt("normal") } }) } };
+            Same(it, f);
+            q["filters"] = f;
+            r.Url = U(league, q);
+        } else
+            r.Url = RareUrl(it, null, new Dictionary<string, double>(), new List<Stat>(), new HashSet<Mod>(), league, false, p.Base);
+        return r;
+    }
+    static void AddDrop(Result r, PriceBook pb, double v) {
+        string d = Coins.DropLine(pb.Ask(v), pb.DivEx, pb.ChaosEx);
+        if (r.Price.StartsWith("List for about ")) r.Drop = d;
+    }
+    static void Locked(Item it, Result r) {
+        if (it.Hidden > 0)
+            r.Lines.Add(new Line('i',
+                it.Hidden + " of its mods " + (it.Hidden == 1 ? "is" : "are") + " still hidden. Revealing " +
+                    (it.Hidden == 1 ? "it" : "them") + " can change the price a lot."));
+        if (it.Fixed)
+            r.Lines.Add(new Line('i',
+                (it.Corrupted         ? "Corrupted"
+                        : it.Mirrored ? "Mirrored"
+                                      : "Sanctified") +
+                    ", so buyers can't improve it."));
+    }
+
+    static Result Unique(Item it, PriceBook pb, string league, Result r) {
+        if (it.Unid) {
+            var c = pb.UniquesOnBase(it.Base).GroupBy(p => p.Name).Select(g => g.First()).ToList();
+            r.Tone = Tone.Info;
+            r.Verdict = "IDENTIFY IT FIRST";
+            if (c.Count > 0) {
+                r.Lines.Add(new Line('i', c.Count == 1 ? "The only unique poe.ninja lists on this base:" : "Uniques on this base:"));
+                foreach (var p in c.Take(5)) r.Lines.Add(new Line('i', p.Name + ": " + pb.Fmt(p.Value)));
+                if (pb.In(c[0].Value, "divine") >= 1) r.Tone = Tone.High;
+            }
+            return r;
+        }
+        var m = pb.Uniques(it.Name, it.Base);
+        if (m.Any(p => p.Corrupted == it.Corrupted)) m = m.Where(p => p.Corrupted == it.Corrupted).ToList();
+        bool varies = m.Any(p => p.Varies || (p.Always + p.Random == 0 && it.Mods.Any(x => x.Kind == "unique")));
+        var own = new List<Mod>();
+        var groups = Stats();
+        if (varies) {
+            own = it.Mods
+                      .Where(x => x.Kind != "rune" && x.Kind != "enchant" && x.Kind != "implicit" &&
+                              !m.Any(p => p.Fixed.Contains(PriceBook.ModKey(x.Text))))
+                      .ToList();
+            if (own.Any(x => TradeIds.ContainsKey(x.Key))) own = own.Where(x => TradeIds.ContainsKey(x.Key)).ToList();
+            // most of its mods have to match, so there's something to compare with
+            var ids = own.Where(x => TradeIds.ContainsKey(x.Key)).Take(5).ToList();
+            if (ids.Count > 0)
+                groups.Add(new Dictionary<string, object> { { "type", "count" },
+                    { "value", Min(ids.Count <= 2 ? ids.Count : (ids.Count + 2) / 2) },
+                    { "filters",
+                        ids.SelectMany(x => Ids(x.Key).Split(',').Select(id => (object)SF(id,
+                                                                             x.V.Length != 1    ? 0
+                                                                                 : x.V[0] <= 10 ? x.V[0]
+                                                                                                : x.V[0] * 0.85)))
+                            .ToList() } });
+        }
+        var q = Q();
+        q["name"] = it.Name;
+        q["type"] = it.Base;
+        q["stats"] = groups;
+        var f = new Dictionary<string, object>();
+        Same(it, f);
+        q["filters"] = f;
+        r.Url = U(league, q);
+        if (m.Count == 0) {
+            r.Tone = Tone.Info;
+            r.Verdict = "NO PRICE FOUND";
+            r.Lines.Add(new Line('i', NoPrices(pb, "It may be rare or new. Check live listings before selling.")));
+            return r;
+        }
+        double lo = pb.In(m.Min(p => p.Value), "exalted"), hi = pb.In(m.Max(p => p.Value), "exalted");
+        int lst = m.Sum(p => p.Listings);
+        Worth(r, pb, hi);
+        if (varies) {
+            r.Ask = pb.Quote(m[0].Value);
+            r.Price = "Average: " + pb.Ask(m[0].Value);
+            r.Sure = "Average price";
+            if (r.Tone == Tone.Low) {
+                r.Tone = Tone.Maybe;
+                r.Verdict = "CHECK THE LISTINGS";
+            }
+            r.Lines.Add(new Line(
+                '-', "Copies of this unique come with different mods, so yours could be worth far more or less than the average."));
+            foreach (var x in own.Take(5)) r.Lines.Add(new Line('i', "Yours: " + x.Text));
+            if (own.Any(x => TradeIds.ContainsKey(x.Key)))
+                r.Lines.Add(new Line('i',
+                    "The button below finds copies with " +
+                        (own.Count > 2           ? "most of these mods."
+                                : own.Count == 2 ? "both mods."
+                                                 : "that mod.")));
+        } else {
+            Money top;
+            string span = Coins.Span(lo, hi, pb.DivEx, pb.ChaosEx, ' ', out top);
+            r.Ask = pb.Quote(m[0].Value);
+            r.Price = "List for about " + pb.Ask(m[0].Value);
+            r.Sure = lst < 10 ? "Rough guess" : "Market price";
+            if (hi > lo * 1.3) Start(r, span, top);
+            if (hi > lo * 1.3) r.Lines.Add(new Line('i', "This unique has " + m.Count + " versions with different prices."));
+            var rolls = it.Mods.Where(x => x.Roll >= 0 && x.Kind != "rune" && x.Kind != "enchant").ToList();
+            if (rolls.Count > 0) {
+                double avg = rolls.Average(x => x.Roll);
+                if (avg >= 0.8) {
+                    r.Lines.Add(new Line('+', "High rolls (" + (avg * 100).ToString("0") + "% of max). It may sell for more than this."));
+                    if (r.Tone == Tone.Low) {
+                        r.Tone = Tone.Maybe;
+                        r.Verdict = "CHECK THE LISTINGS";
+                    }
+                } else if (avg <= 0.3)
+                    r.Lines.Add(new Line('-', "Low rolls (" + (avg * 100).ToString("0") + "% of max). Price it a bit below this."));
+                else
+                    r.Lines.Add(new Line('i', "Average rolls (" + (avg * 100).ToString("0") + "% of max)."));
+            }
+            var shard = m[0].Type == "UniqueWeapons" || m[0].Type == "UniqueArmours" || m[0].Type == "UniqueAccessories"
+                ? pb.Exchange("Chance Shard")
+                : null;
+            if (shard != null && !it.Fixed && r.Tone == Tone.Low && hi < pb.In(shard.Value, "exalted") * 1.5)
+                r.Lines.Add(new Line('+', "Easier: disenchant it. The Chance Shard sells for about " + pb.Fmt(shard.Value) + "."));
+        }
+        if (it.Corrupted && !m.Any(p => p.Corrupted)) r.Lines.Add(new Line('i', "Yours is corrupted, which can change the price a lot."));
+        if (it.Hidden > 0) Locked(it, r);
+        AddDrop(r, pb, m[0].Value);
+        r.Lines.Add(new Line('i', Trend(m[0])));
+        if (lst < 10) r.Lines.Add(new Line('i', "Only " + lst + " listed, so the price is shaky."));
+        r.Source = Source(m[0]);
+        if (!varies) CheckAsk(r, it, pb, lo, hi);
+        return r;
+    }
+}
+}
