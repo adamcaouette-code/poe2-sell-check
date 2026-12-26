@@ -332,6 +332,10 @@ static class Run {
         public IntPtr active, focus, capture, menu, move, caret;
         public int l, t, r, b;
     }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")]
     static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo g);
     [DllImport("user32.dll")]
@@ -450,6 +454,15 @@ static class Run {
                     var gi = new GuiInfo { size = Marshal.SizeOf(typeof(GuiInfo)) };
                     GetGUIThreadInfo(GetWindowThreadProcessId(win, out pid), ref gi);
                     Console.WriteLine("        focus " + gi.focus + ", active " + gi.active + ", window " + win + ", flags " + gi.flags);
+                    foreach (var h in new[] { win, gi.active, gi.focus, GetForegroundWindow() }) {
+                        var tt = new StringBuilder(400);
+                        var cc = new StringBuilder(200);
+                        uint wp;
+                        uint th = GetWindowThreadProcessId(h, out wp);
+                        GetWindowText(h, tt, 400);
+                        GetClassName(h, cc, 200);
+                        Console.WriteLine("        window " + h + " title '" + tt + "' class " + cc + " process " + wp + " thread " + th);
+                    }
                     Native.CtrlC();
                     Console.WriteLine("        sending again: " + Native.CtrlC() + ", error " + Marshal.GetLastWin32Error());
                     keybd_event(0x7B, 0, 0, IntPtr.Zero);
