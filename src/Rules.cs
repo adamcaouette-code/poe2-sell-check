@@ -53,7 +53,7 @@ public static partial class Brain {
     // Best total each stat can reach by item level, and each armour base's share of the best defence for its kind. See mkgear.py.
     public static Dictionary<string, List<double[]>> Best = new Dictionary<string, List<double[]>>(),
                                                      DefCap = new Dictionary<string, List<double[]>>();
-    static double At(Dictionary<string, List<double[]>> d, string k, int ilvl, out double end) {
+    static double BestAt(Dictionary<string, List<double[]>> d, string k, int ilvl, out double end) {
         List<double[]> l;
         end = 0;
         if (!d.TryGetValue(k, out l)) return 0;
@@ -65,13 +65,13 @@ public static partial class Brain {
         return v;
     }
     // Lowers a slot's cutoffs to what this base and item level allow. Returns the end-game cutoffs that changed.
-    static Dictionary<string, double> Fit(Item it, Slot sl) {
+    static Dictionary<string, double> FitToItemLevel(Item it, Slot sl) {
         var was = new Dictionary<string, double>();
         if (it.Rarity != "Rare" || it.ILvl <= 0) return was;
         string cls = DefKey(it.Class);
         foreach (var x in sl.Stats) {
             if (x.Id == "dps") continue;
-            double end, v = x.Id == "def" ? At(DefCap, it.Base, it.ILvl, out end) : At(Best, cls + "/" + x.Id, it.ILvl, out end);
+            double end, v = x.Id == "def" ? BestAt(DefCap, it.Base, it.ILvl, out end) : BestAt(Best, cls + "/" + x.Id, it.ILvl, out end);
             if (v <= 0 || end <= 0) continue;
             if (x.Id == "def") end = 1;
             double g = x.Good;
@@ -93,16 +93,16 @@ public static partial class Brain {
         return was;
     }
     // Coin mods and the lowest and highest each can roll.
-    public static Dictionary<string, double[]> Coins2 = new Dictionary<string, double[]>();
+    public static Dictionary<string, double[]> CoinRolls = new Dictionary<string, double[]>();
     // Every base item with the level it needs and its type.
     public static Dictionary<string, KeyValuePair<int, string>> Bases = new Dictionary<string, KeyValuePair<int, string>>();
     public static string FindBase(string name) {
         string best = "";
         foreach (var b in Bases.Keys)
-            if (b.Length > best.Length && Whole(name, b)) best = b;
+            if (b.Length > best.Length && ContainsWord(name, b)) best = b;
         return best;
     }
-    static bool Whole(string s, string w) {
+    static bool ContainsWord(string s, string w) {
         for (int i = s.IndexOf(w, StringComparison.Ordinal); i >= 0; i = s.IndexOf(w, i + 1, StringComparison.Ordinal))
             if ((i == 0 || char.IsWhiteSpace(s[i - 1])) && (i + w.Length == s.Length || char.IsWhiteSpace(s[i + w.Length]))) return true;
         return false;
@@ -212,46 +212,47 @@ public static partial class Brain {
                         S("eflat", "added elemental attack damage", 20, 24), pflat, S("critd", "critical damage", 30, 35),
                         S("crit", "critical hit chance", 30, 35), S("bowdmg", "damage with bow skills", 36, 41),
                         S("proj", "chance for an extra projectile", 25, 41) } };
-            case "Wands": return Caster("weapon.wand", new double[] { 3, 4, 47, 52, 71, 95, 25, 28, 25, 28, 54, 60, 30, 35, 105, 125 });
-            case "Staves": return Caster("weapon.staff", new double[] { 4, 5, 77, 88, 130, 170, 49, 55, 38, 43, 80, 90, 45, 53, 209, 249 });
-            case "Foci": return Caster("armour.focus", new double[] { 1, 1, 18, 20, 50, 75, 24, 28, 22, 25, 47, 54, 25, 30, 105, 125 });
+            case "Wands": return CasterSlot("weapon.wand", new double[] { 3, 4, 47, 52, 71, 95, 25, 28, 25, 28, 54, 60, 30, 35, 105, 125 });
+            case "Staves":
+                return CasterSlot("weapon.staff", new double[] { 4, 5, 77, 88, 130, 170, 49, 55, 38, 43, 80, 90, 45, 53, 209, 249 });
+            case "Foci": return CasterSlot("armour.focus", new double[] { 1, 1, 18, 20, 50, 75, 24, 28, 22, 25, 47, 54, 25, 30, 105, 125 });
             case "Sceptres":
                 return new Slot { Cat = "weapon.sceptre", Must = new[] { "spiritpct", "lvl", "allies" },
                     MustText = "50%+ increased Spirit, +3 minion levels or high ally damage",
                     Stats = new[] { S("spiritpct", "increased Spirit", 51, 56), S("lvl", "minion skill levels", 3, 4),
                         S("allies", "damage for allies", 75, 90), S("mana", "mana", 105, 125) } };
-            case "Bows": return Wep("weapon.bow", 290, 420, 3, 4, 14, 17, 73, 87);
-            case "Crossbows": return Wep("weapon.crossbow", 450, 650, 4, 5, 14, 17, 100, 120);
-            case "Quarterstaves": return Wep("weapon.warstaff", 440, 630, 4, 5, 23, 26, 100, 120);
-            case "Talismans": return Wep("weapon.talisman", 460, 670, 4, 5, 23, 26, 100, 120);
+            case "Bows": return WeaponSlot("weapon.bow", 290, 420, 3, 4, 14, 17, 73, 87);
+            case "Crossbows": return WeaponSlot("weapon.crossbow", 450, 650, 4, 5, 14, 17, 100, 120);
+            case "Quarterstaves": return WeaponSlot("weapon.warstaff", 440, 630, 4, 5, 23, 26, 100, 120);
+            case "Talismans": return WeaponSlot("weapon.talisman", 460, 670, 4, 5, 23, 26, 100, 120);
             case "Traps": {
-                var t = Wep("weapon.trap", 445, 645, 4, 5, 14, 17, 100, 120);
+                var t = WeaponSlot("weapon.trap", 445, 645, 4, 5, 14, 17, 100, 120);
                 t.Stats = t.Stats.Where(x => x.Id != "proj")
                               .Concat(new[] { S("tcd", "trap cooldown speed", 24, 32), S("tlimit", "trap limit", 2, 3) })
                               .ToArray();
                 return t;
             }
-            case "Spears": return Wep("weapon.spear", 390, 570, 3, 4, 23, 26, 73, 87);
-            case "Flails": return Wep("weapon.flail", 320, 465, 3, 4, 23, 26, 73, 87);
-            case "One Hand Maces": return Wep("weapon.onemace", 370, 540, 3, 4, 23, 26, 73, 87);
-            case "One Hand Swords": return Wep("weapon.onesword", 385, 560, 3, 4, 23, 26, 73, 87);
-            case "One Hand Axes": return Wep("weapon.oneaxe", 350, 505, 3, 4, 23, 26, 73, 87);
-            case "Daggers": return Wep("weapon.dagger", 350, 505, 3, 4, 23, 26, 73, 87);
-            case "Claws": return Wep("weapon.claw", 375, 540, 3, 4, 23, 26, 73, 87);
-            case "Two Hand Maces": return Wep("weapon.twomace", 460, 670, 4, 5, 23, 26, 100, 120);
-            case "Two Hand Swords": return Wep("weapon.twosword", 450, 650, 4, 5, 23, 26, 100, 120);
-            case "Two Hand Axes": return Wep("weapon.twoaxe", 425, 615, 4, 5, 23, 26, 100, 120);
+            case "Spears": return WeaponSlot("weapon.spear", 390, 570, 3, 4, 23, 26, 73, 87);
+            case "Flails": return WeaponSlot("weapon.flail", 320, 465, 3, 4, 23, 26, 73, 87);
+            case "One Hand Maces": return WeaponSlot("weapon.onemace", 370, 540, 3, 4, 23, 26, 73, 87);
+            case "One Hand Swords": return WeaponSlot("weapon.onesword", 385, 560, 3, 4, 23, 26, 73, 87);
+            case "One Hand Axes": return WeaponSlot("weapon.oneaxe", 350, 505, 3, 4, 23, 26, 73, 87);
+            case "Daggers": return WeaponSlot("weapon.dagger", 350, 505, 3, 4, 23, 26, 73, 87);
+            case "Claws": return WeaponSlot("weapon.claw", 375, 540, 3, 4, 23, 26, 73, 87);
+            case "Two Hand Maces": return WeaponSlot("weapon.twomace", 460, 670, 4, 5, 23, 26, 100, 120);
+            case "Two Hand Swords": return WeaponSlot("weapon.twosword", 450, 650, 4, 5, 23, 26, 100, 120);
+            case "Two Hand Axes": return WeaponSlot("weapon.twoaxe", 425, 615, 4, 5, 23, 26, 100, 120);
         }
         return null;
     }
-    static Slot Wep(string cat, double g, double gr, double l, double lg, double a, double ag, double e, double eg) {
+    static Slot WeaponSlot(string cat, double g, double gr, double l, double lg, double a, double ag, double e, double eg) {
         return new Slot { Cat = cat, Must = new[] { "dps" }, MustText = "high total DPS (about " + g + "+)",
             Stats =
                 new[] { S("dps", "total DPS", g, gr), S("lvl", "skill levels", l, lg), S("basecrit", "base critical hit chance", 3.1, 3.8),
                     S("crit", "critical hit chance", 47, 57), S("critd", "critical damage", 20, 23), S("as", "attack speed", a, ag),
                     S("eleatk", "elemental attack damage", e, eg), S("proj", "chance for an extra projectile", 125, 175) } };
     }
-    static Slot Caster(string cat, double[] v) {
+    static Slot CasterSlot(string cat, double[] v) {
         return new Slot { Cat = cat, Must = new[] { "lvl", "spellmore", "spell", "extra" },
             MustText = "top spell levels, spell damage or extra damage",
             Stats = new[] { S("lvl", "spell levels", v[0], v[1]), S("spellmore", "more spell damage", v[2], v[3]),
@@ -262,7 +263,7 @@ public static partial class Brain {
     }
 
     // Which scored stat a mod line feeds, and by how much. Runes are skipped because a buyer can add their own.
-    static void Feed(Item it, Mod m, Dictionary<string, double> t, HashSet<Mod> used) {
+    static void AddModTo(Item it, Mod m, Dictionary<string, double> t, HashSet<Mod> used) {
         string k = m.Key;
         double v = m.V.Length > 0 ? m.V[0] : 0;
         Action<string, double> a = (id, x) => {
@@ -356,10 +357,12 @@ public static partial class Brain {
     }
     static bool Feeds(Item it, Mod m, string id) {
         var t = new Dictionary<string, double>();
-        Feed(it, m, t, new HashSet<Mod>());
+        AddModTo(it, m, t, new HashSet<Mod>());
         return t.ContainsKey(id);
     }
-    static double Val(Mod m) { return m.V.Length == 0 ? 0 : m.V.Length > 1 && m.Key.StartsWith("adds") ? (m.V[0] + m.V[1]) / 2 : m.V[0]; }
+    static double ModValue(Mod m) {
+        return m.V.Length == 0 ? 0 : m.V.Length > 1 && m.Key.StartsWith("adds") ? (m.V[0] + m.V[1]) / 2 : m.V[0];
+    }
     static readonly Regex Dull = new Regex(
         @"light radius|stun|attribute requirement|thorns|accuracy|bleeding|poison|ignite|freeze|\bshock|flask|mana regeneration|life regeneration|per enemy killed|leech|charm|to (strength|dexterity|intelligence)$");
 }

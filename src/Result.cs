@@ -21,12 +21,11 @@ public class Result {
                   Sure = "";
     public string Miss = "", Act = "", Big = "", Why = "", NoPrice = "", Amount = "";
     public Money Ask, High;
-    public char Hue = ' ';
     public bool CraftYes, Fits, Scored, Wait;
     public bool Low;
     public int GoodMods, TopMods;
     public List<Line> Lines = new List<Line>();
-    public string Url = "", UrlLabel = "";
+    public string Url = "";
     public List<string[]> Table = new List<string[]>();
 }
 }

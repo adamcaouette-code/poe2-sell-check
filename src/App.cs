@@ -8,34 +8,34 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace SellCheck {
-class Main2 : Form {
+class App : Form {
     readonly Config cfg;
-    PriceBook pb;
-    readonly string pdir;
-    readonly Popup pop = new Popup();
+    PriceBook prices;
+    readonly string priceFolder;
+    readonly Card card = new Card();
     readonly NotifyIcon tray;
     readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 300 },
                                         poll = new System.Windows.Forms.Timer { Interval = 15 },
                                         after = new System.Windows.Forms.Timer { Interval = 200 };
-    bool reg, front, paused, setup;
+    bool hotkeyOn, front, paused, setup;
     readonly MouseWatch mouse;
     ClipKeep before;
     int tries;
-    bool carried, late, told; /* told: the "key is taken" message has been shown */
+    bool carried, late, keyTakenShown; /* told: the "key is taken" message has been shown */
     uint seq, itemSeq;
     string lastText = "", itemText = "";
     readonly Stopwatch waited = new Stopwatch();
     Point at;
     readonly Icon icon;
-    Recent recent;
+    RecentWindow recent;
     protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
-    public Main2(string dir, string note) {
+    public App(string dir, string note) {
         var h = Handle;
         cfg = new Config(Path.Combine(dir, "settings.txt"));
         Sage.LogFile = Path.Combine(dir, "stashsage.log");
-        pdir = Path.Combine(dir, "prices");
-        pb = new PriceBook(pdir);
-        pop.Book = () => pb;
+        priceFolder = Path.Combine(dir, "prices");
+        prices = new PriceBook(priceFolder);
+        card.Book = () => prices;
         icon = MakeIcon();
         History.Load(Path.Combine(dir, "history.tsv"));
         mouse = new MouseWatch(() => {
@@ -62,11 +62,11 @@ class Main2 : Form {
         menu.Items.Add("Exit", null, (s, e) => Quit());
         tray = new NotifyIcon { Icon = icon, Text = "PoE2 Sell Check " + Program.Ver, Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (s, e) => ShowRecent();
-        pop.Warm();
-        pop.Browse = Browse;
-        History.Book = () => pb;
-        pop.ShowRecent = ShowRecent;
-        go.Tick += (s, e) => Go();
+        card.Warm();
+        card.Browse = Browse;
+        History.Book = () => prices;
+        card.ShowRecent = ShowRecent;
+        browseTimer.Tick += (s, e) => OpenBrowser();
         watch.Tick += (s, e) => Watch();
         poll.Tick += (s, e) => Poll();
         after.Tick += (s, e) => After();
@@ -111,18 +111,18 @@ class Main2 : Form {
             .Start();
     }
     void Start() {
-        pb.Load(cfg.League);
-        pb.RefreshIfOld(cfg.League, null);
-        var p = pb;
+        prices.Load(cfg.League);
+        prices.RefreshIfOld(cfg.League, null);
+        var p = prices;
         string lg = cfg.League;
         new Thread(() => Program.WarmLogic(p, lg)) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
     }
     // for the tests
-    internal Popup Card {
-        get { return pop; }
+    internal Card Card {
+        get { return card; }
     }
     internal bool HotkeyOn {
-        get { return reg; }
+        get { return hotkeyOn; }
     }
     internal bool Waiting {
         get { return poll.Enabled; }
@@ -147,7 +147,7 @@ class Main2 : Form {
         setup = true;
         Unhook();
         try {
-            using (var f = new Settings(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) {
+            using (var f = new SettingsWindow(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) {
                 if (f.ShowDialog() != DialogResult.OK) return false;
                 cfg.Trigger = f.Trigger;
                 cfg.League = f.League.Trim();
@@ -160,9 +160,9 @@ class Main2 : Form {
         } finally {
             setup = false;
         }
-        pb = new PriceBook(pdir);
+        prices = new PriceBook(priceFolder);
         Start();
-        told = false;
+        keyTakenShown = false;
         TestKey(true);
         tray.ShowBalloonTip(
             5000, "PoE2 Sell Check is running", "In the game, hover an item and press: " + Config.Nice(cfg.Trigger), ToolTipIcon.None);
@@ -186,45 +186,45 @@ class Main2 : Form {
         front = !setup && !paused && Native.GameInFront();
         if (!front) {
             if (was) {
-                pop.Close2();
+                card.Dismiss();
                 After();
             }
             if (mouse.Held) return;
-            if (reg || mouse.On) Unhook();
+            if (hotkeyOn || mouse.On) Unhook();
             return;
         }
-        if (!was) pb.RefreshIfOld(cfg.League, null); // fresh prices are ready before the first check
-        if (cfg.Trigger.StartsWith("Key:")) {
-            if (!reg) {
-                Keys k;
-                if (Enum.TryParse(cfg.Trigger.Substring(4), out k)) {
-                    reg = Native.RegisterHotKey(Handle, 1, 0x4000, (uint)k);
-                    if (reg)
-                        told = false;
-                    else if (!told) {
-                        told = true;
-                        tray.ShowBalloonTip(6000, "That key is taken",
-                            "Another program uses " + Config.Nice(cfg.Trigger) + ". Close it, or pick another key in Settings.",
-                            ToolTipIcon.Warning);
-                    } /* tried again every moment, so it works as soon as the key is free */
-                }
-            }
-        } else if (cfg.Trigger != "" && !mouse.On)
+        if (!was) prices.RefreshIfOld(cfg.League, null); // fresh prices are ready before the first check
+        if (cfg.Trigger.StartsWith("Key:"))
+            TakeHotkey();
+        else if (cfg.Trigger != "" && !mouse.On)
             mouse.Start(cfg.Trigger);
     }
+    // Tried again every moment while the game is in front, so a key another program holds starts working as soon as it's free.
+    void TakeHotkey() {
+        Keys k;
+        if (hotkeyOn || !Enum.TryParse(cfg.Trigger.Substring(4), out k)) return;
+        hotkeyOn = Native.RegisterHotKey(Handle, 1, 0x4000, (uint)k); // 0x4000: holding the key down counts once
+        if (hotkeyOn) {
+            keyTakenShown = false;
+        } else if (!keyTakenShown) {
+            keyTakenShown = true;
+            tray.ShowBalloonTip(6000, "That key is taken",
+                "Another program uses " + Config.Nice(cfg.Trigger) + ". Close it, or pick another key in Settings.", ToolTipIcon.Warning);
+        }
+    }
     // Opens the browser only after the card is gone and every mouse button has been let go, and never on the thread that handles clicks.
-    readonly System.Windows.Forms.Timer go = new System.Windows.Forms.Timer { Interval = 25 };
+    readonly System.Windows.Forms.Timer browseTimer = new System.Windows.Forms.Timer { Interval = 25 };
     string goUrl = "";
     DateTime goAt;
     void Browse(string url) {
         goUrl = url;
         goAt = DateTime.Now;
-        go.Start();
+        browseTimer.Start();
     }
-    void Go() {
+    void OpenBrowser() {
         double ms = (DateTime.Now - goAt).TotalMilliseconds;
         if ((mouse.Held || Native.AnyMouseButton()) && ms < 1500) return;
-        go.Stop();
+        browseTimer.Stop();
         string u = goUrl;
         var th = new Thread(() => {
             try {
@@ -245,15 +245,15 @@ class Main2 : Form {
         th.Start();
     }
     void Unhook() {
-        if (reg) {
+        if (hotkeyOn) {
             Native.UnregisterHotKey(Handle, 1);
-            reg = false;
+            hotkeyOn = false;
         }
         mouse.Stop();
     }
     void ShowRecent() {
         if (recent == null || recent.IsDisposed) {
-            recent = new Recent(icon);
+            recent = new RecentWindow(icon);
             recent.Show();
         } else {
             if (recent.WindowState == FormWindowState.Minimized) recent.WindowState = FormWindowState.Normal;
@@ -353,71 +353,78 @@ class Main2 : Form {
         Finish(t, it, false);
         after.Start();
     }
-    void Finish(string t, Item it, bool manual) {
-        if (it == null) t = null;
-        if (t != null && pop.Open && t == lastText && !manual) {
-            pop.OpenListings();
+    // Shows the card for what was copied. manual: picked from the menu, so the same item twice doesn't mean "open the listings".
+    void Finish(string text, Item it, bool manual) {
+        if (it != null && card.Open && text == lastText && !manual) {
+            card.OpenListings();
             return;
         }
-        pb.RefreshIfOld(cfg.League, null);
-        Result r;
-        if (t == null)
-            r = new Result { Tone = Tone.Info, Verdict = "NO ITEM FOUND",
-                Lines = {
-                    new Line('i',
-                        "Hover the item so its details show, then press your button. If this keeps happening, start the game normally, not as administrator.")
-                } };
-        else
-            try {
-                r = Brain.Check(it, pb, cfg.League);
-            } catch (Exception e) {
-                r = new Result { Tone = Tone.Info, Verdict = "COULDN'T READ THIS ITEM",
-                    Lines = { new Line('i', "Something in its text wasn't what I expected (" + e.GetType().Name + ").") } };
-            }
-        lastText = t ?? "";
-        bool rare = it != null && it.Rarity == "Rare" && !it.Unid;
-        if (rare && cfg.Key == "" && it.Class != "Waystones") {
-            r.NoPrice = "No price without a StashSage key. Look at listings first";
-            r.Lines.Add(new Line('i', "Want a price here? Add a free StashSage key in Settings."));
-        }
-        var known = rare && cfg.Key != "" ? Sage.Known(t, cfg.League) : null;
-        if (known != null)
-            Sage.Apply(r, known, it, pb);
-        else if (rare && !Sage.Can(it.Class)) {
-            if (it.Class != "Waystones") {
-                r.NoPrice = "StashSage can't price this type yet. Look at listings";
-                r.Lines.Add(new Line('i', "StashSage doesn't price this type of item yet."));
-            }
-        } else if (rare && cfg.Key != "") {
-            r.Lines.Add(new Line('w', "Asking StashSage for a price..."));
-            r.Wait = true;
-            double mn = cfg.Min;
-            bool noMs = it.Class == "Boots" && !it.Mods.Any(m => m.Key == "#% increased movement speed");
-            string k = cfg.Key, lg = cfg.League;
-            var rr = r;
-            var pp = pb;
-            new Thread(() => {
-                var e = Sage.Ask(t, lg, k, noMs, it.Class);
-                try {
-                    BeginInvoke((Action)(() => {
-                        Sage.Apply(rr, e, it, pp);
-                        Brain.Decide(rr, it, pp, mn);
-                        pop.Refresh2(rr);
-                        History.Add(t, rr);
-                        after.Start();
-                    }));
-                } catch {}
-            }) { IsBackground = true }
-                .Start();
-        }
+        lastText = it != null ? text : "";
+        prices.RefreshIfOld(cfg.League, null);
+        var r = it == null ? NoItem() : Judge(it);
+        if (it != null && it.Rarity == "Rare" && !it.Unid) PriceRare(r, it, text);
         if (it != null && it.Rarity == "Magic" && cfg.Key != "" && r.Price == "" && r.Source == "")
             r.Source = "StashSage only prices rares";
-        Brain.Decide(r, it, pb, cfg.Min);
-        pop.ShowResult(r, at, false);
-        if (it != null && r.Tone != Tone.Info || r.Url != "") {
-            History.Add(t, r);
+        Brain.Decide(r, it, prices, cfg.Min);
+        card.ShowResult(r, at, false);
+        if (it != null && (r.Tone != Tone.Info || r.Url != "")) {
+            History.Add(text, r);
             after.Start();
         }
+    }
+    static Result NoItem() {
+        return new Result { Tone = Tone.Info, Verdict = "NO ITEM FOUND",
+            Lines = { new Line('i',
+                "Hover the item so its details show, then press your button. " +
+                    "If this keeps happening, start the game normally, not as administrator.") } };
+    }
+    Result Judge(Item it) {
+        try {
+            return Brain.Check(it, prices, cfg.League);
+        } catch (Exception e) {
+            return new Result { Tone = Tone.Info, Verdict = "COULDN'T READ THIS ITEM",
+                Lines = { new Line('i', "Something in its text wasn't what I expected (" + e.GetType().Name + ").") } };
+        }
+    }
+    // A rare's price comes from StashSage: from the last half hour, or asked for now while the card already shows.
+    void PriceRare(Result r, Item it, string text) {
+        if (cfg.Key == "") {
+            if (it.Class == "Waystones") return;
+            r.NoPrice = "Needs a StashSage key for a price";
+            r.Lines.Add(new Line('i', "Want a price here? Add a free StashSage key in Settings."));
+            return;
+        }
+        var known = Sage.Known(text, cfg.League);
+        if (known != null) {
+            Sage.Apply(r, known, it, prices);
+            return;
+        }
+        if (!Sage.Can(it.Class)) {
+            if (it.Class == "Waystones") return;
+            r.NoPrice = "StashSage can't price this type yet";
+            r.Lines.Add(new Line('i', "StashSage doesn't price this type of item yet."));
+            return;
+        }
+        r.Lines.Add(new Line('w', "Asking StashSage for a price..."));
+        r.Wait = true;
+        // Settings can change while the answer is on its way, so it's judged with the ones from now.
+        double min = cfg.Min;
+        string key = cfg.Key, league = cfg.League;
+        var book = prices;
+        bool noMs = it.Class == "Boots" && !it.Mods.Any(m => m.Key == "#% increased movement speed");
+        var ask = new Thread(() => {
+            var e = Sage.Ask(text, league, key, noMs, it.Class);
+            try {
+                BeginInvoke((Action)(() => {
+                    Sage.Apply(r, e, it, book);
+                    Brain.Decide(r, it, book, min);
+                    card.AnswerArrived(r);
+                    History.Add(text, r);
+                    after.Start();
+                }));
+            } catch {} // the program is closing
+        }) { IsBackground = true };
+        ask.Start();
     }
 }
 }

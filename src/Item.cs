@@ -30,6 +30,10 @@ public class Item {
         return double.TryParse(s.Replace(",", ""), NumberStyles.Float, IC, out d) ? d : 0;
     }
 
+    // The item's text without the price note at its end. Putting a price on an item doesn't make it a different item.
+    static readonly Regex Note = new Regex(@"-+\s*Note:[^\n]*\s*$");
+    public static string WithoutNote(string text) { return Note.Replace(text, "").Trim(); }
+
     // A whole number from the item's text, kept within sensible bounds.
     public static int Int(string s, int max) {
         double d = Num(s);

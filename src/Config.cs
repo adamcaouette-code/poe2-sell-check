@@ -32,7 +32,7 @@ class Config {
         if (t == "Mouse:1" || t == "Mouse:2" || t == "Mouse:M") return true;
         Keys k;
         return t.StartsWith("Key:") && t.Length < 40 && Enum.TryParse(t.Substring(4), out k) && k.ToString() == t.Substring(4) &&
-            (k & Keys.Modifiers) == 0 && !Settings.Bad.Contains(k);
+            (k & Keys.Modifiers) == 0 && !SettingsWindow.Bad.Contains(k);
     }
     public static bool LeagueOk(string l) { return l.Length <= 100 && !l.Any(char.IsControl); }
     public bool Save() {

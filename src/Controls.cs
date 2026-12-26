@@ -47,14 +47,14 @@ class BronzeButton : Button {
 }
 
 // A window with the bronze bar and rails in place of the normal Windows frame. Drag it by the bar; Esc or the X closes it.
-class Framed : Form {
+class BronzeWindow : Form {
     protected bool CanSize;
     bool overX;
-    readonly Font fT = Type2.Title(20 * Art.K);
-    public static int Top2 {
+    readonly Font fT = Fonts.Title(20 * Art.K);
+    public static int BarHeight {
         get { return Art.Get("barl").Height; }
     }
-    public Framed() {
+    public BronzeWindow() {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -76,15 +76,15 @@ class Framed : Form {
     Rectangle X {
         get {
             int s = Art.Px(24), w = Art.Px(44);
-            return new Rectangle(Width - w - s - Art.Px(4), (Top2 - s) / 2, s, s);
+            return new Rectangle(Width - w - s - Art.Px(4), (BarHeight - s) / 2, s, s);
         }
     }
     protected override void OnPaint(PaintEventArgs e) {
         var g = e.Graphics;
         g.Clear(Art.Bg);
-        Art.Rails(g, 0, Top2, Width, Height - Top2);
+        Art.Rails(g, 0, BarHeight, Width, Height - BarHeight);
         Art.Bar(g, Width);
-        Art.Carved(g, Text, fT, Art.Gold, new RectangleF(Art.Px(80), -Art.K, Width - Art.Px(160), Top2));
+        Art.Carved(g, Text, fT, Art.Gold, new RectangleF(Art.Px(80), -Art.K, Width - Art.Px(160), BarHeight));
         var x = X;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float m = 7.5f * Art.K;
@@ -140,12 +140,12 @@ class Framed : Form {
                 return;
             }
         }
-        if (p.Y < Top2 && !X.Contains(p)) m.Result = (IntPtr)2;
+        if (p.Y < BarHeight && !X.Contains(p)) m.Result = (IntPtr)2;
     }
 }
 
 // A slim bronze scroll bar laid over the list's own, which Windows can only draw in white or grey.
-class BronzeScroll : Control {
+class BronzeScrollBar : Control {
     [StructLayout(LayoutKind.Sequential)]
     struct SI {
         public int size, mask, min, max, page, pos, track;
@@ -159,7 +159,7 @@ class BronzeScroll : Control {
     SI now;
     int grab = -1;
     bool over;
-    public BronzeScroll(ListView v) {
+    public BronzeScrollBar(ListView v) {
         lv = v;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque,
             true);

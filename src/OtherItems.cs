@@ -62,19 +62,19 @@ public static partial class Brain {
             }
         }
         // the three bonuses that stand out most, a little under your numbers
-        var q = Q();
+        var q = NewQuery();
         q["type"] = tm.Success ? tm.Value : it.Base;
         q["stats"] = Stats();
-        var f =
-            new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object> { { "rarity", Opt("nonunique") } }) } };
+        var f = new Dictionary<string, object> { { "type_filters",
+            Filters(new Dictionary<string, object> { { "rarity", Option("nonunique") } }) } };
         foreach (var w in WayStats.Where(w => w[2] != "" && it.Prop(w[0]) > 0)
                      .OrderByDescending(w => it.Prop(w[0]) / Item.Num(w[3]))
                      .Take(3))
-            mf[w[2]] = Min(Math.Floor(it.Prop(w[0]) * 0.85));
-        if (mf.Count > 0) f["map_filters"] = Fil(mf);
+            mf[w[2]] = AtLeast(Math.Floor(it.Prop(w[0]) * 0.85));
+        if (mf.Count > 0) f["map_filters"] = Filters(mf);
         q["filters"] = f;
-        Rest(it, q);
-        r.Url = U(league, q);
+        AddOtherMods(it, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 
@@ -113,21 +113,21 @@ public static partial class Brain {
                     mods.Count == 0 ? "Plain ones are common. Buyers want two good mods."
                                     : "Buyers want two good mods, with at least one at tier 1 or 2."));
         }
-        Locked(it, r);
+        AddLockedNotes(it, r);
         var and = new List<object>();
         var either = new List<object>();
         foreach (var m in good.Where(m => TradeIds.ContainsKey(m.Key)))
-            AddStat(and, either, Ids(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] >= 1 ? m.V[0] * 0.85 : 0 : 0);
+            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] >= 1 ? m.V[0] * 0.85 : 0 : 0);
         either.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", and } });
-        var q = Q();
+        var q = NewQuery();
         q["type"] = bas;
         q["stats"] = either;
         var f = new Dictionary<string, object> { { "type_filters",
-            Fil(new Dictionary<string, object> { { "rarity", Opt(it.Rarity == "Normal" ? "normal" : "nonunique") } }) } };
-        Same(it, f);
+            Filters(new Dictionary<string, object> { { "rarity", Option(it.Rarity == "Normal" ? "normal" : "nonunique") } }) } };
+        SameCorruption(it, f);
         q["filters"] = f;
-        Rest(it, q);
-        r.Url = U(league, q);
+        AddOtherMods(it, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 
@@ -137,7 +137,7 @@ public static partial class Brain {
         string bas = bm.Success ? bm.Value : it.Base;
         r.Base = bas == it.Name ? "Relic" : bas;
         r.Source = "No price data for relics";
-        bool small = Regex.IsMatch(bas, "^(Urn|Seal)"), large = Regex.IsMatch(bas, "^(Vase|Coffer|Incense)");
+        bool small = Regex.IsMatch(bas, "^(Urn|Seal)");
         int pts = 0;
         foreach (var m in it.Mods.Where(m => it.Explicit(m))) {
             double v = m.V.Length > 0 ? m.V[0] : 0,
@@ -155,15 +155,15 @@ public static partial class Brain {
         var and = new List<object>();
         var either = new List<object>();
         foreach (var m in it.Mods.Where(m => it.Explicit(m) && TradeIds.ContainsKey(m.Key)).Take(2))
-            AddStat(and, either, Ids(m.Key), m.V.Length == 1 ? m.V[0] * 0.9 : 0);
+            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 ? m.V[0] * 0.9 : 0);
         either.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", and } });
-        var q = Q();
+        var q = NewQuery();
         q["type"] = bas;
         q["stats"] = either;
-        q["filters"] =
-            new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object> { { "rarity", Opt("nonunique") } }) } };
-        Rest(it, q);
-        r.Url = U(league, q);
+        q["filters"] = new Dictionary<string, object> { { "type_filters",
+            Filters(new Dictionary<string, object> { { "rarity", Option("nonunique") } }) } };
+        AddOtherMods(it, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 
@@ -189,14 +189,14 @@ public static partial class Brain {
             r.Verdict = "PROBABLY LOW VALUE";
             r.Lines.Add(new Line('-', "Too low for the last ascendancy points. That takes area level " + steps[steps.Length - 1] + "."));
         }
-        var q = Q();
+        var q = NewQuery();
         q["type"] = it.Name;
         q["stats"] = Stats();
         if (lv > 0)
             q["filters"] = new Dictionary<string, object> { { "misc_filters",
-                Fil(new Dictionary<string, object> { { "area_level",
+                Filters(new Dictionary<string, object> { { "area_level",
                     new Dictionary<string, object> { { "min", lo }, { "max", lv } } } }) } };
-        r.Url = U(league, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
     static string Rolled(double x) { return x >= 0.67 ? "high roll" : x <= 0.34 ? "low roll" : "middle roll"; }
@@ -216,8 +216,8 @@ public static partial class Brain {
         string pt = "", st = "";
         foreach (var m in it.Mods) {
             double[] g;
-            bool p = m.Kind == "prefix" || (m.Kind != "suffix" && Coins2.ContainsKey("P" + m.Key));
-            double x = Coins2.TryGetValue((p ? "P" : "S") + m.Key, out g) && g[1] > g[0] && m.V.Length > 0
+            bool p = m.Kind == "prefix" || (m.Kind != "suffix" && CoinRolls.ContainsKey("P" + m.Key));
+            double x = CoinRolls.TryGetValue((p ? "P" : "S") + m.Key, out g) && g[1] > g[0] && m.V.Length > 0
                 ? Math.Max(0, Math.Min(1, (m.V[0] - g[0]) / (g[1] - g[0])))
                 : -1;
             if (x < 0 && !p) x = m.Roll;
@@ -227,30 +227,30 @@ public static partial class Brain {
             } else {
                 st += (st == "" ? "" : " / ") + m.Text;
                 if (x >= 0) suf = x;
-                if (TradeIds.ContainsKey(m.Key) && and.Count < 2 && seen.Add(Ids(m.Key)))
-                    AddStat(and, either, Ids(m.Key), m.V.Length == 1 && !Regex.IsMatch(m.Key, "reduced|less") ? m.V[0] * 0.85 : 0);
+                if (TradeIds.ContainsKey(m.Key) && and.Count < 2 && seen.Add(TradeId(m.Key)))
+                    AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !Regex.IsMatch(m.Key, "reduced|less") ? m.V[0] * 0.85 : 0);
             }
         }
         // the roll can sit on the suffix's second line
         foreach (var m in it.Mods.Where(
                      m => m.V.Length == 1 && m.V[0] >= 2 && !Regex.IsMatch(m.Key, "reduced|less") && TradeIds.ContainsKey(m.Key)))
             foreach (Dictionary<string, object> f in and)
-                if ((string)f["id"] == Ids(m.Key) && ((Dictionary<string, object>)f["value"]).Count == 0)
-                    f["value"] = Min(Math.Floor(m.V[0] * 0.85));
+                if ((string)f["id"] == TradeId(m.Key) && ((Dictionary<string, object>)f["value"]).Count == 0)
+                    f["value"] = AtLeast(Math.Floor(m.V[0] * 0.85));
         Func<double, char> k = x => x >= 0.67 ? '+' : x >= 0 && x <= 0.34 ? '-' : 'i';
         if (st != "") r.Lines.Add(new Line(k(suf), "Suffix: " + st + (suf >= 0 ? " (" + Rolled(suf) + ")" : "")));
         if (pt != "") r.Lines.Add(new Line(k(pre), "Prefix: " + pt + (pre >= 0 ? " (" + Rolled(pre) + ")" : "")));
         r.Lines.Add(new Line('i',
             "The suffix matters most. The button below finds coins with " +
                 (and.Count + either.Count > 0 ? "the same one." : "the same base, because the trade site can't search this suffix.")));
-        var q = Q();
+        var q = NewQuery();
         q["type"] = "Prospero's Coin";
         either.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", and } });
         q["stats"] = either;
-        q["filters"] =
-            new Dictionary<string, object> { { "type_filters", Fil(new Dictionary<string, object> { { "rarity", Opt("nonunique") } }) } };
-        Rest(it, q);
-        r.Url = U(league, q);
+        q["filters"] = new Dictionary<string, object> { { "type_filters",
+            Filters(new Dictionary<string, object> { { "rarity", Option("nonunique") } }) } };
+        AddOtherMods(it, q);
+        r.Url = TradeUrl(league, q);
         return r;
     }
 }
