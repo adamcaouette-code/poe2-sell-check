@@ -1,10 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace SellCheck {
@@ -111,58 +109,6 @@ static class Net {
         return e is NetProblem ? e.Message
             : w != null ? (w.Response is HttpWebResponse ? "error " + (int)((HttpWebResponse)w.Response).StatusCode : w.Status.ToString())
                         : e.GetType().Name;
-    }
-}
-
-// The browser is only ever sent to the official trade site, or to StashSage's own help page.
-static class Links {
-    public const string SageHelp = "https://rheinze08.github.io/StashSage/#api-access";
-    const string Trade = "www.pathofexile.com";
-    public static bool Ok(string url) {
-        if (string.IsNullOrEmpty(url) || url.Length > 16000) return false;
-        if (url == SageHelp) return true;
-        foreach (char c in url)
-            if (c <= ' ' || c > '~' || c == '"' || c == '<' || c == '>' || c == '\\') return false;
-        Uri u;
-        return Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == Uri.UriSchemeHttps && u.Host == Trade && u.IsDefaultPort &&
-            u.UserInfo == "" && u.AbsolutePath.StartsWith("/trade2/search/poe2/", StringComparison.Ordinal);
-    }
-    public static bool Open(string url) {
-        if (!Ok(url)) return false;
-        try {
-            using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) return true;
-        } catch {
-            return false;
-        }
-    }
-}
-
-static class Files {
-    // Reads a small text file. A missing, locked or oversized file gives no lines instead of an error.
-    public static string[] Lines(string f, long max) {
-        try {
-            var i = new FileInfo(f);
-            return i.Exists && i.Length <= max ? File.ReadAllLines(f) : new string[0];
-        } catch (Exception) {
-            return new string[0];
-        }
-    }
-    // Writes a whole new file next to the old one, then swaps them in one step, so an interrupted save never leaves half a file.
-    public static bool Save(string f, Action<string> write) {
-        string tmp = f + ".new";
-        try {
-            write(tmp);
-            if (File.Exists(f))
-                File.Replace(tmp, f, null);
-            else
-                File.Move(tmp, f);
-            return true;
-        } catch (Exception) {
-            try {
-                File.Delete(tmp);
-            } catch {}
-            return false;
-        }
     }
 }
 }
