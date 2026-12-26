@@ -115,7 +115,7 @@ public static class Sage {
   }
   // Turns StashSage's two estimates into one price you can actually list, and says so plainly when they disagree.
   public static void Apply(Result r, Estimate e, Item it, PriceBook pb) {
-    r.Wait = false; r.High = ""; r.Lines.RemoveAll(l => l.Kind == 'w' || (e.Error == "" && l.Text.StartsWith("No scoring for "))); if (e.Error != "") { r.Lines.Add(new Line('i', e.Error)); return; }
+    r.Wait = false; r.High = null; r.NoPrice = ""; r.Lines.RemoveAll(l => l.Kind == 'w' || (e.Error == "" && l.Text.StartsWith("No scoring for "))); if (e.Error != "") { r.NoPrice = e.Error; r.Lines.Add(new Line('i', e.Error)); return; }
     bool two = e.A > 0 && e.B > 0; double lo = two ? Math.Min(e.A, e.B) : Math.Max(e.A, e.B), hi = Math.Max(e.A, e.B); bool close = two && hi <= lo * 2; double list = close ? Math.Sqrt(lo * hi) : hi;
     // Everything is turned into today's exalted first. A price sellers set in divine stays the same number of divine, whatever StashSage's older rate was.
     double divEx = pb.DivEx > 0 ? pb.DivEx : e.DivEx, chaosEx = pb.ChaosEx > 0 ? pb.ChaosEx : e.ChaosEx;
@@ -124,15 +124,15 @@ public static class Sage {
     var was = r.Tone;
     // The two estimates often disagree, and the high one can be three sellers asking too much. Only an item with strong mods gets to use it.
     bool weak = r.Scored && (r.Miss != "" || (was == Tone.Low && r.GoodMods < 2)), mid = !weak && was != Tone.High, split = two && !close && (weak || mid); if (split) { list = weak ? lo : Math.Min(Math.Sqrt(lo * hi), lo * 2); cur = cur == 'd' && list < divEx * 0.95 ? ' ' : cur == 'c' && list < chaosEx ? ' ' : cur; }
-    string ask = Coins.Ask(list, divEx, chaosEx, cur), span = Coins.Span(lo, hi, divEx, chaosEx, cur), dropLine = Coins.DropLine(ask, divEx, chaosEx); Brain.Worth(r, pb, two && !split ? Math.Sqrt(lo * hi) : list);
+    Money top; r.Ask = Coins.Quote(list, divEx, chaosEx, cur); string ask = r.Ask.Text, span = Coins.Span(lo, hi, divEx, chaosEx, cur, out top), dropLine = Coins.DropLine(ask, divEx, chaosEx); Brain.Worth(r, pb, two && !split ? Math.Sqrt(lo * hi) : list);
     r.Drop = dropLine; bool even = hi <= lo * 1.4 || !span.Contains(" to ");
-    if (hi < 0.75) { r.Price = "Under 1 exalted"; r.Drop = "Not worth a slot in your shop"; r.Sure = "Estimates agree"; }
+    if (hi < 0.75) { r.Ask = new Money(0.5, "exalted", 0.5); r.Price = "Under 1 exalted"; r.Drop = "Not worth a slot in your shop"; r.Sure = "Estimates agree"; }
     else if (close) { r.Price = "List for about " + ask; r.Sure = even ? "Estimates agree" : "Fairly sure"; if (!even) r.Lines.Add(new Line('i', "Middle of two estimates (" + span + ").")); }
     else if (split) {
-      r.Price = "List for about " + ask; r.Sure = "Rough guess"; string high = Coins.Ask(hi, divEx, chaosEx, ' '); r.High = high;
+      r.Price = "List for about " + ask; r.Sure = "Rough guess"; r.High = Coins.Quote(hi, divEx, chaosEx, ' '); string high = r.High.Text;
       r.Lines.Add(new Line('i', (weak ? "One estimate said " + high + ", but this " + (r.Miss != "" ? "is missing " + r.Miss : r.GoodMods == 1 ? "only has one strong mod" : "has no strong mods") + ", so I used the lower one." : "Estimates disagree, up to " + high + ". This price stays near the lower one.") + (hi >= divEx * 0.5 && divEx > 0 ? " Check the listings first." : "")));
     }
-    else if (two && span.Contains(" to ")) { string top = Brain.Start(r, span), next = Coins.Drop(top, divEx, chaosEx); r.Lines.Add(new Line('i', "Two estimates disagree. No sale in a day? Try " + next + ", then keep coming down.")); }
+    else if (two && span.Contains(" to ")) { string start = Brain.Start(r, span, top), next = Coins.Drop(start, divEx, chaosEx); r.Lines.Add(new Line('i', "Two estimates disagree. No sale in a day? Try " + next + ", then keep coming down.")); }
     else { r.Price = "List for about " + ask; r.Sure = "Rough guess"; r.Lines.Add(new Line('i', two ? "Two estimates disagree. Check the listings first." : "Only one estimate. Check the listings first.")); }
     if (was == Tone.High && r.Tone == Tone.Low) { r.Sure = "Check first"; r.Lines.Add(new Line('i', "The mods look strong, but the estimate is low. Look at the listings first.")); }
     if (e.Near.Count > 0) r.Lines.Add(new Line('i', (e.Near.Count == 1 ? "A similar item is listed for " : "Similar items are listed for ") + Join(e.Near) + "."));

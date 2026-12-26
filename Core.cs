@@ -108,17 +108,25 @@ public class Price {
   public bool Varies { get { return Random >= 4 || (Random >= 3 && Always <= 1); } }
 }
 
+// One price: how many, of which coin, and what that is in exalted. Kept as numbers, so nothing has to be read back out of the text on the card.
+public class Money {
+  public readonly double Count, Ex; public readonly string Coin;
+  public Money(double count, string coin, double ex) { Count = count; Coin = coin; Ex = ex; }
+  public string Text { get { return Count.ToString("#,0", CultureInfo.InvariantCulture) + " " + Coin; } }
+}
+
 // Prices you can actually set in the shop: one currency, whole orbs.
 public static class Coins {
   static readonly string[] Names = { "divine", "chaos", "exalted" };
   static double Nice(double x) { return x < 20 ? Math.Round(x, MidpointRounding.AwayFromZero) : x < 100 ? Math.Round(x / 5) * 5 : x < 500 ? Math.Round(x / 10) * 10 : x < 2000 ? Math.Round(x / 50) * 50 : Math.Round(x / 100) * 100; }
   // prefer: the currency sellers of similar items use ('d', 'c', 'e'), or ' ' to choose by size.
-  public static string Ask(double ex, double divEx, double chaosEx, char prefer) {
-    if (ex <= 0) return ""; if (divEx <= 0 || chaosEx <= 0) { divEx = 1e12; chaosEx = 1e11; prefer = 'e'; }
+  public static string Ask(double ex, double divEx, double chaosEx, char prefer) { var m = Quote(ex, divEx, chaosEx, prefer); return m == null ? "" : m.Text; }
+  public static Money Quote(double ex, double divEx, double chaosEx, char prefer) {
+    if (ex <= 0) return null; if (divEx <= 0 || chaosEx <= 0) { divEx = 1e12; chaosEx = 1e11; prefer = 'e'; }
     if (prefer != 'd' && prefer != 'c' && prefer != 'e') prefer = ex >= divEx * 0.95 ? 'd' : ex >= chaosEx * 5 ? 'c' : 'e';
     double[] rate = { divEx, chaosEx, 1 };
-    for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) { double x = ex / rate[i], n = Nice(x); if (n >= 1 && (i == 2 || Math.Abs(n - x) / x <= 0.1)) return n.ToString("#,0", CultureInfo.InvariantCulture) + " " + Names[i]; }
-    return "1 exalted";
+    for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) { double x = ex / rate[i], n = Nice(x); if (n >= 1 && (i == 2 || Math.Abs(n - x) / x <= 0.1)) return new Money(n, Names[i], n * rate[i]); }
+    return new Money(1, "exalted", 1);
   }
   // 10-15% under a list price in whole orbs: "35 exalted" -> "30-31 exalted", "2 divine" -> "40-43 chaos".
   public static string Drop(string ask, double divEx, double chaosEx) {
@@ -134,11 +142,14 @@ public static class Coins {
   }
   public static string DropLine(string ask, double divEx, double chaosEx) { string d = Drop(ask, divEx, chaosEx); return d == "" ? "" : "No sale in a day? Drop to " + d; }
   // Two prices in the same currency, like "10 to 35 exalted".
-  public static string Span(double lo, double hi, double divEx, double chaosEx, char prefer) {
+  public static string Span(double lo, double hi, double divEx, double chaosEx, char prefer) { Money top; return Span(lo, hi, divEx, chaosEx, prefer, out top); }
+  // top: the higher of the two.
+  public static string Span(double lo, double hi, double divEx, double chaosEx, char prefer, out Money top) {
+    top = null;
     if (divEx <= 0 || chaosEx <= 0) { divEx = 1e12; chaosEx = 1e11; prefer = 'e'; }
     if (prefer != 'd' && prefer != 'c' && prefer != 'e') prefer = lo >= divEx * 0.95 ? 'd' : hi >= chaosEx * 5 ? 'c' : 'e';
     double[] rate = { divEx, chaosEx, 1 };
-    for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) { double a = Nice(lo / rate[i]), b = Nice(hi / rate[i]); if (i < 2 && (a < 1 || b - a < 1 || Math.Abs(a - lo / rate[i]) / (lo / rate[i]) > 0.25)) continue; a = Math.Max(1, a); b = Math.Max(1, b); return (a == b ? "" : a.ToString("#,0", CultureInfo.InvariantCulture) + " to ") + b.ToString("#,0", CultureInfo.InvariantCulture) + " " + Names[i]; }
+    for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) { double a = Nice(lo / rate[i]), b = Nice(hi / rate[i]); if (i < 2 && (a < 1 || b - a < 1 || Math.Abs(a - lo / rate[i]) / (lo / rate[i]) > 0.25)) continue; a = Math.Max(1, a); b = Math.Max(1, b); top = new Money(b, Names[i], b * rate[i]); return (a == b ? "" : a.ToString("#,0", CultureInfo.InvariantCulture) + " to ") + b.ToString("#,0", CultureInfo.InvariantCulture) + " " + Names[i]; }
     return "";
   }
 }
@@ -243,6 +254,7 @@ public class PriceBook {
   public double DivEx { get { double d = In(1, "divine"); return d > 0 ? In(1, "exalted") / d : 0; } }
   public double ChaosEx { get { double c = In(1, "chaos"); return c > 0 ? In(1, "exalted") / c : 0; } }
   public string Ask(double v) { return Coins.Ask(In(v, "exalted"), DivEx, ChaosEx, ' '); }
+  public Money Quote(double v) { return Coins.Quote(In(v, "exalted"), DivEx, ChaosEx, ' '); }
   public double In(double v, string cur) {
     lock (gate) {
       if (cur == primary) return v; double r; if (rates.TryGetValue(cur, out r)) return v * r;
@@ -258,7 +270,7 @@ public class PriceBook {
 
 public enum Tone { Low, Maybe, High, Info }
 public class Line { public string Text; public char Kind; public Line(char k, string t) { Kind = k; Text = t; } } // '+' good  '-' missing  'i' note
-public class Result { public Tone Tone; public double Ex; public string Verdict = "", Price = "", Title = "", Sub = "", Rarity = "", Base = "", Drop = "", Source = "", Craft = "", CraftSub = "", Sure = ""; public string Miss = "", Act = "", Big = "", Why = "", High = ""; public char Hue = ' '; public bool CraftYes, Fits, Scored, Wait; public bool Low; public int GoodMods, TopMods; public List<Line> Lines = new List<Line>(); public string Url = "", UrlLabel = ""; public List<string[]> Table = new List<string[]>(); } // Table: first row is the headings
+public class Result { public Tone Tone; public double Ex; public string Verdict = "", Price = "", Title = "", Sub = "", Rarity = "", Base = "", Drop = "", Source = "", Craft = "", CraftSub = "", Sure = ""; public string Miss = "", Act = "", Big = "", Why = "", NoPrice = "", Amount = ""; public Money Ask, High; public char Hue = ' '; public bool CraftYes, Fits, Scored, Wait; public bool Low; public int GoodMods, TopMods; public List<Line> Lines = new List<Line>(); public string Url = "", UrlLabel = ""; public List<string[]> Table = new List<string[]>(); } // Table: first row is the headings
 
 public class Stat { public string Id, Label; public double Good, Great; public Stat(string id, string label, double g, double gr) { Id = id; Label = label; Good = g; Great = gr; } }
 public class Slot { public string Cat; public string[] Must; public string MustText; public Stat[] Stats; }
@@ -449,7 +461,7 @@ public static class Brain {
   // Whatever the estimate, an item without the thing buyers look for first isn't called valuable.
   public static void Cap(Result r) { if (r.Miss != "" && r.Verdict == "VALUABLE") { r.Tone = Tone.Maybe; r.Verdict = "CHECK BEFORE SELLING"; if (!r.Lines.Any(l => l.Text.EndsWith("Check the listings first."))) r.Lines.Add(new Line('i', "The estimate is high for something missing " + r.Miss + ". Check the listings first.")); } }
   // "8 to 120 exalted" becomes "Start at 120 exalted", with the low end underneath: one number to type in.
-  public static string Start(Result r, string span) { var m = Regex.Match(span, @"^(\S+) to (\S+) (\w+)$"); if (!m.Success) return ""; r.Price = "Start at " + m.Groups[2].Value + " " + m.Groups[3].Value; r.Drop = "Could be as low as " + m.Groups[1].Value + " " + m.Groups[3].Value; r.Sure = "Rough guess"; return m.Groups[2].Value + " " + m.Groups[3].Value; }
+  public static string Start(Result r, string span, Money top) { var m = Regex.Match(span, @"^(\S+) to (\S+) (\w+)$"); if (!m.Success) return ""; r.Ask = top; r.Price = "Start at " + m.Groups[2].Value + " " + m.Groups[3].Value; r.Drop = "Could be as low as " + m.Groups[1].Value + " " + m.Groups[3].Value; r.Sure = "Rough guess"; return m.Groups[2].Value + " " + m.Groups[3].Value; }
   // If the item already has a price on it, compare that with the estimate.
   public static void CheckAsk(Result r, Item it, PriceBook pb, double lo, double hi) {
     r.Lines.RemoveAll(l => l.Text.StartsWith("You're asking ")); if (it.AskN <= 0 || lo <= 0) return; double rate = it.AskCur == "divine" ? pb.DivEx : it.AskCur == "chaos" ? pb.ChaosEx : it.AskCur == "exalted" ? 1 : 0; if (rate <= 0) return;
@@ -464,7 +476,7 @@ public static class Brain {
     if (it.Rarity == "Unique") return Unique(it, pb, league, r);
     var ex = it.Rarity == "Rare" || it.Rarity == "Magic" ? null : pb.Exchange(it.Name) ?? pb.Exchange(it.Base);
     if (ex != null) {
-      double tot = ex.Value * it.Stack; Worth(r, pb, pb.In(tot, "exalted")); r.Sure = pb.In(ex.Volume, "divine") < 5 ? "Rough guess" : "Market price"; r.Price = pb.Fmt(tot); foreach (var c in new[] { "divine", "chaos", "exalted" }) if (ex.LowName == c + " orb" && r.Price.EndsWith(" " + c)) { string other = c == "chaos" ? "exalted" : "chaos"; r.Price = PriceBook.F(pb.In(tot, other)) + " " + other; } r.Price += it.Stack > 1 ? " for all " + it.Stack : " each"; // a Chaos Orb is never shown as "1 chaos"
+      double tot = ex.Value * it.Stack; Worth(r, pb, pb.In(tot, "exalted")); r.Sure = pb.In(ex.Volume, "divine") < 5 ? "Rough guess" : "Market price"; r.Price = pb.Fmt(tot); foreach (var c in new[] { "divine", "chaos", "exalted" }) if (ex.LowName == c + " orb" && r.Price.EndsWith(" " + c)) { string other = c == "chaos" ? "exalted" : "chaos"; r.Price = PriceBook.F(pb.In(tot, other)) + " " + other; } r.Amount = r.Price; r.Price += it.Stack > 1 ? " for all " + it.Stack : " each"; // a Chaos Orb is never shown as "1 chaos"
       Convert3(r, ex, it.Stack, pb);
       r.Lines.Add(new Line('i', "Sell on the Currency Exchange. " + Trend(ex)));
       if (pb.In(ex.Volume, "divine") < 5) r.Lines.Add(new Line('i', "Very few of these trade, so the price is shaky."));
@@ -531,7 +543,7 @@ public static class Brain {
   }
 
   static Result Tablet(Item it, Price p, PriceBook pb, string league, Result r) {
-    double ex = pb.In(p.Value, "exalted"); Worth(r, pb, ex); r.Price = "List for about " + pb.Ask(p.Value); r.Sure = p.Listings < 10 ? "Rough guess" : it.Rarity == "Normal" ? "Market price" : "Average price";
+    double ex = pb.In(p.Value, "exalted"); Worth(r, pb, ex); r.Ask = pb.Quote(p.Value); r.Price = "List for about " + pb.Ask(p.Value); r.Sure = p.Listings < 10 ? "Rough guess" : it.Rarity == "Normal" ? "Market price" : "Average price";
     bool plain = it.Rarity == "Normal"; if (!plain) r.Lines.Add(new Line('i', "poe.ninja's average for a " + it.Rarity.ToLowerInvariant() + " " + p.Base + " is " + pb.Ask(p.Value) + ". Mods can move yours up or down."));
     if (p.Listings < 10) r.Lines.Add(new Line('i', "Only " + p.Listings + " listed, so the price is shaky.")); AddDrop(r, pb, p.Value); r.Lines.Add(new Line('i', Trend(p))); Locked(it, r); if (plain) r.Source = Source(p); CheckAsk(r, it, pb, ex, ex);
     if (plain) { var q = Q(); q["type"] = p.Base; q["stats"] = Stats(); var f = new Dictionary<string,object> { { "type_filters", Fil(new Dictionary<string,object> { { "rarity", Opt("normal") } }) } }; Same(it, f); q["filters"] = f; r.Url = U(league, q); }
@@ -561,11 +573,11 @@ public static class Brain {
     if (m.Count == 0) { r.Tone = Tone.Info; r.Verdict = "NO PRICE FOUND"; r.Lines.Add(new Line('i', NoPrices(pb, "It may be rare or new. Check live listings before selling."))); return r; }
     double lo = pb.In(m.Min(p => p.Value), "exalted"), hi = pb.In(m.Max(p => p.Value), "exalted"); int lst = m.Sum(p => p.Listings); Worth(r, pb, hi);
     if (varies) {
-      r.Price = "Average: " + pb.Ask(m[0].Value); r.Sure = "Average price"; if (r.Tone == Tone.Low) { r.Tone = Tone.Maybe; r.Verdict = "CHECK THE LISTINGS"; }
+      r.Ask = pb.Quote(m[0].Value); r.Price = "Average: " + pb.Ask(m[0].Value); r.Sure = "Average price"; if (r.Tone == Tone.Low) { r.Tone = Tone.Maybe; r.Verdict = "CHECK THE LISTINGS"; }
       r.Lines.Add(new Line('-', "Copies of this unique come with different mods, so yours could be worth far more or less than the average."));
       foreach (var x in own.Take(5)) r.Lines.Add(new Line('i', "Yours: " + x.Text)); if (own.Any(x => TradeIds.ContainsKey(x.Key))) r.Lines.Add(new Line('i', "The button below finds copies with " + (own.Count > 2 ? "most of these mods." : own.Count == 2 ? "both mods." : "that mod.")));
     } else {
-      r.Price = "List for about " + pb.Ask(m[0].Value); r.Sure = lst < 10 ? "Rough guess" : "Market price"; if (hi > lo * 1.3) Start(r, Coins.Span(lo, hi, pb.DivEx, pb.ChaosEx, ' ')); if (hi > lo * 1.3) r.Lines.Add(new Line('i', "This unique has " + m.Count + " versions with different prices."));
+      Money top; string span = Coins.Span(lo, hi, pb.DivEx, pb.ChaosEx, ' ', out top); r.Ask = pb.Quote(m[0].Value); r.Price = "List for about " + pb.Ask(m[0].Value); r.Sure = lst < 10 ? "Rough guess" : "Market price"; if (hi > lo * 1.3) Start(r, span, top); if (hi > lo * 1.3) r.Lines.Add(new Line('i', "This unique has " + m.Count + " versions with different prices."));
       var rolls = it.Mods.Where(x => x.Roll >= 0 && x.Kind != "rune" && x.Kind != "enchant").ToList();
       if (rolls.Count > 0) {
         double avg = rolls.Average(x => x.Roll);
@@ -621,7 +633,6 @@ public static class Brain {
     return "Only " + DefText(it) + ". " + (full.ContainsKey("def") ? "A good one with this base and item level " + it.ILvl + " has about " : "Buyers want about ") + string.Join(", ", p.ToArray()) + ".";
   }
   // ---- One clear thing to do with the item. ----
-  static double ExOf(string price, PriceBook pb) { if (price.StartsWith("Under 1 exalted")) return 0.5; var m = Regex.Match(price, @"([\d.,]+) (divine|chaos|exalted)"); return !m.Success ? 0 : Item.Num(m.Groups[1].Value) * (m.Groups[2].Value == "divine" ? pb.DivEx : m.Groups[2].Value == "chaos" ? pb.ChaosEx : 1); }
   static double Worth1(PriceBook pb, string orb) { var p = pb.Exchange(orb); return p == null ? 0 : pb.In(p.Value, "exalted"); }
   // What breaking the item down gives: quality pays one orb per 5%, sockets one Artificer's Shard each, a rare one Regal Shard (two with six mods), a unique one Chance Shard. Ten shards make an orb.
   static void Scrap(Item it, PriceBook pb, out string act, out string big, out string what, out double val) {
@@ -637,14 +648,15 @@ public static class Brain {
     r.Act = r.Big = r.Why = ""; r.Low = false; r.Hue = 'n'; if (it == null) return; Action<string,char,string,string> set = (a, h, b, w) => { r.Act = a; r.Hue = h; r.Big = b; r.Why = w; };
     if (r.Wait) { set("Checking", 'i', "", "Asking StashSage for a price..."); return; }
     if (r.Verdict == "IDENTIFY IT FIRST") { set("Identify", 'i', "", r.Tone == Tone.High ? "It could be worth a lot" : "Its mods are still hidden"); return; }
-    if (r.Table.Count > 0 || (r.Sure != "" && r.Lines.Any(l => l.Text.StartsWith("Sell on the Currency Exchange")))) { int k = r.Price.IndexOf(" for all "), e = r.Price.IndexOf(" each"); set("Worth", 'g', k > 0 ? r.Price.Substring(0, k) : e > 0 ? r.Price.Substring(0, e) : r.Price, k > 0 ? "That's for all " + r.Price.Substring(k + 9) : "For one. Sell on the Currency Exchange"); return; }
-    string act, big, what; double val; Scrap(it, pb, out act, out big, out what, out val); double ex = ExOf(r.Price, pb), hi = ExOf(r.High, pb), half = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145; string price = Regex.Replace(r.Price, "^(List for about|Start at|Average:) ", ""); bool look = r.Verdict.StartsWith("CHECK") || r.Verdict.StartsWith("DON'T") || r.Verdict == "PROBABLY WORTH SELLING" || r.Verdict == "NO PRICE FOUND";
+    if (r.Amount != "") { set("Worth", 'g', r.Amount, it.Stack > 1 ? "That's for all " + it.Stack : "For one. Sell on the Currency Exchange"); return; }
+    string act, big, what; double val; Scrap(it, pb, out act, out big, out what, out val); double ex = r.Ask == null ? 0 : r.Ask.Ex, hi = r.High == null ? 0 : r.High.Ex, half = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145; string price = r.Ask == null ? "" : r.Ask.Text; bool look = r.Verdict.StartsWith("CHECK") || r.Verdict.StartsWith("DON'T") || r.Verdict == "PROBABLY WORTH SELLING" || r.Verdict == "NO PRICE FOUND";
     if (it.Class == "Waystones" && !look) { set("Run it", 'n', "", "Too low to sell for much"); return; }
     if (ex <= 0) {
-      if (look) { set("Check", 'y', "", r.Verdict.StartsWith("DON'T") ? "Could be worth a lot. Look first" : "No set price. Look at listings first"); return; }
+      if (look) { set("Check", 'y', "", r.Verdict.StartsWith("DON'T") ? "Could be worth a lot. Look first" : r.NoPrice != "" ? r.NoPrice : "No set price. Look at listings first"); return; }
+      if (it.Rarity == "Rare") { set("Check", 'y', "", r.NoPrice != "" ? r.NoPrice : "No price for this one. Look at listings first"); return; } // no price isn't the same as worthless, and breaking an item can't be undone
       set(act, act == "Salvage" ? 's' : act == "Disenchant" ? 'd' : 'n', big, what == "" ? "Not worth selling" : "Gives " + what + ". Not worth selling"); return;
     }
-    if (ex < min && hi >= half) { set("Check", 'y', r.High + "?", "Other estimate: " + (r.Price.StartsWith("Under") ? "under 1 exalted" : price) + ". Look first"); return; } // scrapping can't be undone
+    if (ex < min && hi >= Math.Min(half, Math.Max(20, min * 2))) { set("Check", 'y', r.High.Text + "?", "Other estimate: " + (r.Price.StartsWith("Under") ? "under 1 exalted" : price) + ". Look first"); return; } // scrapping can't be undone
     if (ex >= min && ex >= val) {
       if (r.Price.StartsWith("Average")) set("Check", 'y', price, "That's the average. Yours has its own mods");
       else if (hi >= half && hi > ex * 2) set("Check", 'y', price.Replace(" ", "+ "), "Prices disagree. Look at listings first");
