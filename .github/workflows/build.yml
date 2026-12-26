@@ -91,7 +91,7 @@ jobs:
           & tests/Regression.exe
           exit $LASTEXITCODE
 
-  # Only for version tags. Makes a draft: nothing is public until the owner presses Publish.
+  # Only for version tags. A release made on the website gets the tested files added. A tag pushed on its own gets a draft, public once the owner presses Publish.
   release:
     if: github.ref_type == 'tag'
     needs: [build, test]
@@ -110,9 +110,14 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/PoE2SellCheck.zip
-      - name: Create a draft release
+      - name: Add the files to the release, or create a draft if there isn't one yet
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: gh release create "$TAG" out/PoE2SellCheck.zip out/SHA256SUMS.txt --repo "$REPO" --verify-tag --draft --generate-notes --title "PoE2 Sell Check ${TAG#v}"
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/PoE2SellCheck.zip out/SHA256SUMS.txt --repo "$REPO"
+          else
+            gh release create "$TAG" out/PoE2SellCheck.zip out/SHA256SUMS.txt --repo "$REPO" --verify-tag --draft --generate-notes --title "PoE2 Sell Check ${TAG#v}"
+          fi
