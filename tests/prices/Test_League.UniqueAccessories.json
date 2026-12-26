@@ -1,0 +1,50 @@
+{
+ "core": {
+  "primary": "divine",
+  "rates": {
+   "exalted": 291.3,
+   "chaos": 23.73
+  }
+ },
+ "items": [],
+ "lines": [
+  {
+   "name": "Mageblood",
+   "baseType": "Utility Belt",
+   "primaryValue": 250,
+   "listingCount": 12,
+   "explicitModifiers": [],
+   "sparkLine": {
+    "totalChange": -3,
+    "data": [
+     0,
+     0,
+     0,
+     -1,
+     -2,
+     -3,
+     -3
+    ]
+   }
+  },
+  {
+   "name": "Headhunter",
+   "baseType": "Heavy Belt",
+   "primaryValue": 90,
+   "listingCount": 30,
+   "explicitModifiers": [],
+   "sparkLine": {
+    "totalChange": -3,
+    "data": [
+     0,
+     0,
+     0,
+     -1,
+     -2,
+     -3,
+     -3
+    ]
+   }
+  }
+ ]
+}

@@ -1,5 +1,5 @@
-import re,json,collections
-R='/home/claude/ref/pob/src/Data/'
+import os,re,json,collections
+R=os.path.join(os.environ['POB_DIR'],'src/Data/') # your copy of Path of Building PoE2
 bases=collections.defaultdict(list); props=collections.defaultdict(list)
 import glob
 for f in glob.glob(R+'Bases/*.lua'):
