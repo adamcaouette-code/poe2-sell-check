@@ -240,6 +240,8 @@ public static class Sage {
             }
         return e;
     }
+    // The game splits shields into three types. StashSage prices them all, but only knows them as "Shields". Bucklers are separate in both.
+    static string SageClass(string c) { return c == "Targes" || c == "Tower Shields" || c == "Crest Shields" ? "Shields" : c; }
     // Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything pasted after the item. "" if it isn't an item.
     public static string Outgoing(string item) {
         var it = Item.Parse(item);
@@ -258,6 +260,8 @@ public static class Sage {
             if (!l.StartsWith("Note:")) keep.Add(l);
         }
         while (keep.Count > 0 && keep[keep.Count - 1].Trim('-') == "") keep.RemoveAt(keep.Count - 1);
+        int at = keep.FindIndex(l => l.StartsWith("Item Class:"));
+        if (at >= 0) keep[at] = "Item Class: " + SageClass(it.Class);
         return string.Join("\n", keep.ToArray());
     }
     static Estimate Once(string item, string league, string key, bool noMs) {
