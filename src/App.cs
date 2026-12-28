@@ -399,7 +399,7 @@ class App : Form {
             Sage.Apply(r, known, it, prices);
             return;
         }
-        if (!Sage.Can(it.Class)) {
+        if (!Sage.Can(it.Class, it.Base)) {
             if (it.Class == "Waystones") return;
             r.NoPrice = "StashSage can't price this type yet";
             r.Lines.Add(new Line('i', "StashSage doesn't price this type of item yet."));
@@ -413,7 +413,7 @@ class App : Form {
         var book = prices;
         bool noMs = it.Class == "Boots" && !it.Mods.Any(m => m.Key == "#% increased movement speed");
         var ask = new Thread(() => {
-            var e = Sage.Ask(text, league, key, noMs, it.Class);
+            var e = Sage.Ask(text, league, key, noMs, it.Class, it.Base);
             try {
                 BeginInvoke((Action)(() => {
                     Sage.Apply(r, e, it, book);

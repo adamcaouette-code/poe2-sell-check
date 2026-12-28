@@ -151,7 +151,8 @@ public static partial class Brain {
     static Stat S(string id, string label, double g, double gr) { return new Stat(id, label, g, gr); }
     static Slot SlotFor(string c) {
         Stat res = S("res", "elemental resistance", 70, 100), chaos = S("chaos", "chaos resistance", 20, 24),
-             rar = S("rarity", "item rarity", 15, 25), def = S("def", "defences", 45, 62);
+             rar = S("rarity", "item rarity", 15, c == "Boots" || c == "Gloves" ? 18 : 25), // 18 is the most those two can roll
+            def = S("def", "defences", 45, 62);
         Stat eflat = S("eflat", "added elemental attack damage", 23, 28), pflat = S("pflat", "added physical attack damage", 14, 18);
         switch (c) {
             case "Boots":

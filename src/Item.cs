@@ -16,6 +16,8 @@ public class Mod {
 public class Item {
     public string Class = "", Rarity = "", Name = "", Base = "", AskCur = "";
     public int ILvl, Stack = 1, Prefixes, Suffixes, Hidden;
+    public int Uses;   // left on a tablet
+    public bool Plain; // copied without the lines that tell which mod is which
     public double AskN;
     public bool Unid, Corrupted, Twice, Mirrored, Sanctified, Exceptional;
     public int SkillLv;
@@ -79,6 +81,7 @@ public class Item {
             if (b != "") it.Base = b;
         }
         bool advanced = text.Contains("Modifier \"") || text.Contains("{ ");
+        it.Plain = !advanced && (it.Rarity == "Rare" || it.Rarity == "Magic");
         bool afterIlvl = false;
         foreach (var s in secs.Skip(1)) {
             Mod head = null;
@@ -128,6 +131,7 @@ public class Item {
                     continue;
                 }
                 if (raw.StartsWith("(")) continue;
+                if ((m = Regex.Match(raw, @"^(\d+) uses? remaining$")).Success) it.Uses = Int(m.Groups[1].Value, 1000);
                 string kind = head != null ? head.Kind : "";
                 if ((m = Regex.Match(raw, @"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated)\)$")).Success &&
                     (m.Groups[1].Value == "rune" || m.Groups[1].Value == "enchant" || m.Groups[1].Value == "implicit"))
@@ -156,7 +160,7 @@ public class Item {
                 n++;
             }
         }
-        t = Regex.Replace(t, @"(\d)\(-?[\d\.]+--?[\d\.]+\)", "$1");
+        t = Regex.Replace(t, @"(\d)\(-?[\d\.]+(?:--?[\d\.]+)?\)", "$1"); // "+4(3-5)" and "+4(4)" are both +4
         var vals = Regex.Matches(t, @"\d+(?:\.\d+)?").Cast<Match>().Select(x => Num(x.Value)).ToArray();
         string key = Regex.Replace(t, @"[+]?\d+(?:\.\d+)?", "#").ToLowerInvariant();
         return new Mod { Kind = kind, Text = t, Key = key, Tier = tier, V = vals, Roll = n > 0 ? sum / n : -1, Fractured = frac };

@@ -80,7 +80,8 @@ public static partial class Brain {
             foreach (var c in new[] { "divine", "chaos", "exalted" })
                 if (ex.LowName == c + " orb" && r.Price.EndsWith(" " + c)) {
                     string other = c == "chaos" ? "exalted" : "chaos";
-                    r.Price = PriceBook.Short(pb.In(tot, other)) + " " + other;
+                    if (pb.In(tot, other) <= 0) other = other == "chaos" ? "exalted" : "divine"; // no rate for that one
+                    if (pb.In(tot, other) > 0) r.Price = PriceBook.Short(pb.In(tot, other)) + " " + other;
                 }
             r.Amount = r.Price;
             r.Price += it.Stack > 1 ? " for all " + it.Stack : " each";

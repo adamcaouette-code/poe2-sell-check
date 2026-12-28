@@ -135,6 +135,7 @@ public static partial class Brain {
     static readonly Regex AnyBuild = new Regex(
         @"^#% increased critical damage bonus$|rare and unique enemies|^#% increased movement speed$|^recover #% of maximum (life|mana) on kill|^#% increased (maximum energy shield|armour|evasion rating|area of effect|cooldown recovery rate)$|damage taken recouped as life|magnitude of (damaging )?ailments|^upgrades radius to large|increased effect of (notable|small) passive skills in radius");
     static readonly Regex Radius = new Regex(@"^(notable |small )?passive skills in radius also grant ");
+    static readonly Regex OddJewel = new Regex(@"effect of (prefixes|suffixes)");
     static List<Mod> Jewel(Item it, Result r) {
         var mods = it.Mods.Where(m => it.Explicit(m)).ToList();
         Func<Mod, string> key = m => Radius.Replace(m.Key, "");
@@ -156,7 +157,10 @@ public static partial class Brain {
             r.Lines.Add(new Line(!g                 ? '-'
                     : m.Roll >= 0 && m.Roll <= 0.34 ? 'i'
                                                     : '+',
-                (g ? "" : "Filler: ") + m.Text + (g && m.Roll >= 0 ? " (" + Rolled(m.Roll) + ")" : "")));
+                (g                                ? ""
+                        : OddJewel.IsMatch(m.Key) ? "Unusual: "
+                                                  : "Filler: ") +
+                    m.Text + (g && m.Roll >= 0 ? " (" + Rolled(m.Roll) + ")" : "")));
         }
         if (n >= 4 && avg >= 0.4) {
             r.Tone = Tone.High;
@@ -175,20 +179,54 @@ public static partial class Brain {
         r.Scored = true;
         r.GoodMods = n;
         r.Miss = n <= 1 ? "the mods buyers want" : "";
+        // Mods that change the jewel's other mods. The rules can't put a value on those, so they don't get to call it junk.
+        if (mods.Any(m => OddJewel.IsMatch(m.Key))) {
+            r.Miss = "";
+            r.Lines.Add(new Line('i', "It changes the effect of its own mods, which these rules can't judge."));
+            if (r.Tone == Tone.Low) {
+                r.Tone = Tone.Maybe;
+                r.Verdict = "CHECK BEFORE SELLING";
+            }
+        }
         return good.OrderByDescending(m => m.Roll).ToList();
     }
 
+    // A strong mod that was read, but that this kind of item has no score for.
+    static bool Wasted(Item it, Mod m, Slot sl) {
+        return sl != null && new[] { "spirit", "maxres" }.Any(id => Feeds(it, m, id) && !sl.Stats.Any(x => x.Id == id));
+    }
+    // Levels of different skill types don't add up: +2 melee and +1 minion is +2, not +3. General ones count for every type they cover.
+    static void SkillLevels(Item it, Slot sl, Dictionary<string, double> tot) {
+        var l = it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant" && m.V.Length > 0)
+                    .Select(m => new { M = Regex.Match(m.Key, "^# to level of all (.*?) ?skills$"), V = m.V[0] })
+                    .Where(x => x.M.Success)
+                    .Select(x => new { Type = x.M.Groups[1].Value, x.V })
+                    .ToList();
+        if (l.Count == 0 || !tot.ContainsKey("lvl")) return;
+        Func<string, string, bool> covers = (wide, type) =>
+            wide == "" || wide == type || type.EndsWith(" " + wide) || (wide == "attack" && (type == "melee" || type == "projectile"));
+        var best = l.Select(x => x.Type)
+                       .Distinct()
+                       .Select(t => new { Type = t, Sum = l.Where(x => covers(x.Type, t)).Sum(x => x.V) })
+                       .OrderByDescending(x => x.Sum)
+                       .First();
+        tot["lvl"] = best.Sum;
+        var s = sl == null ? null : sl.Stats.FirstOrDefault(x => x.Id == "lvl");
+        if (s != null) s.Label = (best.Type == "" ? "" : best.Type + " ") + "skill levels";
+    }
     static Result Rare(Item it, PriceBook pb, string league, Result r) {
         var sl = SlotFor(it.Class);
         var tot = new Dictionary<string, double>();
         var used = new HashSet<Mod>();
         foreach (var m in it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant")) AddModTo(it, m, tot, used);
+        SkillLevels(it, sl, tot);
         double dps = it.Dps(true);
         if (dps > 0) tot["dps"] = dps;
         double df = DefPct(it);
         if (df > 0) tot["def"] = df;
         // Safety net: strong mods the rules don't know about should never be called junk.
-        var odd = it.Mods.Where(m => it.Explicit(m) && !used.Contains(m) && m.Tier == 1 && !Dull.IsMatch(m.Key)).ToList();
+        var odd =
+            it.Mods.Where(m => it.Explicit(m) && m.Tier == 1 && !Dull.IsMatch(m.Key) && (!used.Contains(m) || Wasted(it, m, sl))).ToList();
         if (sl == null) {
             r.Tone = Tone.Info;
             r.Verdict = "CHECK THE LISTINGS";

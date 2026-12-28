@@ -20,7 +20,7 @@ public static partial class Brain {
             var ids = TradeId(m.Key).Split(',');
             if (ids.Any(have.Contains) || n >= 8) continue;
             have.Add(ids[0]);
-            var f = StatFilter(ids[0], m.V.Length == 1 && !Regex.IsMatch(m.Key, "reduced|less") ? m.V[0] * 0.85 : 0);
+            var f = StatFilter(ids[0], m.V.Length == 1 && !Regex.IsMatch(m.Key, "reduced|less") ? m.V[0] * 0.85 : 0, Decimals(m));
             f["disabled"] = true;
             and.Add(f);
             n++;
@@ -40,23 +40,26 @@ public static partial class Brain {
     static Dictionary<string, object> Option(string o) { return new Dictionary<string, object> { { "option", o } }; }
     static Dictionary<string, object> AtLeast(double v) { return new Dictionary<string, object> { { "min", v } }; }
     static Dictionary<string, object> Filters(Dictionary<string, object> f) { return new Dictionary<string, object> { { "filters", f } }; }
+    static bool Decimals(Mod m) { return m.V.Length == 1 && m.V[0] % 1 != 0; }
     static string TradeId(string key) {
         string v;
         return TradeIds.TryGetValue(key, out v) ? v : null;
     }
     // Some mods have two trade IDs (on the item itself, or on the character). Those are searched as "either one".
-    static void AddStat(List<object> and, List<object> groups, string ids, double min) {
+    static void AddStat(List<object> and, List<object> groups, string ids, double min, bool exact = false) {
         var a = ids.Split(',');
         if (a.Length == 1) {
-            and.Add(StatFilter(a[0], min));
+            and.Add(StatFilter(a[0], min, exact));
             return;
         }
         groups.Add(new Dictionary<string, object> { { "type", "count" }, { "value", AtLeast(1) },
-            { "filters", a.Select(x => (object)StatFilter(x, min)).ToList() } });
+            { "filters", a.Select(x => (object)StatFilter(x, min, exact)).ToList() } });
     }
-    static Dictionary<string, object> StatFilter(string id, double min) {
-        return new Dictionary<string, object> { { "id", id },
-            { "value", Math.Floor(min) > 0 ? AtLeast(Math.Floor(min)) : new Dictionary<string, object>() }, { "disabled", false } };
+    // exact: the mod itself has decimals, like 0.25 charges per second, so rounding down would lose too much.
+    static Dictionary<string, object> StatFilter(string id, double min, bool exact = false) {
+        min = exact ? Math.Floor(min * 100 + 1e-9) / 100 : Math.Floor(min);
+        return new Dictionary<string, object> { { "id", id }, { "value", min > 0 ? AtLeast(min) : new Dictionary<string, object>() },
+            { "disabled", false } };
     }
 
     // Corrupted copies are cheaper, so an item that isn't corrupted is only compared with others that aren't.
@@ -86,7 +89,9 @@ public static partial class Brain {
                 n++;
             }
         else
-            foreach (var h in hits.OrderByDescending(x => tot[x.Id] / x.Good)) {
+            // what buyers look for first always gets one of the four places
+            foreach (var h in hits.OrderByDescending(x => sl != null && sl.Must != null && sl.Must.Contains(x.Id))
+                         .ThenByDescending(x => tot[x.Id] / x.Good)) {
                 if (n >= 4) break;
                 double v = tot[h.Id] * 0.85;
                 if (h.Id == "life")
@@ -111,7 +116,7 @@ public static partial class Brain {
                                    .FirstOrDefault();
                     if (best == null) continue;
                     double b = ModValue(best);
-                    AddStat(stats, groups, TradeId(best.Key), h.Id == "lvl" || h.Id == "ms" ? b : b * 0.85);
+                    AddStat(stats, groups, TradeId(best.Key), h.Id == "lvl" || h.Id == "ms" ? b : b * 0.85, Decimals(best));
                 }
                 n++;
             }
@@ -121,7 +126,7 @@ public static partial class Brain {
                                                  .OrderBy(m => m.Tier == 0 ? 99 : m.Tier)
                                                  .ThenByDescending(m => m.Roll)
                                                  .Take(3))
-                AddStat(stats, groups, TradeId(m.Key), m.V.Length == 1 ? ModValue(m) * 0.85 : 0);
+                AddStat(stats, groups, TradeId(m.Key), m.V.Length == 1 ? ModValue(m) * 0.85 : 0, Decimals(m));
         groups.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", stats } });
         if (noMs)
             groups.Add(new Dictionary<string, object> { { "type", "not" },
@@ -140,6 +145,8 @@ public static partial class Brain {
         else if (it.Rarity != "Magic" || Bases.ContainsKey(it.Base))
             q["type"] = it.Base;
         var f = new Dictionary<string, object> { { "type_filters", Filters(tf) } };
+        int extra = it.Sockets('S');
+        if (sl != null && NormalSockets(it.Class) > 0 && extra > NormalSockets(it.Class)) eq["rune_sockets"] = AtLeast(extra);
         if (eq.Count > 0) f["equipment_filters"] = Filters(eq);
         SameCorruption(it, f);
         q["filters"] = f;

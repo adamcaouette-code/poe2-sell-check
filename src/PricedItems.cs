@@ -17,6 +17,7 @@ public static partial class Brain {
         Price win = !it.Fixed && Gamble.TryGetValue(it.Base, out un)
             ? pb.Uniques(un, it.Base).OrderByDescending(p => p.Value).FirstOrDefault()
             : null;
+        bool noList = win == null && !it.Fixed && Gamble.ContainsKey(it.Base);
         if (win != null && pb.In(win.Value, "divine") < 5) win = null;
         var big = win != null || it.Fixed
             ? null
@@ -40,6 +41,15 @@ public static partial class Brain {
         if (win != null) {
             maybe();
             r.Lines.Add(new Line('+', "People buy plain ones to gamble for a " + win.Name + " (" + pb.Fmt(win.Value) + ")."));
+        }
+        if (noList) {
+            maybe();
+            r.Lines.Add(
+                new Line('i', "People buy plain ones to gamble for a " + Gamble[it.Base] + ", but its price is missing right now."));
+        }
+        if (it.Base.StartsWith("Runemastered ")) {
+            maybe();
+            r.Lines.Add(new Line('i', "Runemastered bases can be worth far more than plain ones."));
         }
         if (it.ILvl >= 80 && (top || jewel)) {
             maybe();
@@ -118,6 +128,12 @@ public static partial class Brain {
         r.Price = "List for about " + pb.Ask(p.Value);
         r.Sure = p.Listings < 10 ? "Rough guess" : it.Rarity == "Normal" ? "Market price" : "Average price";
         bool plain = it.Rarity == "Normal";
+        r.Varies = !plain;
+        if (it.Uses > 0 && it.Uses < 10) {
+            r.Doubt = "Only " + it.Uses + (it.Uses == 1 ? " use" : " uses") + " left. Look first";
+            r.Lines.Add(new Line(
+                '-', it.Uses + (it.Uses == 1 ? " use" : " uses") + " left. The price is for full ones, and a new plain one has 10."));
+        }
         if (!plain)
             r.Lines.Add(new Line('i',
                 "poe.ninja's average for a " + it.Rarity.ToLowerInvariant() + " " + p.Base + " is " + pb.Ask(p.Value) +
@@ -171,7 +187,10 @@ public static partial class Brain {
             return r;
         }
         var m = pb.Uniques(it.Name, it.Base);
-        if (m.Any(p => p.Corrupted == it.Corrupted)) m = m.Where(p => p.Corrupted == it.Corrupted).ToList();
+        if (m.Any(p => p.Corrupted == it.Corrupted))
+            m = m.Where(p => p.Corrupted == it.Corrupted).ToList();
+        else if (m.Count > 0 && !it.Corrupted)
+            r.Doubt = "Only corrupted ones have a price. Look first";
         bool varies = m.Any(p => p.Varies || (p.Always + p.Random == 0 && it.Mods.Any(x => x.Kind == "unique")));
         var own = new List<Mod>();
         var groups = Stats();
@@ -204,13 +223,19 @@ public static partial class Brain {
         if (m.Count == 0) {
             r.Tone = Tone.Info;
             r.Verdict = "NO PRICE FOUND";
-            r.Lines.Add(new Line('i', NoPrices(pb, "It may be rare or new. Check live listings before selling.")));
+            var others = pb.Uniques(it.Name, "").OrderByDescending(p => p.Value).Take(3).ToList();
+            r.Lines.Add(new Line('i',
+                NoPrices(pb,
+                    others.Count > 0 ? "This version has no price of its own. Check live listings before selling."
+                                     : "It may be rare or new. Check live listings before selling.")));
+            foreach (var p in others) r.Lines.Add(new Line('i', "For comparison, on " + p.Base + ": " + pb.Fmt(p.Value) + "."));
             return r;
         }
         double lo = pb.In(m.Min(p => p.Value), "exalted"), hi = pb.In(m.Max(p => p.Value), "exalted");
         int lst = m.Sum(p => p.Listings);
         Worth(r, pb, hi);
         if (varies) {
+            r.Varies = true;
             r.Ask = pb.Quote(m[0].Value);
             r.Price = "Average: " + pb.Ask(m[0].Value);
             r.Sure = "Average price";

@@ -117,7 +117,7 @@ public static partial class Brain {
         var and = new List<object>();
         var either = new List<object>();
         foreach (var m in good.Where(m => TradeIds.ContainsKey(m.Key)))
-            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] >= 1 ? m.V[0] * 0.85 : 0 : 0);
+            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] * 0.85 : 0, Decimals(m));
         either.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", and } });
         var q = NewQuery();
         q["type"] = bas;

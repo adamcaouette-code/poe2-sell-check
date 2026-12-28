@@ -288,13 +288,13 @@ public class PriceBook {
         return e.Count > 0 ? e : l;
     }
     // Runeforged and Runemastered copies are separate entries, often worth far more, so the exact base always wins.
+    // A version without a price of its own gets none here, because another version's says nothing about it.
     public List<Price> Uniques(string name, string bas) {
-        string nb = Plain(bas);
+        string nb = Regex.Replace(Plain(bas), "^(superior|exceptional) ", "");
         lock (gate) {
             List<Price> l;
             if (!uniques.TryGetValue(Plain(name), out l)) return new List<Price>();
-            var b = l.Where(p => bas == "" || p.Base == "" || nb.EndsWith(p.LowBase, StringComparison.Ordinal)).ToList();
-            return Exact(b.Count > 0 ? b : l, bas);
+            return bas == "" ? l.ToList() : l.Where(p => p.Base == "" || p.LowBase == nb).ToList();
         }
     }
     public List<Price> UniquesOnBase(string bas) {

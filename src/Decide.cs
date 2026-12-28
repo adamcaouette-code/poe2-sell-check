@@ -79,27 +79,40 @@ public static partial class Brain {
             return;
         }
 
-        double ex = r.Ask.Ex, high = r.High == null ? 0 : r.High.Ex, halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145;
-        string price = r.Ask.Text;
-        bool under1 = r.Price.StartsWith("Under");
-        // One estimate says it's junk, the other says it isn't. Scrapping can't be undone.
-        if (ex < min && high >= Math.Min(halfDivine, Math.Max(20, min * 2))) {
-            Say(r, "Check", r.High.Text + "?", "Other estimate: " + (under1 ? "under 1 exalted" : price) + ". Look first");
+        string price = r.Price.StartsWith("Under") ? "under 1 exalted" : r.Ask.Text;
+        double ex = r.Ask.Ex, floor = Math.Max(min, scrap.Value), halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145;
+        bool two = r.Lo > 0 && r.Hi > 0;
+        string range = two ? Coins.Span(r.Lo, r.Hi, pb.DivEx, pb.ChaosEx, ' ') : "";
+        string doubt = r.Doubt != "" ? r.Doubt : r.Varies ? "That's the average. Yours has its own mods" : "";
+        if (ex < floor) {
+            // Breaking an item can't be undone, so any real doubt comes first.
+            if (two && r.Hi >= floor) {
+                Say(r, "Check", range, "Estimates disagree. Look first");
+                return;
+            }
+            if (doubt == "")
+                doubt = it.Hidden > 0         ? "It has a hidden mod. Look first"
+                    : r.Sure == "Check first" ? "Strong mods, low price. Look first"
+                    : look                    ? "It has something special. Look first"
+                    : r.One                   ? "Only one estimate. Look first"
+                    : it.Plain                ? "Its mod details are missing. Look first"
+                                              : "";
+            if (doubt != "")
+                Say(r, "Check", price, doubt);
+            else
+                Say(r, scrap.Act, scrap.Big,
+                    ex < min ? "Only sells for " + (price.StartsWith("under") ? "" : "about ") + price
+                             : "Gives " + scrap.Gives + ". Sells: " + price);
             return;
         }
-        if (ex < min || ex < scrap.Value) {
-            string sell = under1 ? "under 1 exalted" : "about " + price;
-            Say(r, scrap.Act, scrap.Big, ex < min ? "Only sells for " + sell : "Gives " + scrap.Gives + ". Sells: " + price);
-            return;
-        }
-        if (r.Price.StartsWith("Average"))
-            Say(r, "Check", price, "That's the average. Yours has its own mods");
-        else if (high >= halfDivine && high > ex * 2)
-            Say(r, "Check", price.Replace(" ", "+ "), "Prices disagree. Look at listings first");
+        if (doubt != "")
+            Say(r, "Check", price, doubt);
+        else if (two && r.Hi > r.Lo * (r.Hi >= halfDivine ? 3 : 4))
+            Say(r, "Check", range, "Estimates are far apart. Look first");
         else if (look || r.Sure == "Check first")
             Say(r, "Check", price, r.Miss != "" ? "Missing " + r.Miss + ". Check first" : "Look at listings first");
         else
-            Say(r, "Sell", price, r.Drop != "" ? r.Drop : r.Sure);
+            Say(r, "Sell", price, r.Drop == "" ? r.Sure : r.Shaky ? "Rough guess. " + r.Drop.Replace(" in a day", "") : r.Drop);
         // Already in the shop for too little: nothing on the card matters more than that.
         var asking = r.Lines.FirstOrDefault(l => l.Text.StartsWith("You're asking "));
         if (asking != null && asking.Kind == '-') {
