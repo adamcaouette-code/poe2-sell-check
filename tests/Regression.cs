@@ -11,6 +11,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -224,20 +225,24 @@ static class Run {
         return bad == 0 ? 0 : 1;
     }
 
-    // 1 and 14. The answers in golden.tsv were made by version 2.0.0.
+    // 1 and 14. golden.tsv holds saved answers, last reviewed for 2.0.3. It catches accidental changes. It does not show that a price is right.
+    // Each sample is priced with two sets of estimates: one pair close together, one far apart.
     static string One(string f, PriceBook pb) {
-        var it = SellCheck.Item.Parse(File.ReadAllText(f));
+        string text = File.ReadAllText(f);
+        var it = SellCheck.Item.Parse(text);
         if (it == null) return "not an item";
-        var r = Brain.Check(it, pb, "Test League");
-        if (it.Rarity == "Rare" && !it.Unid && Sage.Can(it.Class))
-            Sage.Apply(r, new Estimate { A = 400, B = 90, DivEx = 240, ChaosEx = 11, Count = 3, Cur = 'd' }, it, pb);
-        Brain.Decide(r, it, pb, 10);
-        return string
-            .Join(" | ",
+        bool rare = it.Rarity == "Rare" && !it.Unid && Sage.Can(it.Class);
+        var all = new List<string>();
+        foreach (var b in rare ? new[] { 300.0, 90 } : new[] { 0.0 }) {
+            it = SellCheck.Item.Parse(text);
+            var r = Brain.Check(it, pb, "Test League");
+            if (rare) Sage.Apply(r, new Estimate { A = 400, B = b, DivEx = 240, ChaosEx = 11, Count = 3, Cur = 'd' }, it, pb);
+            Brain.Decide(r, it, pb, 10);
+            all.Add(string.Join(" | ",
                 new[] { r.Verdict, r.Price, r.Act, r.Big, r.Why, r.Craft,
-                    string.Join(" / ", r.Lines.Select(l => l.Kind + l.Text).ToArray()), r.Url })
-            .Replace('\n', ' ')
-            .Replace('\t', ' ');
+                    string.Join(" / ", r.Lines.Select(l => l.Kind + l.Text).ToArray()), r.Url }));
+        }
+        return string.Join(" || ", all.ToArray()).Replace('\n', ' ').Replace('\t', ' ');
     }
     static void Golden(bool write) {
         var pb = new PriceBook(Path.Combine("tests", "prices"));
@@ -260,7 +265,7 @@ static class Run {
             else
                 Console.WriteLine("    was " + was[i] + "\n    now " + now[i]);
         Is(same == was.Length && was.Length == now.Length,
-            same + " of " + was.Length + " items get the same answer, price and trade link as version 2.0.0");
+            same + " of " + was.Length + " items get the saved answers, prices and trade links");
         Is(!pb.Empty && pb.DivEx > 0, "prices load from saved lists");
     }
     static void Pricing() {
@@ -298,9 +303,9 @@ static class Run {
         a = Decide(good, est(600, 620), pb);
         Is(a.Act == "Sell" && a.Big == "2 divine", "and the same with them");
         a = Decide(weak, est(5, 120), pb);
-        Is(a.Act == "Check" && a.Big.EndsWith("?") && a.Why.Contains("5 exalted"),
+        Is(a.Act == "Check" && a.Big == "5 to 120 exalted" && a.Why.Contains("disagree"),
             "estimates of 5 and 120 exalted: says Check and shows both (" + a.Big + ", " + a.Why + ")");
-        Is(scrap(Decide(weak, est(5, 12), pb)), "estimates of 5 and 12 exalted: still scrap");
+        Is(scrap(Decide(weak, est(5, 8), pb)), "estimates of 5 and 8 exalted, both under the minimum: scrap");
         Is(scrap(Decide(weak, est(4, 4), pb)) && scrap(Decide(weak, est(0.3, 0.4), pb)), "a real low price: scrap");
         int rares = 0, bad2 = 0;
         foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
@@ -311,6 +316,152 @@ static class Run {
                 if (scrap(Decide(File.ReadAllText(f), null, p))) bad2++;
         }
         Is(bad2 == 0, "none of the " + rares + " sample rares is scrapped without a price");
+        Doubts(pb, est, scrap);
+    }
+
+    // Found by an outside review of 2.0.2: ways a good item could still be scrapped or priced wrong.
+    static void Doubts(PriceBook pb, Func<double, double, Estimate> est, Func<Result, bool> scrap) {
+        Area("When in doubt, don't scrap");
+        string boots = Item("1_open_suffix"), slow = Item("6_no_speed");
+        Is(Decide(boots, est(5, 5), pb).Act == "Check", "strong mods with a low price: Check, not Disenchant");
+        Is(Decide(Item("HighDamageRareItem"), est(5, 5), pb, "", 1).Act == "Check", "the same when the scrap is worth more than the price");
+        Is(Decide(Item("rare_hidden"), est(4, 5), pb).Act == "Check", "a mod is still hidden: Check");
+        Is(Decide(Item("7_junk"), est(5, 0), pb).Act == "Check", "only one estimate: Check");
+        Is(!scrap(Decide(Item("dq_rareq20"), est(5, 120), pb, "", 5)), "5 and 120 exalted, and scrap worth 9: not scrapped");
+        int lost = 0, jumps = 0, n = 0;
+        foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
+            string t = File.ReadAllText(f);
+            var it = SellCheck.Item.Parse(t);
+            if (it == null || it.Rarity != "Rare" || it.Unid || it.Class == "Waystones") continue;
+            foreach (double min in new double[] { 1, 10, 25 })
+                foreach (double lo in new double[] { 0.5, 3, 9, 20 })
+                    foreach (double gap in new[] { 1.1, 1.99, 2.01, 3.9, 4.1, 12, 100 }) {
+                        n++;
+                        foreach (var x in new[] { est(lo, lo * gap), est(lo * gap, lo) }) {
+                            var r = Decide(t, x, pb, "", min);
+                            // fine only when the scrap itself is worth more than either estimate
+                            double worth = r.Why.StartsWith("Gives ") ? SellCheck.Item.Num(r.Big.Split(' ')[0]) + 0.5 : 0;
+                            if (scrap(r) && lo * gap >= Math.Max(min, worth)) lost++;
+                        }
+                    }
+            var a1 = Decide(t, est(100, 199.9), pb);
+            var a2 = Decide(t, est(100, 200.1), pb);
+            if (Math.Abs(a1.Ask.Ex - a2.Ask.Ex) > a1.Ask.Ex * 0.15) jumps++;
+        }
+        Is(lost == 0, "in " + n * 2 + " combinations, nothing is scrapped while an estimate is worth more than that");
+        Is(jumps == 0, "a tiny change in an estimate is a tiny change in the price, on every sample rare");
+        var w = Decide(boots, est(35, 3593), pb);
+        Is(w.Act == "Check" && w.Big == "3 to 290 chaos", "35 and 3,593 exalted: Check, with both ends (" + w.Big + ")");
+
+        // the coin sellers use
+        Func<string, double, string> near = (posted, ex) =>
+            "{\"price_exalts\":" + ex.ToString(CultureInfo.InvariantCulture) + ",\"price_simple\":\"" + posted + "\"}";
+        Func<string[], Result> sell = p => {
+            var e = Sage.Parse(
+                "{\"currency_conversions\":{\"divine_to_exalt\":200,\"chaos_to_exalt\":11},\"xgb\":{\"predictions\":{\"xgb\":200}},\"knn\":{\"neighbors\":[" +
+                    string.Join(",", p.Select(x => near(x, 200)).ToArray()) + "]}}",
+                false);
+            return Decide(boots, e, pb);
+        };
+        var same = sell(new[] { "200e", "200e", "200e" });
+        var one = sell(new[] { "1d", "200e", "200e" });
+        var most = sell(new[] { "1d", "1d", "200e" });
+        Is(same.Lo == 200 && same.Hi == 200 && one.Lo == 200 && one.Hi == 200, "one seller using divine doesn't change the price");
+        Is(most.Lo == 200 && Math.Abs(most.Hi - pb.DivEx) < 0.01, "listings in divine follow today's rate, the model's estimate doesn't");
+
+        // uniques
+        Func<string, string> sentry = b => "Item Class: Quarterstaves\nRarity: Unique\nThe Sentry\n" + b +
+            "\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n50% increased Physical Damage";
+        string d = Path.Combine(tmp, "versions");
+        Directory.CreateDirectory(d);
+        File.Copy(Path.Combine("tests", "prices", "Test_League.Currency.json"), Path.Combine(d, "Test_League.Currency.json"), true);
+        Func<string, double, int, string> row = (b, v, fix) => "{\"name\":\"The Sentry\",\"baseType\":\"" + b +
+            "\",\"primaryValue\":" + v.ToString(CultureInfo.InvariantCulture) +
+            ",\"listingCount\":50,\"explicitModifiers\":[{\"text\":\"#% increased Physical Damage\"" +
+            (fix == 0
+                    ? ",\"optional\":true},{\"text\":\"a\",\"optional\":true},{\"text\":\"b\",\"optional\":true},{\"text\":\"c\",\"optional\":true"
+                    : "") +
+            "}]}";
+        Func<string, PriceBook> list = rows => {
+            File.WriteAllText(Path.Combine(d, "Test_League.UniqueWeapons.json"), "{\"lines\":[" + rows + "]}");
+            var x = new PriceBook(d);
+            x.Load("Test League");
+            return x;
+        };
+        const string Plain = "Gothic Quarterstaff", Better = "Runemastered Gothic Quarterstaff";
+        var both = list(row(Plain, 0.001, 1) + "," + row(Better, 0.5, 1));
+        Is(scrap(Decide(sentry(Plain), null, both)) && Decide(sentry(Better), null, both).Act == "Sell",
+            "each version of a unique gets its own price");
+        Is(Decide(sentry("Superior " + Better), null, both).Act == "Sell", "quality in the name doesn't get in the way");
+        var gone = Decide(sentry(Better), null, list(row(Plain, 0.001, 1)));
+        Is(gone.Act == "Check" && gone.Ask == null && gone.Lines.Any(l => l.Text.Contains("on " + Plain)),
+            "a version without a price: Check, with the other version only for comparison");
+        Is(Decide(sentry(Plain), null, list(row(Better, 0.5, 1))).Act == "Check", "and the other way round");
+        Is(Decide(sentry(Plain), null, list(row(Plain, 0.001, 0)), "", 1).Act == "Check",
+            "copies with different mods: Check, even if the average is junk");
+
+        // tablets
+        string white = Item("tab_white"), old = Item("TwoLineOneImplicitItem");
+        string td = Path.Combine(tmp, "tablets");
+        Directory.CreateDirectory(td);
+        File.Copy(Path.Combine("tests", "prices", "Test_League.Currency.json"), Path.Combine(td, "Test_League.Currency.json"), true);
+        File.WriteAllText(Path.Combine(td, "Test_League.PrecursorTablets.json"),
+            "{\"lines\":[" +
+                string.Join(",",
+                    new[] { "Normal", "Rare" }
+                        .Select(v => "{\"name\":\"Delirium Tablet\",\"baseType\":\"Delirium Tablet\",\"variant\":\"" + v +
+                                "\",\"primaryValue\":0.2,\"listingCount\":50}")
+                        .ToArray()) +
+                "]}");
+        var tb = new PriceBook(td);
+        tb.Load("Test League");
+        Is(Decide(white, null, tb).Act == "Sell", "a full plain tablet: Sell");
+        var used = Decide(white.Replace("10 uses", "4 uses"), null, tb);
+        Is(used.Act == "Check" && used.Why.Contains("4 uses"), "a tablet with 4 uses left: Check, and says so");
+        Is(Decide(old, null, tb).Act == "Check" && Decide(old, est(2, 3), tb).Act == "Check",
+            "a rare tablet: Check, never sold or scrapped on an average");
+
+        // reading the mods
+        Func<string, string> url = t => Uri.UnescapeDataString(Decide(t, est(100, 120), pb).Url);
+        string wand = Item("W_wand");
+        Is(url(wand.Replace("+4 to", "+4(4) to")) == url(wand), "+4(4) is read as +4");
+        Is(url(boots.Replace("35% inc", "35(35)% inc")) == url(boots), "35(35)% movement speed is read as 35%");
+        Func<string, string, string, string> made = (c, b, m) => "Item Class: " + c + "\nRarity: Rare\nA B\n" + b +
+            "\n--------\nItem Level: 82\n--------\n{ Suffix Modifier \"a\" (Tier: 1) }\n" + m;
+        Is(Decide(made("Gloves", "Fine Bracers", "+2 to Level of all Projectile Skills"), est(100, 120), pb)
+                .Lines.Any(l => l.Text.Contains("+2 projectile skill")),
+            "projectile levels on gloves aren't called melee");
+        Is(!Decide(made("Gloves", "Fine Bracers",
+                       "+1 to Level of all Projectile Skills\n{ Suffix Modifier \"b\" (Tier: 1) }\n+1 to Level of all Melee Skills"),
+               est(100, 120), pb)
+                .Lines.Any(l => l.Text.Contains("+2 ")),
+            "levels of different skill types aren't added together");
+        Is(Decide(made("Helmets", "Divine Crown", "+40 to Spirit"), est(100, 120), pb)
+                .Lines.Any(l => l.Text.Contains("Top tier: +40 to Spirit")),
+            "a strong mod this slot has no score for is still shown");
+        Is(Decide(made("Jewels", "Emerald", "25% increased Effect of Prefixes"), est(100, 120), pb).Miss == "",
+            "a jewel mod the rules can't judge isn't held against it");
+        Is(scrap(Decide(Item("cur_div"), null, pb)) == false && !Decide(Item("cur_div"), null, pb).Amount.StartsWith("0 "),
+            "currency is never worth 0 because a rate is missing");
+
+        // searches
+        string six = made("Boots", "Tasalian Greaves",
+            "25% increased Movement Speed" +
+                string.Concat(new[] { "+125 to maximum Life", "+100 to maximum Mana", "+43% to Fire Resistance", "+43% to Cold Resistance",
+                    "+25% to Chaos Resistance" }
+                                  .Select(m => "\n{ Prefix Modifier \"b\" (Tier: 1) }\n" + m)
+                                  .ToArray()));
+        Is(Regex.IsMatch(url(six), "stat_2250533757\",\"value\":{\"min\":2\\d},\"disabled\":false"),
+            "movement speed is always part of the search for boots");
+        Is(url(Item("BowThreeAugments")).Contains("\"rune_sockets\":{\"min\":3}"), "an extra socket is part of the search");
+        Is(Uri.UnescapeDataString(Decide(Item("sm_d_charm_good"), null, pb).Url).Contains("\"min\":0.21"),
+            "0.25 charges per second isn't rounded down to nothing");
+
+        // weak spots of StashSage
+        var sh = Decide(made("Targes", "Grand Targe", "+160 to maximum Life"), est(40, 42), pb);
+        Is(sh.Act == "Sell" && sh.Sure == "Rough guess" && sh.Why.StartsWith("Rough guess."),
+            "types StashSage is weak at say it's a rough guess");
+        Is(!Decide(boots, est(40, 42), pb).Why.StartsWith("Rough guess"), "others don't");
     }
 
     // The real program in front of a stand-in game window: many checks in a row, a slow game, and a key another program holds.

@@ -20,7 +20,13 @@ public class Result {
     public string Verdict = "", Price = "", Title = "", Sub = "", Rarity = "", Base = "", Drop = "", Source = "", Craft = "", CraftSub = "",
                   Sure = "";
     public string Miss = "", Act = "", Big = "", Why = "", NoPrice = "", Amount = "";
-    public Money Ask, High;
+    public Money Ask;
+    // A rare's two estimates, in exalted, as they came: nothing rounded. 0 if there weren't two.
+    public double Lo, Hi;
+    // Why the price can't be trusted enough to act on, in the words the card uses. Such an item is never scrapped.
+    public string Doubt = "";
+    // Varies: the price is an average of copies with different mods. Shaky: StashSage is weak at this kind of item.
+    public bool Varies, Shaky, One;
     public bool CraftYes, Fits, Scored, Wait;
     public bool Low;
     public int GoodMods, TopMods;
