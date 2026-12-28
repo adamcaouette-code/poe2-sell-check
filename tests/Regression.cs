@@ -462,6 +462,24 @@ static class Run {
         Is(sh.Act == "Sell" && sh.Sure == "Rough guess" && sh.Why.StartsWith("Rough guess."),
             "types StashSage is weak at say it's a rough guess");
         Is(!Decide(boots, est(40, 42), pb).Why.StartsWith("Rough guess"), "others don't");
+
+        // what the card says
+        Func<Result, string> said = r => r.Why + " " + string.Join(" ", r.Lines.Select(l => l.Text).ToArray());
+        var both2 = Decide(slow, est(9, 30), pb, "", 25);
+        Is(both2.Big == "9 to 30 exalted" && !said(both2).Contains("this price") && both2.Lines[0].Text.Contains("Only one is high enough"),
+            "a card with two ends never talks about one price, and gives the reason first");
+        Is(!said(Decide(boots, est(18, 26), pb, "", 25)).Contains("Middle of"),
+            "the same when they're close but on both sides of the minimum");
+        Is(said(Decide(boots, est(35, 3593), pb)).Contains("too far apart"), "far apart says so");
+        Is(Decide(sentry(Plain), null, list(row(Plain, 0.001, 0)), "", 1).Big.StartsWith("avg. "), "an average is marked as one");
+        int ranges = 0, asks = 0;
+        for (int v = 1; v < 3000; v++)
+            foreach (var c in new[] { "exalted", "chaos", "divine" }) {
+                string drop = Coins.Drop(v + " " + c, pb.DivEx, pb.ChaosEx);
+                if (drop.Contains("-")) ranges++;
+                if (drop.EndsWith(c) && SellCheck.Item.Num(drop.Split(' ')[0]) >= v) asks++;
+            }
+        Is(ranges == 0 && asks == 0, "the second price is always one number, below the first");
     }
 
     // The real program in front of a stand-in game window: many checks in a row, a slow game, and a key another program holds.

@@ -130,12 +130,12 @@ public static partial class Brain {
             if (v <= 0) continue;
             double need = 1 / v;
             string name = char.ToUpperInvariant(c[0]) + c.Substring(1),
-                   n = v >= 0.995 ? "Just 1" : Math.Ceiling(need - 0.005).ToString("#,0", CultureInfo.InvariantCulture);
+                   n = v > 1.005 ? "under 1" : Math.Ceiling(need - 0.005).ToString("#,0", CultureInfo.InvariantCulture);
             rows.Add(stack > 1 ? new[] { name, Small(v), Small(v * stack), n } : new[] { name, Small(v), n });
         }
         if (rows.Count == 0) return;
-        r.Table.Add(stack > 1 ? new[] { "", "1 is worth", "Your " + stack.ToString("#,0", CultureInfo.InvariantCulture), "To get 1" }
-                              : new[] { "", "1 is worth", "To get 1" });
+        r.Table.Add(stack > 1 ? new[] { "", "1 is worth", "Your " + stack.ToString("#,0", CultureInfo.InvariantCulture), "Cost of 1" }
+                              : new[] { "", "1 is worth", "Cost of 1" });
         r.Table.AddRange(rows);
     }
     static string Small(double v) {

@@ -41,9 +41,10 @@ partial class Card {
     void DrawName() {
         string name = r.Title != "" ? r.Title : Sentence(r.Verdict);
         var plate = new RectangleF(Art.Px(50), Art.Px(43), Art.Px(212), Art.Px(37));
-        var font = TextWidth(name, nameFont) <= plate.Width ? nameFont
-            : TextWidth(name, nameFontSmall) <= plate.Width ? nameFontSmall
-                                                            : nameFontSmallest;
+        var font = TextWidth(name, nameFont) <= plate.Width    ? nameFont
+            : TextWidth(name, nameFontSmall) <= plate.Width    ? nameFontSmall
+            : TextWidth(name, nameFontSmallest) <= plate.Width ? nameFontSmallest
+                                                               : nameFontTwoLines;
         Art.Carved(g, name, font, r.Title != "" ? NameColor() : Art.Gold, plate);
     }
     // "Sell   2 divine", with the reason under it.
@@ -54,6 +55,8 @@ partial class Card {
         if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - TextSize(r.Big, font).Height) / 2);
         y += RoundUp(act.Height) + Zoom(1);
         Paragraph(r.Why, textFont, r.Low ? Art.Bad : Dim, 0);
+        // How to do it. Opened, the card has its own row for this.
+        if (r.Act == "Check" && r.Url != "" && !more) Paragraph("Press again to see listings", textFont, Art.Link, 0);
         y += Zoom(8);
     }
     // What a currency is worth in the three main ones. The first row holds the headings.
@@ -87,10 +90,12 @@ partial class Card {
         Divider();
         y += Zoom(6);
         string name = r.Title != "" ? r.Base : "";
-        if (name == "" && r.Sure == "") return;
-        PutRight(r.Sure, smallFont, SureColor(r.Sure), y);
+        // not when the line above already says it
+        string sure = r.Act == "Check" || r.Why.StartsWith("Rough guess") ? "" : r.Sure;
+        if (name == "" && sure == "") return;
+        PutRight(sure, smallFont, SureColor(sure), y);
         // A long base name wraps before it runs into the words on the right.
-        float room = r.Sure == "" ? width : width - TextWidth(r.Sure, smallFont) - 10 * zoom;
+        float room = sure == "" ? width : width - TextWidth(sure, smallFont) - 10 * zoom;
         Paragraph(name == "" ? " " : name, smallFont, Dim, 5, 0, room);
     }
     // The good and bad things about the item, with a small + or - in front.
@@ -119,7 +124,7 @@ partial class Card {
             if (overListings) Fill(Color.FromArgb(44, 34, 20), listingsRow.X, listingsRow.Y, listingsRow.Width, listingsRow.Height);
             y += Zoom(7);
             PutRight("press again", smallFont, Dim, y + 2 * zoom);
-            Paragraph("See matching listings", textFont, Fg, 0);
+            Paragraph("See matching listings", textFont, overListings ? Fg : Art.Link, 0);
             y = listingsRow.Bottom;
         } else {
             y += Zoom(6);
@@ -127,7 +132,7 @@ partial class Card {
         var size = TextSize("Recent checks", smallFont);
         recentLink = new Rectangle(left + width - (int)size.Width - Zoom(6), y - Zoom(3), (int)size.Width + Zoom(14),
             (int)size.Height + Zoom(6)); // a little bigger than the words, so it's easy to hit
-        PutRight("Recent checks", smallFont, overRecent ? Fg : Art.Link, y);
+        PutRight("Recent checks", smallFont, overRecent ? Fg : Dim, y);
         Paragraph(r.Source == "" ? " " : r.Source, smallFont, Dim, 6);
     }
     // "1 Div = 24 Chaos      1 Chaos = 12 Ex"

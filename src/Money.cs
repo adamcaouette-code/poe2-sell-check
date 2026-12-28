@@ -46,7 +46,7 @@ public static class Coins {
         }
         return new Money(1, "exalted", 1);
     }
-    // 10-15% under a list price in whole orbs: "35 exalted" -> "30-31 exalted", "2 divine" -> "40-43 chaos".
+    // One price to type in, 10-15% under the first one, in whole orbs: "35 exalted" -> "30 exalted", "2 divine" -> "42 chaos".
     public static string Drop(string ask, double divEx, double chaosEx) {
         var p = ask.Split(' ');
         if (p.Length != 2) return "";
@@ -70,8 +70,9 @@ public static class Coins {
                 hi = Math.Max(lo, Math.Round(n * r * 0.9));
             }
         }
-        return lo.ToString("#,0", CultureInfo.InvariantCulture) + (hi > lo ? "-" + hi.ToString("#,0", CultureInfo.InvariantCulture) : "") +
-            " " + Names[i];
+        double one = Math.Floor((lo + hi) / 2), round = Math.Round((lo + hi) / 10) * 5; // the nearest multiple of 5, when that fits
+        if (round >= lo && round <= hi) one = round;
+        return one.ToString("#,0", CultureInfo.InvariantCulture) + " " + Names[i];
     }
     public static string DropLine(string ask, double divEx, double chaosEx) {
         string d = Drop(ask, divEx, chaosEx);

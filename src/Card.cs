@@ -37,8 +37,9 @@ partial class Card : Form {
     static readonly StringFormat RightAligned =
         new StringFormat(Tight) { Alignment = StringAlignment.Far, FormatFlags = StringFormatFlags.NoWrap };
     readonly Font nameFont = Fonts.Title(20 * K), nameFontSmall = Fonts.Title(17 * K), nameFontSmallest = Fonts.Title(14 * K),
-                  actionFont = Fonts.Title(27 * K), priceFont = Fonts.Semi(22 * K), priceFontSmall = Fonts.Semi(18 * K),
-                  labelFont = Fonts.Semi(14 * K), textFont = Fonts.Body(14 * K), smallFont = Fonts.Body(12.5f * K);
+                  nameFontTwoLines = Fonts.Title(13 * K), actionFont = Fonts.Title(27 * K), priceFont = Fonts.Semi(22 * K),
+                  priceFontSmall = Fonts.Semi(18 * K), labelFont = Fonts.Semi(14 * K), textFont = Fonts.Body(14 * K),
+                  smallFont = Fonts.Body(12.5f * K);
     public Func<PriceBook> Book;
     protected override bool ShowWithoutActivation {
         get { return true; }

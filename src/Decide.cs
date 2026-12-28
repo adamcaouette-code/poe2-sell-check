@@ -51,12 +51,16 @@ public static partial class Brain {
     static string Many(int n, string what) { return n + " " + what + (n == 1 ? "" : "s"); }
     // min: the lowest price, in exalted, that's worth a shop slot and the wait.
     public static void Decide(Result r, Item it, PriceBook pb, double min) {
+        Choose(r, it, pb, min);
+        Explain(r);
+    }
+    static void Choose(Result r, Item it, PriceBook pb, double min) {
         r.Act = r.Big = r.Why = "";
         r.Low = false;
         if (it == null) return;
         // First, the cases where there's nothing to weigh up.
         if (r.Wait) {
-            Say(r, "Checking", "", "Asking StashSage for a price...");
+            Say(r, "Pricing", "", "Asking StashSage for a price...");
             return;
         }
         if (r.Verdict == "IDENTIFY IT FIRST") {
@@ -83,22 +87,24 @@ public static partial class Brain {
         double ex = r.Ask.Ex, floor = Math.Max(min, scrap.Value), halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145;
         bool two = r.Lo > 0 && r.Hi > 0;
         string range = two ? Coins.Span(r.Lo, r.Hi, pb.DivEx, pb.ChaosEx, ' ') : "";
-        string doubt = r.Doubt != "" ? r.Doubt : r.Varies ? "That's the average. Yours has its own mods" : "";
+        string doubt = r.Doubt != "" ? r.Doubt : r.Varies ? "Yours has its own mods" : "";
+        // an average isn't what this one is worth, so it never looks like a price
+        string shown = r.Price.StartsWith("Average") ? "avg. " + price : price;
         if (ex < floor) {
             // Breaking an item can't be undone, so any real doubt comes first.
             if (two && r.Hi >= floor) {
-                Say(r, "Check", range, "Estimates disagree. Look first");
+                Say(r, "Check", range, "Estimates disagree");
                 return;
             }
             if (doubt == "")
-                doubt = it.Hidden > 0         ? "It has a hidden mod. Look first"
-                    : r.Sure == "Check first" ? "Strong mods, low price. Look first"
-                    : look                    ? "It has something special. Look first"
-                    : r.One                   ? "Only one estimate. Look first"
-                    : it.Plain                ? "Its mod details are missing. Look first"
+                doubt = it.Hidden > 0         ? "It has a hidden mod"
+                    : r.Sure == "Check first" ? "Strong mods, low price"
+                    : look                    ? "It has something special"
+                    : r.One                   ? "Only one estimate"
+                    : it.Plain                ? "Its mod details are missing"
                                               : "";
             if (doubt != "")
-                Say(r, "Check", price, doubt);
+                Say(r, "Check", shown, doubt);
             else
                 Say(r, scrap.Act, scrap.Big,
                     ex < min ? "Only sells for " + (price.StartsWith("under") ? "" : "about ") + price
@@ -106,19 +112,38 @@ public static partial class Brain {
             return;
         }
         if (doubt != "")
-            Say(r, "Check", price, doubt);
+            Say(r, "Check", shown, doubt);
         else if (two && r.Hi > r.Lo * (r.Hi >= halfDivine ? 3 : 4))
-            Say(r, "Check", range, "Estimates are far apart. Look first");
+            Say(r, "Check", range, "Estimates are far apart");
         else if (look || r.Sure == "Check first")
-            Say(r, "Check", price, r.Miss != "" ? "Missing " + r.Miss + ". Check first" : "Look at listings first");
+            Say(r, "Check", price, r.Miss != "" ? "Missing " + r.Miss : "Its mods are worth a closer look");
         else
-            Say(r, "Sell", price, r.Drop == "" ? r.Sure : r.Shaky ? "Rough guess. " + r.Drop.Replace(" in a day", "") : r.Drop);
+            Say(r, "Sell", price,
+                r.Drop == ""  ? r.Sure
+                    : r.Shaky ? "Rough guess. " + r.Drop.Replace(" in a day? Drop to ", "? Try ")
+                              : r.Drop);
         // Already in the shop for too little: nothing on the card matters more than that.
         var asking = r.Lines.FirstOrDefault(l => l.Text.StartsWith("You're asking "));
         if (asking != null && asking.Kind == '-') {
             r.Why = asking.Text.Replace(". That looks too low.", ". Too low!");
             r.Low = true;
         }
+    }
+    // The explanation behind the card's reason comes first when it's opened, and says nothing the card already says.
+    static void Explain(Result r) {
+        r.Lines.RemoveAll(l => l.Text == Sage.OneEstimate || l.Text == Sage.StrongButLow);
+        int i = r.Lines.FindIndex(l => l.Text.StartsWith("Two estimates disagree") || l.Text.StartsWith("Middle of two estimates"));
+        if (i < 0) return;
+        var why = r.Lines[i];
+        bool range = r.Act == "Check" && r.Big.Contains(" to ");
+        if (!range && why.Text.StartsWith("Middle")) return;
+        r.Lines.RemoveAt(i);
+        // the card shows both ends then, not one price
+        if (range)
+            why = new Line('i',
+                "StashSage's two estimates are " + r.Big.Replace(" to ", " and ") +
+                    (r.Why == "Estimates disagree" ? ". Only one is high enough to sell." : ", too far apart to pick one price."));
+        r.Lines.Insert(r.Lines.Count > 0 && r.Lines[0].Text.StartsWith("You're asking ") ? 1 : 0, why);
     }
     static void Say(Result r, string act, string big, string why) {
         r.Act = act;
@@ -128,13 +153,13 @@ public static partial class Brain {
     // No price isn't the same as worthless, and breaking an item can't be undone. So a rare is never scrapped here.
     static void WithoutPrice(Result r, Item it, bool look, Scrapped scrap) {
         if (look && r.Verdict.StartsWith("DON'T"))
-            Say(r, "Check", "", "Could be worth a lot. Look first");
+            Say(r, "Check", "", "Could be worth a lot");
         else if (r.NoPrice != "" && (look || it.Rarity == "Rare"))
             Say(r, "Check", "", r.NoPrice);
         else if (look)
-            Say(r, "Check", "", "No set price. Look at listings first");
+            Say(r, "Check", "", "No set price");
         else if (it.Rarity == "Rare")
-            Say(r, "Check", "", "No price found. Check the listings");
+            Say(r, "Check", "", "No price found");
         else
             Say(r, scrap.Act, scrap.Big, scrap.Gives == "" ? "Not worth selling" : "Gives " + scrap.Gives + ". Not worth selling");
     }
