@@ -434,8 +434,9 @@ static class Run {
                 if (missed > 0) {
                     uint pid;
                     GetWindowThreadProcessId(GetForegroundWindow(), out pid);
-                    Console.WriteLine("        in front: process " + pid + ", game: " + game.Id + ", me: " + Process.GetCurrentProcess().Id +
-                        ". What the game saw: " + (File.Exists(flog) ? string.Join(", ", File.ReadAllLines(flog).Take(40).ToArray()) : "nothing"));
+                    Console.WriteLine("        in front: process " + pid + ", game: " + game.Id +
+                        ", me: " + Process.GetCurrentProcess().Id + ". What the game saw: " +
+                        (File.Exists(flog) ? string.Join(", ", File.ReadAllLines(flog).Take(40).ToArray()) : "nothing"));
                 }
                 int grumbles = File.Exists(flog) ? File.ReadAllLines(flog).Count(l => l.Contains("copy failed")) : 0;
                 Is(grumbles <= 3, "the game reported " + grumbles + " clipboard clashes in about 105 copies (none lost an item)");
@@ -742,6 +743,15 @@ static class Run {
                 }
             }
             Is(true, "real items are sent with every modifier and property");
+            foreach (var c in new[] { "Targes", "Tower Shields", "Crest Shields", "Shields" }) {
+                Ask(s,
+                    "Item Class: " + c +
+                        "\r\nRarity: Rare\r\nKraken Bulwark\r\nGrand Targe\r\n--------\r\nItem Level: 80\r\n--------\r\n+" +
+                        (100 + s.Heads.Count) + " to maximum Life");
+                Is(s.Bodies.Last().Contains("Item Class: Shields\\n"), c + " are sent under the name StashSage knows");
+            }
+            Is(Sage.Outgoing(Fresh().Replace("Item Class: Boots", "Item Class: Bucklers")).StartsWith("Item Class: Bucklers\n"),
+                "Bucklers keep their own name");
             foreach (var bad2 in new[] { "", "null", "[]", "{", "<html>", "{\"xgb\":[],\"knn\":5}",
                          "{\"xgb\":{\"predictions\":{\"xgb\":1e400}}}",
                          "{\"xgb\":{\"predictions\":{\"xgb\":-5}},\"knn\":{\"neighbors\":[null,3,{\"price_exalts\":\"NaN\"}]}}",
