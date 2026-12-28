@@ -14,7 +14,7 @@ class RecentWindow : BronzeWindow {
     static readonly Color Bg = Art.Bg, Fg = Art.Fg, Dim = Art.Dim;
     readonly Font fb = Fonts.Title(17 * Art.K), fh = Fonts.Semi(14 * Art.K);
     static readonly string[] Heads = { "Item", "Price", "What to do", "How sure", "Checked", "In shop" };
-    static readonly int[] Share = { 34, 14, 18, 13, 10, 11 };
+    static readonly int[] Share = { 31, 14, 17, 17, 10, 11 };
     readonly ListView lv;
     readonly Label none;
     readonly Button mark;

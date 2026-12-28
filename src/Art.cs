@@ -29,7 +29,6 @@ static class Art {
             case "Salvage": return Salvage;
             case "Disenchant": return Disenchant;
             case "Check": return Care;
-            case "Checking":
             case "Identify": return Link;
             default: return Dim; // Vendor, Run it
         }

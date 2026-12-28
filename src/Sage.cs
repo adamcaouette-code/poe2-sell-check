@@ -302,6 +302,8 @@ public static class Sage {
         if (u.Count == 1) l = l.Select((x, i) => i < l.Count - 1 ? x.Substring(0, x.IndexOf(' ')) : x).ToList();
         return l.Count == 1 ? l[0] : string.Join(", ", l.Take(l.Count - 1).ToArray()) + " and " + l[l.Count - 1];
     }
+    public const string OneEstimate = "Only one estimate. Check the listings first.",
+                        StrongButLow = "The mods look strong, but the estimate is low. Look at the listings first.";
     // Kinds of items StashSage's own scores say it's weak at: under 0.25 on a scale where 1 is perfect and 0 is no better than guessing the average. From its public model list, December 27, 2026.
     static readonly HashSet<string> Weak = new HashSet<string> { "Shields", "Tower Shields", "Crest Shields", "Targes", "Bucklers", "Traps",
         "Tablet", "One Hand Swords", "Two Hand Swords", "Talismans", "Daggers", "Spears" };
@@ -371,16 +373,16 @@ public static class Sage {
             r.Lines.Add(new Line('i', "Two estimates disagree (" + span + "). " + why));
         } else {
             r.Sure = "Rough guess";
-            r.Lines.Add(new Line('i', "Only one estimate. Check the listings first."));
+            r.Lines.Add(new Line('i', OneEstimate));
         }
         if (Shaky(it)) {
             r.Shaky = true;
             if (r.Sure == "Estimates agree" || r.Sure == "Fairly sure") r.Sure = "Rough guess";
-            r.Lines.Add(new Line('i', "StashSage is weak at pricing " + ShakyName(it) + ", so this is a rough guess."));
+            r.Lines.Add(new Line('i', "StashSage is weak at pricing " + ShakyName(it) + "."));
         }
         if (was == Tone.High && r.Tone == Tone.Low) {
             r.Sure = "Check first";
-            r.Lines.Add(new Line('i', "The mods look strong, but the estimate is low. Look at the listings first."));
+            r.Lines.Add(new Line('i', StrongButLow));
         }
         if (e.Near.Count > 0)
             r.Lines.Add(new Line(

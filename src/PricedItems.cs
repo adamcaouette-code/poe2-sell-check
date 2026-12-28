@@ -130,7 +130,7 @@ public static partial class Brain {
         bool plain = it.Rarity == "Normal";
         r.Varies = !plain;
         if (it.Uses > 0 && it.Uses < 10) {
-            r.Doubt = "Only " + it.Uses + (it.Uses == 1 ? " use" : " uses") + " left. Look first";
+            r.Doubt = "Only " + it.Uses + (it.Uses == 1 ? " use" : " uses") + " left";
             r.Lines.Add(new Line(
                 '-', it.Uses + (it.Uses == 1 ? " use" : " uses") + " left. The price is for full ones, and a new plain one has 10."));
         }
@@ -190,7 +190,7 @@ public static partial class Brain {
         if (m.Any(p => p.Corrupted == it.Corrupted))
             m = m.Where(p => p.Corrupted == it.Corrupted).ToList();
         else if (m.Count > 0 && !it.Corrupted)
-            r.Doubt = "Only corrupted ones have a price. Look first";
+            r.Doubt = "Only corrupted ones have a price";
         bool varies = m.Any(p => p.Varies || (p.Always + p.Random == 0 && it.Mods.Any(x => x.Kind == "unique")));
         var own = new List<Mod>();
         var groups = Stats();
@@ -243,8 +243,7 @@ public static partial class Brain {
                 r.Tone = Tone.Maybe;
                 r.Verdict = "CHECK THE LISTINGS";
             }
-            r.Lines.Add(new Line(
-                '-', "Copies of this unique come with different mods, so yours could be worth far more or less than the average."));
+            r.Lines.Add(new Line('-', "Depending on those, it could be worth far more or less than the average."));
             foreach (var x in own.Take(5)) r.Lines.Add(new Line('i', "Yours: " + x.Text));
             if (own.Any(x => TradeIds.ContainsKey(x.Key)))
                 r.Lines.Add(new Line('i',
