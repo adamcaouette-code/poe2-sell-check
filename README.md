@@ -31,6 +31,16 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 - Gives the reason in a few words, like "T1 life, but no movement speed". Items with only low rolls aren't suggested for sale, even when sellers ask a lot for similar ones.
 - Prices for rares are estimates from what sellers ask, not from what sold. StashSage is weak at some types, like shields, traps and most tablets, and those are marked as a rough guess.
 
+## Comparing gear
+
+Hold Ctrl and press your button on an item.
+
+- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping.
+- In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
+- A clear upgrade still says Keep if it would lose 20% or more of one resistance, because the app can't see your totals.
+- DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
+- "My gear" in the menu by the clock lists what's saved. Flasks, charms and jewels can't be compared.
+
 ## What it doesn't do
 
 - It doesn't read the game's memory or change its files. Each press sends one Ctrl+C, the game's own "copy item", and reads the clipboard. Your clipboard is put back afterwards (see [Privacy](#privacy)).
@@ -63,6 +73,8 @@ Like any website, these can also see your IP address and the app's name and vers
 
 - `settings.txt`: your button, league, minimum price, and your StashSage key encrypted by Windows for your account
 - `history.tsv`: items you checked (name, price, trade link), up to 500 and two weeks
+- `gear.txt`: the text of the gear you're wearing, for comparing. It's never sent anywhere
+- `builds.txt`: the stats from builds you imported
 - `stashsage.log`: the last 200 requests (item type, estimate, time taken), without your key or the item's text
 - `prices`: saved price lists
 
@@ -81,6 +93,7 @@ Everything the program is made of is in `src/`, one job per file.
 | `Rules.cs` | What buyers want on each kind of gear, adjusted to the item level |
 | `Sage.cs` | Asks StashSage about rares, and settles it when its two estimates disagree |
 | `Decide.cs` | Turns all of that into one action: Sell, Salvage, Disenchant, Vendor or Check |
+| `Traits.cs`, `Builds.cs`, `Gear.cs`, `Compare.cs` | Comparing: reads mods as stats, imports builds, keeps your gear, and says Swap or Keep |
 | `TradeLinks.cs` | Builds the "See matching listings" searches |
 | `Card.cs`, `CardLayout.cs` | The card: how it behaves, and what's written on it |
 | `SettingsWindow.cs`, `RecentWindow.cs`, `Controls.cs`, `Art.cs`, `Fonts.cs` | The other windows and the bronze look |

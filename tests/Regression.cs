@@ -214,6 +214,7 @@ static class Run {
             Try("install", Install);
             Try("input", Input);
             Try("links", Links2);
+            Try("compare", Compare2);
             Try("speed", Speed);
             Try("app", WholeApp);
         } finally {
@@ -551,6 +552,8 @@ static class Run {
 
     // The real program in front of a stand-in game window: many checks in a row, a slow game, and a key another program holds.
     [DllImport("user32.dll")]
+    static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")]
     static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
@@ -666,6 +669,26 @@ static class Run {
                 app.Card.Dismiss();
                 press();
                 Is(Until(2000, () => card("Nightfall")), "and the next check works as usual");
+                Is(app.CompareKeyOn, "Ctrl and the button is taken over too");
+                SendMessage(win, 0x8001, (IntPtr)2, IntPtr.Zero);
+                Clip.Set(mine, Clip.Text("compare test"));
+                app.Card.Dismiss();
+                Action ctrlPress = () => {
+                    keybd_event(0x11, 0, 0, UIntPtr.Zero);
+                    Until(100, () => false);
+                    SendMessage(app.Handle, 0x312, (IntPtr)2, IntPtr.Zero);
+                };
+                ctrlPress();
+                Is(Until(2000, () => card("Dread Trail") && app.Card.Now.Act == "Saved"), "holding Ctrl saves the first boots as worn");
+                Is((Native.GetAsyncKeyState(0x11) & 0x8000) != 0, "and Ctrl still counts as held");
+                keybd_event(0x11, 0, 2, UIntPtr.Zero);
+                Is(back("compare test"), "and gives the clipboard back");
+                app.Card.Now.OnLink();
+                Is(!File.ReadAllText(Path.Combine(dir, "gear.txt")).Contains("Boots1"), "Undo takes them out again");
+                press();
+                Is(Until(2000, () => card("Dread Trail") && app.Card.Now.Act != "Saved" && !app.Card.Now.Gear),
+                    "a plain press on the same item still checks its price");
+                back("");
                 string flog = Path.Combine(tmp, "fake.log");
                 if (missed > 0) {
                     uint pid;
@@ -1107,6 +1130,11 @@ static class Run {
             "settings from version 2.0.0 still work");
         File.WriteAllText(set, "trigger=Mouse:1\r\nleague=Standard\r\nstashsage=\r\n");
         ok = new Config(set);
+        ok.Build = "Late - Test";
+        ok.Focus = Compare.Focus.Damage;
+        ok.Save();
+        ok = new Config(set);
+        Is(ok.Build == "Late - Test" && ok.Focus == Compare.Focus.Damage, "the chosen build and what matters most are remembered");
         Is(ok.Trigger == "Mouse:1" && ok.Min == 10, "and from older versions");
         string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", IC),
                row = now +
@@ -1232,6 +1260,132 @@ static class Run {
             "https://www.pathofexile.com/trade2/search/poe2/" + new string('a', 20000) }
                 .Any(Links.Ok),
             "everything else is refused");
+    }
+
+    // Comparing gear. The build and the items are made up.
+    static string Gear2(string cls, string name, string b, string props, params string[] mods) {
+        return "Item Class: " + cls + "\nRarity: Rare\n" + name + "\n" + b + "\n--------\n" + props +
+            "\n--------\nItem Level: 82\n--------\n" +
+            string.Join("\n", mods.Select(m => m.EndsWith("(rune)") ? m : "{ Prefix Modifier \"x\" (Tier: 2) }\n" + m).ToArray());
+    }
+    const string Json = "{\"name\":\"Late - Test\\tPoison\",\"inventory_slots\":[" +
+        "{\"inventory_id\":\"Weapon1\",\"additional_text\":\"Ritual Dagger\\n1. 155% increased Physical Damage\\n2. Adds 98 to 183 Chaos damage\\n3. +4 to Level of all Melee Skills\"}," +
+        "{\"inventory_id\":\"Gloves1\",\"additional_text\":\"<m>{<red>{War Wraps}}\\n1. +140 to maximum Life\\n2. 30% increased Magnitude of Poison you inflict\\n3. +31% to Fire Resistance\\n4. 80% increased Evasion and Energy Shield\"}," +
+        "{\"inventory_id\":\"Boots1\",\"additional_text\":\"Stat Priority\\n1. Movement Speed\\n2. Life > resistances\"}," +
+        "{\"inventory_id\":\"Belt1\",\"unique_name\":\"Headhunter\"},{\"inventory_id\":\"..\\\\evil\",\"unique_name\":\"x\"},7,null]}";
+    static void Compare2() {
+        Area("Comparing gear");
+        string dir = Path.Combine(tmp, "cmp"), bf = Path.Combine(dir, "a.build"), store = Path.Combine(dir, "builds.txt"), why;
+        Directory.CreateDirectory(dir);
+        Builds.Load(store);
+        File.WriteAllText(bf, Json);
+        var got = Builds.Import(new[] { bf }, out why);
+        Is(got.Count == 1 && why == "" && got[0].Name == "Late - Test Poison", "a .build file is read, and its name is cleaned");
+        Builds.Load(store);
+        var b = Builds.Find("Late - Test Poison");
+        Is(b != null && b.WantsIn("Weapon1", "wep:chaos") && b.WantsIn("Offhand1", "lvl:melee") && b.WantsIn("Weapon1", "lvl:") &&
+                !b.WantsIn("Weapon1", "lvl:minion") && b.WantsIn("Gloves1", "poison") && b.WantsIn("Gloves1", "def:es") &&
+                b.WeaponTypes.SetEquals(new[] { "Dagger" }),
+            "its stats are kept after a restart");
+        Is(b.WantsIn("Boots1", "ms") && b.WantsIn("Boots1", "life") && b.WantsIn("Boots1", "cold"),
+            "a guide that only lists stats in words works too");
+        Is(b.Uniques("Belt1").Single() == "Headhunter" && b.Asks.All(a => a[0] != "..\\evil"), "unknown slot names are dropped");
+
+        string zip = Path.Combine(dir, "b.zip");
+        using (var z = new ZipArchive(File.Create(zip), ZipArchiveMode.Create)) {
+            Action<string, string> add = (n, t) => { using (var w = new StreamWriter(z.CreateEntry(n).Open())) w.Write(t); };
+            add("../../one.build", Json.Replace("Late - Test\\tPoison", "One"));
+            add("two.build", Json.Replace("Late - Test\\tPoison", "Two"));
+            add("big.build", Json.Replace("Late - Test\\tPoison", "Big") + new string(' ', 3 << 20));
+            add("run.exe", Json.Replace("Late - Test\\tPoison", "Exe"));
+        }
+        int files = Directory.GetFiles(tmp, "*", SearchOption.AllDirectories).Length;
+        got = Builds.Import(new[] { zip }, out why);
+        Is(got.Select(x => x.Name).SequenceEqual(new[] { "One", "Two" }),
+            "a zip gives every build in it, and skips huge ones and other files");
+        Is(Directory.GetFiles(tmp, "*", SearchOption.AllDirectories).Length == files, "nothing in a zip is written to disk");
+        int had = Builds.All.Count;
+        foreach (var t in new[] { "", "{", "[]", "{\"inventory_slots\":3}", "{\"inventory_slots\":[]}", new string('[', 5000),
+                     "PK\u0003\u0004 broken",
+                     "{\"name\":[1],\"inventory_slots\":[{\"inventory_id\":5},{\"inventory_id\":\"Ring1\",\"additional_text\":{}}]}" })
+            foreach (var n in new[] { "bad.build", "bad.zip" }) {
+                string f = Path.Combine(dir, n);
+                File.WriteAllText(f, t);
+                if (Builds.Import(new[] { f }, out why).Count > 0 || why == "") Is(false, "damaged build accepted: " + t);
+            }
+        Is(Builds.All.Count == had, "damaged build files are refused and change nothing");
+        File.WriteAllText(store, "BUILD\nx\ty\nBUILD\tOk\nRing1\tM\t+80 to maximum Life\nNope\tM\tx\nRing1\tZ\tx\n");
+        Builds.Load(store);
+        Is(Builds.All.Count == 1 && Builds.All[0].Asks.Count == 1, "a damaged list of builds keeps the good lines");
+
+        string old = Gear2("Daggers", "Old Fang", "Ritual Dagger", "Physical Damage: 100-200\nAttacks per Second: 1.50",
+                   "100% increased Physical Damage", "+2 to Level of all Melee Skills"),
+               off =
+                   Gear2("Daggers", "Weak Fang", "Ritual Dagger", "Physical Damage: 50-100\nAttacks per Second: 1.50", "+20 to Dexterity"),
+               paw = Gear2("Gloves", "Paw", "War Wraps", "Evasion Rating: 300\nEnergy Shield: 80", "+100 to maximum Life",
+                   "+31% to Fire Resistance", "30% increased Magnitude of Poison you inflict");
+        string gf = Path.Combine(dir, "gear.txt");
+        var g = new Gear(gf);
+        g.Set("Weapon1", old);
+        g.Set("Offhand1", off);
+        g.Set("Gloves1", paw + "\n--------\nNote: ~price 1 divine");
+        File.AppendAllText(gf, "junk\nRing1\t!!!\nEvil\tAAAA\n");
+        g = new Gear(gf);
+        Is(g.Count == 3 && g.At("Gloves1").Name == "Paw" && !g.TextAt("Gloves1").Contains("Note:"),
+            "gear is still there after a restart, without price notes, and damaged lines are skipped");
+        Func<string, Compare.Focus, Compare.Answer> go = (t, f) => {
+            var it = SellCheck.Item.Parse(t);
+            return Compare.Best(it, g.SlotsFor(it), g, b, f);
+        };
+        var a1 =
+            go(Gear2("Daggers", "Chaos Fang", "Storm Dagger", "Physical Damage: 60-110\nChaos Damage: 60-120\nAttacks per Second: 1.50",
+                   "Adds 60 to 120 Chaos damage", "+3 to Level of all Melee Skills"),
+                0);
+        Is(a1.Card.Act == "Swap" && a1.Slot == "Offhand1" && a1.Card.Big.StartsWith("+"),
+            "a better dagger that isn't the guide's says Swap, and names the weaker of the two");
+        a1 = go(Gear2("Daggers", "Bolt Fang", "Ritual Dagger", "Lightning Damage: 10-400\nAttacks per Second: 1.50",
+                    "Adds 10 to 400 Lightning Damage"),
+            0);
+        Is(a1.Card.Act == "Keep", "high DPS of a kind the build can't use says Keep, even on the guide's own base: " + a1.Card.Big);
+        a1 = go(Gear2("One Hand Maces", "Bonk", "Wooden Club", "Physical Damage: 500-900\nAttacks per Second: 1.50",
+                    "150% increased Physical Damage"),
+            0);
+        Is(a1.Card.Act == "Keep" && a1.Card.Big == "wrong type", "a mace isn't suggested to a dagger build");
+        string grip = Gear2("Gloves", "Grip", "Polished Bracers", "Evasion Rating: 320\nEnergy Shield: 90", "+140 to maximum Life",
+            "45% increased Magnitude of Poison you inflict", "+30% to Fire Resistance");
+        a1 = go(grip, 0);
+        Is(a1.Card.Act == "Swap" && a1.Card.Lines.Any(l => l.Kind == '+' && l.Text == "40 life"),
+            "better gloves say Swap, with what's gained");
+        a1 = go(grip.Replace("+30% to Fire Resistance", "+20 to maximum Mana").Replace("+140", "+180"), 0);
+        Is(a1.Card.Act == "Keep" && a1.Card.Good[0].Contains("31% fire res"), "and Keep if a big resistance would go: " + a1.Card.Good[0]);
+        a1 = go(paw.Replace("Paw", "Twin"), 0);
+        Is(a1.Card.Act == "Keep" && a1.Card.Lines[0].Text == "They have the same stats.", "an equal item says Keep");
+        string trade = paw.Replace("Paw", "Tank").Replace("30% increased Magnitude of Poison you inflict", "+45% to Cold Resistance");
+        Is(go(trade, Compare.Focus.Defence).Points > go(trade, Compare.Focus.Damage).Points, "what matters most to you changes the answer");
+        var bare = new Gear(Path.Combine(dir, "none.txt"));
+        bare.Set("Weapon1",
+            Gear2("Daggers", "Runed", "Ritual Dagger", "Physical Damage: 120-240\nAttacks per Second: 1.50",
+                "100% increased Physical Damage", "40% increased Physical Damage (rune)"));
+        var same = SellCheck.Item.Parse(Gear2(
+            "Daggers", "Plain", "Ritual Dagger", "Physical Damage: 100-200\nAttacks per Second: 1.50", "100% increased Physical Damage"));
+        a1 = Compare.Best(same, new[] { "Weapon1" }, bare, null, 0);
+        Is(a1.Card.Big == "same DPS", "runes on your own weapon don't make a new one look worse: " + a1.Card.Big);
+        g.Set("Belt1",
+            "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n+50 to maximum Life");
+        a1 = go(Gear2("Belts", "Rope", "Heavy Belt", "x: y", "+200 to maximum Life", "+45% to Fire Resistance"), 0);
+        Is(a1.Card.Act == "Keep", "a unique the build uses is kept");
+        foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
+            string t = File.ReadAllText(f);
+            var it = SellCheck.Item.Parse(t);
+            if (it == null) continue;
+            var sl = g.SlotsFor(it);
+            if (sl.Length == 0 || it.Unid) continue;
+            var one = new Gear(Path.Combine(dir, "each.txt"));
+            foreach (var s in sl) one.Set(s, t);
+            var r = Compare.Best(it, sl, one, b, 0);
+            if (r.Card.Act == "Swap" || r.Points > 0.01) Is(false, Path.GetFileName(f) + " beats itself");
+        }
+        Is(true, "no saved item beats itself");
     }
 
     // 13

@@ -102,8 +102,9 @@ partial class Card : Form {
             else {
                 bool go = recentLink.Contains(e.Location);
                 Capture = false;
+                var run = r != null && r.OnLink != null ? r.OnLink : ShowRecent;
                 Dismiss();
-                if (go && ShowRecent != null) BeginInvoke(ShowRecent);
+                if (go && run != null) BeginInvoke(run);
             }
         };
     }

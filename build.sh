@@ -8,6 +8,6 @@ OUT=PoE2SellCheck.exe; EXTRA=""; TARGET=winexe
 if [ "${1:-}" = dev ]; then OUT=PoE2SellCheck-dev.exe; EXTRA="-define:DEV_BUILD"; fi
 if [ "${1:-}" = tests ]; then OUT=tests/Regression.exe; EXTRA="-define:DEV_BUILD -main:SellCheck.Tests.Run tests/Regression.cs"; TARGET=exe; fi
 A=/usr/lib/mono/4.7.2-api
-R="-noconfig -nostdlib -lib:$A -r:$A/mscorlib.dll -r:$A/System.dll -r:$A/System.Core.dll -r:$A/System.Drawing.dll -r:$A/System.Windows.Forms.dll -r:$A/System.Web.Extensions.dll -r:$A/System.Security.dll"
+R="-noconfig -nostdlib -lib:$A -r:$A/mscorlib.dll -r:$A/System.dll -r:$A/System.Core.dll -r:$A/System.Drawing.dll -r:$A/System.Windows.Forms.dll -r:$A/System.Web.Extensions.dll -r:$A/System.Security.dll -r:$A/System.IO.Compression.dll"
 mcs -unsafe+ -target:$TARGET -platform:anycpu -optimize+ -out:$OUT $EXTRA -win32manifest:src/app.manifest -resource:data/stats.txt,stats.txt -resource:data/bases.txt,bases.txt -resource:data/coins.txt,coins.txt -resource:data/gear.txt,gear.txt -resource:data/weapons.txt,weapons.txt -resource:fonts/Barlow_400Regular.ttf,Barlow_400Regular.ttf -resource:fonts/Barlow_600SemiBold.ttf,Barlow_600SemiBold.ttf -resource:fonts/AlegreyaSC_700Bold.ttf,AlegreyaSC_700Bold.ttf $(for f in art/baked/*.png; do echo -resource:$f,$(basename $f); done) $R src/*.cs
 if [ "${1:-}" = tests ]; then mcs -target:winexe -out:tests/PathOfExileFake.exe $R tests/Fake.cs; fi # the stand-in game window

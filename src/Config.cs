@@ -5,7 +5,8 @@ using System.Windows.Forms;
 
 namespace SellCheck {
 class Config {
-    public string Trigger = "", League = "", Key = "";
+    public string Trigger = "", League = "", Key = "", Build = "";
+    public Compare.Focus Focus;
     public double Min = 10;
     readonly string f;
     public Config(string file) {
@@ -21,6 +22,10 @@ class Config {
                 League = v;
             else if (k == "stashsage" && v.Length < 8192)
                 Key = Sage.Unlock(v);
+            else if (k == "build" && LeagueOk(v))
+                Build = v;
+            else if (k == "focus" && (v == "Damage" || v == "Defence"))
+                Focus = v == "Damage" ? Compare.Focus.Damage : Compare.Focus.Defence;
             else if (k == "min" &&
                 double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mn) &&
                 mn >= 0 && mn <= 1e6)
@@ -45,7 +50,7 @@ class Config {
         return Files.Save(f,
             tmp => File.WriteAllLines(tmp,
                 new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + k,
-                    "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
+                    "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture), "build=" + Build, "focus=" + Focus }));
     }
     public static string Nice(string t) {
         return t == "Mouse:1"      ? "Mouse side button (back)"
