@@ -53,8 +53,16 @@ partial class Card {
         var act = TextSize(r.Act, actionFont);
         var font = TextWidth(r.Big, priceFont) <= width - act.Width - 10 * zoom ? priceFont : priceFontSmall;
         Put(r.Act, actionFont, Art.ForAction(r.Act), left, y);
-        if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - TextSize(r.Big, font).Height) / 2);
-        y += RoundUp(act.Height) + Zoom(1);
+        var big = TextSize(r.Big, font);
+        // a long word and a long price don't share a line: the price goes under it
+        if (r.Big != "" && TextWidth(r.Big, font) > width - act.Width - 6 * zoom) {
+            y += RoundUp(act.Height);
+            PutRight(r.Big, font, Fg, y);
+            y += RoundUp(big.Height) + Zoom(1);
+        } else {
+            if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - big.Height) / 2);
+            y += RoundUp(act.Height) + Zoom(1);
+        }
         // Why, in a few words. Opened, the card lists it all.
         if (!more) Paragraph(r.Reason(s => TextWidth(s, textFont) <= width), textFont, Fg, 0);
         Paragraph(r.Why, textFont, r.Low ? Art.Bad : Dim, 0);
