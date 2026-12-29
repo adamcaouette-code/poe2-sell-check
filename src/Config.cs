@@ -8,6 +8,8 @@ class Config {
     public string Trigger = "", League = "", Key = "", Build = "";
     public Compare.Focus Focus;
     public double Min = 10;
+    public int TextSize; // 0 normal, 1 large, 2 larger
+    public static readonly double[] TextScales = { 1, 1.15, 1.3 };
     readonly string f;
     public Config(string file) {
         f = file;
@@ -24,6 +26,8 @@ class Config {
                 Key = Sage.Unlock(v);
             else if (k == "build" && LeagueOk(v))
                 Build = v;
+            else if (k == "textsize" && (v == "1" || v == "2"))
+                TextSize = v[0] - '0';
             else if (k == "focus" && (v == "Damage" || v == "Defence"))
                 Focus = v == "Damage" ? Compare.Focus.Damage : Compare.Focus.Defence;
             else if (k == "min" &&
@@ -50,7 +54,8 @@ class Config {
         return Files.Save(f,
             tmp => File.WriteAllLines(tmp,
                 new[] { "trigger=" + Trigger, "league=" + League, "stashsage=" + k,
-                    "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture), "build=" + Build, "focus=" + Focus }));
+                    "min=" + Min.ToString(System.Globalization.CultureInfo.InvariantCulture), "build=" + Build, "focus=" + Focus,
+                    "textsize=" + TextSize }));
     }
     public static string Nice(string t) {
         return t == "Mouse:1"      ? "Mouse side button (back)"

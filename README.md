@@ -39,7 +39,22 @@ Hold Ctrl and press your button on an item.
 - In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
 - A clear upgrade still says Keep if it would lose 20% or more of one resistance, because the app can't see your totals.
 - DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
-- "My gear" in the menu by the clock lists what's saved. Flasks, charms and jewels can't be compared.
+- "My gear" in the menu by the clock lists what's saved.
+
+**Flasks, charms and jewels** are compared too, but the app doesn't guess how much one stat is worth against another. It says **Swap** or **Keep** only when one is at least as good in every way; otherwise it says **Check** and lists what you'd gain and lose. It also says Check for a different unique, or a "reduced" or "taken" mod it can't call good or bad.
+
+- Life flasks are compared with your life flask, mana flasks with your mana flask.
+- A charm is compared with your charm of the same kind (a Silver Charm with a Silver Charm). A new kind is saved in an empty place. The app can't see how many charm slots your belt gives.
+- Jewels go in many sockets, so save the weakest one you use. New jewels are compared with that one.
+
+## Settings
+
+- **Start with Windows** (off unless you tick it) puts a shortcut in your own Startup folder, and unticking removes it. No administrator rights are needed. Turning it off in Task Manager's Startup tab also works, though the box stays ticked.
+- **Card text size**: Normal, Large or Larger. The whole card grows, and never taller than your screen.
+
+## Keyboard
+
+Tab moves around the Settings and Recent checks windows and Esc closes them. In Recent checks, Enter opens the listings and Delete removes the check.
 
 ## What it doesn't do
 
@@ -71,14 +86,14 @@ Like any website, these can also see your IP address and the app's name and vers
 
 **What's stored**, all in `%LOCALAPPDATA%\PoE2SellCheck`:
 
-- `settings.txt`: your button, league, minimum price, and your StashSage key encrypted by Windows for your account
+- `settings.txt`: your button, league, minimum price, card text size, and your StashSage key encrypted by Windows for your account
 - `history.tsv`: items you checked (name, price, trade link), up to 500 and two weeks
-- `gear.txt`: the text of the gear you're wearing, for comparing. It's never sent anywhere
+- `gear.txt`: the text of the gear, flasks, charms and jewel you saved for comparing. It's never sent anywhere
 - `builds.txt`: the stats from builds you imported
 - `stashsage.log`: the last 200 requests (item type, estimate, time taken), without your key or the item's text
 - `prices`: saved price lists
 
-Recent checks > Clear all empties the history and deletes the log. To remove everything, exit the app and delete that folder and the desktop shortcut.
+Recent checks > Clear all empties the history and deletes the log. To remove everything, untick Start with Windows, exit the app and delete that folder and the desktop shortcut.
 
 ## How the code fits together
 

@@ -9,7 +9,7 @@ namespace SellCheck {
 // The gear you said you're wearing, kept in one small file on this computer.
 class Gear {
     public static readonly string[] Slots = { "Weapon1", "Offhand1", "Helm1", "BodyArmour1", "Gloves1", "Boots1", "Amulet1", "Belt1",
-        "Ring1", "Ring2" };
+        "Ring1", "Ring2", "Flask1", "Flask2", "Charm1", "Charm2", "Charm3", "Charm4", "Charm5", "Charm6", "Jewel1" };
     readonly string file;
     readonly Dictionary<string, string> text = new Dictionary<string, string>();
     readonly Dictionary<string, Item> items = new Dictionary<string, Item>();
@@ -62,8 +62,21 @@ class Gear {
             case "Amulet1": return "amulet";
             case "Belt1": return "belt";
             case "Ring1": return "ring 1";
-            default: return "ring 2";
+            case "Ring2": return "ring 2";
+            case "Flask1": return "life flask";
+            case "Flask2": return "mana flask";
+            case "Jewel1": return "jewel";
+            default: return "charm";
         }
+    }
+    // A charm's kind, like "Silver Charm". Two of the same kind never go off together, so only like is compared with like.
+    public static string Kind(Item it) {
+        var m = Regex.Match(it.Rarity == "Magic" ? it.Name : it.Base, @"[A-Za-z']+ Charm\b");
+        return m.Success ? m.Value : it.Base;
+    }
+    // The same item, even if a flask or charm has been used since.
+    public static string Same(string t) {
+        return t == null ? null : Regex.Replace(Item.WithoutNote(t), @"\r?\nCurrently has [^\r\n]*", "").Replace("\r", "");
     }
     static bool Pair(string cls) { return Regex.IsMatch(cls, "^(Daggers|Claws|One Hand (Swords|Axes|Maces))$"); }
     // Where an item can go. A one-handed weapon can go in either hand, unless the other one holds a shield or a focus.
@@ -90,6 +103,16 @@ class Gear {
             case "Bucklers":
             case "Foci":
             case "Quivers": return new[] { "Offhand1" };
+            case "Life Flasks": return new[] { "Flask1" };
+            case "Mana Flasks": return new[] { "Flask2" };
+            case "Jewels": return new[] { "Jewel1" };
+            case "Charms":
+                // the one of its kind if there is one, else the first empty place. How many you can wear depends on your belt.
+                var charms = Slots.Where(s => s.StartsWith("Charm")).ToArray();
+                string like = charms.FirstOrDefault(s => At(s) != null && Kind(At(s)) == Kind(it));
+                if (like != null) return new[] { like };
+                string free = charms.FirstOrDefault(s => At(s) == null);
+                return free != null ? new[] { free } : charms;
         }
         return Regex.IsMatch(
                    c, "^(Bows|Crossbows|Quarterstaves|Staves|Talismans|Traps|Spears|Flails|Wands|Sceptres|Two Hand (Swords|Axes|Maces))$")
@@ -98,9 +121,8 @@ class Gear {
     }
     // The slot this very item is already saved in, or "". A piece that was crafted on since still counts as the same one.
     public string Wearing(Item it, string t) {
-        t = Item.WithoutNote(t);
         foreach (var s in SlotsFor(it))
-            if (TextAt(s) == t) return s;
+            if (Same(TextAt(s)) == Same(t)) return s;
         foreach (var s in SlotsFor(it)) {
             var w = At(s);
             if (w != null && it.Rarity == "Rare" && w.Rarity == "Rare" && w.Name == it.Name && w.Base == it.Base && w.ILvl == it.ILvl)
