@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -67,6 +68,7 @@ class App : Form {
         menu.Items.Add("Exit", null, (s, e) => Quit());
         tray = new NotifyIcon { Icon = icon, Text = "PoE2 Sell Check " + Program.Ver, Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (s, e) => ShowRecent();
+        card.TextScale = Config.TextScales[cfg.TextSize];
         card.Warm();
         card.Browse = Browse;
         History.Book = () => prices;
@@ -155,8 +157,12 @@ class App : Form {
         setup = true;
         Unhook();
         try {
-            using (var f = new SettingsWindow(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon, cfg.Build, cfg.Focus)) {
+            using (var f = new SettingsWindow(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon, cfg.Build, cfg.Focus, cfg.TextSize)) {
                 if (f.ShowDialog() != DialogResult.OK) return false;
+                cfg.TextSize = f.TextSize;
+                card.TextScale = Config.TextScales[cfg.TextSize];
+                if (f.StartWithWindows != Startup.On && !Startup.Set(f.StartWithWindows, Assembly.GetExecutingAssembly().Location))
+                    MessageBox.Show("Couldn't change Start with Windows. Your antivirus may have blocked it.", "PoE2 Sell Check");
                 cfg.Trigger = f.Trigger;
                 cfg.League = f.League.Trim();
                 cfg.Key = f.SageKey;
@@ -402,19 +408,21 @@ class App : Form {
             var slots = gear.SlotsFor(it);
             if (slots.Length == 0)
                 return new Result { Gear = true, Verdict = "CAN'T COMPARE THIS",
-                    Lines = { new Line('i', "Comparing works for weapons, armour, rings, amulets and belts.") } };
+                    Lines = { new Line('i', "Comparing works for gear, jewels, charms and life and mana flasks.") } };
             if (it.Unid)
                 return new Result { Gear = true, Title = it.Name, Rarity = it.Rarity, Base = it.Class, Act = "Identify", Big = "first",
                     Why = "Its mods are still hidden" };
             string same = gear.Wearing(it, text);
             if (same != "")
-                return Wear(same, text, it, gear.TextAt(same) == Item.WithoutNote(text) ? "You're wearing this" : "Updated in your gear");
+                return Wear(same, text, it, Gear.Same(gear.TextAt(same)) == Gear.Same(text) ? "You're wearing this" : "Updated in your gear");
             string free = slots.FirstOrDefault(s => gear.At(s) == null);
             if (free != null) return Wear(free, text, it, "Added to your gear");
             var a = Compare.Best(it, slots, gear, b, cfg.Focus);
             a.Card.Gear = true;
-            a.Card.Link = "I'm wearing this now";
-            a.Card.OnLink = () => { card.ShowResult(Wear(a.Slot, text, it, "Swapped in your gear"), at, false); };
+            if (a.Slot != "") {
+                a.Card.Link = "I'm wearing this now";
+                a.Card.OnLink = () => { card.ShowResult(Wear(a.Slot, text, it, "Swapped in your gear"), at, false); };
+            }
             return a.Card;
         } catch (Exception e) {
             return new Result { Gear = true, Verdict = "COULDN'T READ THIS ITEM",
@@ -424,12 +432,13 @@ class App : Form {
     // Saves a piece as worn, with a way back.
     Result Wear(string slot, string text, Item it, string said) {
         string was = gear.TextAt(slot);
-        bool changed = was != Item.WithoutNote(text), ok = !changed || gear.Set(slot, text);
+        bool changed = Gear.Same(was) != Gear.Same(text), ok = !changed || gear.Set(slot, text);
         var r = new Result { Gear = true, Title = it.Name, Rarity = it.Rarity, Base = it.Base != it.Name ? it.Base : it.Class,
-            Act = "Saved", Big = Gear.Name(slot), Good = { said }, Why = gear.Count + " of " + Gear.Slots.Length + " slots saved" };
+            Act = "Saved", Big = Gear.Name(slot), Good = { said }, Why = gear.Count + (gear.Count == 1 ? " item saved" : " items saved") };
         if (!ok) r.Lines.Add(new Line('-', "It couldn't be saved to disk. Check that your disk isn't full."));
         r.Lines.Add(new Line('i',
             "Ctrl and your button on another " + (slot.StartsWith("Ring") ? "ring" : Gear.Name(slot)) + " compares it with this one."));
+        if (slot.StartsWith("Jewel")) r.Lines.Add(new Line('i', "Save your weakest jewel: new ones are compared with it."));
         r.Link = changed ? "Undo" : "Take it out";
         r.OnLink = () => {
             gear.Set(slot, changed ? was : null);
@@ -448,6 +457,7 @@ class App : Form {
             foreach (var x in Gear.Slots) {
                 string slot = x;
                 var it = gear.At(slot);
+                if (it == null && slot.StartsWith("Charm") && slot != "Charm1") continue; // one empty line is enough
                 var row = new ToolStripMenuItem(
                     Card.Sentence(Gear.Name(slot)) + ": " + (it == null ? "empty" : it.Name.Replace("&", "&&"))) { Enabled = it != null };
                 row.ToolTipText = "Click to take it out";

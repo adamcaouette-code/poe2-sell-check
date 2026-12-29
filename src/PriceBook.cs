@@ -334,6 +334,7 @@ public class PriceBook {
     }
     // n of something poe.ninja lists, in another coin, at the rates of the list it came from. That's the number its own page shows.
     public double In(Price p, string cur, double n = 1) {
+        if (p.LowName == cur + " orb") return n; // one Exalted Orb is exactly 1 exalted, whatever the rounded figures multiply to
         lock (gate) return Turn(p.Value * n, cur, p.Primary, p.Rates);
     }
     double Turn(double v, string cur, string from, Dictionary<string, double> own) {

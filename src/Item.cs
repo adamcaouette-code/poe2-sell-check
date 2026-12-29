@@ -138,7 +138,9 @@ public class Item {
                     continue;
                 }
                 if (!afterIlvl) {
-                    if ((m = Regex.Match(raw, @"^([A-Za-z ]+):\s*(.+)$")).Success) it.Props[m.Groups[1].Value] = m.Groups[2].Value;
+                    if ((m = Regex.Match(raw, @"^([A-Za-z ]+):\s*(.+)$")).Success ||
+                        (m = Regex.Match(raw, @"^(Recovers|Lasts|Consumes) (\d.*)$")).Success)
+                        it.Props[m.Groups[1].Value] = m.Groups[2].Value;
                     continue;
                 }
                 if (raw.StartsWith("(")) continue;

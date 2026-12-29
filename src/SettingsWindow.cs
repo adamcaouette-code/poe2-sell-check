@@ -39,12 +39,20 @@ class SettingsWindow : BronzeWindow {
     public Compare.Focus Focus {
         get { return (Compare.Focus)Math.Max(0, focus.SelectedIndex); }
     }
-    public SettingsWindow(string t, string lg, string sk, double min, Icon ic, string bn, Compare.Focus fo) {
+    readonly ComboBox size;
+    public int TextSize {
+        get { return Math.Max(0, size.SelectedIndex); }
+    }
+    readonly CheckBox boot;
+    public bool StartWithWindows {
+        get { return boot.Checked; }
+    }
+    public SettingsWindow(string t, string lg, string sk, double min, Icon ic, string bn, Compare.Focus fo, int textSize = 0) {
         trig = t;
         Text = "Sell Check " + Program.Ver;
         Icon = ic;
         Font = Fonts.Body(15 * Art.K);
-        ClientSize = new Size(Art.Px(840), Art.Px(502));
+        ClientSize = new Size(Art.Px(840), Art.Px(510));
         KeyPreview = true;
         var f13 = Fonts.Body(13 * Art.K);
         var fb = Fonts.Title(17 * Art.K);
@@ -72,9 +80,11 @@ class SettingsWindow : BronzeWindow {
         sage = new TextBox { BorderStyle = BorderStyle.None, UseSystemPasswordChar = true, Text = sk, Font = Font };
         Box(sage, L, 326, W);
         Say("Adds prices for rares. Sends the item's text to StashSage.", L, 364, Art.Dim, f13);
-        var get = Say("How to get a free key", L, 384, Art.Link, f13);
-        get.Cursor = Cursors.Hand;
-        get.Click += (s, e) => { Links.Open(Links.SageHelp); };
+        // a LinkLabel, so it can be reached and opened from the keyboard
+        var get = new LinkLabel { Text = "How to get a free key", Location = new Point(Art.Px(L) - 3, Art.Px(384)), AutoSize = true,
+            Font = f13, BackColor = Art.Bg, LinkColor = Art.Link, ActiveLinkColor = Art.Fg, LinkBehavior = LinkBehavior.HoverUnderline };
+        get.LinkClicked += (s, e) => { Links.Open(Links.SageHelp); };
+        Controls.Add(get);
         // the right side: comparing gear
         Say("Build to compare your gear with", R, 62, Art.Fg, Font);
         build = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -94,15 +104,24 @@ class SettingsWindow : BronzeWindow {
         focus.SelectedIndex = (int)fo;
         Box(focus, R, 326, W);
         Say("In the game, hold Ctrl and press your button to compare.", R, 364, Art.Dim, f13);
-        Say("The first piece for each slot is saved as the one you wear.", R, 384, Art.Dim, f13);
-        msg = new Label { Bounds = At(L - 3, 420, W, 60), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
+        Say("Your first of each is saved. For jewels, save your weakest.", R, 384, Art.Dim, f13);
+        // a row for the app itself, under both sides
+        Say("Card text size", L, 423, Art.Fg, Font);
+        size = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        size.Items.AddRange(new object[] { "Normal", "Large", "Larger" });
+        size.SelectedIndex = Math.Max(0, Math.Min(2, textSize));
+        Box(size, L + 150, 416, W - 150);
+        boot = new BronzeCheck { Text = "Start with Windows", Checked = Startup.On, Bounds = At(R, 416, W, 34), Font = Font };
+        Controls.Add(boot);
+        msg = new Label { Bounds = At(L - 3, 458, W, 44), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
         Controls.Add(msg);
-        var ok = new BronzeButton { Text = "Save", Bounds = At(R + W - 120, 450, 120, 36), Font = fb };
+        var ok = new BronzeButton { Text = "Save", Bounds = At(R + W - 120, 462, 120, 36), Font = fb };
         ok.Click += (s, e) => {
             msg.Text = Problem();
             if (msg.Text == "") DialogResult = DialogResult.OK;
         };
         Controls.Add(ok);
+        AcceptButton = ok; // Enter saves
         MouseEventHandler mh = (s, e) => {
             if (!wait) return;
             string m = e.Button == MouseButtons.XButton1 ? "Mouse:1"

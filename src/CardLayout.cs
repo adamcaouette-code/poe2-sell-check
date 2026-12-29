@@ -145,18 +145,22 @@ partial class Card {
         if (r.Gear || pb == null || pb.DivEx <= 0 || pb.ChaosEx <= 0) return;
         double divine = pb.DivEx / pb.ChaosEx, chaos = pb.ChaosEx, hoursOld = (DateTime.Now - pb.RatesAt).TotalHours;
         bool stale = hoursOld > 3;
-        int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), height = line + Zoom(9) + (stale ? line : 0);
-        Fill(Strip, cardX + Art.Rail, top, cardWidth - Art.Rail * 2, height);
-        Divider();
         string a = "1 Div = " + PriceBook.Short(divine) + " Chaos";
         string b = "1 Chaos = " + PriceBook.Short(chaos) + " Ex";
-        float textY = top + 5 * zoom, dot = 7 * zoom, dotY = textY + line / 2f - dot / 2, bWidth = TextWidth(b, smallFont);
+        float dot = 7 * zoom, bWidth = TextWidth(b, smallFont);
+        // long numbers would run into each other, so the second rate drops to its own line
+        bool two = TextWidth(a, smallFont) + bWidth + 2 * dot + 23 * zoom > width;
+        int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), rows = (two ? 2 : 1) + (stale ? 1 : 0),
+            height = line * rows + Zoom(9);
+        Fill(Strip, cardX + Art.Rail, top, cardWidth - Art.Rail * 2, height);
+        Divider();
+        float textY = top + 5 * zoom, dotY = textY + line / 2f - dot / 2;
         var color = Color.FromArgb(179, 166, 141);
         Diamond(Art.Divine, left, dotY, dot);
-        Diamond(Art.Chaos, left + width - bWidth - dot - 6 * zoom, dotY, dot);
+        Diamond(Art.Chaos, two ? left : left + width - bWidth - dot - 6 * zoom, dotY + (two ? line : 0), dot);
         Put(a, smallFont, color, left + dot + 7 * zoom, textY);
-        Put(b, smallFont, color, left + width - bWidth, textY);
-        if (stale) Put((int)hoursOld + " hours ago", smallFont, Art.Care, left, textY + line);
+        Put(b, smallFont, color, two ? left + dot + 7 * zoom : left + width - bWidth, textY + (two ? line : 0));
+        if (stale) Put((int)hoursOld + " hours ago", smallFont, Art.Care, left, textY + line * (two ? 2 : 1));
         y = top + height;
     }
 

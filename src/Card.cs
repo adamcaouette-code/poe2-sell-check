@@ -19,6 +19,9 @@ partial class Card : Form {
                                         anim = new System.Windows.Forms.Timer { Interval = 10 },
                                         away = new System.Windows.Forms.Timer { Interval = 25 };
     float zoom = 1;
+    public double TextScale = 1; // the chosen card text size
+    float scale = 1;             // the size in use: smaller than chosen only if the card wouldn't fit on the screen
+    int tall;                    // the card's height before scaling
     bool preview;
     DateTime holdUntil;
     readonly Stopwatch clock = new Stopwatch();
@@ -57,7 +60,7 @@ partial class Card : Form {
         ShowInTaskbar = false;
         BackColor = Bg;
         AutoScaleMode = AutoScaleMode.None;
-        using (var g = Graphics.FromHwnd(IntPtr.Zero)) zoom = g.DpiX / 96f;
+        zoom = Fonts.Scale;
         drift.Tick += (s, e) => {
             if (preview) return;
             if (DateTime.Now < holdUntil) return;
@@ -88,7 +91,8 @@ partial class Card : Form {
             }
         };
         MouseMove += (s, e) => {
-            bool h = listingsRow.Contains(e.Location), h2 = recentLink.Contains(e.Location);
+            var p = Unscaled(e.Location);
+            bool h = listingsRow.Contains(p), h2 = recentLink.Contains(p);
             if (h != overListings || h2 != overRecent) {
                 overListings = h;
                 overRecent = h2;
@@ -97,10 +101,11 @@ partial class Card : Form {
             }
         };
         MouseClick += (s, e) => {
-            if (listingsRow.Contains(e.Location))
+            var p = Unscaled(e.Location);
+            if (listingsRow.Contains(p))
                 OpenListings();
             else {
-                bool go = recentLink.Contains(e.Location);
+                bool go = recentLink.Contains(p);
                 Capture = false;
                 var run = r != null && r.OnLink != null ? r.OnLink : ShowRecent;
                 Dismiss();
@@ -164,12 +169,33 @@ partial class Card : Form {
     }
     // The part of the window you can see. The rest is shadow, or nothing at all.
     bool Inside(Point c) {
-        int x = c.X - full.X, y = c.Y - full.Y, x0 = Art.Px(Side), top = Art.Px(Above);
-        return y >= top ? x >= x0 && x < x0 + Art.Px(CardW) && y < full.Height
-                        : y >= Art.Px(28) && x >= Art.Px(8) && x < full.Width - Art.Px(8);
+        var p = Unscaled(new Point(c.X - full.X, c.Y - full.Y));
+        int x = p.X, y = p.Y, x0 = Art.Px(Side), top = Art.Px(Above);
+        return y >= top ? x >= x0 && x < x0 + Art.Px(CardW) && y < tall
+                        : y >= Art.Px(28) && x >= Art.Px(8) && x < Art.Px(ArtW) - Art.Px(8);
     }
+    Point Unscaled(Point p) { return new Point((int)(p.X / scale), (int)(p.Y / scale)); }
+    // At a bigger size the metal is drawn once and stretched, and the words are drawn straight onto it at their new size, so they stay sharp.
     void Draw(Graphics g, int w, int h) {
         g.Clear(Color.Transparent);
+        int uw = Art.Px(ArtW), cw = Art.Px(CardW);
+        if (scale == 1)
+            Metal(g, tall);
+        else
+            using (var metal = new Bitmap(uw, tall, PixelFormat.Format32bppPArgb)) {
+                using (var m = Graphics.FromImage(metal)) Metal(m, tall);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(metal, new Rectangle(0, 0, w, h), 0, 0, uw, tall, GraphicsUnit.Pixel);
+                g.ScaleTransform(scale, scale);
+            }
+        g.PixelOffsetMode = PixelOffsetMode.Default;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        LayOut(g, cw, true);
+        g.Flush();
+    }
+    void Metal(Graphics g, int h) {
         int x0 = Art.Px(Side), cw = Art.Px(CardW), top = Art.Px(Above) - Art.Px(2);
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -183,11 +209,6 @@ partial class Card : Form {
         }
         var hd = Art.Get("head" + HeaderFor(r.Rarity));
         Art.Put(g, hd, 0, 0, 0, 0, hd.Width, Math.Min(hd.Height, h));
-        g.PixelOffsetMode = PixelOffsetMode.Default;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        LayOut(g, cw, true);
-        g.Flush();
     }
     // Windows shows the picture itself
     protected override void OnPaint(PaintEventArgs e) {}
@@ -231,7 +252,12 @@ partial class Card : Form {
         anim.Stop();
         card.Show(Handle, full.X, full.Y, full.Width, full.Height, 255);
     }
-    void Place(int h) { full = new Rectangle(0, 0, Art.Px(ArtW), h); }
+    int Wide {
+        get { return (int)Math.Round(Art.Px(ArtW) * scale); }
+    }
+    int High {
+        get { return (int)Math.Round(tall * scale); }
+    }
     public void ShowResult(Result res, Point at, bool prev) {
         anim.Stop();
         r = res;
@@ -241,9 +267,16 @@ partial class Card : Form {
         anchor = at;
         overListings = overRecent = false;
         preview = prev;
-        Place(Measure());
-        int w = full.Width, h = full.Height;
         var a = Screen.FromPoint(at).WorkingArea;
+        scale = 1;
+        if (TextScale > 1) {
+            // the size is settled now, so the card doesn't change width when its details open
+            more = true;
+            scale = (float)Math.Max(1, Math.Min(TextScale, (double)a.Height / Measure()));
+            more = false;
+        }
+        tall = Measure();
+        int w = Wide, h = High;
         int gap = (int)(14 * zoom);
         int x = at.X + gap;
         if (x + w > a.Right) x = at.X - gap - w;
@@ -283,7 +316,8 @@ partial class Card : Form {
     void ShowDetails(bool on) {
         more = on;
         leftAt = DateTime.MinValue;
-        int h = Measure();
+        tall = Measure();
+        int h = High;
         var a = Screen.FromPoint(anchor).WorkingArea;
         full = new Rectangle(full.X, Math.Max(a.Top, Math.Min(on ? full.Y : home, a.Bottom - h)), full.Width, h);
         Redraw();
@@ -293,7 +327,8 @@ partial class Card : Form {
         if (!Visible || r != res) return;
         anim.Stop();
         holdUntil = DateTime.Now.AddSeconds(5);
-        int h = Measure();
+        tall = Measure();
+        int h = High;
         var a = Screen.FromPoint(anchor).WorkingArea;
         full = new Rectangle(full.X, Math.Max(a.Top, Math.Min(full.Y, a.Bottom - h)), full.Width, h);
         Redraw();
