@@ -100,10 +100,14 @@ public static partial class Brain {
         string range = two ? Coins.Span(r.Lo, r.Hi, pb.DivEx, pb.ChaosEx, ' ') : "";
         // Nobody buys these, whatever sellers ask. Only a price far above the minimum is worth a second look.
         if (r.Junk && r.Doubt == "" && scrap.Act != "") {
-            if (Math.Max(ex, r.Hi) <= floor * 3) {
+            // real listings that are all cheap outweigh a model that guessed far higher
+            bool cheap = r.Listed > 0 && Math.Max(ex, r.Listed) <= floor * 3, high = r.Hi > floor * 3;
+            if (cheap || Math.Max(ex, r.Hi) <= floor * 3) {
                 Say(r, scrap.Act, scrap.Big,
                     ex < min ? "Only sells for " + (price.StartsWith("under") ? "" : "about ") + price : "Unlikely to sell for " + price);
-                if (ex >= min)
+                if (high)
+                    r.Lines.Insert(0, new Line('i', "StashSage's model guessed far higher, but similar items are listed for much less."));
+                else if (ex >= min)
                     r.Lines.Insert(0, new Line('i', "StashSage goes by what sellers ask, and people ask that much for bad items too."));
             } else
                 Say(r, "Check", two ? range : price, "That's high for these mods");

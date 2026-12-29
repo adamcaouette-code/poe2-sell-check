@@ -206,6 +206,11 @@ static class Run {
             Dump(a[1], a[2]);
             return 0;
         }
+        if (a.Length > 0 && a[0] == "--decisions") { // no clipboard and no key presses, so it's safe while the game is open
+            Try("decisions", Decisions);
+            Console.WriteLine(bad + " failed");
+            return bad;
+        }
         if (a.Length > 0 && a[0] == "--golden") {
             Golden(true);
             return 0;
@@ -635,6 +640,14 @@ static class Run {
         Is(junk.Act == "Disenchant" && junk.Why == "Unlikely to sell for 25 exalted",
             "low rolls that StashSage prices at 25 exalted: Disenchant (" + junk.Act + ", " + junk.Why + ")");
         Is(junk.Reason(x => true) == "Low rolls, nothing buyers want", "and it says why");
+        Func<double[], Result> listed = l => {
+            var e = est(2100, 10);
+            foreach (var v in l) e.Each.Add(new KeyValuePair<char, double>('e', v));
+            return Decide(mitts(""), e, pb, "", 25);
+        };
+        Is(scrap(listed(new double[] { 20, 1, 10 })), "a high model guess, but every similar listing is cheap: scrap");
+        Is(listed(new double[] { 20, 1, 500 }).Act == "Check", "one expensive listing: Check");
+        Is(listed(new double[] { 20, 1 }).Act == "Check", "only two listings: Check");
         Is(Decide(mitts(""), est(5, 120), pb, "", 25).Act == "Check", "and one far above it is enough");
         Is(Decide(mitts(""), est(284, 200), pb, "", 25).Act == "Check", "the same with a price far above the minimum: Check");
         Is(Decide(mitts(""), null, pb, "none", 25).Act == "Check", "the same without a price: Check");
