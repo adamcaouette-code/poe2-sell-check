@@ -176,7 +176,7 @@ static class Builds {
             object id, t;
             if (s == null || !s.TryGetValue("inventory_id", out id) || !(id is string) || !SlotOk((string)id)) continue;
             string slot = (string)id;
-            if (s.TryGetValue("unique_name", out t) && t is string && Clean((string)t, 80) != "")
+            if (s.TryGetValue("unique_name", out t) && t is string && Clean((string)t, 80) != "" && b.Asks.Count < MostLines)
                 b.Asks.Add(new[] { slot, "U", Clean((string)t, 80) });
             if (!s.TryGetValue("additional_text", out t) || !(t is string)) continue;
             // colours and sizes are written like <red>{words}

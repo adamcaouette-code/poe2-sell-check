@@ -368,8 +368,8 @@ class App : Form {
         late = false;
         itemSeq = got;
         itemText = t;
+        after.Start(); // first, so the clipboard is given back even if showing the card fails
         Finish(t, it, false);
-        after.Start();
     }
     // Shows the card for what was copied. manual: picked from the menu, so the same item twice doesn't mean "open the listings".
     void Finish(string text, Item it, bool manual) {
