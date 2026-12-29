@@ -51,16 +51,19 @@ partial class Card {
     // "Sell   2 divine", with the reason under it.
     void ActionLine() {
         var act = TextSize(r.Act, actionFont);
-        var font = TextWidth(r.Big, priceFont) <= width - act.Width - 10 * zoom ? priceFont : priceFontSmall;
+        float room = width - act.Width - 6 * zoom;
+        // a long word and a long price share the line by writing "ex" for "exalted"
+        string price = TextWidth(r.Big, priceFontSmall) <= room ? r.Big : r.Big.Replace(" exalted", " ex");
+        var font = TextWidth(price, priceFont) <= room - 4 * zoom ? priceFont : priceFontSmall;
         Put(r.Act, actionFont, Art.ForAction(r.Act), left, y);
-        var big = TextSize(r.Big, font);
-        // a long word and a long price don't share a line: the price goes under it
-        if (r.Big != "" && TextWidth(r.Big, font) > width - act.Width - 6 * zoom) {
+        var big = TextSize(price, font);
+        // still too long: the price goes under the word
+        if (price != "" && big.Width > room) {
             y += RoundUp(act.Height);
-            PutRight(r.Big, font, Fg, y);
+            PutRight(price, font, Fg, y);
             y += RoundUp(big.Height) + Zoom(1);
         } else {
-            if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - big.Height) / 2);
+            if (price != "") PutRight(price, font, Fg, y + (act.Height - big.Height) / 2);
             y += RoundUp(act.Height) + Zoom(1);
         }
         // Why, in a few words. Opened, the card lists it all.
