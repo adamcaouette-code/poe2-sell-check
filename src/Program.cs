@@ -10,8 +10,8 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly:AssemblyTitle("PoE2 Sell Check")]
-[assembly:AssemblyVersion("2.2.0.0")]
-[assembly:AssemblyFileVersion("2.2.0.0")]
+[assembly:AssemblyVersion("2.2.1.0")]
+[assembly:AssemblyFileVersion("2.2.1.0")]
 // Windows libraries only ever come from Windows itself, never from the folder this was downloaded to.
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
