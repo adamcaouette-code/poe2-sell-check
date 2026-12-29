@@ -95,7 +95,7 @@ public static partial class Brain {
             foreach (var x in o) {
                 var p = pb.Exchange(x);
                 if (p == null) return "";
-                t += pb.In(p.Value, "exalted");
+                t += pb.In(p, "exalted");
             }
             return " Costs about " + PriceBook.Short(t) + " exalted";
         };

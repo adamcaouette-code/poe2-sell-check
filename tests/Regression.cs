@@ -199,6 +199,10 @@ static class Run {
             WholeApp();
             return bad;
         }
+        if (a.Length > 2 && a[0] == "--dump") {
+            Dump(a[1], a[2]);
+            return 0;
+        }
         if (a.Length > 0 && a[0] == "--golden") {
             Golden(true);
             return 0;
@@ -318,6 +322,119 @@ static class Run {
         }
         Is(bad2 == 0, "none of the " + rares + " sample rares is scrapped without a price");
         Doubts(pb, est, scrap);
+        Rates();
+        Leftovers(pb);
+    }
+
+    // Every value on the card is poe.ninja's own, at the rates of the list it came from.
+    static void Rates() {
+        Area("Exact currency values");
+        Func<string, string, string, PriceBook> book = (dir, core, unique) => {
+            string d = Path.Combine(tmp, dir);
+            Directory.CreateDirectory(d);
+            File.WriteAllText(Path.Combine(d, "Test_League.Currency.json"),
+                "{\"core\":" + core + ",\"items\":[{\"id\":\"e\",\"name\":\"Exalted Orb\"},{\"id\":\"d\",\"name\":\"Divine Orb\"}," +
+                    "{\"id\":\"c\",\"name\":\"Chaos Orb\"}],\"lines\":" +
+                    (core.Contains("\"divine\"")
+                            ? "[{\"id\":\"e\",\"primaryValue\":0.0025},{\"id\":\"d\",\"primaryValue\":1},{\"id\":\"c\",\"primaryValue\":0.05}]}"
+                            : "[{\"id\":\"e\",\"primaryValue\":1},{\"id\":\"d\",\"primaryValue\":200},{\"id\":\"c\",\"primaryValue\":20}]}"));
+            File.WriteAllText(Path.Combine(d, "Test_League.UniqueWeapons.json"), unique);
+            var x = new PriceBook(d);
+            x.Load("Test League");
+            return x;
+        };
+        Func<string, double, string> uni = (core, v) => "{" + core + "\"lines\":[{\"name\":\"The Sentry\",\"baseType\":\"Gothic Quarterstaff\",\"primaryValue\":" +
+            v.ToString(CultureInfo.InvariantCulture) + ",\"listingCount\":50}]}";
+        const string Now = "{\"primary\":\"divine\",\"rates\":{\"exalted\":400,\"chaos\":20}}",
+                     Own = "\"core\":{\"primary\":\"divine\",\"rates\":{\"exalted\":300,\"chaos\":15}},";
+        string staff = "Item Class: Quarterstaves\nRarity: Unique\nThe Sentry\nGothic Quarterstaff\n--------\nItem Level: 82";
+        var two = book("rates", Now, uni(Own, 0.08));
+        var p = two.Uniques("The Sentry", "Gothic Quarterstaff")[0];
+        Is(two.In(p, "exalted") == 24 && two.Fmt(p) == "1.2 chaos" && two.DivEx == 400,
+            "a price is converted with its own list's rates, the rate strip keeps the Currency list's (" + two.In(p, "exalted") + ")");
+        var r = Decide(staff, null, two);
+        Is(r.Ask.Text == "24 exalted" && r.Lines.Any(l => l.Text == "poe.ninja's value: 1.2 chaos."),
+            "a market price is asked in whole orbs, not rounded to 25, and the exact value is shown (" + r.Ask.Text + ")");
+        r = Decide(staff, null, book("tiny", Now, uni(Own, 0.0005)), "", 1);
+        Is(r.Price == "Under 1 exalted" && r.Ask.Ex < 0.2, "0.15 exalted isn't listed for 1 exalted (" + r.Price + ")");
+        r = Decide(staff.Replace("Item Level", "Corrupted\n--------\nItem Level"), null, two);
+        Is(r.Doubt != "" || r.Act == "Check", "a corrupted unique priced from clean copies is not acted on");
+        var hc = book("hardcore", "{\"primary\":\"exalted\",\"rates\":{}}", uni("\"core\":{\"primary\":\"exalted\",\"rates\":{}},", 100));
+        p = hc.Uniques("The Sentry", "Gothic Quarterstaff")[0];
+        Is(hc.In(p, "exalted") == 100 && hc.In(p, "divine") == 0.5 && hc.DivEx == 200,
+            "a league counted in exalted isn't read as divine (" + hc.In(p, "exalted") + " ex)");
+        Is(PriceBook.Short(19.73) == "19.7" && PriceBook.Short(1.256) == "1.26" && PriceBook.Short(0.012345) == "0.0123" &&
+                PriceBook.Short(12345.6) == "12,346",
+            "values are shown with three digits");
+        Is(SellCheck.Item.Parse("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1\u00a0240/20").Stack == 1240,
+            "a stack size with any thousands separator is read");
+    }
+
+    // The rest of the outside review.
+    static void Leftovers(PriceBook pb) {
+        Area("Outside review, remaining points");
+        const string Head = "Item Class: ";
+        var charm = Decide(Head + "Charms\nRarity: Magic\nSturdy Silver Charm of the Practitioner\n--------\nItem Level: 80\n--------\n" +
+            "+320 to maximum Life\nGains 0.25 Charges per Second\n20% increased Charges\n15% reduced Charges per use", null, pb);
+        Is(charm.Act != "Vendor", "a charm copied without mod headers isn't vendored for having no tiers (" + charm.Act + ")");
+        var jewel = SellCheck.Item.Parse(Head + "Jewels\nRarity: Unique\nMegalomaniac\nDiamond\n--------\nItem Level: 82\n--------\nAllocates Void");
+        Is(jewel.Mods.Any(m => m.Text == "Allocates Void"), "a plain copy keeps its text-only mods");
+        Is(SellCheck.Item.Parse(Head + "Quarterstaves\nRarity: Magic\nRunemastered Gothic Quarterstaff of Skill").Base
+                .StartsWith("Runemastered "),
+            "a magic Runemastered item keeps the word");
+        Is(Decide(Item("FracturedItem"), null, pb).Lines.Any(l => l.Text.Contains("doesn't ask for the fracture")),
+            "the card says the search skips the fracture");
+        var belt = Decide(Head + "Belts\nRarity: Rare\nA B\nHeavy Belt\n--------\nItem Level: 82\n--------\n" +
+            "{ Suffix Modifier \"a\" (Tier: 1) }\n+36 to Strength", null, pb);
+        Is(belt.Lines.Any(l => l.Text.StartsWith("Great: ") && l.Text.Contains("strength")), "the best Strength roll on a belt counts as great");
+        var r = new Result { Ex = 10.4, Price = "List for about 10 exalted", Ask = new Money(10, "exalted", 10) };
+        Brain.Decide(r, SellCheck.Item.Parse(Item("7_junk")), pb, 10.2);
+        Is(r.Act == "Sell" || r.Act == "Check", "10.4 exalted isn't under a 10.2 minimum just because it reads 10 (" + r.Act + ")");
+    }
+
+    // Writes what the card says for every listed price, so a separate script can check it against poe.ninja's own files.
+    static void Dump(string dir, string league) {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        var pb = new PriceBook(dir);
+        pb.Load(league);
+        Func<Dictionary<string, object>, string> json = d => new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(d);
+        Func<string, IDictionary<string, object>> read = type => {
+            string f = Path.Combine(dir, Regex.Replace(league, "[^A-Za-z0-9]", "_") + "." + type + ".json");
+            return File.Exists(f) ? (IDictionary<string, object>)Net.Json(File.ReadAllText(f), Net.NinjaMax) : null;
+        };
+        foreach (var type in PriceBook.ExchangeLists) {
+            var o = read(type);
+            if (o == null) continue;
+            foreach (IDictionary<string, object> i in (object[])o["items"]) {
+                string name = (string)i["name"];
+                if (pb.Exchange(name) == null) continue;
+                foreach (int n in new[] { 1, 2, 3, 7, 10, 19, 20, 40, 137, 1000, 5000, 123456 }) {
+                    var it = SellCheck.Item.Parse("Item Class: Stackable Currency\nRarity: Currency\n" + name + "\n--------\nStack Size: " +
+                        n.ToString("#,0", IC) + "/20");
+                    var r = Brain.Check(it, pb, league);
+                    Brain.Decide(r, it, pb, 1);
+                    Console.WriteLine(json(new Dictionary<string, object> { { "kind", "exchange" }, { "list", type }, { "name", name },
+                        { "stack", n }, { "amount", r.Amount }, { "big", r.Big }, { "table", r.Table } }));
+                }
+            }
+        }
+        foreach (var type in PriceBook.ItemLists) {
+            var o = read(type);
+            if (o == null || type == "PrecursorTablets") continue;
+            var seen = new HashSet<string>();
+            foreach (IDictionary<string, object> l in (object[])o["lines"]) {
+                string name = (string)l["name"], bas = (string)l["baseType"];
+                bool cor = l.ContainsKey("corrupted") && Convert.ToBoolean(l["corrupted"]);
+                if (!seen.Add(name + "|" + bas + "|" + cor)) continue;
+                var it = SellCheck.Item.Parse("Item Class: Rings\nRarity: Unique\n" + name + "\n" + bas + "\n--------\nItem Level: 82" +
+                    (cor ? "\n--------\nCorrupted" : ""));
+                var r = Brain.Check(it, pb, league);
+                Brain.Decide(r, it, pb, 1);
+                Console.WriteLine(json(new Dictionary<string, object> { { "kind", "unique" }, { "list", type }, { "name", name }, { "base", bas },
+                    { "corrupted", cor }, { "price", r.Price }, { "ask", r.Ask == null ? "" : r.Ask.Text }, { "drop", r.Drop },
+                    { "value", r.Lines.Select(x => x.Text).FirstOrDefault(x => x.StartsWith("poe.ninja's value")) ?? "" } }));
+            }
+        }
     }
 
     // Found by an outside review of 2.0.2: ways a good item could still be scrapped or priced wrong.
@@ -822,7 +939,7 @@ static class Run {
             Is(ClipKeep.Text(out n) == "", "very long text is not read as an item");
             check(null);
             Is((Clip.Str(w) ?? "").Length == 200000, "but it still comes back");
-            Clip.Set(w, Clip.Raw(13, new byte[] { 65 }));
+            Clip.Set(w, Clip.Raw(13, new byte[] { 65, 0 })); // no terminator. Fewer than 2 bytes crashes inside SetClipboardData on Windows 10
             Is((ClipKeep.Text(out n) ?? "").Length <= 1, "broken text is handled");
             check(null);
             Clip.Set(w);

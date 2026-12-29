@@ -8,10 +8,14 @@ namespace SellCheck {
 // Works out what an item is and hands it to the part that knows how to judge it.
 public static partial class Brain {
     // One scale for everything, so the headline always matches the price.
-    public static void Worth(Result r, PriceBook pb, double ex) {
+    // divEx, chaosEx: rates to use when the book has none. With no rates at all, nothing is made up.
+    public static void Worth(Result r, PriceBook pb, double ex, double divEx = 0, double chaosEx = 0) {
         r.Ex = ex;
-        double d = pb.DivEx > 0 ? pb.DivEx : 300, c = pb.ChaosEx > 0 ? pb.ChaosEx : 12;
-        if (ex >= d * 0.5) {
+        double d = pb.DivEx > 0 ? pb.DivEx : divEx, c = pb.ChaosEx > 0 ? pb.ChaosEx : chaosEx;
+        if (ex <= 0 || d <= 0 || c <= 0) {
+            r.Tone = Tone.Info;
+            r.Verdict = "CHECK THE LISTINGS";
+        } else if (ex >= d * 0.5) {
             r.Tone = Tone.High;
             r.Verdict = "VALUABLE";
         } else if (ex >= c) {
@@ -73,15 +77,15 @@ public static partial class Brain {
         var ex = it.Rarity == "Rare" || it.Rarity == "Magic" ? null : pb.Exchange(it.Name) ?? pb.Exchange(it.Base);
         if (ex != null) {
             // a Chaos Orb is never shown as "1 chaos"
-            double tot = ex.Value * it.Stack;
-            Worth(r, pb, pb.In(tot, "exalted"));
+            int n = it.Stack;
+            Worth(r, pb, pb.In(ex, "exalted", n));
             r.Sure = pb.In(ex.Volume, "divine") < 5 ? "Rough guess" : "Market price";
-            r.Price = pb.Fmt(tot);
+            r.Price = pb.Fmt(ex, n);
             foreach (var c in new[] { "divine", "chaos", "exalted" })
                 if (ex.LowName == c + " orb" && r.Price.EndsWith(" " + c)) {
                     string other = c == "chaos" ? "exalted" : "chaos";
-                    if (pb.In(tot, other) <= 0) other = other == "chaos" ? "exalted" : "divine"; // no rate for that one
-                    if (pb.In(tot, other) > 0) r.Price = PriceBook.Short(pb.In(tot, other)) + " " + other;
+                    if (pb.In(ex, other, n) <= 0) other = other == "chaos" ? "exalted" : "divine"; // no rate for that one
+                    if (pb.In(ex, other, n) > 0) r.Price = PriceBook.Short(pb.In(ex, other, n)) + " " + other;
                 }
             r.Amount = r.Price;
             r.Price += it.Stack > 1 ? " for all " + it.Stack : " each";
@@ -126,7 +130,7 @@ public static partial class Brain {
         var rows = new List<string[]>();
         foreach (var c in new[] { "divine", "chaos", "exalted" }) {
             if (me == c + " orb") continue;
-            double v = pb.In(ex.Value, c);
+            double v = pb.In(ex, c);
             if (v <= 0) continue;
             double need = 1 / v;
             string name = char.ToUpperInvariant(c[0]) + c.Substring(1),
@@ -138,15 +142,7 @@ public static partial class Brain {
                               : new[] { "", "1 is worth", "Cost of 1" });
         r.Table.AddRange(rows);
     }
-    static string Small(double v) {
-        if (v >= 100) return v.ToString("#,0", CultureInfo.InvariantCulture);
-        if (v >= 10) return v.ToString("0.#", CultureInfo.InvariantCulture);
-        if (v >= 1) return v.ToString("0.##", CultureInfo.InvariantCulture);
-        if (v < 0.0001) return "under 0.0001";
-        // two meaningful digits, like 0.0034
-        int d = (int)Math.Ceiling(-Math.Log10(v)) + 1;
-        return v.ToString("0." + new string('#', Math.Min(6, d)), CultureInfo.InvariantCulture);
-    }
+    static string Small(double v) { return v < 0.0001 ? "under 0.0001" : PriceBook.Short(v); }
     static string Trend(Price p) {
         double c = p.Change;
         return Math.Abs(c) < 10 ? "Price is steady this week."

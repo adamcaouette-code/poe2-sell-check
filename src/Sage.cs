@@ -351,7 +351,7 @@ public static class Sage {
             : ' ';
         r.Ask = Coins.Quote(list, divEx, chaosEx, cur);
         string ask = r.Ask.Text, span = Coins.Span(lo, hi, divEx, chaosEx, cur);
-        Brain.Worth(r, pb, list);
+        Brain.Worth(r, pb, list, divEx, chaosEx);
         r.Drop = Coins.DropLine(ask, divEx, chaosEx);
         r.Price = "List for about " + ask;
         if (hi < 0.75) {

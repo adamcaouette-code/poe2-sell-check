@@ -148,8 +148,8 @@ partial class Card {
         int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), height = line + Zoom(9) + (stale ? line : 0);
         Fill(Strip, cardX + Art.Rail, top, cardWidth - Art.Rail * 2, height);
         Divider();
-        string a = "1 Div = " + PriceBook.Short(Math.Round(divine, divine < 10 ? 1 : 0)) + " Chaos";
-        string b = "1 Chaos = " + PriceBook.Short(Math.Round(chaos, chaos < 10 ? 1 : 0)) + " Ex";
+        string a = "1 Div = " + PriceBook.Short(divine) + " Chaos";
+        string b = "1 Chaos = " + PriceBook.Short(chaos) + " Ex";
         float textY = top + 5 * zoom, dot = 7 * zoom, dotY = textY + line / 2f - dot / 2, bWidth = TextWidth(b, smallFont);
         var color = Color.FromArgb(179, 166, 141);
         Diamond(Art.Divine, left, dotY, dot);
