@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 
 namespace SellCheck {
 // What is written on the card, from top to bottom. Each part draws itself at "y" and moves "y" down past it.
@@ -54,6 +55,8 @@ partial class Card {
         Put(r.Act, actionFont, Art.ForAction(r.Act), left, y);
         if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - TextSize(r.Big, font).Height) / 2);
         y += RoundUp(act.Height) + Zoom(1);
+        // Why, in a few words. Opened, the card lists it all.
+        if (!more) Paragraph(r.Reason(s => TextWidth(s, textFont) <= width), textFont, Fg, 0);
         Paragraph(r.Why, textFont, r.Low ? Art.Bad : Dim, 0);
         // How to do it. Opened, the card has its own row for this.
         if (r.Act == "Check" && r.Url != "" && !more) Paragraph("Press again to see listings", textFont, Art.Link, 0);

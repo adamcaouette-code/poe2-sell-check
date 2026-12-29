@@ -263,14 +263,16 @@ public static partial class Brain {
             if (rolls.Count > 0) {
                 double avg = rolls.Average(x => x.Roll);
                 if (avg >= 0.8) {
+                    r.Good.Add("high rolls");
                     r.Lines.Add(new Line('+', "High rolls (" + (avg * 100).ToString("0") + "% of max). It may sell for more than this."));
                     if (r.Tone == Tone.Low) {
                         r.Tone = Tone.Maybe;
                         r.Verdict = "CHECK THE LISTINGS";
                     }
-                } else if (avg <= 0.3)
+                } else if (avg <= 0.3) {
+                    r.Bad = "low rolls";
                     r.Lines.Add(new Line('-', "Low rolls (" + (avg * 100).ToString("0") + "% of max). Price it a bit below this."));
-                else
+                } else
                     r.Lines.Add(new Line('i', "Average rolls (" + (avg * 100).ToString("0") + "% of max)."));
             }
             var shard = m[0].Type == "UniqueWeapons" || m[0].Type == "UniqueArmours" || m[0].Type == "UniqueAccessories"
