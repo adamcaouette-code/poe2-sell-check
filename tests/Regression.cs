@@ -463,6 +463,36 @@ static class Run {
             "types StashSage is weak at say it's a rough guess");
         Is(!Decide(boots, est(40, 42), pb).Why.StartsWith("Rough guess"), "others don't");
 
+        // gear for leveling
+        Func<string, string, int, int, string, string[], string> gear = (c, b, need, il, props, mods) => "Item Class: " + c +
+            "\nRarity: Rare\nA B\n" + b + "\n--------\n" + props + "Requires: Level " + need + "\n--------\nItem Level: " + il +
+            "\n--------\n" + string.Join("\n", mods.Select(m => "{ Prefix Modifier \"a\" (Tier: 4) }\n" + m).ToArray());
+        string[] fine = { "20% increased Movement Speed", "+80 to maximum Life", "+30% to Fire Resistance", "+28% to Cold Resistance" };
+        var lev = Decide(gear("Boots", "Rough Greaves", 30, 81, "", fine), est(3, 4), pb, "", 25);
+        Is(lev.Act == "Check" && lev.Why == "Strong for level 30" && lev.Big == "",
+            "strong level 30 boots with a high item level: Check, not scrap (" + lev.Act + ")");
+        Is(Uri.UnescapeDataString(lev.Url).Contains("\"req_filters\":{\"filters\":{\"lvl\":{\"max\":33}}}"),
+            "their listings only show gear up to level 33");
+        Is(lev.Lines[0].Text.Contains("20% movement speed") && lev.Lines[1].Text.Contains("about 3 exalted") &&
+                lev.Lines.Any(l => l.Text.StartsWith("For the end game: only 20%")),
+            "the card says what's good for the level, what StashSage says, and what's missing for the end game");
+        Is(Decide(gear("Boots", "Rough Greaves", 30, 81, "", fine), null, pb, "none").Why == "Strong for level 30",
+            "the same without a StashSage key");
+        var end2 = Decide(gear("Boots", "Rough Greaves", 65, 81, "", fine), est(3, 4), pb, "", 25);
+        Is(scrap(end2) && !end2.Url.Contains("req_filters"), "the same mods needing level 65: judged as end-game gear");
+        Is(scrap(Decide(gear("Boots", "Rough Greaves", 30, 81, "",
+                            new[] { "10% increased Movement Speed", "+20 to maximum Life", "+12% to Fire Resistance" }),
+               est(3, 4), pb, "", 25)),
+            "weak level 30 boots: still scrap");
+        Is(scrap(Decide(gear("Boots", "Rough Greaves", 30, 81, "", fine.Skip(1).ToArray()), est(3, 4), pb, "", 25)),
+            "level 30 boots without movement speed: still scrap");
+        Func<int, string> bow = top => gear("Bows", "Shortbow", 30, 81,
+            "Physical Damage: 40-" + top + "\nAttacks per Second: 1.4\n--------\n", new[] { "80% increased Physical Damage" });
+        Is(Decide(bow(90), est(3, 4), pb, "", 25).Why == "Strong for level 30" && scrap(Decide(bow(42), est(3, 4), pb, "", 25)),
+            "a level 30 bow needs strong damage for its level");
+        Is(Decide(Item("NewExplicitTypeDefinitions"), est(100, 120), pb).Act == "Sell",
+            "good end-game gear that needs level 60 keeps its price");
+
         // what the card says
         Func<Result, string> said = r => r.Why + " " + string.Join(" ", r.Lines.Select(l => l.Text).ToArray());
         var both2 = Decide(slow, est(9, 30), pb, "", 25);

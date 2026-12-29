@@ -25,6 +25,8 @@ public class Result {
     public double Lo, Hi;
     // Why the price can't be trusted enough to act on, in the words the card uses. Such an item is never scrapped.
     public string Doubt = "";
+    // The level it's needed at, when it's strong for that level but not for the end game. 0 otherwise.
+    public int Leveling;
     // Varies: the price is an average of copies with different mods. Shaky: StashSage is weak at this kind of item.
     public bool Varies, Shaky, One;
     public bool CraftYes, Fits, Scored, Wait;

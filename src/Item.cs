@@ -16,7 +16,15 @@ public class Mod {
 public class Item {
     public string Class = "", Rarity = "", Name = "", Base = "", AskCur = "";
     public int ILvl, Stack = 1, Prefixes, Suffixes, Hidden;
-    public int Uses;   // left on a tablet
+    public int Uses; // left on a tablet
+    // The level a character needs to use it. 0 if it doesn't say.
+    public int Level {
+        get {
+            string s;
+            var m = Regex.Match(Props.TryGetValue("Requires", out s) ? s : "", @"Level (\d+)");
+            return m.Success ? Int(m.Groups[1].Value, 1000) : 0;
+        }
+    }
     public bool Plain; // copied without the lines that tell which mod is which
     public double AskN;
     public bool Unid, Corrupted, Twice, Mirrored, Sanctified, Exceptional;

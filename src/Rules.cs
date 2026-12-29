@@ -50,6 +50,18 @@ public static partial class Brain {
         }
         return best;
     }
+    // The highest mod level an item for a character of this level can have: a mod adds 80% of its level to what the item needs.
+    static int ModLevelFor(int level) { return (int)((level + 0.99) / 0.8); }
+    // The highest DPS any weapon of this type could have for a character of this level. Runeforged ones aren't leveling gear, whatever they need.
+    static double BestDpsAtLevel(string bas, int level) {
+        KeyValuePair<int, string> me;
+        if (!Bases.TryGetValue(bas, out me)) return 0;
+        double top;
+        return Bases.Where(b => b.Value.Value == me.Value && b.Value.Key <= level && !b.Key.StartsWith("Rune"))
+            .Select(b => MaxDps(b.Key, ModLevelFor(level), out top))
+            .DefaultIfEmpty(0)
+            .Max();
+    }
     // Best total each stat can reach by item level, and each armour base's share of the best defence for its kind. See mkgear.py.
     public static Dictionary<string, List<double[]>> Best = new Dictionary<string, List<double[]>>(),
                                                      DefCap = new Dictionary<string, List<double[]>>();
