@@ -27,6 +27,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 - Compares selling with the salvage or disenchant value, and skips sales below a minimum you choose.
 - Converts currency to divine, chaos and exalted.
 - Says "Check" rather than guessing when the estimates are far apart, only one of them reaches your minimum price, the price is an average, a mod is hidden, or there's no price.
+- Spots gear that's strong for its level. StashSage doesn't look at level, so those say "Check", and the listings only show gear for about the same level or lower.
 - Prices for rares are estimates from what sellers ask, not from what sold. StashSage is weak at some types, like shields, traps and most tablets, and those are marked as a rough guess.
 
 ## What it doesn't do

@@ -52,6 +52,12 @@ public static partial class Brain {
     // min: the lowest price, in exalted, that's worth a shop slot and the wait.
     public static void Decide(Result r, Item it, PriceBook pb, double min) {
         Choose(r, it, pb, min);
+        // Already in the shop for too little: nothing on the card matters more than that.
+        var asking = r.Lines.FirstOrDefault(l => l.Text.StartsWith("You're asking "));
+        if (asking != null && asking.Kind == '-') {
+            r.Why = asking.Text.Replace(". That looks too low.", ". Too low!");
+            r.Low = true;
+        }
         Explain(r);
     }
     static void Choose(Result r, Item it, PriceBook pb, double min) {
@@ -78,6 +84,11 @@ public static partial class Brain {
             return;
         }
         var scrap = Scrap(it, pb);
+        // StashSage doesn't look at level, so its price would be misleading here.
+        if (r.Leveling > 0) {
+            Say(r, "Check", "", "Strong for level " + r.Leveling);
+            return;
+        }
         if (r.Ask == null || r.Ask.Ex <= 0) {
             WithoutPrice(r, it, look, scrap);
             return;
@@ -122,15 +133,16 @@ public static partial class Brain {
                 r.Drop == ""  ? r.Sure
                     : r.Shaky ? "Rough guess. " + r.Drop.Replace(" in a day? Drop to ", "? Try ")
                               : r.Drop);
-        // Already in the shop for too little: nothing on the card matters more than that.
-        var asking = r.Lines.FirstOrDefault(l => l.Text.StartsWith("You're asking "));
-        if (asking != null && asking.Kind == '-') {
-            r.Why = asking.Text.Replace(". That looks too low.", ". Too low!");
-            r.Low = true;
-        }
     }
     // The explanation behind the card's reason comes first when it's opened, and says nothing the card already says.
     static void Explain(Result r) {
+        if (r.Leveling > 0 && r.Act == "Check") {
+            r.Lines.RemoveAll(l => l.Text.StartsWith("Two estimates disagree") || l.Text.StartsWith("Middle of two estimates"));
+            r.Lines.Insert(1,
+                new Line('i',
+                    (r.Ask == null ? "StashSage" : "StashSage says about " + r.Ask.Text + ", but it") +
+                        " doesn't look at level. The listings only show gear for level " + (r.Leveling + 3) + " or lower."));
+        }
         r.Lines.RemoveAll(l => l.Text == Sage.OneEstimate || l.Text == Sage.StrongButLow);
         int i = r.Lines.FindIndex(l => l.Text.StartsWith("Two estimates disagree") || l.Text.StartsWith("Middle of two estimates"));
         if (i < 0) return;

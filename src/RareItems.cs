@@ -214,6 +214,28 @@ public static partial class Brain {
         var s = sl == null ? null : sl.Stats.FirstOrDefault(x => x.Id == "lvl");
         if (s != null) s.Label = (best.Type == "" ? "" : best.Type + " ") + "skill levels";
     }
+    // Gear for leveling: judged against the best a character of that level could have, whatever its own item level is.
+    // Gives the stats that stand out, or null if it's not special. A weapon needs strong damage, other gear needs three good stats with the key one among them.
+    static List<Stat> StrongForItsLevel(Item it, Dictionary<string, double> tot) {
+        if (it.Rarity != "Rare" || it.Level < 10 || it.Level > 60) return null;
+        var sl = SlotFor(it.Class);
+        int own = it.ILvl;
+        it.ILvl = ModLevelFor(it.Level);
+        FitToItemLevel(it, sl);
+        it.ILvl = own;
+        var hits = sl.Stats.Where(s => s.Id != "dps" && tot.ContainsKey(s.Id) && tot[s.Id] >= s.Good)
+                       .OrderByDescending(s => sl.Must != null && sl.Must.Contains(s.Id))
+                       .ThenByDescending(s => tot[s.Id] / s.Good)
+                       .ToList();
+        if (sl.Stats[0].Id == "dps") {
+            double best = BestDpsAtLevel(it.Base, it.Level);
+            if (best <= 0 || !tot.ContainsKey("dps") || tot["dps"] < best * 0.4) return null;
+            sl.Stats[0].Good = best * 0.4;
+            hits.Insert(0, sl.Stats[0]);
+            return hits;
+        }
+        return hits.Count >= 3 && (sl.Must == null || sl.Must.Any(id => hits.Any(h => h.Id == id))) ? hits : null;
+    }
     static Result Rare(Item it, PriceBook pb, string league, Result r) {
         var sl = SlotFor(it.Class);
         var tot = new Dictionary<string, double>();
@@ -290,12 +312,7 @@ public static partial class Brain {
             : it.Class == "Body Armours" ? "high defences"
                                          : "a key mod buyers want";
         if (early) {
-            int lv = 0;
-            string rq;
-            if (it.Props.TryGetValue("Requires", out rq)) {
-                var lm = Regex.Match(rq, @"Level (\d+)");
-                if (lm.Success) lv = Item.Int(lm.Groups[1].Value, 1000);
-            }
+            int lv = it.Level;
             r.Lines.Add(new Line('+', dps.ToString("0") + " total DPS, strong for this base at item level " + it.ILvl));
             r.Lines.Add(new Line('i',
                 "End-game buyers want about " + endGood.ToString("0") + "+" +
@@ -363,7 +380,28 @@ public static partial class Brain {
             }
         }
         AddLockedNotes(it, r);
-        r.Url = RareUrl(it, sl, tot, hits, used, league, noMs);
+        var strong = r.Tone == Tone.High || bare ? null : StrongForItsLevel(it, tot);
+        if (strong != null) {
+            r.Leveling = it.Level;
+            // what's good is said once, for its own level. What's left is what it's missing for the end game.
+            var said = strong.Select(h => h.Id == "def" ? DefText(it) : V(h, tot[h.Id])).ToList();
+            r.Lines.RemoveAll(l => l.Text.StartsWith("End-game buyers want about ") || l.Text.StartsWith("None of the mods reach") ||
+                    l.Text.Contains(" total DPS, strong for this base") ||
+                    (l.Kind != '-' && !l.Text.Contains("buyers want") && said.Any(x => l.Text.Contains(x))));
+            foreach (var l in r.Lines.Where(
+                         l => l.Kind == '-' && (l.Text.StartsWith("Only ") || l.Text.StartsWith("No ") || l.Text.StartsWith("Missing "))))
+                l.Text = "For the end game: " + char.ToLowerInvariant(l.Text[0]) + l.Text.Substring(1);
+            r.Lines.Insert(0,
+                new Line('+',
+                    "Strong for level " + it.Level + ": " +
+                        string.Join(", ",
+                            strong.Take(3)
+                                .Select(h => h.Id == "dps" ? dps.ToString("0") + " total DPS"
+                                        : h.Id == "def"    ? DefText(it)
+                                                           : V(h, tot[h.Id]))
+                                .ToArray())));
+        }
+        r.Url = RareUrl(it, sl, tot, strong ?? hits, used, league, noMs, "", null, strong != null ? it.Level + 3 : 0);
         r.Fits = must;
         r.GoodMods = hits.Count + odd.Count;
         r.TopMods = tops.Count;

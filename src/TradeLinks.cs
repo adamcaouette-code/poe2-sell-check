@@ -74,7 +74,7 @@ public static partial class Brain {
     }
 
     static string RareUrl(Item it, Slot sl, Dictionary<string, double> tot, List<Stat> hits, HashSet<Mod> used, string league, bool noMs,
-        string type = "", List<Mod> pick = null) {
+        string type = "", List<Mod> pick = null, int maxLevel = 0) {
         var q = NewQuery();
         var stats = new List<object>();
         var groups = new List<object>();
@@ -148,6 +148,10 @@ public static partial class Brain {
         int extra = it.Sockets('S');
         if (sl != null && NormalSockets(it.Class) > 0 && extra > NormalSockets(it.Class)) eq["rune_sockets"] = AtLeast(extra);
         if (eq.Count > 0) f["equipment_filters"] = Filters(eq);
+        // leveling gear is only worth comparing with what the same character could use
+        if (maxLevel > 0)
+            f["req_filters"] =
+                Filters(new Dictionary<string, object> { { "lvl", new Dictionary<string, object> { { "max", maxLevel } } } });
         SameCorruption(it, f);
         q["filters"] = f;
         AddOtherMods(it, q);
