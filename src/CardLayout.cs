@@ -152,7 +152,7 @@ partial class Card {
         Diamond(Art.Chaos, left + width - bWidth - dot - 6 * zoom, dotY, dot);
         Put(a, smallFont, color, left + dot + 7 * zoom, textY);
         Put(b, smallFont, color, left + width - bWidth, textY);
-        if (stale) Put("These rates are " + (int)hoursOld + " hours old", smallFont, Art.Care, left, textY + line);
+        if (stale) Put((int)hoursOld + " hours ago", smallFont, Art.Care, left, textY + line);
         y = top + height;
     }
 

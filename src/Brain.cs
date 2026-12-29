@@ -56,7 +56,7 @@ public static partial class Brain {
     }
     static string Source(Price p) {
         double h = (DateTime.Now - p.At).TotalHours;
-        return "poe.ninja" + (h > 6 ? ", " + (int)h + " hours old" : "");
+        return "poe.ninja" + (h > 6 ? ", " + (int)h + " hours ago" : "");
     }
     static string NoPrices(PriceBook pb, string other) {
         return !pb.Empty ? other
