@@ -37,7 +37,7 @@ Hold Ctrl and press your button on an item.
 
 - The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping.
 - In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
-- A clear upgrade still says Keep if it would lose 20% or more of one resistance, because the app can't see your totals.
+- A clear upgrade still says Keep if it would lose 20 or more points of one resistance, because the app can't see your totals.
 - DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
 - "My gear" in the menu by the clock lists what's saved.
 
