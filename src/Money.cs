@@ -19,19 +19,17 @@ public class Money {
 // Prices you can actually set in the shop: one currency, whole orbs.
 public static class Coins {
     static readonly string[] Names = { "divine", "chaos", "exalted" };
-    static double Nice(double x) {
-        return x < 20  ? Math.Round(x, MidpointRounding.AwayFromZero)
-            : x < 100  ? Math.Round(x / 5) * 5
-            : x < 500  ? Math.Round(x / 10) * 10
-            : x < 2000 ? Math.Round(x / 50) * 50
-                       : Math.Round(x / 100) * 100;
+    // exact: a market price, to the nearest whole orb. Otherwise a guess, so a round number.
+    static double Nice(double x, bool exact) {
+        double step = exact || x < 20 ? 1 : x < 100 ? 5 : x < 500 ? 10 : x < 2000 ? 50 : 100;
+        return Math.Round(x / step, MidpointRounding.AwayFromZero) * step;
     }
     // prefer: the currency sellers of similar items use ('d', 'c', 'e'), or ' ' to choose by size.
     public static string Ask(double ex, double divEx, double chaosEx, char prefer) {
         var m = Quote(ex, divEx, chaosEx, prefer);
         return m == null ? "" : m.Text;
     }
-    public static Money Quote(double ex, double divEx, double chaosEx, char prefer) {
+    public static Money Quote(double ex, double divEx, double chaosEx, char prefer, bool exact = false) {
         if (ex <= 0) return null;
         if (divEx <= 0 || chaosEx <= 0) {
             divEx = 1e12;
@@ -41,8 +39,8 @@ public static class Coins {
         if (prefer != 'd' && prefer != 'c' && prefer != 'e') prefer = ex >= divEx * 0.95 ? 'd' : ex >= chaosEx * 5 ? 'c' : 'e';
         double[] rate = { divEx, chaosEx, 1 };
         for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) {
-            double x = ex / rate[i], n = Nice(x);
-            if (n >= 1 && (i == 2 || Math.Abs(n - x) / x <= 0.1)) return new Money(n, Names[i], n * rate[i]);
+            double x = ex / rate[i], n = Nice(x, exact);
+            if (n >= 1 && (i == 2 || Math.Abs(n - x) / x <= (exact ? 0.05 : 0.1))) return new Money(n, Names[i], n * rate[i]);
         }
         return new Money(1, "exalted", 1);
     }
@@ -84,7 +82,7 @@ public static class Coins {
         return Span(lo, hi, divEx, chaosEx, prefer, out top);
     }
     // top: the higher of the two.
-    public static string Span(double lo, double hi, double divEx, double chaosEx, char prefer, out Money top) {
+    public static string Span(double lo, double hi, double divEx, double chaosEx, char prefer, out Money top, bool exact = false) {
         top = null;
         if (divEx <= 0 || chaosEx <= 0) {
             divEx = 1e12;
@@ -94,8 +92,10 @@ public static class Coins {
         if (prefer != 'd' && prefer != 'c' && prefer != 'e') prefer = lo >= divEx * 0.95 ? 'd' : hi >= chaosEx * 5 ? 'c' : 'e';
         double[] rate = { divEx, chaosEx, 1 };
         for (int i = prefer == 'd' ? 0 : prefer == 'c' ? 1 : 2; i < 3; i++) {
-            double a = Nice(lo / rate[i]), b = Nice(hi / rate[i]);
-            if (i < 2 && (a < 1 || b - a < 1 || Math.Abs(a - lo / rate[i]) / (lo / rate[i]) > 0.25)) continue;
+            double a = Nice(lo / rate[i], exact), b = Nice(hi / rate[i], exact);
+            if (i < 2 && (a < 1 || b - a < 1 || Math.Abs(a - lo / rate[i]) / (lo / rate[i]) > (exact ? 0.05 : 0.25) ||
+                             exact && Math.Abs(b - hi / rate[i]) / (hi / rate[i]) > 0.05))
+                continue;
             a = Math.Max(1, a);
             b = Math.Max(1, b);
             top = new Money(b, Names[i], b * rate[i]);

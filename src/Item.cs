@@ -87,6 +87,9 @@ public class Item {
         if (it.Rarity == "Magic") {
             string b = Brain.FindBase(it.Name);
             if (b != "") it.Base = b;
+            // a premium version of a base the tables don't list isn't the plain one
+            foreach (var p in new[] { "Runemastered ", "Runeforged " })
+                if (b != "" && it.Name.Contains(p + b)) it.Base = p + b;
         }
         bool advanced = text.Contains("Modifier \"") || text.Contains("{ ");
         it.Plain = !advanced && (it.Rarity == "Rare" || it.Rarity == "Magic");
@@ -118,8 +121,8 @@ public class Item {
                     afterIlvl = true;
                     continue;
                 }
-                if ((m = Regex.Match(raw, @"^Stack Size:\s*([\d,\.]+)\s*/")).Success) {
-                    it.Stack = Math.Max(1, Int(Regex.Replace(m.Groups[1].Value, @"[,\.]", ""), 10000000));
+                if ((m = Regex.Match(raw, @"^Stack Size:\s*(\d[\d,\.\s]*)/")).Success) {
+                    it.Stack = Math.Max(1, Int(Regex.Replace(m.Groups[1].Value, @"\D", ""), 10000000));
                     continue;
                 }
                 if (raw.StartsWith("{")) {
@@ -146,7 +149,7 @@ public class Item {
                     kind = m.Groups[1].Value;
                 bool frac = raw.Contains("(fractured)");
                 if (kind == "") {
-                    if (advanced || !Regex.IsMatch(raw, @"\d")) continue;
+                    if (advanced || !Regex.IsMatch(raw, @"\d") && !raw.StartsWith("Allocates ")) continue;
                     kind = "explicit";
                 }
                 it.Mods.Add(MakeMod(raw, kind, head == null ? 0 : head.Tier, frac));
