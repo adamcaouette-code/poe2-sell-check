@@ -8,7 +8,7 @@ public static partial class Brain {
     // ---- One clear thing to do with the item. ----
     static double ValueOf(PriceBook pb, string orb) {
         var p = pb.Exchange(orb);
-        return p == null ? 0 : pb.In(p.Value, "exalted");
+        return p == null ? 0 : pb.In(p, "exalted");
     }
     // What breaking the item down gives: quality pays one orb per 5%, sockets one Artificer's Shard each, a rare one Regal Shard (two with six mods), a unique one Chance Shard. Ten shards make an orb.
     class Scrapped {
@@ -35,14 +35,14 @@ public static partial class Brain {
 
         if (orbs + sockets > 0 && (salvage >= disenchant || shards == 0)) {
             string fromQuality = orbs > 0 ? Many(orbs, orbShort) : "", fromSockets = sockets > 0 ? Many(sockets, "socket shard") : "";
-            string worth = salvage >= 0.95 ? PriceBook.Short(Math.Round(salvage)) + " exalted"
+            string worth = salvage >= 0.95 ? PriceBook.Short(salvage) + " exalted"
                 : orbs > 0                 ? "under 1 ex"
                                            : Many(sockets, "shard");
             return new Scrapped { Act = "Salvage", Value = salvage, Big = worth,
                 Gives = fromQuality + (fromQuality != "" && fromSockets != "" ? " and " : "") + fromSockets };
         }
         if (shards > 0) {
-            string worth = disenchant >= 0.95 ? PriceBook.Short(Math.Round(disenchant)) + " exalted" : Many(shards, "shard");
+            string worth = disenchant >= 0.95 ? PriceBook.Short(disenchant) + " exalted" : Many(shards, "shard");
             return new Scrapped { Act = "Disenchant", Value = disenchant, Big = worth,
                 Gives = Many(shards, unique ? "Chance Shard" : "Regal Shard") };
         }
@@ -95,7 +95,7 @@ public static partial class Brain {
         }
 
         string price = r.Price.StartsWith("Under") ? "under 1 exalted" : r.Ask.Text;
-        double ex = r.Ask.Ex, floor = Math.Max(min, scrap.Value), halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145;
+        double ex = r.Ask.Ex, floor = Math.Max(min, scrap.Value), halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : double.MaxValue;
         bool two = r.Lo > 0 && r.Hi > 0;
         string range = two ? Coins.Span(r.Lo, r.Hi, pb.DivEx, pb.ChaosEx, ' ') : "";
         // Nobody buys these, whatever sellers ask. Only a price far above the minimum is worth a second look.
@@ -112,7 +112,8 @@ public static partial class Brain {
         string doubt = r.Doubt != "" ? r.Doubt : r.Varies ? "Yours has its own mods" : "";
         // an average isn't what this one is worth, so it never looks like a price
         string shown = r.Price.StartsWith("Average") ? "avg. " + price : price;
-        if (ex < floor) {
+        // Nothing is scrapped because of rounding: the estimate as it came has to be under the line too.
+        if (Math.Max(ex, r.Ex) < floor) {
             // Breaking an item can't be undone, so any real doubt comes first.
             if (two && r.Hi >= floor) {
                 Say(r, "Check", range, "Estimates disagree");

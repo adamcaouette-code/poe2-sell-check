@@ -215,7 +215,7 @@ public static partial class Brain {
                         S("critd", "critical damage", 22, 26), S("jdef", "evasion", 142, 175) } };
             case "Belts":
                 return new Slot { Cat = "accessory.belt",
-                    Stats = new[] { S("life", "life", 120, 140), S("mana", "mana", 80, 90), res, chaos, S("attr", "strength", 31, 45),
+                    Stats = new[] { S("life", "life", 120, 140), S("mana", "mana", 80, 90), res, chaos, S("attr", "strength", 31, 36),
                         S("charm", "charm slots", 1, 2), S("lvl", "minion skill levels", 1, 2), S("jdef", "energy shield", 62, 71),
                         S("jarm", "armour", 226, 268) } };
             case "Quivers":

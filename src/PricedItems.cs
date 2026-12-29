@@ -18,10 +18,10 @@ public static partial class Brain {
             ? pb.Uniques(un, it.Base).OrderByDescending(p => p.Value).FirstOrDefault()
             : null;
         bool noList = win == null && !it.Fixed && Gamble.ContainsKey(it.Base);
-        if (win != null && pb.In(win.Value, "divine") < 5) win = null;
+        if (win != null && pb.In(win, "divine") < 5) win = null;
         var big = win != null || it.Fixed
             ? null
-            : pb.UniquesOnBase(it.Base).FirstOrDefault(p => pb.SameBase(p, it.Base) && pb.In(p.Value, "divine") >= 20);
+            : pb.UniquesOnBase(it.Base).FirstOrDefault(p => pb.SameBase(p, it.Base) && pb.In(p, "divine") >= 20);
         r.Tone = Tone.Low;
         r.Verdict = "LOW VALUE";
         Action maybe = () => {
@@ -40,7 +40,7 @@ public static partial class Brain {
         }
         if (win != null) {
             maybe();
-            r.Lines.Add(new Line('+', "People buy plain ones to gamble for a " + win.Name + " (" + pb.Fmt(win.Value) + ")."));
+            r.Lines.Add(new Line('+', "People buy plain ones to gamble for a " + win.Name + " (" + pb.Fmt(win) + ")."));
         }
         if (noList) {
             maybe();
@@ -59,11 +59,12 @@ public static partial class Brain {
         if (it.SkillLv >= 20) {
             maybe();
             r.Lines.Add(new Line('+', "Comes with level " + it.SkillLv + " " + it.Skill + "."));
+            r.Lines.Add(new Line('i', "The search doesn't filter on that skill's level. Check it by hand."));
         }
         if (big != null) {
             maybe();
             r.Lines.Add(
-                new Line('i', big.Name + " (" + pb.Fmt(big.Value) + ") uses this base, so plain ones may sell to people trying for it."));
+                new Line('i', big.Name + " (" + pb.Fmt(big) + ") uses this base, so plain ones may sell to people trying for it."));
         }
         if (r.Tone == Tone.High && it.ILvl > 0 && it.ILvl < 75)
             r.Lines.Add(new Line('-', "Item level " + it.ILvl + " is low, which cuts the price."));
@@ -95,7 +96,7 @@ public static partial class Brain {
         if (ql >= 16) r.Lines.Add(new Line('+', ql.ToString("0") + "% quality."));
         if (so >= 5)
             r.Lines.Add(
-                new Line('+', so + " sockets." + (orb != null ? " The orb for the fifth costs about " + pb.Fmt(orb.Value) + "." : "")));
+                new Line('+', so + " sockets." + (orb != null ? " The orb for the fifth costs about " + pb.Fmt(orb) + "." : "")));
         if (r.Lines.Count > 0) {
             r.Tone = Tone.Maybe;
             r.Verdict = "CHECK THE LISTINGS";
@@ -122,10 +123,10 @@ public static partial class Brain {
     }
 
     static Result Tablet(Item it, Price p, PriceBook pb, string league, Result r) {
-        double ex = pb.In(p.Value, "exalted");
-        Worth(r, pb, ex);
-        r.Ask = pb.Quote(p.Value);
-        r.Price = "List for about " + pb.Ask(p.Value);
+        double ex = pb.In(p, "exalted");
+        Worth(r, pb, ex, pb.DivExOf(p), pb.ChaosExOf(p));
+        r.Ask = pb.Quote(p);
+        r.Price = ListFor(pb, p);
         r.Sure = p.Listings < 10 ? "Rough guess" : it.Rarity == "Normal" ? "Market price" : "Average price";
         bool plain = it.Rarity == "Normal";
         r.Varies = !plain;
@@ -136,10 +137,11 @@ public static partial class Brain {
         }
         if (!plain)
             r.Lines.Add(new Line('i',
-                "poe.ninja's average for a " + it.Rarity.ToLowerInvariant() + " " + p.Base + " is " + pb.Ask(p.Value) +
+                "poe.ninja's average for a " + it.Rarity.ToLowerInvariant() + " " + p.Base + " is " + pb.Fmt(p) +
                     ". Mods can move yours up or down."));
         if (p.Listings < 10) r.Lines.Add(new Line('i', "Only " + p.Listings + " listed, so the price is shaky."));
-        AddDrop(r, pb, p.Value);
+        if (plain) r.Lines.Add(new Line('i', "poe.ninja's value: " + pb.Fmt(p) + "."));
+        AddDrop(r, pb, p);
         r.Lines.Add(new Line('i', Trend(p)));
         AddLockedNotes(it, r);
         if (plain) r.Source = Source(p);
@@ -157,11 +159,16 @@ public static partial class Brain {
             r.Url = RareUrl(it, null, new Dictionary<string, double>(), new List<Stat>(), new HashSet<Mod>(), league, false, p.Base);
         return r;
     }
-    static void AddDrop(Result r, PriceBook pb, double v) {
-        string d = Coins.DropLine(pb.Ask(v), pb.DivEx, pb.ChaosEx);
+    static string ListFor(PriceBook pb, Price p) {
+        return pb.In(p, "exalted") < 0.75 ? "Under 1 exalted" : "List for about " + pb.Ask(p);
+    }
+    static void AddDrop(Result r, PriceBook pb, Price p) {
+        string d = Coins.DropLine(pb.Ask(p), pb.DivExOf(p), pb.ChaosExOf(p));
         if (r.Price.StartsWith("List for about ")) r.Drop = d;
     }
     static void AddLockedNotes(Item it, Result r) {
+        if (it.Mods.Any(m => m.Fractured))
+            r.Lines.Add(new Line('i', "The search doesn't ask for the fracture. Compare that by hand."));
         if (it.Hidden > 0)
             r.Lines.Add(new Line('i',
                 it.Hidden + " of its mods " + (it.Hidden == 1 ? "is" : "are") + " still hidden. Revealing " +
@@ -181,12 +188,13 @@ public static partial class Brain {
             r.Verdict = "IDENTIFY IT FIRST";
             if (c.Count > 0) {
                 r.Lines.Add(new Line('i', c.Count == 1 ? "The only unique poe.ninja lists on this base:" : "Uniques on this base:"));
-                foreach (var p in c.Take(5)) r.Lines.Add(new Line('i', p.Name + ": " + pb.Fmt(p.Value)));
-                if (pb.In(c[0].Value, "divine") >= 1) r.Tone = Tone.High;
+                foreach (var p in c.Take(5)) r.Lines.Add(new Line('i', p.Name + ": " + pb.Fmt(p)));
+                if (pb.In(c[0], "divine") >= 1) r.Tone = Tone.High;
             }
             return r;
         }
-        var m = pb.Uniques(it.Name, it.Base);
+        var m = pb.Uniques(it.Name, it.Base).Where(p => pb.In(p, "exalted") > 0).ToList(); // no rate, no price
+        if (it.Corrupted && m.Count > 0 && !m.Any(p => p.Corrupted)) r.Doubt = "Only uncorrupted ones have a price";
         if (m.Any(p => p.Corrupted == it.Corrupted))
             m = m.Where(p => p.Corrupted == it.Corrupted).ToList();
         else if (m.Count > 0 && !it.Corrupted)
@@ -228,16 +236,17 @@ public static partial class Brain {
                 NoPrices(pb,
                     others.Count > 0 ? "This version has no price of its own. Check live listings before selling."
                                      : "It may be rare or new. Check live listings before selling.")));
-            foreach (var p in others) r.Lines.Add(new Line('i', "For comparison, on " + p.Base + ": " + pb.Fmt(p.Value) + "."));
+            foreach (var p in others) r.Lines.Add(new Line('i', "For comparison, on " + p.Base + ": " + pb.Fmt(p) + "."));
             return r;
         }
-        double lo = pb.In(m.Min(p => p.Value), "exalted"), hi = pb.In(m.Max(p => p.Value), "exalted");
+        double lo = m.Min(p => pb.In(p, "exalted")), hi = m.Max(p => pb.In(p, "exalted"));
+        double divEx = pb.DivExOf(m[0]), chaosEx = pb.ChaosExOf(m[0]);
         int lst = m.Sum(p => p.Listings);
-        Worth(r, pb, hi);
+        Worth(r, pb, hi, divEx, chaosEx);
         if (varies) {
             r.Varies = true;
-            r.Ask = pb.Quote(m[0].Value);
-            r.Price = "Average: " + pb.Ask(m[0].Value);
+            r.Ask = pb.Quote(m[0]);
+            r.Price = "Average: " + pb.Ask(m[0]);
             r.Sure = "Average price";
             if (r.Tone == Tone.Low) {
                 r.Tone = Tone.Maybe;
@@ -253,11 +262,12 @@ public static partial class Brain {
                                                  : "that mod.")));
         } else {
             Money top;
-            string span = Coins.Span(lo, hi, pb.DivEx, pb.ChaosEx, ' ', out top);
-            r.Ask = pb.Quote(m[0].Value);
-            r.Price = "List for about " + pb.Ask(m[0].Value);
+            string span = Coins.Span(lo, hi, divEx, chaosEx, ' ', out top, true);
+            r.Ask = pb.Quote(m[0]);
+            r.Price = ListFor(pb, m[0]);
             r.Sure = lst < 10 ? "Rough guess" : "Market price";
             if (hi > lo * 1.3) Start(r, span, top);
+            if (hi > lo * 1.3 && lo < 0.75 && span.Contains(" to ")) r.Drop = "Could be worth under 1 exalted";
             if (hi > lo * 1.3) r.Lines.Add(new Line('i', "This unique has " + m.Count + " versions with different prices."));
             var rolls = it.Mods.Where(x => x.Roll >= 0 && x.Kind != "rune" && x.Kind != "enchant").ToList();
             if (rolls.Count > 0) {
@@ -278,12 +288,13 @@ public static partial class Brain {
             var shard = m[0].Type == "UniqueWeapons" || m[0].Type == "UniqueArmours" || m[0].Type == "UniqueAccessories"
                 ? pb.Exchange("Chance Shard")
                 : null;
-            if (shard != null && !it.Fixed && r.Tone == Tone.Low && hi < pb.In(shard.Value, "exalted") * 1.5)
-                r.Lines.Add(new Line('+', "Easier: disenchant it. The Chance Shard sells for about " + pb.Fmt(shard.Value) + "."));
+            if (shard != null && !it.Fixed && r.Tone == Tone.Low && hi < pb.In(shard, "exalted") * 1.5)
+                r.Lines.Add(new Line('+', "Easier: disenchant it. The Chance Shard sells for about " + pb.Fmt(shard) + "."));
         }
         if (it.Corrupted && !m.Any(p => p.Corrupted)) r.Lines.Add(new Line('i', "Yours is corrupted, which can change the price a lot."));
         if (it.Hidden > 0) AddLockedNotes(it, r);
-        AddDrop(r, pb, m[0].Value);
+        AddDrop(r, pb, m[0]);
+        r.Lines.Add(new Line('i', "poe.ninja's value: " + pb.Fmt(m[0]) + (varies ? " on average." : ".")));
         r.Lines.Add(new Line('i', Trend(m[0])));
         if (lst < 10) r.Lines.Add(new Line('i', "Only " + lst + " listed, so the price is shaky."));
         r.Source = Source(m[0]);
