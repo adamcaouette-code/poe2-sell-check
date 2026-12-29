@@ -98,6 +98,17 @@ public static partial class Brain {
         double ex = r.Ask.Ex, floor = Math.Max(min, scrap.Value), halfDivine = pb.DivEx > 0 ? pb.DivEx * 0.5 : 145;
         bool two = r.Lo > 0 && r.Hi > 0;
         string range = two ? Coins.Span(r.Lo, r.Hi, pb.DivEx, pb.ChaosEx, ' ') : "";
+        // Nobody buys these, whatever sellers ask. Only a price far above the minimum is worth a second look.
+        if (r.Junk && r.Doubt == "" && scrap.Act != "") {
+            if (Math.Max(ex, r.Hi) <= floor * 3) {
+                Say(r, scrap.Act, scrap.Big,
+                    ex < min ? "Only sells for " + (price.StartsWith("under") ? "" : "about ") + price : "Unlikely to sell for " + price);
+                if (ex >= min)
+                    r.Lines.Insert(0, new Line('i', "StashSage goes by what sellers ask, and people ask that much for bad items too."));
+            } else
+                Say(r, "Check", two ? range : price, "That's high for these mods");
+            return;
+        }
         string doubt = r.Doubt != "" ? r.Doubt : r.Varies ? "Yours has its own mods" : "";
         // an average isn't what this one is worth, so it never looks like a price
         string shown = r.Price.StartsWith("Average") ? "avg. " + price : price;

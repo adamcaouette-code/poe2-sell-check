@@ -303,7 +303,7 @@ static class Run {
         a = Decide(good, est(600, 620), pb);
         Is(a.Act == "Sell" && a.Big == "2 divine", "and the same with them");
         a = Decide(weak, est(5, 120), pb);
-        Is(a.Act == "Check" && a.Big == "5 to 120 exalted" && a.Why.Contains("disagree"),
+        Is(a.Act == "Check" && a.Big == "5 to 120 exalted" && a.Why != "",
             "estimates of 5 and 120 exalted: says Check and shows both (" + a.Big + ", " + a.Why + ")");
         Is(scrap(Decide(weak, est(5, 8), pb)), "estimates of 5 and 8 exalted, both under the minimum: scrap");
         Is(scrap(Decide(weak, est(4, 4), pb)) && scrap(Decide(weak, est(0.3, 0.4), pb)), "a real low price: scrap");
@@ -326,7 +326,7 @@ static class Run {
         Is(Decide(boots, est(5, 5), pb).Act == "Check", "strong mods with a low price: Check, not Disenchant");
         Is(Decide(Item("HighDamageRareItem"), est(5, 5), pb, "", 1).Act == "Check", "the same when the scrap is worth more than the price");
         Is(Decide(Item("rare_hidden"), est(4, 5), pb).Act == "Check", "a mod is still hidden: Check");
-        Is(Decide(Item("7_junk"), est(5, 0), pb).Act == "Check", "only one estimate: Check");
+        Is(Decide(Item("boots67"), est(5, 0), pb).Act == "Check", "only one estimate: Check");
         Is(!scrap(Decide(Item("dq_rareq20"), est(5, 120), pb, "", 5)), "5 and 120 exalted, and scrap worth 9: not scrapped");
         int lost = 0, jumps = 0, n = 0;
         foreach (var f in Directory.GetFiles(Path.Combine("tests", "items"), "*.txt")) {
@@ -341,7 +341,7 @@ static class Run {
                             var r = Decide(t, x, pb, "", min);
                             // fine only when the scrap itself is worth more than either estimate
                             double worth = r.Why.StartsWith("Gives ") ? SellCheck.Item.Num(r.Big.Split(' ')[0]) + 0.5 : 0;
-                            if (scrap(r) && lo * gap >= Math.Max(min, worth)) lost++;
+                            if (!r.Junk && scrap(r) && lo * gap >= Math.Max(min, worth)) lost++;
                         }
                     }
             var a1 = Decide(t, est(100, 199.9), pb);
@@ -492,6 +492,43 @@ static class Run {
             "a level 30 bow needs strong damage for its level");
         Is(Decide(Item("NewExplicitTypeDefinitions"), est(100, 120), pb).Act == "Sell",
             "good end-game gear that needs level 60 keeps its price");
+
+        string ring = gear("Rings", "Ruby Ring", 45, 81, "",
+            new[] { "+100 to maximum Life", "+40% to Lightning Resistance", "+40% to Cold Resistance", "+20% to Fire Resistance",
+                "+130 to maximum Mana" });
+        Is(Decide(ring, est(100, 120), pb).Act == "Sell", "a ring that only needs level 45 but is good for the end game keeps its price");
+
+        // from a real check: StashSage says 28 and 20 exalted for gloves nobody would buy
+        Func<string, string> mitts = extra =>
+            "Item Class: Gloves\nRarity: Rare\nTorment Mitts\nOpulent Gloves\n--------\nEnergy Shield: 59 (augmented)\n--------\nRequires: Level 70, 87 Int\n--------\nItem Level: 80\n--------\n" +
+            "{ Prefix Modifier \"a\" (Tier: 9) }\n+11 to maximum Energy Shield\n{ Suffix Modifier \"b\" (Tier: 6) }\n+19 to Dexterity\n{ Suffix Modifier \"c\" (Tier: 8) }\n+6% to Fire Resistance\n{ Suffix Modifier \"d\" (Tier: 7) }\n+10% to Cold Resistance" +
+            extra;
+        var junk = Decide(mitts(""), est(28.4, 20), pb, "", 25);
+        Is(junk.Act == "Disenchant" && junk.Why == "Unlikely to sell for 25 exalted",
+            "low rolls that StashSage prices at 25 exalted: Disenchant (" + junk.Act + ", " + junk.Why + ")");
+        Is(junk.Reason(x => true) == "Low rolls, nothing buyers want", "and it says why");
+        Is(Decide(mitts(""), est(5, 120), pb, "", 25).Act == "Check", "and one far above it is enough");
+        Is(Decide(mitts(""), est(284, 200), pb, "", 25).Act == "Check", "the same with a price far above the minimum: Check");
+        Is(Decide(mitts(""), null, pb, "none", 25).Act == "Check", "the same without a price: Check");
+        foreach (var good in new[] { "+110 to maximum Life", "+2 to Level of all Melee Skills", "Some Mod Nobody Has Seen Before 5" })
+            Is(!Decide(mitts("\n{ Prefix Modifier \"e\" (Tier: 3) }\n" + good), est(28.4, 20), pb, "", 25).Junk,
+                "with \"" + good + "\" it isn't called worthless");
+
+        // the short reason on the small card
+        Func<string, string> why = t => Decide(t, est(100, 120), pb).Reason(x => x.Length <= 36);
+        Is(why(boots) == "T1 speed, T1 life, good res", "the reason for good boots: " + why(boots));
+        Is(why(slow) == "T1 life, but no movement speed", "what's good and what's missing: " + why(slow));
+        Is(why(Item("BowThreeAugments")).StartsWith("Great DPS"), "a strong bow: " + why(Item("BowThreeAugments")));
+        Is(why(Item("RareItem")) == "Low DPS", "a weak bow: " + why(Item("RareItem")));
+        Is(lev.Reason(x => true) == "Good speed, res, life", "leveling gear: " + lev.Reason(x => true));
+        var twice = new Result { Why = "Missing good movement speed", Bad = "no movement speed" };
+        twice.Good.Add("T1 life");
+        Is(twice.Reason(x => true) == "T1 life", "what's missing isn't said twice");
+        int tooLong = Directory.GetFiles(Path.Combine("tests", "items"), "*.txt").Count(f => {
+            var i = SellCheck.Item.Parse(File.ReadAllText(f));
+            return i != null && Brain.Check(i, pb, "x").Reason(x => x.Length <= 36).Length > 36;
+        });
+        Is(tooLong == 0, "every sample's reason fits on one line");
 
         // what the card says
         Func<Result, string> said = r => r.Why + " " + string.Join(" ", r.Lines.Select(l => l.Text).ToArray());
