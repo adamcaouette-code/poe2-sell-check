@@ -102,6 +102,8 @@ static class Native {
     static uint Send(params INPUT[] a) { return SendInput((uint)a.Length, a, Marshal.SizeOf(typeof(INPUT))); }
     // The only input this program ever sends: one Ctrl+C.
     public static bool CtrlC() {
+        // You're already holding Ctrl to compare. Letting go of it for you would make the next press count as a plain one.
+        if ((GetAsyncKeyState(0x11) & 0x8000) != 0) return Send(Key(0x43, false), Key(0x43, true)) == 2;
         bool ok = Send(Key(0x11, false), Key(0x43, false), Key(0x43, true)) == 3;
         Thread.Sleep(15);
         Send(Key(0x11, true));

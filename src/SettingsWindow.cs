@@ -30,16 +30,25 @@ class SettingsWindow : BronzeWindow {
     public double Min {
         get { return Floors[Math.Max(0, floor.SelectedIndex)]; }
     }
-    public SettingsWindow(string t, string lg, string sk, double min, Icon ic) {
+    readonly ComboBox build, focus;
+    readonly Label looksFor;
+    const string NoBuild = "None";
+    public string BuildName {
+        get { return build.SelectedIndex > 0? build.Text : ""; }
+    }
+    public Compare.Focus Focus {
+        get { return (Compare.Focus)Math.Max(0, focus.SelectedIndex); }
+    }
+    public SettingsWindow(string t, string lg, string sk, double min, Icon ic, string bn, Compare.Focus fo) {
         trig = t;
         Text = "Sell Check " + Program.Ver;
         Icon = ic;
         Font = Fonts.Body(15 * Art.K);
-        ClientSize = new Size(Art.Px(430), Art.Px(502));
+        ClientSize = new Size(Art.Px(840), Art.Px(502));
         KeyPreview = true;
         var f13 = Fonts.Body(13 * Art.K);
         var fb = Fonts.Title(17 * Art.K);
-        int L = 24, W = 382;
+        int L = 24, W = 382, R = L + W + 28;
         Say("Button that checks an item (click it to change)", L, 62, Art.Fg, Font);
         key = new BronzeButton { Bounds = At(L, 88, W, 36), Font = fb };
         key.Click += (s, e) => {
@@ -66,9 +75,29 @@ class SettingsWindow : BronzeWindow {
         var get = Say("How to get a free key", L, 384, Art.Link, f13);
         get.Cursor = Cursors.Hand;
         get.Click += (s, e) => { Links.Open(Links.SageHelp); };
-        msg = new Label { Bounds = At(L - 3, 410, W, 40), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
+        // the right side: comparing gear
+        Say("Build to compare your gear with", R, 62, Art.Fg, Font);
+        build = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        Box(build, R, 88, W - 122);
+        var import = new BronzeButton { Text = "Import", Bounds = At(R + W - 112, 87, 112, 36), Font = fb };
+        import.Click += (s, e) => ImportBuild();
+        Controls.Add(import);
+        Say("Import a guide's .build file, or a zip with several.", R, 129, Art.Dim, f13);
+        Say("Stats it looks for, most important first", R, 162, Art.Fg, Font);
+        looksFor = new Label { Bounds = At(R - 3, 188, W, 104), ForeColor = Art.Dim, Font = f13, BackColor = Art.Bg, UseMnemonic = false };
+        Controls.Add(looksFor);
+        build.SelectedIndexChanged += (s, e) => ShowStats();
+        ListBuilds(bn);
+        Say("What matters most to you", R, 302, Art.Fg, Font);
+        focus = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        focus.Items.AddRange(Compare.FocusNames);
+        focus.SelectedIndex = (int)fo;
+        Box(focus, R, 326, W);
+        Say("In the game, hold Ctrl and press your button to compare.", R, 364, Art.Dim, f13);
+        Say("The first piece for each slot is saved as the one you wear.", R, 384, Art.Dim, f13);
+        msg = new Label { Bounds = At(L - 3, 420, W, 60), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
         Controls.Add(msg);
-        var ok = new BronzeButton { Text = "Save", Bounds = At(L + W - 120, 450, 120, 36), Font = fb };
+        var ok = new BronzeButton { Text = "Save", Bounds = At(R + W - 120, 450, 120, 36), Font = fb };
         ok.Click += (s, e) => {
             msg.Text = Problem();
             if (msg.Text == "") DialogResult = DialogResult.OK;
@@ -110,6 +139,34 @@ class SettingsWindow : BronzeWindow {
             }
         }) { IsBackground = true }
                                .Start();
+    }
+    void ListBuilds(string pick) {
+        build.Items.Clear();
+        build.Items.Add(NoBuild);
+        foreach (var b in Builds.All) build.Items.Add(b.Name);
+        build.SelectedIndex = Math.Max(0, Builds.All.FindIndex(b => b.Name == pick) + 1);
+        ShowStats();
+    }
+    void ShowStats() {
+        var b = build.SelectedIndex > 0 ? Builds.All[build.SelectedIndex - 1] : null;
+        looksFor.Text = b == null ? "Pick or import a build to see its stats here. Without one, all useful stats count the same."
+                                  : string.Join(", ", b.Top().Take(16).ToArray());
+    }
+    void ImportBuild() {
+        using (var d = new OpenFileDialog { Title = "Pick a build", Filter = "Builds (*.build, *.zip)|*.build;*.zip", Multiselect = true,
+            RestoreDirectory = true }) {
+            // where the game keeps its own
+            string games = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"My Games\Path of Exile 2\BuildPlanner");
+            if (System.IO.Directory.Exists(games) && System.IO.Directory.GetFiles(games, "*.build").Length > 0) d.InitialDirectory = games;
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            string problem;
+            var got = Builds.Import(d.FileNames, out problem);
+            msg.Text = problem;
+            if (got.Count == 0) return;
+            ListBuilds(got[0].Name);
+            if (problem == "" && got.Count > 1) msg.Text = got.Count + " builds imported. Pick the one you're on from the list.";
+        }
     }
     // What still has to be fixed before saving, or "".
     string Problem() {

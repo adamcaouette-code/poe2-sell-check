@@ -20,7 +20,7 @@ This is one person's spare-time project, so there's no promised response time an
 - Clipboard content being stored, sent, or losing its privacy marks
 - The StashSage key leaving the PC other than to StashSage, or being written down unencrypted
 - Another file or address being opened, downloaded or run
-- A crafted item, settings file, history file or server answer that crashes the app or makes it do something else
+- A crafted item, build file, settings file, history file or server answer that crashes the app or makes it do something else
 
 ## Known limits
 

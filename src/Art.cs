@@ -25,7 +25,10 @@ static class Art {
     public static Color ForAction(string act) {
         switch (act) {
             case "Sell":
+            case "Swap":
+            case "Saved":
             case "Worth": return Good;
+            case "Keep": return Link;
             case "Salvage": return Salvage;
             case "Disenchant": return Disenchant;
             case "Check": return Care;

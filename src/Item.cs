@@ -154,6 +154,8 @@ public class Item {
         }
         return it;
     }
+    // One mod on its own, the way a build file writes it.
+    public static Mod ReadMod(string line) { return MakeMod(line, "explicit", 0, false); }
     static Mod MakeMod(string raw, string kind, int tier, bool frac) {
         string t = raw;
         double sum = 0;
@@ -172,6 +174,13 @@ public class Item {
         var vals = Regex.Matches(t, @"\d+(?:\.\d+)?").Cast<Match>().Select(x => Num(x.Value)).ToArray();
         string key = Regex.Replace(t, @"[+]?\d+(?:\.\d+)?", "#").ToLowerInvariant();
         return new Mod { Kind = kind, Text = t, Key = key, Tier = tier, V = vals, Roll = n > 0 ? sum / n : -1, Fractured = frac };
+    }
+    // The average hit of one damage type on a weapon, like "Physical Damage".
+    public double Hit(string kind) {
+        string v;
+        if (!Props.TryGetValue(kind, out v)) return 0;
+        var r = Range(v);
+        return (r[0] + r[1]) / 2;
     }
     static double[] Range(string s) {
         double lo = 0, hi = 0;

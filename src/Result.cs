@@ -52,6 +52,10 @@ public class Result {
     public bool Low;
     public int GoodMods, TopMods;
     public List<Line> Lines = new List<Line>();
+    // A link in the bottom corner in place of "Recent checks", and what it does. Cards that compare gear have one.
+    public string Link = "";
+    public Action OnLink;
+    public bool Gear;
     public string Url = "";
     public List<string[]> Table = new List<string[]>();
 }

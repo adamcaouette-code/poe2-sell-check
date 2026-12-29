@@ -132,16 +132,17 @@ partial class Card {
         } else {
             y += Zoom(6);
         }
-        var size = TextSize("Recent checks", smallFont);
+        string link = r.Link != "" ? r.Link : "Recent checks";
+        var size = TextSize(link, smallFont);
         recentLink = new Rectangle(left + width - (int)size.Width - Zoom(6), y - Zoom(3), (int)size.Width + Zoom(14),
             (int)size.Height + Zoom(6)); // a little bigger than the words, so it's easy to hit
-        PutRight("Recent checks", smallFont, overRecent ? Fg : Dim, y);
+        PutRight(link, smallFont, overRecent ? Fg : r.Link != "" ? Art.Link : Dim, y);
         Paragraph(r.Source == "" ? " " : r.Source, smallFont, Dim, 6);
     }
     // "1 Div = 24 Chaos      1 Chaos = 12 Ex"
     void Rates() {
         var pb = Book == null ? null : Book();
-        if (pb == null || pb.DivEx <= 0 || pb.ChaosEx <= 0) return;
+        if (r.Gear || pb == null || pb.DivEx <= 0 || pb.ChaosEx <= 0) return;
         double divine = pb.DivEx / pb.ChaosEx, chaos = pb.ChaosEx, hoursOld = (DateTime.Now - pb.RatesAt).TotalHours;
         bool stale = hoursOld > 3;
         int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), height = line + Zoom(9) + (stale ? line : 0);

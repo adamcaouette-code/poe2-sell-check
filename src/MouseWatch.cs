@@ -5,7 +5,7 @@ using System.Threading;
 namespace SellCheck {
 // The mouse button is watched on its own thread, so nothing else this program does can slow the mouse down in the game.
 class MouseWatch {
-    readonly Action pressed;
+    readonly Action<bool> pressed;
     readonly Native.HookProc proc;
     Thread th;
     uint tid;
@@ -17,7 +17,8 @@ class MouseWatch {
     public bool Held {
         get { return held && (DateTime.Now - heldAt).TotalSeconds < 3; }
     }
-    public MouseWatch(Action onPress) {
+    // The press handler is told whether Ctrl was down.
+    public MouseWatch(Action<bool> onPress) {
         pressed = onPress;
         proc = Hook;
     }
@@ -64,7 +65,7 @@ class MouseWatch {
                 if (m == 0x207 || m == 0x20B) {
                     held = true;
                     heldAt = DateTime.Now;
-                    pressed();
+                    pressed((Native.GetAsyncKeyState(0x11) & 0x8000) != 0);
                     return (IntPtr)1;
                 }
                 if (held) {
