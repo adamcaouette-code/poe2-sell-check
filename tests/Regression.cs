@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -195,6 +196,8 @@ static class Run {
         Program.LoadIds();
         tmp = Path.Combine(Path.GetTempPath(), "sellcheck-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
+        Startup.Folder = Path.Combine(tmp, "startup"); // never the real Startup folder
+        Directory.CreateDirectory(Startup.Folder);
         if (a.Length > 0 && a[0] == "--app") {
             WholeApp();
             return bad;
@@ -219,6 +222,10 @@ static class Run {
             Try("input", Input);
             Try("links", Links2);
             Try("compare", Compare2);
+            Try("flasks, charms and jewels", Vials);
+            Try("start with Windows", StartWithWindows);
+            Try("card text size", TextSize);
+            Try("windows", Windows);
             Try("speed", Speed);
             Try("app", WholeApp);
         } finally {
@@ -363,6 +370,9 @@ static class Run {
         p = hc.Uniques("The Sentry", "Gothic Quarterstaff")[0];
         Is(hc.In(p, "exalted") == 100 && hc.In(p, "divine") == 0.5 && hc.DivEx == 200,
             "a league counted in exalted isn't read as divine (" + hc.In(p, "exalted") + " ex)");
+        var real = new PriceBook(Path.Combine("tests", "prices"));
+        real.Load("Test League");
+        Is(real.In(real.Exchange("Exalted Orb"), "exalted") == 1, "one Exalted Orb is exactly 1 exalted");
         Is(PriceBook.Short(19.73) == "19.7" && PriceBook.Short(1.256) == "1.26" && PriceBook.Short(0.012345) == "0.0123" &&
                 PriceBook.Short(12345.6) == "12,346",
             "values are shown with three digits");
@@ -1525,6 +1535,169 @@ static class Run {
             if (r.Card.Act == "Swap" || r.Points > 0.01) Is(false, Path.GetFileName(f) + " beats itself");
         }
         Is(true, "no saved item beats itself");
+    }
+
+    static string Vial(string cls, string name, string props, params string[] mods) {
+        return "Item Class: " + cls + "\nRarity: Magic\n" + name + "\n--------\n" + props +
+            "\n--------\nItem Level: 80\n--------\n" + string.Join("", mods.Select(m => "{ Suffix Modifier \"x\" (Tier: 1) }\n" + m + "\n").ToArray());
+    }
+    static string Flask(string name, int life, int charges, params string[] mods) {
+        return Vial("Life Flasks", name, "Recovers " + life + " (augmented) Life over 3 Seconds\nConsumes 10 of " + charges +
+            " Charges on use\nCurrently has " + charges + " Charges", mods);
+    }
+    static string Charm(string name, string lasts, params string[] mods) {
+        return Vial("Charms", name, "Lasts " + lasts + " Seconds\nConsumes 20 of 40 Charges on use\nCurrently has 0 Charges", mods);
+    }
+    static void Vials() {
+        Area("Comparing flasks, charms and jewels");
+        string dir = Path.Combine(tmp, "vials"), file = Path.Combine(dir, "gear.txt");
+        Directory.CreateDirectory(dir);
+        var g = new Gear(file);
+        Func<string, Item> read = t => SellCheck.Item.Parse(t);
+        string life = Flask("Ultimate Life Flask of the Ox", 500, 60, "Gains 0.25 Charges per Second");
+        Is(g.SlotsFor(read(life)).Single() == "Flask1" &&
+                g.SlotsFor(read(Item("sm_g_flask"))).Single() == "Flask2",
+            "life and mana flasks each have their own place");
+        g.Set("Flask1", life);
+        Is(g.Wearing(read(life), life.Replace("Currently has 60", "Currently has 3")) == "Flask1", "a used flask is still your flask");
+        Func<string, Compare.Answer> go = t => {
+            var it = read(t);
+            return Compare.Best(it, g.SlotsFor(it), g, null, 0);
+        };
+        var a = go(Flask("Saturated Life Flask", 640, 60, "Gains 0.25 Charges per Second"));
+        Is(a.Card.Act == "Swap" && a.Card.Lines.Any(l => l.Text == "640 life recovered (yours 500)"),
+            "a flask that is better or equal in everything says Swap");
+        Is(go(Flask("Small Life Flask", 300, 60, "Gains 0.25 Charges per Second")).Card.Act == "Keep", "worse in everything says Keep");
+        Is(go(Flask("Twin Life Flask", 500, 60, "Gains 0.25 Charges per Second")).Card.Big == "the same", "the same stats say Keep");
+        a = go(Flask("Big Life Flask", 640, 30, "Gains 0.25 Charges per Second"));
+        Is(a.Card.Act == "Check" && a.Card.Big == "your call" && a.Card.Lines.Any(l => l.Kind == '+') && a.Card.Lines.Any(l => l.Kind == '-'),
+            "better here and worse there is left to you, with both listed");
+        a = go(Flask("Quick Life Flask", 500, 60, "Gains 0.25 Charges per Second", "20% reduced Charges per use")
+                   .Replace("Consumes 10", "Consumes 8"));
+        Is(a.Card.Act == "Swap", "fewer charges per use counts as good");
+        a = go(Flask("Odd Life Flask", 500, 60, "Gains 0.25 Charges per Second", "20% reduced Something Unknown"));
+        Is(a.Card.Act == "Check", "a reduced mod it can't judge is never called better or worse");
+
+        string silver = Charm("Silver Charm of the Ox", "3.00", "Gains 0.15 Charges per Second");
+        g.Set(g.SlotsFor(read(silver))[0], silver);
+        string thaw = Charm("Thawing Charm of the Ox", "3.00", "Gains 0.15 Charges per Second");
+        Is(g.SlotsFor(read(thaw)).Single() == "Charm2", "a charm of another kind gets its own place");
+        g.Set("Charm2", thaw);
+        a = go(Charm("Lasting Thawing Charm", "4.00", "Gains 0.15 Charges per Second"));
+        Is(a.Slot == "Charm2" && a.Card.Act == "Swap" && a.Card.Base.Contains("Thawing"), "a charm is compared with the one of its kind");
+        foreach (var k in new[] { "Stone", "Ruby", "Sapphire", "Topaz" })
+            g.Set(g.SlotsFor(read(Charm(k + " Charm of the Ox", "3.00")))[0], Charm(k + " Charm of the Ox", "3.00"));
+        a = go(Charm("Golden Charm of the Ox", "9.00"));
+        Is(a.Slot == "" && a.Card.Act == "Check" && a.Card.Big == "new effect",
+            "with every place taken by other kinds, nothing is picked for you: " + a.Card.Big);
+        var again = new Gear(file);
+        Is(again.Count == 7 && again.At("Charm6") != null, "flasks and charms are still there after a restart");
+
+        Is(g.SlotsFor(read(Item("jewel_rare"))).Single() == "Jewel1", "one jewel is kept to compare with");
+        g.Set("Jewel1", Item("jewel_rare"));
+        a = go(Item("jewel_good"));
+        Is(a.Card.Act == "Check" && a.Card.Lines.Any(l => l.Text.Contains("many sockets")), "different jewel mods are your call: " + a.Card.Big);
+        a = go(Item("jewel_rare").Replace("15(5-15)%", "9(5-15)%"));
+        Is(a.Card.Act == "Keep", "the same jewel with a lower roll says Keep: " + a.Card.Big);
+        a = go(Item("uni_megalomaniac"));
+        Is(a.Card.Act == "Check" && a.Card.Good[0] == "can't score a unique's effect", "a unique jewel is never judged");
+        using (var card = new Card()) {
+            card.ShowResult(a.Card, new Point(100, 100), true);
+            string png = Path.Combine(dir, "card.png");
+            card.Shot(png);
+            Is(new FileInfo(png).Length > 1000, "and its card draws");
+        }
+    }
+    static string Target(string lnk) {
+        var t = Type.GetTypeFromProgID("WScript.Shell");
+        var s = t.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, Activator.CreateInstance(t),
+            new object[] { lnk });
+        return (string)s.GetType().InvokeMember("TargetPath", System.Reflection.BindingFlags.GetProperty, null, s, null);
+    }
+    static Func<bool> BootBox(double min) {
+        return () => {
+            using (var f = new SettingsWindow("Mouse:1", "Test League", "", min, SystemIcons.Application, "", 0)) return f.StartWithWindows;
+        };
+    }
+    static void StartWithWindows() {
+        Area("Start with Windows");
+        string lnk = Path.Combine(Startup.Folder, "PoE2 Sell Check.lnk"), one = Path.GetFullPath(Path.Combine("tests", "Regression.exe")),
+               two = Path.GetFullPath(Path.Combine("tests", "PathOfExileFake.exe"));
+        var box = BootBox(10);
+        Is(!Startup.On && !box(), "it is off until you tick it");
+        Is(Startup.Set(true, one) && File.Exists(lnk) && string.Equals(Target(lnk), one, StringComparison.OrdinalIgnoreCase),
+            "ticking it puts a shortcut to the program in the Startup folder");
+        Is(box(), "and the box shows it");
+        Is(Startup.Set(true, two) && string.Equals(Target(lnk), two, StringComparison.OrdinalIgnoreCase),
+            "writing it again repairs a shortcut that points somewhere old");
+        Is(Startup.Set(false, two) && !File.Exists(lnk) && !box(), "unticking it removes the shortcut");
+        Is(Startup.Set(false, two), "and unticking twice is fine");
+        string was = Startup.Folder;
+        Startup.Folder = Path.Combine(tmp, "no", "such", "folder");
+        Is(!Startup.Set(true, one), "a folder that can't be written to is reported");
+        Startup.Folder = was;
+    }
+    static void TextSize() {
+        Area("Card text size");
+        string f = Path.Combine(tmp, "size.txt");
+        var c = new Config(f);
+        Is(c.TextSize == 0, "normal unless you choose otherwise");
+        c.TextSize = 2;
+        c.Save();
+        Is(new Config(f).TextSize == 2, "the choice is remembered");
+        File.WriteAllText(f, "textsize=99\n");
+        Is(new Config(f).TextSize == 0, "a made-up size is ignored");
+        using (var w = new SettingsWindow("Mouse:1", "Test League", "", 10, SystemIcons.Application, "", 0, 1))
+            Is(w.TextSize == 1, "Settings shows the chosen size");
+        var full = typeof(Card).GetField("full", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var inside = typeof(Card).GetMethod("Inside", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var res = new Result { Title = "Dread Trail", Rarity = "Rare", Act = "Sell", Big = "120 exalted", Lines = { new Line('+', "Life") } };
+        var area = Screen.FromPoint(new Point(100, 100)).WorkingArea;
+        using (var card = new Card()) {
+            card.ShowResult(res, new Point(100, 100), true);
+            var small = (Rectangle)full.GetValue(card);
+            card.TextScale = Config.TextScales[2];
+            card.ShowResult(res, new Point(100, 100), true);
+            var big = (Rectangle)full.GetValue(card);
+            Is(Math.Abs(big.Width - small.Width * 1.3) <= 1 && Math.Abs(big.Height - small.Height * 1.3) <= 1,
+                "a larger card grows as a whole, so nothing is cut off: " + small.Size + " to " + big.Size);
+            Is(area.Contains(big), "and stays on the screen");
+            Is((bool)inside.Invoke(card, new object[] { new Point(big.X + big.Width / 2, big.Bottom - 8) }) &&
+                    !(bool)inside.Invoke(card, new object[] { new Point(big.X + big.Width / 2, big.Bottom + 8) }),
+                "the mouse is followed at the new size");
+        }
+    }
+    // The card's height with rates made from these two numbers (exalted and chaos for one divine).
+    static int RateCard(string exalted, string chaos) {
+        string dir = Path.Combine(tmp, "rates" + exalted);
+        Directory.CreateDirectory(dir);
+        string src = Path.Combine(Path.Combine("tests", "prices"), "Test_League.Currency.json");
+        File.WriteAllText(Path.Combine(dir, "Test_League.Currency.json"),
+            File.ReadAllText(src).Replace("291.3", exalted).Replace("23.73", chaos));
+        var pb = new PriceBook(dir);
+        pb.Load("Test League");
+        var full = typeof(Card).GetField("full", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        using (var card = new Card { Book = () => pb }) {
+            card.ShowResult(new Result { Title = "Chaos Orb", Rarity = "Currency" }, new Point(100, 100), true);
+            return ((Rectangle)full.GetValue(card)).Height;
+        }
+    }
+    static void Windows() {
+        Area("Windows");
+        Is(RateCard("999999999999", "1234567") > RateCard("291.3", "23.73"),
+            "exchange rates too long to sit side by side go on two lines");
+        History.FilePath = "";
+        History.All.Clear();
+        History.All.Add(new Seen { T = DateTime.Now, Key = "a", Name = "Thing", Verdict = "Sell", Price = "1 exalted" });
+        using (var w = new RecentWindow(SystemIcons.Application) { ShowInTaskbar = false }) {
+            w.Show();
+            Until(1500, () => w.TitlesPainted);
+            Is(w.TitlesPainted, "the list's title row is painted dark, not left Windows white");
+            var list = w.Controls.OfType<ListView>().Single();
+            list.Items[0].Selected = true;
+            SendMessage(list.Handle, 0x100, (IntPtr)(int)Keys.Delete, IntPtr.Zero);
+            Is(History.All.Count == 0, "Delete removes the chosen check");
+        }
     }
 
     // 13

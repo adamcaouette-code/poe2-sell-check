@@ -172,6 +172,7 @@ static class Compare {
 
     // The best place for the new item, out of the slots it fits. Every slot in the list holds something.
     public static Answer Best(Item nu, IEnumerable<string> slots, Gear gear, Build b, Focus f) {
+        if (Regex.IsMatch(nu.Class, "^(Life Flasks|Mana Flasks|Charms|Jewels)$")) return Plain(nu, slots.First(), gear, b);
         return slots.Select(s => One(nu, gear.At(s), s, b, f, gear)).OrderByDescending(a => a.Points).First();
     }
     static Answer One(Item nu, Item old, string slot, Build b, Focus f, Gear gear) {
@@ -275,6 +276,114 @@ static class Compare {
             r.Lines.Add(new Line(
                 'i', (n.Runes || o.Runes ? "Runes not counted" + (q ? ", both at 20% quality." : ".") : "Both counted at 20% quality.")));
         return new Answer { Card = r, Slot = slot, Points = points };
+    }
+    // ---- Flasks, charms and jewels ----
+    // Nothing here says how much one stat is worth against another, so no weights are made up: Swap or Keep only when one item
+    // is at least as good in every way. Anything else is your call, with what you'd gain and lose.
+    class Stat {
+        public double V; // higher is always better
+        public string Text, Amount; // Amount is just the number, to put beside the other item's
+    }
+    static double[] Nums(string s) {
+        return Regex.Matches(Regex.Replace(s ?? "", @"\([a-z]+\)", ""), @"\d+(?:\.\d+)?").Cast<Match>().Select(m => Item.Num(m.Value))
+            .ToArray();
+    }
+    static string N(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+    static Dictionary<string, Stat> Stats(Item it) {
+        var d = new Dictionary<string, Stat>();
+        string p;
+        var shown = new List<string>(); // mods the item's own numbers already include
+        if (it.Props.TryGetValue("Recovers", out p) && Nums(p).Length > 0) {
+            var v = Nums(p);
+            d["amount"] = new Stat { V = v[0], Amount = N(v[0]), Text = N(v[0]) + (p.Contains("Mana") ? " mana" : " life") + " recovered" };
+            double secs = v.Length > 1 ? v[1] : 0; // none means at once
+            d["seconds"] = new Stat { V = -secs, Amount = secs == 0 ? "at once" : N(secs) + " s", Text = secs == 0 ? "recovers at once" : "recovers over " + N(secs) + " s" };
+            shown.Add("amount recovered|recovery rate");
+        }
+        if (it.Props.TryGetValue("Lasts", out p) && Nums(p).Length > 0) {
+            d["lasts"] = new Stat { V = Nums(p)[0], Amount = N(Nums(p)[0]) + " s", Text = "lasts " + N(Nums(p)[0]) + " s" };
+            shown.Add("duration$");
+        }
+        if (it.Props.TryGetValue("Consumes", out p) && Nums(p).Length > 1 && Nums(p)[0] > 0) {
+            var v = Nums(p);
+            double uses = Math.Floor(v[1] / v[0]);
+            d["uses"] = new Stat { V = uses, Amount = N(uses), Text = N(uses) + (uses == 1 ? " use" : " uses") + " when full" };
+            shown.Add("charges per use|(increased|reduced) charges$");
+        }
+        foreach (var m in it.Mods.Where(m => m.Kind != "rune")) {
+            if (shown.Any(s => Regex.IsMatch(m.Key, s))) continue;
+            double v = m.V.Length > 0 ? m.V.Sum() : 1;
+            if (m.Key.Contains("reduced ")) v = -v;
+            if (m.Key.Contains("charges per use")) v = -v;
+            Stat had;
+            d[m.Key] = new Stat { V = v + (d.TryGetValue(m.Key, out had) ? had.V : 0), Text = m.Text,
+                Amount = string.Join(" to ", m.V.Select(N).ToArray()) };
+        }
+        return d;
+    }
+    // "Reduced" and "taken" can be good or bad depending on what they're about. Only charges per use is certain.
+    static bool Unclear(string key) { return Regex.IsMatch(key, "reduced |less | taken") && !key.Contains("charges per use"); }
+
+    static Answer Plain(Item nu, string slot, Gear gear, Build b) {
+        var old = gear.At(slot);
+        bool charm = nu.Class == "Charms", jewel = nu.Class == "Jewels";
+        var r = new Result { Title = nu.Name, Rarity = nu.Rarity, Tone = Tone.Info, Verdict = "COMPARED", Act = "Check", Big = "your call",
+            Base = "Compared with " + old.Name, Source = !jewel ? "" : b == null ? "No build picked" : ShortName(b.Name) };
+        var a = new Answer { Card = r, Slot = slot };
+        if (charm && Gear.Kind(nu) != Gear.Kind(old)) {
+            // every place is taken by another kind, and it isn't known which one you'd give up
+            a.Slot = "";
+            r.Base = "No " + Gear.Kind(nu) + " in your gear";
+            r.Big = "new effect";
+            r.Good.Add("none of your charms is this kind");
+            return a;
+        }
+        var n = Stats(nu);
+        var o = Stats(old);
+        var gains = new List<string>();
+        var losses = new List<string>();
+        bool unclear = false;
+        foreach (var k in n.Keys.Union(o.Keys)) {
+            Stat x, y;
+            n.TryGetValue(k, out x);
+            o.TryGetValue(k, out y);
+            double by = (x == null ? 0 : x.V) - (y == null ? 0 : y.V);
+            if (Math.Abs(by) < 0.001) continue;
+            unclear |= Unclear(k);
+            string line = x == null ? "missing: " + y.Text : y == null ? x.Text : x.Text + " (yours " + y.Amount + ")";
+            (by > 0 ? gains : losses).Add(Cap(line));
+            r.Lines.Add(new Line(by > 0 ? '+' : '-', Cap(line)));
+        }
+        bool radius = jewel && nu.Base.StartsWith("Time-Lost") != old.Base.StartsWith("Time-Lost");
+        if (nu.Name != old.Name && (nu.Rarity == "Unique" || old.Rarity == "Unique")) {
+            r.Good.Add("can't score a unique's effect");
+        } else if (radius) {
+            r.Good.Add("a Time-Lost jewel works differently");
+        } else if (unclear) {
+            r.Good.Add("can't tell if a mod helps or hurts");
+        } else if (gains.Count > 0 && losses.Count > 0) {
+            r.Good.Add("better in some ways, worse in others");
+        } else if (gains.Count > 0) {
+            r.Act = "Swap";
+            r.Big = "better";
+            r.Good.Add("nothing is worse than yours");
+            a.Points = 1;
+        } else {
+            r.Act = "Keep";
+            r.Big = losses.Count > 0 ? "worse" : "the same";
+            r.Good.Add(losses.Count > 0 ? "nothing is better than yours" : "same stats as yours");
+            a.Points = losses.Count > 0 ? -1 : 0;
+        }
+        if (r.Lines.Count == 0) r.Lines.Add(new Line('i', "They have the same stats."));
+        if (jewel) {
+            if (b != null)
+                r.Lines.Add(new Line('i', "Wanted mods: " + Hits(nu, new Side { At = Traits.Place.Other }, slot, b) +
+                    " on this, " + Hits(old, new Side { At = Traits.Place.Other }, slot, b) +
+                    " on yours."));
+            r.Lines.Add(new Line('i', "Jewels go in many sockets. This is against the one you saved."));
+        }
+        if (nu.Level > old.Level) r.Lines.Add(new Line('i', "Needs level " + nu.Level + "."));
+        return a;
     }
     static void Lead(Result r, string verb, List<Change> l) {
         r.Good.Add(verb + l[0].Short);

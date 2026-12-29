@@ -120,6 +120,13 @@ static class Installer {
             return false;
         }
     }
+    public static void Shortcut(string lnk, string exe) {
+        var t = Type.GetTypeFromProgID("WScript.Shell");
+        var sh = Activator.CreateInstance(t);
+        var s = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { lnk });
+        s.GetType().InvokeMember("TargetPath", BindingFlags.SetProperty, null, s, new object[] { exe });
+        s.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, s, null);
+    }
     // Goes back to the version from before the last update.
     public static bool Restore(string target) {
         string old = target + ".old";
@@ -137,6 +144,29 @@ static class Installer {
             File.Delete(target + ".old");
             File.Delete(target + ".new");
         } catch (Exception) {}
+    }
+}
+// "Start with Windows" is a shortcut in this user's own Startup folder. The file being there is the setting, so nothing else
+// has to be kept in step, and deleting the shortcut by hand unticks the box. The installed program keeps its path across updates.
+static class Startup {
+    public static string Folder = Environment.GetFolderPath(Environment.SpecialFolder.Startup); // the tests point this somewhere else
+    static string Link {
+        get { return Folder == "" ? "" : Path.Combine(Folder, "PoE2 Sell Check.lnk"); }
+    }
+    public static bool On {
+        get { return File.Exists(Link); }
+    }
+    // False if it couldn't be done. Writing it again repairs a shortcut that points somewhere old.
+    public static bool Set(bool on, string exe) {
+        try {
+            if (!on)
+                File.Delete(Link);
+            else
+                Installer.Shortcut(Link, exe);
+            return On == on;
+        } catch (Exception) {
+            return false;
+        }
     }
 }
 }
