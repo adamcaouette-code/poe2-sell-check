@@ -22,10 +22,13 @@ public class Estimate {
     // The middle price of the similar items at today's rates. One posted in divine stays the same number of divine, whatever the rate was then.
     public double Similar(double divEx, double chaosEx) {
         if (Each.Count == 0) return B;
-        return Sage.Median(Each.Select(x => x.Key == 'd' && DivEx > 0 && divEx > 0  ? x.Value / DivEx * divEx
-                                       : x.Key == 'c' && ChaosEx > 0 && chaosEx > 0 ? x.Value / ChaosEx * chaosEx
-                                                                                    : x.Value)
-                               .ToList());
+        return Sage.Median(Today(divEx, chaosEx));
+    }
+    public List<double> Today(double divEx, double chaosEx) {
+        return Each.Select(x => x.Key == 'd' && DivEx > 0 && divEx > 0  ? x.Value / DivEx * divEx
+                              : x.Key == 'c' && ChaosEx > 0 && chaosEx > 0 ? x.Value / ChaosEx * chaosEx
+                                                                           : x.Value)
+            .ToList();
     }
     public string Error = "", Code = "";
 }
@@ -336,6 +339,7 @@ public static class Sage {
         r.One = !two;
         r.Lo = two ? lo : 0;
         r.Hi = two ? hi : 0;
+        r.Listed = e.Each.Count >= 3 ? e.Today(divEx, chaosEx).Max() : 0;
         var was = r.Tone;
         // Close together: the middle. Further apart, the mods decide which one the price stays near. Each rule starts where the last one ended, so a tiny change in an estimate is a tiny change in the price.
         bool close = two && hi <= lo * 2, split = two && !close, weak = r.Scored && (r.Miss != "" || (was == Tone.Low && r.GoodMods < 2)),

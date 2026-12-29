@@ -25,6 +25,8 @@ public class Result {
     public Money Ask;
     // A rare's two estimates, in exalted, as they came: nothing rounded. 0 if there weren't two.
     public double Lo, Hi;
+    // The most any of the similar items is listed for, when there are at least three of them. 0 otherwise.
+    public double Listed;
     // Why the price can't be trusted enough to act on, in the words the card uses. Such an item is never scrapped.
     public string Doubt = "";
     // Why, in a few words for the small card: what's good about it, best first, and what's missing.
