@@ -806,6 +806,17 @@ static class Run {
                 Is(Until(2000, () => card("Dread Trail") && app.Card.Now.Act != "Saved" && !app.Card.Now.Gear),
                     "a plain press on the same item still checks its price");
                 back("");
+                // last use of the card: a disposed one can't be drawn, so showing the answer fails
+                int failed = 0;
+                System.Threading.ThreadExceptionEventHandler caught = (s, e) => failed++;
+                Application.ThreadException += caught;
+                SendMessage(win, 0x8001, IntPtr.Zero, IntPtr.Zero);
+                Clip.Set(mine, Clip.Text("card fails"));
+                app.Card.Dispose();
+                press();
+                Until(2000, () => failed > 0);
+                Is(failed > 0 && back("card fails"), "the clipboard comes back even if showing the card fails");
+                Application.ThreadException -= caught;
                 string flog = Path.Combine(tmp, "fake.log");
                 if (missed > 0) {
                     uint pid;
@@ -1268,6 +1279,15 @@ static class Run {
         History.Load(h);
         Is(History.All.Count == 2 && History.All[0].Name == "Nightfall", "good rows are kept; broken, old and future ones are dropped");
         Is(!Links.Ok(History.All[1].Url), "a bad link in the file can't be opened");
+        File.WriteAllText(h, row.Replace("10 divine", new string('1', 101)) + "\n");
+        History.Load(h);
+        Is(History.All.Count == 0, "a row with a huge price is not loaded");
+        var book = History.Book;
+        History.Book = null;
+        Is(History.Asked(new Seen { Price = "2 divine" }) == -1 && History.Asked(new Seen { Price = "3 chaos" }) == -1 &&
+                History.Asked(new Seen { Price = "12 exalted" }) == 12,
+            "without exchange rates no rate is made up when sorting");
+        History.Book = book;
         File.WriteAllLines(h, Enumerable.Range(0, 900).Select(i => row.Replace("key1", "k" + i)).ToArray());
         History.Load(h);
         for (int i = 0; i < 30; i++)
@@ -1407,6 +1427,8 @@ static class Run {
         Is(b.WantsIn("Boots1", "ms") && b.WantsIn("Boots1", "life") && b.WantsIn("Boots1", "cold"),
             "a guide that only lists stats in words works too");
         Is(b.Uniques("Belt1").Single() == "Headhunter" && b.Asks.All(a => a[0] != "..\\evil"), "unknown slot names are dropped");
+        var many = Builds.Read("{\"inventory_slots\":[" + string.Join(",", Enumerable.Repeat("{\"inventory_id\":\"Belt1\",\"unique_name\":\"Headhunter\"}", 1000).ToArray()) + "]}", "many");
+        Is(many != null && many.Asks.Count <= 400, "a build can't pile up thousands of uniques");
 
         string zip = Path.Combine(dir, "b.zip");
         using (var z = new ZipArchive(File.Create(zip), ZipArchiveMode.Create)) {
