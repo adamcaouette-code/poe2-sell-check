@@ -1,4 +1,4 @@
-/// The types every part shares. Field names follow the C# in ../src, in snake_case.
+/// The types every part shares. Field names follow the C# on the legacy-csharp branch, in snake_case.
 namespace sellcheck
 
 /// One mod line. `key` is the text in lower case with its numbers as `#`.

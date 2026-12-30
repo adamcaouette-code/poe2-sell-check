@@ -62,6 +62,7 @@ Tab moves around the Settings and Recent checks windows and Esc closes them. In 
 - It doesn't list, buy or sell anything.
 - It doesn't call the trade site's private API. It only opens trade links in your browser.
 - It has no ads, analytics or tracking, and no account. It never downloads or runs code, and it doesn't need administrator rights.
+- If it crashes, it starts itself again and says so.
 
 ## Privacy
 
@@ -97,41 +98,43 @@ Recent checks > Clear all empties the history and deletes the log. To remove eve
 
 ## How the code fits together
 
-Everything the program is made of is in `src/`, one job per file.
+The app is written in [Blood](https://github.com/anomalyco/blood). Everything it's made of is in `blood/`, one job per file.
 
 | Files | Job |
 |---|---|
-| `Program.cs`, `App.cs` | Startup, and the main flow: button pressed, item read, card shown, clipboard given back |
-| `Item.cs` | Turns the game's text into an item |
-| `PriceBook.cs`, `Money.cs` | Market prices from poe.ninja, and prices you can actually type into a shop |
-| `Brain.cs` | Works out what an item is and hands it to the right judge: `PricedItems.cs`, `RareItems.cs` or `OtherItems.cs` |
-| `Rules.cs` | What buyers want on each kind of gear, adjusted to the item level |
-| `Sage.cs` | Asks StashSage about rares, and settles it when its two estimates disagree |
-| `Decide.cs` | Turns all of that into one action: Sell, Salvage, Disenchant, Vendor or Check |
-| `Traits.cs`, `Builds.cs`, `Gear.cs`, `Compare.cs` | Comparing: reads mods as stats, imports builds, keeps your gear, and says Swap or Keep |
-| `TradeLinks.cs` | Builds the "See matching listings" searches |
-| `Card.cs`, `CardLayout.cs` | The card: how it behaves, and what's written on it |
-| `SettingsWindow.cs`, `RecentWindow.cs`, `Controls.cs`, `Art.cs`, `Fonts.cs` | The other windows and the bronze look |
-| `Clip.cs` | Holds the clipboard during a check and puts it back |
-| `Net.cs`, `Links.cs` | The only places that use the network or open the browser, with the allowed addresses and limits |
-| `Files.cs`, `History.cs`, `Config.cs`, `Install.cs` | Saved files, recent checks, settings, and safe updates |
-| `Native.cs`, `MouseWatch.cs` | Calls into Windows, and the mouse button |
+| `main.blood`, `app.blood`, `flow.blood` | Startup, and the main flow: button pressed, item read, card shown, clipboard given back |
+| `item.blood`, `types.blood`, `tables.blood` | Turns the game's text into an item, using the game data |
+| `prices.blood`, `refresh.blood`, `money.blood` | Market prices from poe.ninja, and prices you can actually type into a shop |
+| `brain.blood` | Works out what an item is and hands it to the right judge: `priced.blood`, `rares.blood` or `others.blood` |
+| `rules.blood` | What buyers want on each kind of gear, adjusted to the item level |
+| `sage.blood`, `ask.blood`, `secret.blood` | Asks StashSage about rares, settles it when its two estimates disagree, and keeps your key encrypted |
+| `decide.blood` | Turns all of that into one action: Sell, Salvage, Disenchant, Vendor or Check |
+| `traits.blood`, `builds.blood`, `gear.blood`, `compare.blood` | Comparing: reads mods as stats, imports builds, keeps your gear, and says Swap or Keep |
+| `query.blood` | Builds the "See matching listings" searches |
+| `card.blood`, `window.blood` | The card: what's written on it, and how it behaves |
+| `settings.blood`, `recent.blood`, `ui.blood`, `gdi.blood`, `tray.blood` | The other windows, the bronze look and the icon by the clock |
+| `clip.blood` | Holds the clipboard during a check and puts it back |
+| `net.blood`, `links.blood` | The only places that use the network or open the browser, with the allowed addresses and limits |
+| `files.blood`, `history.blood`, `config.blood`, `startup.blood` | Saved files, recent checks, settings, and safe updates |
+| `native.blood`, `mouse.blood` | Calls into Windows, and the mouse button |
 
-Outside `src/`: `data/` is game data built by the scripts in `tools/`, `art/` and `fonts/` go inside the program, and `tests/` has the tests, sample items and a stand-in game window.
+Outside `blood/`: `data/` is game data built by the scripts in `tools/`, `art/` and `fonts/` go inside the program, and `tests/` has sample items, saved prices and the expected answers.
 
-One press goes: `App.Press` → `Item.Parse` → `Brain.Check` → `Sage.Apply` (rares only) → `Brain.Decide` → `Card.ShowResult`.
+One press goes: `App.press` → `Item.parse` → `check` → `apply` (rares only) → `decide` → `CardWindow.show`.
 
-Good places to start a review: `RareItems.cs` and `Rules.cs` (scoring), `Sage.Apply` (disagreeing estimates) and `Decide.cs` (the final action). `.clang-format` has the code style: run `clang-format -i src/*.cs` after a change.
+Good places to start a review: `rares.blood` and `rules.blood` (scoring), `apply` in `sage.blood` (disagreeing estimates) and `decide.blood` (the final action).
 
 ## Building
 
-It's C# WinForms with no packages. On Linux with Mono:
+On 64-bit Windows with [Blood](https://github.com/anomalyco/blood/releases) 0.0.27 and LLVM:
 
 ```
-./build.sh
+.\blood\build.ps1
 ```
 
-This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. `tests/golden.tsv` holds saved answers for the sample items. It catches accidental changes, but doesn't show that a price is right. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`. Run them inside `data/`, because they write their files where you are.
+This runs the tests, then builds `PoE2SellCheck.exe` and prints where it put it. `.\blood\build.ps1 -TestOnly` only runs the tests. See [blood/README.md](blood/README.md). `tests/golden.tsv` holds saved answers for the sample items. It catches accidental changes, but doesn't show that a price is right. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`. Run them inside `data/`, because they write their files where you are.
+
+The original C# version is kept on the [`legacy-csharp`](https://github.com/adamcaouette-code/poe2-sell-check/tree/legacy-csharp) branch.
 
 ## Checking your download
 
@@ -155,6 +158,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 - Trade stat list: [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT)
 - Mod and base data: [Path of Building PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT)
 - Fonts: Barlow and Alegreya SC (SIL Open Font License)
+- Language and compiler: [Blood](https://github.com/anomalyco/blood) (MIT)
 
 The code is under the [MIT License](LICENSE). Licenses for the bundled data and fonts are in `licenses/`. Built with Claude.
 
