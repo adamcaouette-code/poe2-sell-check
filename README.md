@@ -1,6 +1,6 @@
 # PoE2 Sell Check
 
-A small Windows app for **Path of Exile 2**. Hover an item, press one button, and a card tells you what to do with it: sell it, salvage it, disenchant it, vendor it, or check the listings first.
+A small Windows app for **Path of Exile 2**. Hover an item, press one button, and a card tells you what to do with it: sell it, craft on it, salvage it, disenchant it, vendor it, or check the listings first.
 
 ![Example cards: Sell, Salvage and Worth](docs/cards.png)
 
@@ -24,6 +24,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 - Prices uniques, currency and other market items with poe.ninja, and rares with StashSage.
 - Judges mods, DPS and defences against what's possible **at that item level**.
+- Says **Craft** instead of scrapping when there's room for more on a strong item. A hammer on the card, with the advice beside it, marks any item worth crafting on.
 - Compares selling with the salvage or disenchant value, and skips sales below a minimum you choose.
 - Converts currency to divine, chaos and exalted.
 - Says "Check" rather than guessing when the estimates are far apart, only one of them reaches your minimum price, the price is an average, a mod is hidden, or there's no price.
@@ -47,6 +48,10 @@ Hold Ctrl and press your button on an item.
 - A charm is compared with your charm of the same kind (a Silver Charm with a Silver Charm). A new kind is saved in an empty place. The app can't see how many charm slots your belt gives.
 - Jewels go in many sockets, so save the weakest one you use. New jewels are compared with that one.
 
+## Looking up a price
+
+For things you don't have, such as a recipe's rewards or something in the in-game market: press your button with no item under the mouse, and press it again while the card says no item was found. Or pick **Price lookup** in the menu by the clock. Type part of a name, or a kind such as runes, gems, shields, bows or rings; separate several with commas to compare them. It lists currency, runes, uncut and lineage support gems, essences, uniques, tablets and the rest of what poe.ninja prices, but not rares.
+
 ## Settings
 
 - **Start with Windows** (off unless you tick it) puts a shortcut in your own Startup folder, and unticking removes it. No administrator rights are needed. Turning it off in Task Manager's Startup tab also works, though the box stays ticked.
@@ -54,7 +59,7 @@ Hold Ctrl and press your button on an item.
 
 ## Keyboard
 
-Tab moves around the Settings and Recent checks windows and Esc closes them. In Recent checks, Enter opens the listings and Delete removes the check.
+Tab moves around the Settings, Recent checks and Price lookup windows and Esc closes them. In Recent checks, Enter opens the listings and Delete removes the check.
 
 ## What it doesn't do
 

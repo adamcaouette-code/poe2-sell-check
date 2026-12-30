@@ -18,7 +18,7 @@ pub struct Judged {
 }
 
 pub fn no_item() -> Answer {
-    Answer { tone: Tone.Info, verdict: "NO ITEM FOUND", lines: [Line { kind: 'i', text: "Hover the item so its details show, then press your button. If this keeps happening, start the game normally, not as administrator." }] }
+    Answer { tone: Tone.Info, verdict: "NO ITEM FOUND", lines: [Line { kind: 'i', text: "Hover the item so its details show, then press your button. To look a price up by name instead, press it again now. If this keeps happening, start the game normally, not as administrator." }] }
 }
 
 /// `now` is in seconds, for what StashSage said in the last half hour.

@@ -4,6 +4,8 @@ namespace sellcheck
 pub const MOUSE_PRESS: u32 = 0x801f
 pub const MOUSE_RELEASE: u32 = 0x8020
 priv const MOUSE_CONTEXT: u32 = 0x8021
+/// Below the other two, so the thread can ask for this and WM_QUIT and leave its context queued.
+priv const MOUSE_REFRESH: u32 = 0x8000
 
 pub extern service WinMouse {
     @c_symbol("sellcheck_hook") fn hook_address() -> std.ffi.CFn<fn(i32, u64, u64) -> i64>
@@ -24,6 +26,8 @@ pub struct MouseWatch {
     priv thread: u64 = 0
     priv tid: u32 = 0
     priv until: u64 = 0
+    /// When this hook was put in.
+    priv since: u64 = 0
 }
 
 priv struct MouseState {
@@ -81,9 +85,19 @@ priv fn mouse_worker(arg: u64) -> u32 needs { WinNative, WinMouse } {
     if WinNative.post_thread(WinNative.thread_id(), MOUSE_CONTEXT, id, 0) == 0 { return 1 }
     let hook = WinMouse.install(14, WinMouse.hook_address().raw(), WinNative.module(0), 0)
     if hook == 0 { return 1 }
-    defer { let _ = WinMouse.remove(hook) }
-    if WinMouse.signal(ready) == 0 { return 1 }
-    while WinNative.get_message(mut msg, 0, 0x12, 0x12) > 0 {}
+    if WinMouse.signal(ready) == 0 {
+        let _ = WinMouse.remove(hook)
+        return 1
+    }
+    while WinNative.get_message(mut msg, 0, 0x12, MOUSE_REFRESH) > 0 {
+        if (msg[1] & 0xffffffff) != MOUSE_REFRESH.to_u64() { continue }
+        // the new one goes in first, so no click slips past, and `state.down` stays as it is
+        let fresh = WinMouse.install(14, WinMouse.hook_address().raw(), WinNative.module(0), 0)
+        if fresh == 0 { continue }
+        let _ = WinMouse.remove(hook)
+        hook = fresh
+    }
+    let _ = WinMouse.remove(hook)
     0
 }
 
@@ -109,6 +123,7 @@ pub fn MouseWatch.start(mut m: MouseWatch, hwnd: u64, trigger: str) -> bool need
     }
     m.thread = thread
     m.until = 0
+    m.since = WinNative.ticks()
     true
 }
 
@@ -118,6 +133,14 @@ pub fn MouseWatch.hear(mut m: MouseWatch, what: u32, l: u64) {
 }
 
 pub fn MouseWatch.held(m: MouseWatch) -> bool needs { WinNative } { m.on() && WinNative.ticks() < m.until }
+
+/// Windows drops a hook that once took too long to answer, and never says so. Every few seconds the hook's own
+/// thread is asked to put a fresh one in, which mends that.
+pub fn MouseWatch.refresh(mut m: MouseWatch) needs { WinNative } {
+    let now = WinNative.ticks()
+    if !m.on() || now - m.since < 5000 { return }
+    if WinNative.post_thread(m.tid, MOUSE_REFRESH, 0, 0) != 0 { m.since = now }
+}
 
 pub fn MouseWatch.stop(mut m: MouseWatch) needs { WinNative } {
     if !m.on() { return }

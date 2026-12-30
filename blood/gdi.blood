@@ -122,7 +122,7 @@ pub fn action_color(act: str) -> u32 {
         "Keep" | "Identify" => LINK_COLOR,
         "Salvage" => SALVAGE,
         "Disenchant" => DISENCHANT,
-        "Check" => CARE,
+        "Check" | "Craft" => CARE,
         _ => DIM, // Vendor, Run it
     }
 }

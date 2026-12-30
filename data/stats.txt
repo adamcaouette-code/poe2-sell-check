@@ -2,8 +2,10 @@
 # additional rare monsters are spawned from abysses in map	explicit.stat_243380454
 # additional rooms are revealed on the trial map	sanctum.stat_386901949
 # charm slot	explicit.stat_554899692
+# charm slot (global)	explicit.stat_554899692
 # charm slots	explicit.stat_554899692
 # dexterity requirement	explicit.stat_1133453872
+# extra pack of monsters around vaal beacons in map	explicit.stat_3294218801
 # extra packs of monsters around vaal beacons in map	explicit.stat_3294218801
 # intelligence requirement	explicit.stat_2153364323
 # life regeneration per second	explicit.stat_3325883026
@@ -12,6 +14,9 @@
 # maximum rage for each time you've used a skill that requires glory in the past 6 seconds, up to 5 times	explicit.stat_233359425
 # maximum rage if you've used a skill that requires glory in the past 20 seconds	explicit.stat_3302775221
 # maximum stacks of puppet master	explicit.stat_1484026495
+# metre to dodge roll distance	explicit.stat_258119672
+# metre to dodge roll distance if you haven't dodge rolled recently	explicit.stat_3350232544
+# metre to dodge roll distance if you've dodge rolled recently	explicit.stat_57896763
 # metres to dodge roll distance	explicit.stat_258119672
 # metres to dodge roll distance if you haven't dodge rolled recently	explicit.stat_3350232544
 # metres to dodge roll distance if you've dodge rolled recently	explicit.stat_57896763
@@ -680,6 +685,7 @@
 #% increased effect of fully broken armour	explicit.stat_1879206848
 #% increased effect of notable passive skills in radius	explicit.stat_4234573345
 #% increased effect of prefixes	explicit.stat_1443502073
+#% increased effect of puppet master	explicit.stat_2692607668
 #% increased effect of remnants in area	explicit.stat_3078574625
 #% increased effect of remnants in your maps	explicit.stat_3078574625
 #% increased effect of shock on you	explicit.stat_3801067695
@@ -757,7 +763,9 @@
 #% increased glory generation	explicit.stat_3143918757
 #% increased glory generation for banner skills	explicit.stat_1869147066
 #% increased gold found in map	explicit.stat_1276056105
+#% increased gold found in map (gold piles)	explicit.stat_1276056105
 #% increased gold found in this area	explicit.stat_1276056105,explicit.stat_1133965702
+#% increased gold found in this area (gold piles)	explicit.stat_1276056105
 #% increased gold found in your maps	explicit.stat_1276056105,explicit.stat_1133965702
 #% increased grenade damage	explicit.stat_3131442032
 #% increased hazard area of effect	explicit.stat_2880337602
@@ -1038,6 +1046,7 @@
 #% of damage blocked is recouped as mana	explicit.stat_2875218423
 #% of damage from deflected hits is taken from damageable companion's life before you	explicit.stat_3918757604
 #% of damage from hits is taken from your damageable companion's life before you	explicit.stat_1150343007
+#% of damage from hits is taken from your nearest shade's life before you	explicit.stat_240994661
 #% of damage from hits is taken from your nearest totem's life before you	explicit.stat_2762445213
 #% of damage from hits is taken from your spectres' life before you	explicit.stat_54812069
 #% of damage is taken from mana before life	explicit.stat_458438597
@@ -1050,6 +1059,7 @@
 #% of damage taken recouped as life	explicit.stat_1444556985
 #% of damage taken recouped as life, mana and energy shield	explicit.stat_2319832234
 #% of damage taken recouped as mana	explicit.stat_472520716
+#% of damage with werewolf and ice fragment skills converted to lightning damage	explicit.stat_4158776678
 #% of elemental damage converted to chaos damage	explicit.stat_2295988214
 #% of elemental damage converted to cold damage	explicit.stat_210092264
 #% of elemental damage converted to fire damage	explicit.stat_40154188
@@ -1163,6 +1173,7 @@
 #% to spell critical hit chance	explicit.stat_791835907
 #% to thorns critical hit chance	explicit.stat_2715190555
 #% to unarmed melee attack critical hit chance	explicit.stat_3613173483
+-# second to base energy shield recharge delay	explicit.stat_4231559485
 -# seconds to base energy shield recharge delay	explicit.stat_4231559485
 -# seconds to minion revival timer when you cast bunkerbuster	explicit.stat_153446468
 1 to armour per strength	explicit.stat_1291132817
@@ -1230,6 +1241,7 @@ all damage taken from hits contributes to magnitude of chill inflicted on you	ex
 all damage taken from hits while bleeding contributes to magnitude of chill on you	explicit.stat_2420248029
 all damage taken from hits while poisoned contributes to magnitude of chill on you	explicit.stat_1291285202
 all damage with this weapon causes electrocution buildup	explicit.stat_1910743684
+all extra content in map has a chance to be infuenced by the sanguar	explicit.stat_4103496559
 all mage's legacies have #% increased effect per duplicate mage's legacy you have	explicit.stat_3874491706
 allies in your presence deal # to # added attack chaos damage	explicit.stat_262946222
 allies in your presence deal # to # added attack cold damage	explicit.stat_2347036682
@@ -1248,6 +1260,7 @@ allies in your presence have #% increased critical hit chance	explicit.stat_1250
 allies in your presence have #% to all elemental resistances	explicit.stat_3850614073
 allies in your presence have block chance equal to yours	explicit.stat_1361645249
 allies in your presence regenerate # life per second	explicit.stat_4010677958
+allies in your presence regenerate # rage per second if you have gained rage recently	explicit.stat_678416802
 allies in your presence regenerate #% of their maximum life per second	explicit.stat_3081479811
 allies in your presence regenerate life equal to #% of your maximum life per second	explicit.stat_839061788
 allies in your presence regenerate mana equal to #% of your maximum mana per second	explicit.stat_420762674
@@ -2222,6 +2235,7 @@ apply # critical weakness to enemies when consuming a mark on them	explicit.stat
 arcane archery	explicit.stat_3831171903|35
 archon recovery period expires #% faster	explicit.stat_2586152168
 area contains # additional abysses	explicit.stat_3490187949,explicit.stat_1070816711
+area contains # additional azmeri spirit	explicit.stat_358129101
 area contains # additional azmeri spirits	explicit.stat_358129101
 area contains # additional essences	explicit.stat_395808938
 area contains # additional incubator queens	explicit.stat_1827854662
@@ -2239,6 +2253,13 @@ area contains # additional rare chests	explicit.stat_231864447
 area contains # additional shrines	explicit.stat_1468737867
 area contains # additional strongboxes	explicit.stat_3240183538
 area contains #% increased number of runic monster markers	explicit.stat_1640965354
+area contains an additional abyss	explicit.stat_1070816711
+area contains an additional essence	explicit.stat_395808938
+area contains an additional incubator queen	explicit.stat_1827854662
+area contains an additional magic chest	explicit.stat_2396719220
+area contains an additional rare chest	explicit.stat_231864447
+area contains an additional shrine	explicit.stat_1468737867
+area contains an additional strongbox	explicit.stat_3240183538
 area has #% chance to contain a shrine	explicit.stat_2571125745
 area has #% chance to contain a strongbox	explicit.stat_2388936716
 area has #% chance to contain an essence	explicit.stat_4098286334
@@ -2253,26 +2274,35 @@ area has patches of chilled ground	explicit.stat_349586058
 area has patches of ignited ground	explicit.stat_133340941
 area has patches of mana siphoning ground	explicit.stat_3190283174
 area has patches of shocked ground	explicit.stat_3477720557
+area is inhabited by # additional rogue exile	explicit.stat_3550168289
 area is inhabited by # additional rogue exiles	explicit.stat_3550168289
 area is overrun by the abyssal	explicit.stat_2741291867
 areas which contain breaches have #% chance to contain an additional breach	explicit.stat_3049505189
 areas which contain breaches have #% chance to contain three additional breaches	explicit.stat_2440265466
 areas with map powerful map bosses contain # additional shrines	explicit.stat_3042527515
+areas with map powerful map bosses contain an additional shrine	explicit.stat_3042527515
 areas with powerful map bosses contain # additional azmeri spirits	explicit.stat_775597083
 areas with powerful map bosses contain # additional essences	explicit.stat_2162684861
 areas with powerful map bosses contain # additional shrines	explicit.stat_3042527515
 areas with powerful map bosses contain # additional strongboxes	explicit.stat_3040603554
+areas with powerful map bosses contain an additional azmeri spirit	explicit.stat_775597083
+areas with powerful map bosses contain an additional essence	explicit.stat_2162684861
+areas with powerful map bosses contain an additional strongbox	explicit.stat_3040603554
 armour is increased by uncapped fire resistance	explicit.stat_713266390
 arrows fork	explicit.stat_2421436896
 arrows pierce # additional targets	explicit.stat_3423006863
 arrows pierce all targets after forking	explicit.stat_2138799639
+arrows pierce an additional target	explicit.stat_3423006863
 arrows return if they have pierced a target which had fully broken armour	explicit.stat_1243721142
 attack hits inflict spectral fire for # seconds	explicit.stat_33298888
 attack projectiles return if they pierced at least # times	explicit.stat_2720781168
 attacks chain # additional times	explicit.stat_3868118796
+attacks chain an additional time	explicit.stat_3868118796
 attacks cost an additional #% of your maximum mana	explicit.stat_2157692677
+attacks gain #% of damage as extra chaos damage	explicit.stat_1288439911
 attacks gain #% of damage as extra cold damage	explicit.stat_1484500028
 attacks gain #% of damage as extra fire damage	explicit.stat_1049080093
+attacks gain #% of damage as extra physical damage	explicit.stat_2707870225
 attacks gain #% of physical damage as extra chaos damage	explicit.stat_261503687
 attacks gain added physical damage equal to #% of their life cost	explicit.stat_755071031
 attacks have added maximum lightning damage equal to #% of maximum mana	explicit.stat_3258071686
@@ -2312,19 +2342,25 @@ bow attacks consume #% of your maximum life flask charges if possible to deal ad
 bow attacks fire # additional arrows	explicit.stat_3885405204
 bow attacks have #% surpassing chance to fire an additional projectile	explicit.stat_2463230181
 bow attacks sacrifice a random reviving minion to fire # additional arrows	explicit.stat_151300265
+bow attacks that sacrifice a minion are pinning	explicit.stat_2070767599
 bow attacks that sacrifice a minion gain #% of damage as extra physical damage	explicit.stat_696675164
 breach hives have # additional waves of hiveborn monsters	explicit.stat_2734787892
 breach hives in map have # additional waves of hiveborn monsters	explicit.stat_2734787892
+breach hives in map have an additional wave of hiveborn monsters	explicit.stat_2734787892
 breaches have #% increased monster density	explicit.stat_1210760818
 breaches have #% increased pack size	explicit.stat_1210760818
+breaches in area contain # additional clasped hand	explicit.stat_2224050171
 breaches in area contain # additional clasped hands	explicit.stat_2224050171
 breaches in area spawn # additional rare monsters	explicit.stat_1653625239
 breaches in area spawn #% increased magic monsters	explicit.stat_1090596078
+breaches in area spawn an additional rare monster	explicit.stat_1653625239
+breaches in map contain # additional clasped hand	explicit.stat_2224050171
 breaches in map contain # additional clasped hands	explicit.stat_2224050171
 breaches in map have #% increased pack size	explicit.stat_1210760818
 breaches in map open and close #% faster	explicit.stat_2504358770
 breaches in map spawn # additional rare monsters	explicit.stat_1653625239
 breaches in map spawn #% increased magic monsters	explicit.stat_1090596078
+breaches in map spawn an additional rare monster	explicit.stat_1653625239
 breaches in your maps contain # additional clasped hands	explicit.stat_2224050171
 breaches in your maps open and close #% faster	explicit.stat_2504358770
 breaches in your maps spawn # additional rare monsters	explicit.stat_1653625239
@@ -2349,6 +2385,7 @@ can have # additional instilled modifiers	explicit.stat_1135194732
 can reroll favours at ritual altars in your maps twice as many times	explicit.stat_2500154144
 can't use body armour	explicit.stat_4007482102
 can't use other rings	explicit.stat_64726306
+cannot be applied to hunting grounds	explicit.stat_3674114622
 cannot be blinded	explicit.stat_1436284579
 cannot be chilled	explicit.stat_283649372
 cannot be frozen	explicit.stat_876831634
@@ -2391,6 +2428,7 @@ chaos resistance is zero	explicit.stat_2439129490
 chaos resistance of enemies in your presence is 0	explicit.stat_992803088
 charms applied to you have #% increased effect	explicit.stat_3480095574
 charms cannot be used	explicit.stat_4223521575
+charms gain # charge per second	explicit.stat_185580205
 charms gain # charges per second	explicit.stat_185580205
 charms use no charges	explicit.stat_2620375641
 cold and fire damage in radius are transformed to apply to lightning damage	explicit.stat_895564377
@@ -2429,6 +2467,7 @@ consume a corpse in your presence every # seconds	explicit.stat_1499447468
 consume all power charges every 8 seconds to cause mana flasks to gain # flask charges per power charge consumed	explicit.stat_1857497347
 consume all power charges when you enter stealth to gain equivalent reaper's touch	explicit.stat_3148791135
 consumes all charges when used to grant bloodwell for # seconds	explicit.stat_3108160764
+contains an additional shrine to romira	explicit.stat_900830418
 convert #% of fire damage with mace skills to cold damage	explicit.stat_1683568809
 convert #% of maximum life to twice as much armour per 1% chaos resistance above 0%	explicit.stat_4274637468
 convert 100% of maximum energy shield to maximum divinity	explicit.stat_2896801635
@@ -2444,7 +2483,9 @@ critical hits ignore enemy monster lightning resistance	explicit.stat_1289045485
 critical hits ignore non-negative enemy monster elemental resistances	explicit.stat_2550130596
 critical hits impale # times	explicit.stat_3571024603
 critical hits poison the enemy	explicit.stat_62849030
+critical hits with spells apply # stack of critical weakness	explicit.stat_1550131834
 critical hits with spells apply # stacks of critical weakness	explicit.stat_1550131834
+critical hits with this weapon are corrupting	explicit.stat_3731939127
 critical strikes have culling strike	explicit.stat_2996445420
 culling strike	explicit.stat_2524254339
 culling strike against frozen enemies	explicit.stat_1158324489
@@ -2460,6 +2501,7 @@ curses you inflict ignore curse limit	explicit.stat_1793470535
 curses you inflict spread to enemies within 3 metres when cursed enemy dies	explicit.stat_986616727
 dagger skills have #% chance to double number of projectiles fired	explicit.stat_1441405520
 damage of enemies hitting you is lucky while you are on low life	explicit.stat_3753748365
+damage of enemies hitting you is unlucky while you are on low life	explicit.stat_3753748365
 damage over time cannot bypass your energy shield	explicit.stat_2886108529
 damage penetrates #% cold resistance	explicit.stat_3417711605
 damage penetrates #% elemental resistances	explicit.stat_2101383955
@@ -2515,6 +2557,7 @@ delirium monsters in map have #% increased pack size	explicit.stat_3465791711
 delirium monsters in your maps have #% increased pack size	explicit.stat_3465791711
 determining your physical damage reduction from armour	explicit.stat_3322550838
 divine flight	explicit.stat_2971398565
+dnt-unused life recovery from flasks applies to runic ward instead during effect	explicit.stat_3614871769
 dodge roll avoids all hits	explicit.stat_3518087336
 dodge roll passes through enemies	explicit.stat_1298316550
 drop ignited ground while moving, which lasts 8 seconds and ignites as though dealing fire damage equal to #% of your maximum life	explicit.stat_2356156926
@@ -2533,6 +2576,7 @@ elemental equilibrium	explicit.stat_3831171903|23
 embrace the night	explicit.stat_3831171903|36
 emergency aid	explicit.stat_3831171903|38
 empowered attacks deal #% increased damage	explicit.stat_1569101201
+empowered spells are corrupting	explicit.stat_1027907703
 enemies are culled on block	explicit.stat_381470861
 enemies chilled by your hits can be shattered as though frozen	explicit.stat_3119292058
 enemies chilled by your hits increase damage taken by chill magnitude	explicit.stat_1816894864
@@ -2579,6 +2623,7 @@ energy shield recharge starts when you use a mana flask	explicit.stat_2402413437
 equipment and skill gems have #% increased attribute requirements	explicit.stat_752930724
 equipment and skill gems have #% reduced attribute requirements	explicit.stat_752930724
 equipment has no attribute requirements	explicit.stat_2480151124
+essence monsters in map are bloodbound	explicit.stat_1987995822
 eternal youth	explicit.stat_3831171903|15
 evasion rating is doubled if you have not been hit recently	explicit.stat_1272938854
 evasion rating is doubled while sprinting	explicit.stat_3013194536
@@ -2596,6 +2641,7 @@ every rage also grants #% increased armour	explicit.stat_2995914769
 every rage also grants #% increased freeze buildup	explicit.stat_1861029758
 every rage also grants #% increased physical damage taken	explicit.stat_70236565
 every rage also grants #% increased stun threshold	explicit.stat_352044736
+every second, inflicts critical weakness on enemies in your presence for # second	explicit.stat_1052498387
 every second, inflicts critical weakness on enemies in your presence for # seconds	explicit.stat_1052498387
 excess life recovery added as guard for # seconds	explicit.stat_636464211
 excess life recovery from leech is applied to energy shield	explicit.stat_999436592
@@ -2607,6 +2653,7 @@ expeditions contain # vaal relics in map	explicit.stat_2852112245
 expeditions have #% surpassing chance to contain an additional verisium remnant	explicit.stat_3653794255
 expeditions have #% surpassing chance to duplicate runic monsters in map	explicit.stat_779964546
 expeditions in area have # remnants	explicit.stat_3753446846
+expeditions in map have # remnant	explicit.stat_3753446846
 expeditions in map have # remnants	explicit.stat_3753446846
 expeditions in your maps have # remnants	explicit.stat_3753446846
 extra blood	explicit.stat_1524607418
@@ -2635,6 +2682,7 @@ fragment skills deal #% increased damage	explicit.stat_3127297696
 freeze you inflict can be consumed # times before being removed	explicit.stat_1799735797
 freezes enemies that are on full life	explicit.stat_2260055669
 freezes targets with opening blows	explicit.stat_4029077262
+freezes targets with opening blows, no more than once per enemy	explicit.stat_4029077262
 fully armour broken enemies you kill with hits shatter	explicit.stat_3278008231
 gain # daresso's dance whenever you consume a frenzy charge	explicit.stat_985081054
 gain # darkness on hit with chaos skills	explicit.stat_3834562438
@@ -2675,6 +2723,7 @@ gain #% of damage as extra fire damage per sacrificial flame	explicit.stat_31978
 gain #% of damage as extra fire damage while you are missing runic ward	explicit.stat_589361270
 gain #% of damage as extra fire damage with spells	explicit.stat_1321054058
 gain #% of damage as extra lightning damage	explicit.stat_3278136794
+gain #% of damage as extra lightning damage against frozen targets	explicit.stat_1629698196
 gain #% of damage as extra lightning damage while you are missing runic ward	explicit.stat_457920946
 gain #% of damage as extra lightning damage with spells	explicit.stat_323800555
 gain #% of damage as extra physical damage	explicit.stat_4019237939
@@ -2715,6 +2764,7 @@ gain finality for # seconds per combo expended when using skills	explicit.stat_4
 gain fortified when you block a hit while your shield is raised	explicit.stat_331546874
 gain guard equal to #% of current runic ward for # seconds when effect ends	explicit.stat_3069759106
 gain guard equal to #% of missing energy shield for 4 seconds when you dodge roll	explicit.stat_469006068
+gain guard equal to current runic ward for # seconds when effect ends	explicit.stat_3069759106
 gain guard for # seconds equal to #% of damage blocked	explicit.stat_934192761
 gain guard for 4 seconds equal to #% of damage blocked	explicit.stat_934192761
 gain no inherent bonus from intelligence	explicit.stat_4187571952
@@ -2727,6 +2777,7 @@ gain redblade ferocity for # seconds when your warcry counts at least # power	ex
 gain sand-ingrained after inflicting a total of # wind blades	explicit.stat_1637915465
 gain sand-ingrained after using a skill from ready stance	explicit.stat_2601181360
 gain tailwind on critical hit, no more than once per second	explicit.stat_2459662130
+gain unholy might for # second when your minions revive	explicit.stat_2468063514
 gain unholy might for # seconds when your minions revive	explicit.stat_2468063514
 gains # charges per second	explicit.stat_1873752457
 gains # charges when you use a skill per 1% of maximum life in that skill's upfront cost	explicit.stat_3213228749
@@ -2745,9 +2796,12 @@ grants onslaught during effect	explicit.stat_618665892
 grants up to your maximum rage on use	explicit.stat_1509210032
 grants wildwood empowerment bonuses based on your charms	explicit.stat_3332968253
 grenade skills fire # additional projectiles	explicit.stat_1980802737
+grenade skills fire an additional projectile	explicit.stat_1980802737
+grenade skills have # cooldown use	explicit.stat_2250681686
 grenade skills have # cooldown uses	explicit.stat_2250681686
 grenades have #% chance to activate a second time	explicit.stat_538981065
 has	sanctum.sanctum_effect_0
+has # charm slot	explicit.stat_2582079000,explicit.stat_1416292992
 has # charm slots	explicit.stat_2582079000,explicit.stat_1416292992
 has # to # fire damage, # to # per boss's face broken	explicit.stat_1955786041
 has # to # physical damage, # to # per boss's face broken	explicit.stat_1955786041
@@ -2855,12 +2909,14 @@ hits against you have #% increased critical hit chance while you are chilled	exp
 hits against you have #% reduced critical damage bonus	explicit.stat_3855016469
 hits against you have #% reduced critical damage bonus per socket filled	explicit.stat_701923421
 hits daze enemies that are on full life	explicit.stat_973826230
+hits from your sand disks inflict # wind blade	explicit.stat_1390227996
 hits from your sand disks inflict # wind blades	explicit.stat_1390227996
 hits have #% chance to ignore enemy monster physical damage reduction	explicit.stat_2839577586
 hits have #% chance to treat enemy monster elemental resistance values as inverted	explicit.stat_3593401321
 hits have #% increased critical hit chance against you	explicit.stat_4270096386
 hits that freeze targets always inflict bleeding	explicit.stat_3305101652
 hits treat frozen enemy monster elemental resistance values as inverted	explicit.stat_3882978883
+hits which inflict wind blades on unique targets inflict # wind blade	explicit.stat_1549929584
 hits which inflict wind blades on unique targets inflict # wind blades	explicit.stat_1549929584
 hits with empowered attacks impale	explicit.stat_2459521163
 hits with empowered attacks impale # times	explicit.stat_2459521163
@@ -2882,6 +2938,7 @@ hits with this weapon penetrate #% lightning resistance	explicit.stat_2387539034
 hits with this weapon penetrate infinite cold resistance of chilled monsters	explicit.stat_189682386
 hits with this weapon penetrate infinite lightning resistance of shocked monsters	explicit.stat_3013347982
 hollow palm technique	explicit.stat_3831171903|27
+hulking form	explicit.stat_3444701933
 ice crystals have #% increased maximum life per 5% cold resistance you have	explicit.stat_740421489
 if map was not previously irradiated, completing map adds irradiation instead	explicit.stat_2371108370
 ignite you inflict deals chaos damage instead of fire damage	explicit.stat_983582600
@@ -2892,6 +2949,7 @@ ignore all movement penalties from armour	explicit.stat_1311723478
 ignore strength requirements of main hand weapon	explicit.stat_177874018
 immobilise enemies at #% buildup instead of 100%	explicit.stat_4238331303
 immune to chill	explicit.stat_3510243006
+impales # time on hit with slam skills	explicit.stat_2852392113
 impales # times on hit with slam skills	explicit.stat_2852392113
 inactive ammunition skills overload a bolt every # seconds	explicit.stat_1482706356
 increases and reductions to	explicit.stat_895564377
@@ -2913,6 +2971,7 @@ inflict corrupted blood equal to #% of your maximum life when you block	explicit
 inflict elemental exposure on hit while you have a ruby and an emerald socketed in your tree	explicit.stat_2951965588
 inflict elemental exposure on hit, lowering total elemental resistances by #%	explicit.stat_533542952
 inflict fire exposure on shocking an enemy	explicit.stat_1538879632
+inflict haunted for # second on blinding an enemy	explicit.stat_2976823491
 inflict haunted for # seconds on blinding an enemy	explicit.stat_2976823491
 inflict lightning exposure on critical hit	explicit.stat_2665488635
 inflicts a random curse on you when your totems die, ignoring curse limit	explicit.stat_2918129907
@@ -2924,6 +2983,7 @@ inherent rage loss starts # seconds later	explicit.stat_3987691524
 instant recovery	explicit.stat_1526933524
 insufficient mana doesn't prevent your sword skills	explicit.stat_2053574682
 intimidate enemies in your presence on kill	explicit.stat_3645995347
+intimidate enemies on block for # second	explicit.stat_3703496511
 intimidate enemies on block for # seconds	explicit.stat_3703496511
 invocated skills have #% increased maximum energy	explicit.stat_1615901249
 invocated spells deal #% increased damage	explicit.stat_2880392358
@@ -2943,6 +3003,8 @@ leech life #% slower	explicit.stat_1570501432
 leeches #% of maximum life when you cast a spell	explicit.stat_335699483
 leeches #% of physical damage as life	explicit.stat_55876295
 leeches #% of physical damage as mana	explicit.stat_669069897
+left ring slot: projectiles from spells cannot chain	explicit.stat_3647242059
+left ring slot: projectiles from spells fork	explicit.stat_2437476305
 legacy of amethyst	explicit.stat_264262054|1
 legacy of basalt	explicit.stat_264262054|2
 legacy of bismuth	explicit.stat_264262054|3
@@ -2985,8 +3047,10 @@ lightning resistance does not affect lightning damage taken	explicit.stat_399995
 lightning resistance is unaffected by area penalties	explicit.stat_3631920880
 lightning skills chain # times	explicit.stat_4123841473
 loads # additional bolts	explicit.stat_1967051901
+loads an additional bolt	explicit.stat_1967051901
 lord of the wilds	explicit.stat_3831171903|31
 lose # daresso's dance when you take damage from a hit	explicit.stat_3140122343
+lose # endurance charge when you take damage from a deflected hit	explicit.stat_502237650
 lose # endurance charges when you take damage from a deflected hit	explicit.stat_502237650
 lose # life when you use a skill	explicit.stat_1902409192
 lose #% life per second while you have no runic ward during effect	explicit.stat_1147913864
@@ -2998,6 +3062,7 @@ lose all rage on reaching maximum rage	explicit.stat_3851480592
 lose all rage when you use a warcry to empower 1 additional attack per # rage lost	explicit.stat_1024202721
 lose all tailwind when hit	explicit.stat_367897259
 losing life causes you to gain that much corrupted blood	explicit.stat_1574835914
+lunar blessing remains active in bear and wyvern forms	explicit.stat_3471964705
 maim on critical hit	explicit.stat_2895144208
 mana flasks gain # charges per second	explicit.stat_2200293569
 mana flasks used while on low mana apply recovery instantly	explicit.stat_1839832419
@@ -3014,8 +3079,10 @@ map also counts as a water map	explicit.stat_3271982291
 map boss has #% chance to drop a waystone of the current tier or higher	explicit.stat_1314787770
 map bosses are hunted by azmeri spirits	explicit.stat_2588474575
 map bosses grant #% increased experience	explicit.stat_3860150265
+map bosses have # additional modifier	explicit.stat_1458461453
 map bosses have # additional modifiers	explicit.stat_1458461453
 map contains # additional abysses	explicit.stat_3490187949,explicit.stat_1070816711
+map contains # additional azmeri spirit	explicit.stat_358129101
 map contains # additional azmeri spirits	explicit.stat_775597083,explicit.stat_358129101
 map contains # additional essences	explicit.stat_2162684861,explicit.stat_395808938
 map contains # additional rare chests	explicit.stat_231864447
@@ -3023,6 +3090,25 @@ map contains # additional shrines	explicit.stat_3042527515,explicit.stat_1468737
 map contains # additional strongboxes	explicit.stat_3040603554,explicit.stat_3240183538
 map contains # additional summoning circles	explicit.stat_2839545956
 map contains #% increased number of runic monster markers	explicit.stat_1640965354
+map contains a bloodbound feeder	explicit.stat_856054164
+map contains an additional abyss	explicit.stat_1070816711
+map contains an additional azmeri spirit	explicit.stat_775597083
+map contains an additional bloodbound rogue exile	explicit.stat_3289741000
+map contains an additional essence	explicit.stat_395808938,explicit.stat_2162684861
+map contains an additional rare chest	explicit.stat_231864447
+map contains an additional shrine	explicit.stat_1468737867,explicit.stat_3042527515
+map contains an additional strongbox	explicit.stat_3040603554
+map contains an additional summoning circle	explicit.stat_2839545956
+map contains caedron, the hyena lord and many packs of lesser beasts	explicit.stat_1869653754
+map contains chetza, the feathered plague and many packs of mutated wildlife	explicit.stat_2389318376
+map contains gorian, the moving earth and many packs of their brood of vermin	explicit.stat_286272493
+map contains karash, the dune dweller and many packs of arachnoids	explicit.stat_3289135505
+map contains the black crow and many packs of bramble beasts	explicit.stat_1592393706
+map contains the crimson wildwood	explicit.stat_2862642443
+map contains the sandstrider and many packs aquatic mutations	explicit.stat_2331158889
+map contains xilozoma, the maw-beast and many packs of beasts infused with the elements	explicit.stat_2771409108
+map contains zekoa, the headcrusher and many packs of brutish quadrapeds	explicit.stat_1269385073
+map has # additional random modifier	explicit.stat_588512487
 map has # additional random modifiers	explicit.stat_588512487
 map has #% chance to contain an additional breach	explicit.stat_3049505189
 map has #% chance to contain four additional abysses	explicit.stat_2890355696
@@ -3036,6 +3122,7 @@ map has #% increased chance to contain strongboxes	explicit.stat_4279535856
 map has #% increased magic monsters	explicit.stat_3873704640
 map has #% increased monster rarity	explicit.stat_4142653832
 map has #% increased number of rare monsters	explicit.stat_3793155082
+map is inhabited by # additional rogue exile	explicit.stat_3550168289
 map is inhabited by # additional rogue exiles	explicit.stat_3550168289
 map is overrun by the abyssal	explicit.stat_2741291867
 mark skills have #% increased skill effect duration	explicit.stat_2594634307
@@ -3118,6 +3205,7 @@ monsters have #% increased freeze buildup	explicit.stat_3998863698
 monsters have #% increased shock chance	explicit.stat_1984618452
 monsters have #% increased stun buildup	explicit.stat_115425161
 monsters have #% increased stun threshold	explicit.stat_4101943684
+monsters inflict # grasping vine on hit	explicit.stat_1751584857
 monsters inflict # grasping vines on hit	explicit.stat_1751584857
 monsters inflict #% increased flammability magnitude	explicit.stat_2508044078
 monsters sacrificed at ritual altars grant #% increased tribute	explicit.stat_159726667
@@ -3127,6 +3215,7 @@ monsters take #% increased damage	sanctum.stat_3114474137
 monsters take #% reduced extra damage from critical hits	explicit.stat_337935900
 moving while bleeding doesn't cause you to take extra damage	explicit.stat_4112450013
 natural rare monsters in area eat the souls of slain monsters in their presence	explicit.stat_1266185101
+natural rare monsters in area have # extra abyssal modifier	explicit.stat_1168851547
 natural rare monsters in area have # extra abyssal modifiers	explicit.stat_1168851547
 necromantic talisman	explicit.stat_3831171903|12
 no inherent loss of rage	explicit.stat_4163076972
@@ -3138,6 +3227,7 @@ non-channelling skills deal #% increased spell damage per 100 maximum mana	expli
 non-channelling skills have #% increased spell critical hit chance per 100 maximum life	explicit.stat_170426423
 non-channelling skills have #% increased spell critical hit chance per 100 maximum mana	explicit.stat_1367999357
 non-channelling spells cost an additional #% of your maximum life	explicit.stat_1920747151
+non-channelling spells cost an additional #% of your maximum mana	explicit.stat_772107001
 non-channelling spells have #% increased magnitude of ailments per 100 maximum life	explicit.stat_4245905059
 notable passive skills in radius also grant # to maximum rage	explicit.stat_1846980580
 notable passive skills in radius also grant # to spirit	explicit.stat_3991877392
@@ -3280,6 +3370,7 @@ pain attunement	explicit.stat_3831171903|7,explicit.stat_98977150
 parried debuff lasts for an additional # second	explicit.stat_1156833964
 parried debuff lasts for an additional # seconds	explicit.stat_1156833964
 parried enemies take more spell damage instead of more attack damage	explicit.stat_3488640354
+parrying applies # stack of critical weakness	explicit.stat_2104138899
 parrying applies # stacks of critical weakness	explicit.stat_2104138899
 passives in radius can be allocated without being connected to your tree	explicit.stat_4077035099
 passives in radius of ancestral bond can be allocated	explicit.stat_2422708892|45202
@@ -3327,8 +3418,10 @@ physical damage from hits contributes to chill magnitude and freeze buildup	expl
 physical damage is pinning	explicit.stat_2041668411
 physical damage of enemies hitting you is lucky	explicit.stat_2424163939
 physical damage with hits is lucky	explicit.stat_3587689189
+physical spell hits inflict bleeding	explicit.stat_860496443
 pin enemies which are primed for pinning	explicit.stat_3063814459
 pinned enemies cannot perform actions	explicit.stat_451088309
+pinned you inflict on rare or unique targets can be consumed # time before being removed	explicit.stat_3793216008
 pinned you inflict on rare or unique targets can be consumed # times before being removed	explicit.stat_3793216008
 place up to your totem limit when placing a ballista totem	explicit.stat_2746605664
 players and monsters fire # additional projectiles	explicit.stat_1309819744
@@ -3377,6 +3470,7 @@ projectiles deal 0% more hit damage to targets in the first 3.5 metres of their 
 projectiles from dagger skills can chain from any number of bleeding targets	explicit.stat_969736502
 projectiles from spells cannot pierce	explicit.stat_3826125995
 projectiles from spells chain # times	explicit.stat_1517628125
+projectiles from spells fork	explicit.stat_1199718219
 projectiles have #% additional chance to chain	explicit.stat_3919642001
 projectiles have #% chance for an additional projectile when forking	explicit.stat_3003542304
 projectiles have #% chance to chain an additional time from terrain	explicit.stat_4081947835
@@ -3390,6 +3484,7 @@ raise zombie does not consume a corpse or power charge	explicit.stat_1742371845
 raised zombies are always empowered	explicit.stat_3973628518
 raised zombies have infinite duration	explicit.stat_2111569791
 rare monsters deal #% increased damage	sanctum.stat_199414195
+rare monsters have # additional modifier	explicit.stat_2550456553
 rare monsters have # additional modifiers	explicit.stat_2550456553
 rare monsters have a #% surpassing chance to have an additional modifier	explicit.stat_3732878551
 rare monsters in map have a #% surpassing chance to have an additional modifier	explicit.stat_3732878551
@@ -3444,6 +3539,7 @@ remove bleeding on you when you use a life flask	explicit.stat_1394184789
 removes #% of life recovered from mana when used	explicit.stat_648019518
 removes #% of mana recovered from life when used	explicit.stat_959641748
 repeatable attacks have #% chance to repeat an additional time	explicit.stat_3182919012
+repeatable attacks with this bow repeat # time if no enemies are in your presence	explicit.stat_2306588612
 repeatable attacks with this bow repeat # times if no enemies are in your presence	explicit.stat_2306588612
 repeatable spells have #% chance to repeat an additional time	explicit.stat_3813829651
 require # additional enemies to be surrounded	explicit.stat_2267564181
@@ -3466,10 +3562,13 @@ revived monsters from ritual altars in area have #% increased chance to be magic
 revived monsters from ritual altars in area have #% increased chance to be rare	explicit.stat_3979184174
 revived monsters from ritual altars in map have #% increased chance to be magic	explicit.stat_1031644647
 revived monsters from ritual altars in map have #% increased chance to be rare	explicit.stat_3979184174
+right ring slot: projectiles from spells cannot fork	explicit.stat_2933024469
 right ring slot: projectiles from spells chain # times	explicit.stat_1555918911
 ritual altars allow rerolling favours # additional times	explicit.stat_120737942
 ritual altars in area allow rerolling favours # additional times	explicit.stat_120737942
+ritual altars in area allow rerolling favours an additional time	explicit.stat_120737942
 ritual altars in map allow rerolling favours # additional times	explicit.stat_120737942
+ritual altars in map allow rerolling favours an additional time	explicit.stat_120737942
 ritual cadence	explicit.stat_3831171903|29
 ritual favours in area have #% increased chance to be omens	explicit.stat_4219853180
 ritual favours in map have #% increased chance to be omens	explicit.stat_4219853180
@@ -3496,6 +3595,7 @@ skill gems have no attribute requirements	explicit.stat_4245256219
 skills can build and retain combo regardless of weapon set	explicit.stat_650991853
 skills cost divinity instead of mana or life	explicit.stat_467146530
 skills deal #% increased damage per connected red support gem	explicit.stat_3947148752
+skills detonated by detonators deal #% more damage	explicit.stat_7517087
 skills from corrupted gems have #% increased cost efficiency during any flask effect	explicit.stat_2638381947
 skills from corrupted gems have #% of mana costs converted to life costs	explicit.stat_2035336006
 skills gain #% of damage as chaos damage per 3 life cost	explicit.stat_4117005593
@@ -3521,6 +3621,7 @@ skills which leap into the air grant agility when you land	explicit.stat_3559798
 skills which leap into the air trigger thunderous impact when you land	explicit.stat_3799657280
 skills which require glory generate # glory every # seconds	explicit.stat_2480962043
 skills which require glory generate # glory every 2 seconds	explicit.stat_2480962043
+skills which throw traps have # cooldown use	explicit.stat_4001105802
 skills which throw traps have # cooldown uses	explicit.stat_4001105802
 slam skills you use yourself cause an additional aftershock	explicit.stat_2940260479
 slam skills you use yourself have #% increased aftershock area of effect	explicit.stat_4236459278
@@ -3634,6 +3735,7 @@ spell hits gain #% of damage as extra chaos damage per curse on target	explicit.
 spell hits gain #% of damage as extra physical damage per curse on target	explicit.stat_1548338404
 spell skills have #% increased area of effect	explicit.stat_1967040409
 spells gain #% of damage as extra chaos damage	explicit.stat_555706343
+spells have # second to total cast time	explicit.stat_2624631072
 spells have # seconds to total cast time	explicit.stat_2624631072
 spells have #% increased cooldown recovery rate	explicit.stat_1493485657
 spells have a #% chance to inflict withered for 4 seconds on hit	explicit.stat_2348696937
@@ -3646,7 +3748,9 @@ storm skills have # to limit	explicit.stat_4290456298
 strength can satisfy other attribute requirements of melee weapons and melee skills	explicit.stat_2230687504
 strike skills which create bells are ancestrally boosted	explicit.stat_1356652854
 strikes deal splash damage	explicit.stat_3675300253
+strongboxes in map summon bloodbound rare monsters	explicit.stat_2392272770
 stun threshold is doubled while blocking	explicit.stat_3686997387
+summoning circles are bent to the will of romira	explicit.stat_4095432077
 surprise enemies in your presence when you break stealth	explicit.stat_2091914619
 sword skills convert #% of physical damage to chaos damage	explicit.stat_1161309333
 sword skills used from ready stance have #% chance to be echoed	explicit.stat_1669696904
@@ -3671,9 +3775,11 @@ temporary minion skills have # to limit of minions summoned	explicit.stat_105893
 the bodach haunts your presence	explicit.stat_3783473032
 the effect of blind on you is reversed	explicit.stat_1010703902
 the effect of chill on you is reversed	explicit.stat_2955966707
+the final bolt of crossbow attacks inflicts bleeding on hit	explicit.stat_3595175826
 the first # unearthed runic monsters will be rare monsters in map	explicit.stat_3963944561
 the herald of the scourge drops # additional invocations	sanctum.stat_1175354969
 the merchant has # additional choices	sanctum.stat_290775436
+the next # fire spell you cast after gaining a fire infusion is ancestrally boosted	explicit.stat_2079437353
 the next # fire spells you cast after gaining a fire infusion are ancestrally boosted	explicit.stat_2079437353
 this flask cannot be used but applies its effect constantly	explicit.stat_2980117882
 this item gains bonuses from socketed items as though it was a body armour	explicit.stat_1087787187
@@ -3719,15 +3825,19 @@ trigger toxic pustule when you poison an enemy	explicit.stat_784771706
 triggered spells deal #% increased spell damage	explicit.stat_3067892458
 triggers level # manifest dancing dervishes on rampage	explicit.stat_4007938693
 trusted kinship	explicit.stat_3831171903|25
+unaffected by bleeding	explicit.stat_3509044263
 undead minions cannot be killed	explicit.stat_1687516250
 undead minions deal #% more damage per 5% of maximum life they have missing	explicit.stat_3563595647
 undead minions have #% increased reservation	explicit.stat_1176947534
+unique monsters have # additional rare modifier	explicit.stat_3371085671
 unique monsters have # additional rare modifiers	explicit.stat_3371085671
 unique monsters in your maps have # additional rare modifiers	explicit.stat_3371085671
 unstable breaches have #% increased chance to contain vruun, marshal of xesht	explicit.stat_2433436306
 unstable breaches in map have #% increased chance to contain vruun, marshal of xesht	explicit.stat_2433436306
 unstable breaches in map spawn # additional rare monsters when stabilised	explicit.stat_3762913035
+unstable breaches in map spawn an additional rare monster when stabilised	explicit.stat_3762913035
 unstable breaches in map take # additional seconds to collapse after timer is filled	explicit.stat_4104094246
+unstable breaches in map take an additional second to collapse after timer is filled	explicit.stat_4104094246
 unstable breaches spawn # additional rare monsters when stabilised	explicit.stat_3762913035
 unstable breaches take # additional seconds to collapse after timer is filled	explicit.stat_4104094246
 unwavering stance	explicit.stat_3831171903|3,explicit.stat_1683578560
@@ -3740,6 +3850,7 @@ using a mana flask grants guard equal to #% of flask's recovery amount for 4 sec
 vaal pact	explicit.stat_3831171903|20,explicit.stat_2257118425
 verisium remnants have #% chance to add an additional runic modifier in map	explicit.stat_3871299443
 virtuous	explicit.stat_1132041585
+walking calamity remains active in werewolf and wyvern forms	explicit.stat_1516616862
 warcries empower # additional attacks	explicit.stat_1434716233
 warcries empower an additional attack	explicit.stat_1434716233
 warcries explode corpses dealing #% of their life as physical damage	explicit.stat_11014011
@@ -3747,6 +3858,7 @@ warcries inflict blind	explicit.stat_1926991362
 warcry skills have #% increased area of effect	explicit.stat_2567751411
 wayfarer	explicit.stat_2796170852
 when corrupted blood reaches half your maximum life, remove it to gain petrified blood	explicit.stat_623135279
+when you consume a charge trigger chaotic surge to gain # chaos surge	explicit.stat_447757144
 when you consume a charge trigger chaotic surge to gain # chaos surges	explicit.stat_447757144
 when you gain a key #% chance to gain another	sanctum.stat_3170238729
 when you kill a rare monster, you gain its modifiers for 60 seconds	explicit.stat_2913235441
@@ -3767,24 +3879,33 @@ you are blind	explicit.stat_3774577097
 you are blood-soaked	explicit.stat_2366265328
 you are considered on low life while at #% of maximum life or below instead	explicit.stat_356835700
 you are cursed with despair	explicit.stat_2177148618
+you are unaffected by ignite	explicit.stat_2635869389
+you are unaffected by poison	explicit.stat_1953432004
 you can apply # additional curses	explicit.stat_30642521
 you can apply # maximum impales on targets	explicit.stat_3379340589
 you can have any number of companions of different types	explicit.stat_603573028
 you can have two companions of different types	explicit.stat_1888024332
+you can only socket # ruby jewel in this item	explicit.stat_853326030
 you can only socket emerald jewels in this item	explicit.stat_3598729471
 you can only socket ruby jewels in this item	explicit.stat_4031148736
 you can only socket sapphire jewels in this item	explicit.stat_21302430
 you can socket # additional copies of each lineage support gem, in different skills	explicit.stat_664024640
+you can socket an additional copy of each lineage support gem, in different skills	explicit.stat_664024640
 you can wield two-handed axes, maces and swords in one hand	explicit.stat_3635316831
+you cannot be chilled for # second after being chilled	explicit.stat_2306924373
 you cannot be chilled for # seconds after being chilled	explicit.stat_2306924373
 you cannot be chilled or frozen	explicit.stat_2996245527
+you cannot be frozen for # second after being frozen	explicit.stat_3612464552
 you cannot be frozen for # seconds after being frozen	explicit.stat_3612464552
+you cannot be ignited for # second after being ignited	explicit.stat_947072590
 you cannot be ignited for # seconds after being ignited	explicit.stat_947072590
+you cannot be shocked for # second after being shocked	explicit.stat_215346464
 you cannot be shocked for # seconds after being shocked	explicit.stat_215346464
 you cannot increase the rarity of items found	explicit.stat_993866933
 you cannot sprint	explicit.stat_1536107934
 you count as on full mana while at #% of maximum mana or above	explicit.stat_423304126
 you count as on low life	explicit.stat_1948890843
+you count as on low life if you reached low life in the past # second	explicit.stat_2808883319
 you count as on low life if you reached low life in the past # seconds	explicit.stat_2808883319
 you count as on low life while at #% of maximum mana or below	explicit.stat_3154256486
 you count as on low mana while at #% of maximum life or below	explicit.stat_1143240184
@@ -3803,8 +3924,10 @@ you have unholy might	explicit.stat_3007552094
 you lose #% of maximum energy shield per second	explicit.stat_2350411833
 you take #% of damage from blocked hits	explicit.stat_2905515354
 you take #% of damage from blocked hits while blocking	explicit.stat_3694078435
+you take fire damage instead of physical damage from bleeding	explicit.stat_2022332470
 your armour cannot be broken	explicit.stat_817816863
 your armour, evasion and energy shield are zero	sanctum.stat_698936647
+your base energy shield recharge delay is # second	explicit.stat_3091132047
 your base energy shield recharge delay is # seconds	explicit.stat_3091132047
 your critical damage bonus is 250%	explicit.stat_2516303866
 your critical hit chance cannot be rerolled	explicit.stat_4159551976
@@ -3826,6 +3949,7 @@ your maps which contain breaches have #% chance to contain three additional brea
 your maximum energy shield is equal to #% of your strength	explicit.stat_758226825
 your maximum resistances are #%	explicit.stat_798767971
 your minions are gigantic if they have revived recently	explicit.stat_1265767008
+your minions gain unholy might for # second when they revive	explicit.stat_2689440364
 your minions gain unholy might for # seconds when they revive	explicit.stat_2689440364
 your sand disks are vampiric	explicit.stat_2092597503
 your speed is unaffected by slows	explicit.stat_50721145
