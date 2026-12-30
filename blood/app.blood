@@ -64,6 +64,8 @@ pub struct App {
     pub settings: Vec<Settings> = []
     pub recent: Vec<Recent> = []
     pub lookup: Vec<Lookup> = []
+    /// "Find an upgrade", when it's open.
+    pub upgrades: Vec<UpgradeWindow> = []
     pub mouse: MouseWatch = MouseWatch {}
     pub game: GameWindow = GameWindow {}
     pub hotkey_on: bool = false
@@ -328,6 +330,7 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
         a.link_text = text.clone()
         a.show(move r, move link)
+        a.refill_upgrades()
         return
     }
     if item is .Some(_) && a.card.open && text == a.last_text && !manual {
@@ -417,6 +420,28 @@ pub fn App.show_lookup(mut a: App, back: u64) needs { std.sys.Clock, Gdi, WinUi,
     a.lookup[0].show(back)
 }
 
+pub fn App.show_upgrades(mut a: App) needs { Gdi, WinUi, WinCard } {
+    if a.upgrades.is_empty() || !a.upgrades[0].f.alive() { a.upgrades = [UpgradeWindow.open(a.paint, a.cfg.budget, a.cfg.budget_unit, a.icon)] }
+    a.refill_upgrades()
+    a.upgrades[0].show()
+}
+
+/// After the gear or the build changes, so the open window doesn't rank what you no longer wear.
+priv fn App.refill_upgrades(mut a: App) needs { WinUi, WinCard } {
+    if a.upgrades.is_empty() { return }
+    let build = a.builds.find(a.cfg.build)
+    let first = upgrade_first(build.is_some(), a.gear.count())
+    let rows: Vec<Upgrade> = if build is .Some(b) { plan_upgrades(a.t, a.gear, b, a.cfg.focus) } else { [] }
+    a.upgrades[0].fill(move rows, first, a.cfg.league)
+}
+
+priv fn App.keep_budget(mut a: App, budget: f64, unit: str) needs { std.sys.Fs } {
+    if budget == a.cfg.budget && unit == a.cfg.budget_unit { return }
+    a.cfg.budget = budget
+    a.cfg.budget_unit = unit.clone()
+    let _ = a.cfg.save(a.file("settings.txt"))
+}
+
 /// After the prices change, so the open window doesn't keep showing the old ones.
 priv fn App.refill_lookup(mut a: App) needs { WinUi, WinCard } {
     if !a.lookup.is_empty() { a.lookup[0].fill(a.pb) }
@@ -459,6 +484,9 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     if boot != startup_on() && !startup_set(boot, a.exe) {
         let _ = WinUi.ask(a.window, wide("Couldn't change Start with Windows. Your antivirus may have blocked it."), wide("PoE2 Sell Check"), 0)
     }
+    // the budget belongs to the upgrade window, which may have changed it since Settings opened
+    c.budget = a.cfg.budget
+    c.budget_unit = a.cfg.budget_unit.clone()
     c.locked = if key == "" { "" } else { lock_key(key) }
     a.key = key
     a.cfg = move c
@@ -478,6 +506,7 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     a.start()
     // the league may have changed
     a.refill_lookup()
+    a.refill_upgrades()
     if a.key != "" { a.want.push(Want.Test(true)) }
     a.say("PoE2 Sell Check is running", "In the game, hover an item and press: ${nice_trigger(a.cfg.trigger)}. Hold Ctrl too to compare it with your gear.", 0)
 }
@@ -487,6 +516,7 @@ priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi,
     match tray_pick(a.window, gear_rows(a.gear), a.paused, at.x, at.y) {
         .Recent => a.show_recent()
         .Lookup => a.show_lookup(0)
+        .Upgrade => a.show_upgrades()
         .Settings => a.setup()
         .CheckCopied => {
             let seq: u32 = 0
@@ -494,7 +524,10 @@ priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi,
             a.at = mouse_at()
             a.finish(text, Item.parse(a.t, text), true)
         }
-        .TakeOut(slot) => { let _ = a.gear.set(a.t, slot, "") }
+        .TakeOut(slot) => {
+            let _ = a.gear.set(a.t, slot, "")
+            a.refill_upgrades()
+        }
         .Pause => { a.paused = !a.paused }
         .About => about_box(a.window)
         .Exit => { a.quit = true }
@@ -509,10 +542,12 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
             if Item.parse(a.t, a.link_text) is .Some(it) {
                 let (r, link) = wear(a.t, mut a.gear, slot, a.link_text, it, "Swapped in your gear")
                 a.show(move r, move link)
+                a.refill_upgrades()
             }
         }
         .Undo(slot, was) => {
             let said = undo_wear(a.t, mut a.gear, slot, was)
+            a.refill_upgrades()
             a.say("PoE2 Sell Check", said, 0)
         }
         .None => a.show_recent()
@@ -612,6 +647,21 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
             return
         }
         if a.lookup[0].f.keys(m) { return }
+    }
+    if !a.upgrades.is_empty() {
+        match a.upgrades[0].hear(m) {
+            .Closed => {
+                a.keep_budget(a.upgrades[0].budget, a.upgrades[0].unit)
+                a.upgrades = []
+                return
+            }
+            .Search(url) => {
+                a.keep_budget(a.upgrades[0].budget, a.upgrades[0].unit)
+                return a.browse(url)
+            }
+            .None => {}
+        }
+        if a.upgrades[0].f.keys(m) { return }
     }
     if !a.recent.is_empty() {
         a.pb.now = utc_now()
