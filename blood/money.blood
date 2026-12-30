@@ -68,6 +68,8 @@ pub fn drop_to(ask: str, div_ex: f64, chaos_ex: f64) -> str {
             i += 1
             lo = round_even(n * r * 0.85).max(1.0)
             hi = round_even(n * r * 0.9).max(lo)
+            // rates so close that rounding leaves nothing to drop
+            if lo >= n * r { return "" }
         }
     }
     let one = std.f64.floor((lo + hi) / 2.0)
@@ -115,5 +117,6 @@ test "asking prices are whole orbs in one currency" {
     assert ask_text(400.0, 240.0, 11.0, ' ') == "35 chaos" && ask_text(0.0, 240.0, 11.0, ' ') == ""
     assert ask_text(30.0, 0.0, 0.0, 'd') == "30 exalted" && ask_text(0.2, 240.0, 11.0, ' ') == "1 exalted"
     assert drop_to("35 exalted", 240.0, 11.0) == "30 exalted" && drop_to("1 exalted", 240.0, 11.0) == "" && drop_to("x", 1.0, 1.0) == ""
+    assert drop_to("1 divine", 33.0, 11.0) == "" && drop_to("1 divine", 240.0, 11.0) == "20 chaos"
     assert span(10.0, 35.0, 240.0, 11.0, 'e', false).0 == "10 to 35 exalted"
 }

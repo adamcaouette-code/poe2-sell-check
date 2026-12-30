@@ -108,11 +108,12 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         without_price(mut r, it, look, scrap)
         return
     }
-    let price = if r.price.starts_with("Under") { "under 1 exalted" } else if r.ask is .Some(m) { m.show_text() } else { "" }
+    let price = if r.price.starts_with("Under") { "under 1 exalted" } else if r.ask is .Some(m) { if m.count < 1.0 { "under 1 exalted" } else { m.show_text() } } else { "" }
     let floor = min.max(scrap.value)
-    let half_divine = if pb.div_ex() > 0.0 { pb.div_ex() * 0.5 } else { std.f64.MAX }
+    let (div_ex, chaos_ex) = r.rates(pb)
+    let half_divine = if div_ex > 0.0 { div_ex * 0.5 } else { std.f64.MAX }
     let two = r.lo > 0.0 && r.hi > 0.0
-    let both = if two { span(r.lo, r.hi, pb.div_ex(), pb.chaos_ex(), ' ', false).0 } else { "" }
+    let both = if two { span(r.lo, r.hi, div_ex, chaos_ex, ' ', false).0 } else { "" }
     // Nobody buys these, whatever sellers ask. Only a price far above the minimum is worth a second look.
     if r.junk && r.doubt.is_empty() && !scrap.act.is_empty() {
         // real listings that are all cheap outweigh a model that guessed far higher
@@ -208,4 +209,16 @@ priv fn without_price(mut r: Answer, it: Item, look: bool, scrap: Scrapped) {
     } else {
         say(mut r, scrap.act, scrap.big, if scrap.gives.is_empty() { "Not worth selling" } else { "Gives ${scrap.gives}. Not worth selling" })
     }
+}
+
+test "an average under 1 exalted isn't shown as 1 exalted" {
+    let t = Tables.load("", "", "", "", "")?
+    let j = r#"{"core":{"primary":"divine","rates":{"exalted":300,"chaos":20}},"lines":[{"name":"Cheap Thing","baseType":"Ring","primaryValue":0.001,"listingCount":50,"explicitModifiers":[{"text":"a","optional":true},{"text":"b","optional":true},{"text":"c","optional":true},{"text":"d","optional":true}]}]}"#
+    let pb = PriceBook {}
+    pb.put("UniqueAccessories", Part.read(t, "UniqueAccessories", j, 0)?)
+    pb.build()
+    let it = Item { class: "Rings", rarity: "Unique", name: "Cheap Thing", base: "Ring" }
+    let r = check(t, it, pb, "L")
+    decide(mut r, it, pb, 10.0)
+    assert r.price == "Average: under 1 exalted" && r.big == "avg. under 1 exalted"
 }

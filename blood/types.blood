@@ -62,6 +62,9 @@ pub struct Money {
 pub struct Answer {
     pub tone: Tone = Tone.Low
     pub ex: f64 = 0.0
+    /// Rates the price was made with, when they aren't the book's. 0 otherwise.
+    pub div_ex: f64 = 0.0
+    pub chaos_ex: f64 = 0.0
     pub verdict: str = ""
     pub price: str = ""
     pub title: str = ""
