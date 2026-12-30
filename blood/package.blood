@@ -4,7 +4,18 @@ Package {
     entry: "sellcheck.main"
     deps: [Dep { name: "regex", source: .Blood }, Dep { name: "zip", source: .Blood }]
     ffi: Ffi {
-        symbols: ["WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory"]
-        windows: Link { libs: ["winhttp", "crypt32"] }
+        symbols: ["WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory",
+            "Gdip*", "GdiplusStartup", "SHCreateMemStream", "CreateCompatibleDC", "DeleteDC", "CreateDIBSection", "SelectObject", "DeleteObject",
+            "AddFontMemResourceEx", "FindResourceW", "LoadResource", "LockResource", "SizeofResource",
+            "GetModuleHandleW", "LoadLibraryW", "GetProcAddress", "RegisterClassExW", "CreateWindowExW", "DestroyWindow", "ShowWindow",
+            "SetWindowPos", "UpdateLayeredWindow", "SetTimer", "KillTimer", "GetCursorPos", "GetAsyncKeyState", "LoadCursorW", "SetCursor",
+            "MonitorFromPoint", "GetMonitorInfoW", "LCMapStringEx", "GetAncestor", "GetDC", "ReleaseDC", "FillRect", "GetOpenFileNameW", "SHGetFolderPathW", "BeginUpdateResourceW", "UpdateResourceW", "EndUpdateResourceW",
+            "BeginPaint", "BitBlt", "CallWindowProcW", "CreateFontW", "DefWindowProcW", "DrawTextExW", "EndPaint", "GdiFlush", "GetClassLongPtrW",
+            "GetClientRect", "GetDlgItem", "GetFocus", "GetParent", "GetScrollInfo", "GetStockObject", "GetSystemMetrics", "GetTextMetricsW",
+            "GetWindowLongPtrW", "GetWindowRect", "InitCommonControls", "InvalidateRect", "IsDialogMessageW", "IsWindow", "IsWindowVisible",
+            "MessageBoxW", "PostMessageW", "ReleaseCapture", "ScreenToClient", "SendMessageW", "SetBkColor", "SetBkMode", "SetCapture",
+            "SetDCBrushColor", "SetFocus", "SetForegroundWindow", "SetTextColor", "SetWindowLongPtrW", "SetWindowTextW", "TrackMouseEvent",
+            "lstrlenW", "sellcheck_child", "sellcheck_frame", "sellcheck_scroll"]
+        windows: Link { libs: ["winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32"] }
     }
 }

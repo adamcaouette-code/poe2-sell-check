@@ -1,0 +1,1156 @@
+/// Windows with a bronze bar and rails in place of the normal frame, and the controls in them. Controls.cs.
+/// They are real Windows controls, so the keyboard and screen readers work. This file only gives them their looks.
+///
+/// Windows calls `frame_proc`, `child_proc` and `scroll_proc` whenever it likes, also in the middle of something else. So they
+/// only draw and answer questions, using the `Looks` kept with each window. Anything that changes the app is posted to the
+/// app's own message loop as one of the UI_ messages below.
+namespace sellcheck
+
+/// A button was pressed or a box changed. w: the control's id, and what happened << 16.
+pub const UI_COMMAND: u32 = 0x8000 + 41
+/// Something happened in the list. w: what, as in LIST_ below. l: the column, if it was a title.
+pub const UI_LIST: u32 = 0x8000 + 42
+/// Esc or the X.
+pub const UI_CLOSE: u32 = 0x8000 + 43
+const FIT: u32 = 0x8000 + 44
+pub const LIST_PICKED: u64 = 1
+pub const LIST_OPEN: u64 = 2
+pub const LIST_TITLE: u64 = 3
+
+// A control's number says what it is.
+pub const ID_BUTTON: i32 = 100
+pub const ID_CHECK: i32 = 200
+pub const ID_LINK: i32 = 250
+pub const ID_COMBO: i32 = 300
+pub const ID_EDIT: i32 = 350
+pub const ID_LIST: i32 = 400
+pub const ID_SCROLL: i32 = 500
+/// Words in the normal colour, dim words, then warnings.
+pub const ID_WORDS: i32 = 600
+pub const ID_DIM: i32 = 700
+pub const ID_WARN: i32 = 800
+
+@repr(C) @derive(Copy)
+pub struct DrawControl {
+    kind: u32
+    id: u32
+    item: u32
+    action: u32
+    state: u32
+    pad: u32
+    window: u64
+    dc: u64
+    at: RectL
+    data: u64
+}
+/// What a control says about itself. The rest depends on the code.
+@repr(C) @derive(Copy)
+pub struct Notice {
+    window: u64
+    id: u64
+    code: i32
+    pad: i32
+    a: i32
+    b: i32
+}
+@repr(C) @derive(Copy)
+pub struct CustomDraw {
+    window: u64
+    id: u64
+    code: i32
+    pad: i32
+    stage: u32
+    pad2: u32
+    dc: u64
+    at: RectL
+    item: u64
+    state: u32
+    pad3: u32
+    data: u64
+}
+/// One cell the list asks for. It starts after the 24 bytes of the notice.
+@repr(C) @derive(Copy)
+pub struct ListItem {
+    mask: u32
+    item: i32
+    column: i32
+    state: u32
+    state_mask: u32
+    pad: u32
+    text: u64
+    room: i32
+    image: i32
+    data: u64
+}
+@repr(C) @derive(Copy)
+pub struct ListColumn {
+    mask: u32
+    format: i32
+    width: i32
+    pad: i32
+    text: u64
+    room: i32
+    item: i32
+    image: i32
+    order: i32
+    least: i32
+    normal: i32
+    ideal: i32
+    pad2: i32
+}
+@repr(C) @derive(Copy)
+pub struct ScrollInfo {
+    size: u32
+    mask: u32
+    least: i32
+    most: i32
+    page: u32
+    pos: i32
+    track: i32
+}
+@repr(C) @derive(Copy)
+pub struct TrackMouse {
+    size: u32
+    flags: u32
+    window: u64
+    time: u32
+    pad: u32
+}
+@repr(C) @derive(Copy)
+pub struct TextRoom {
+    size: u32
+    tab: i32
+    left: i32
+    right: i32
+    drawn: u32
+}
+
+pub extern service WinUi {
+    @c_symbol("sellcheck_frame") fn frame_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
+    @c_symbol("sellcheck_child") fn child_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
+    @c_symbol("sellcheck_scroll") fn scroll_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
+    fn usual(h: u64, m: u32, w: u64, l: u64) -> i64 = "DefWindowProcW"
+    fn original(f: u64, h: u64, m: u32, w: u64, l: u64) -> i64 = "CallWindowProcW"
+    fn class_value(h: u64, i: i32) -> u64 = "GetClassLongPtrW"
+    fn value(h: u64, i: i32) -> u64 = "GetWindowLongPtrW"
+    fn set_value(h: u64, i: i32, v: u64) -> u64 = "SetWindowLongPtrW"
+    fn send(h: u64, m: u32, w: u64, l: u64) -> i64 = "SendMessageW"
+    fn send_rect(h: u64, m: u32, w: u64, mut r: RectL) -> i64 = "SendMessageW"
+    fn send_item(h: u64, m: u32, w: u64, i: ListItem) -> i64 = "SendMessageW"
+    fn send_column(h: u64, m: u32, w: u64, c: ListColumn) -> i64 = "SendMessageW"
+    fn words(h: u64, m: u32, w: u64, @ptr mut s: [u16]) -> i64 = "SendMessageW"
+    fn controls() = "InitCommonControls"
+    fn post(h: u64, m: u32, w: u64, l: u64) -> i32 = "PostMessageW"
+    fn parent(h: u64) -> u64 = "GetParent"
+    fn child(h: u64, id: i32) -> u64 = "GetDlgItem"
+    fn exists(h: u64) -> i32 = "IsWindow"
+    fn shown(h: u64) -> i32 = "IsWindowVisible"
+    fn rect(h: u64, mut r: RectL) -> i32 = "GetWindowRect"
+    fn inside(h: u64, mut r: RectL) -> i32 = "GetClientRect"
+    fn to_client(h: u64, mut p: PointL) -> i32 = "ScreenToClient"
+    fn set_text(h: u64, @ptr s: [u16]) -> i32 = "SetWindowTextW"
+    fn redraw(h: u64, r: u64, erase: i32) -> i32 = "InvalidateRect"
+    fn begin(h: u64, @ptr mut ps: [u64]) -> u64 = "BeginPaint"
+    fn end(h: u64, @ptr ps: [u64]) -> i32 = "EndPaint"
+    fn copy(to: u64, x: i32, y: i32, w: i32, h: i32, from: u64, sx: i32, sy: i32, how: u32) -> i32 = "BitBlt"
+    fn graphics(dc: u64, mut g: u64) -> i32 = "GdipCreateFromHDC"
+    fn pen(color: u32, wide: f32, unit: i32, mut p: u64) -> i32 = "GdipCreatePen1"
+    fn drop_pen(p: u64) = "GdipDeletePen"
+    fn line(g: u64, p: u64, x1: f32, y1: f32, x2: f32, y2: f32) = "GdipDrawLine"
+    fn outline(g: u64, p: u64, x: i32, y: i32, w: i32, h: i32) = "GdipDrawRectangleI"
+    fn font(h: i32, w: i32, turn: i32, tilt: i32, weight: i32, italic: u32, under: u32, strike: u32, set: u32, out: u32, clip: u32, quality: u32, family: u32, @ptr name: [u16]) -> u64 = "CreateFontW"
+    fn text(dc: u64, @ptr s: [u16], n: i32, mut r: RectL, flags: u32, room: TextRoom) -> i32 = "DrawTextExW"
+    fn metrics(dc: u64, @ptr mut m: [u32]) -> i32 = "GetTextMetricsW"
+    fn text_color(dc: u64, c: u32) -> u32 = "SetTextColor"
+    fn back_color(dc: u64, c: u32) -> u32 = "SetBkColor"
+    fn back_mode(dc: u64, how: i32) -> i32 = "SetBkMode"
+    fn brush(dc: u64, c: u32) -> u32 = "SetDCBrushColor"
+    fn stock(i: i32) -> u64 = "GetStockObject"
+    fn finish() -> i32 = "GdiFlush"
+    fn scroll(h: u64, which: i32, mut s: ScrollInfo) -> i32 = "GetScrollInfo"
+    fn metric(i: i32) -> i32 = "GetSystemMetrics"
+    fn track(t: TrackMouse) -> i32 = "TrackMouseEvent"
+    fn capture(h: u64) -> u64 = "SetCapture"
+    fn release() -> i32 = "ReleaseCapture"
+    fn focused() -> u64 = "GetFocus"
+    fn focus(h: u64) -> u64 = "SetFocus"
+    fn front(h: u64) -> i32 = "SetForegroundWindow"
+    fn dialog(h: u64, m: Msg) -> i32 = "IsDialogMessageW"
+    fn ask(h: u64, @ptr text: [u16], @ptr title: [u16], how: u32) -> i32 = "MessageBoxW"
+    fn read_u64(mut to: u64, from: u64, size: u64) = "RtlMoveMemory"
+    fn read_drawing(mut to: DrawControl, from: u64, size: u64) = "RtlMoveMemory"
+    fn read_notice(mut to: Notice, from: u64, size: u64) = "RtlMoveMemory"
+    fn read_custom(mut to: CustomDraw, from: u64, size: u64) = "RtlMoveMemory"
+    fn read_item(mut to: ListItem, from: u64, size: u64) = "RtlMoveMemory"
+    fn lines(g: u64, p: u64, @ptr points: [PointF], n: i32) = "GdipDrawLines"
+    fn fill(dc: u64, r: RectL, brush: u64) -> i32 = "FillRect"
+    fn root(h: u64, how: u32) -> u64 = "GetAncestor"
+    fn dc(h: u64) -> u64 = "GetDC"
+    fn drop_dc(h: u64, dc: u64) -> i32 = "ReleaseDC"
+    fn write_text(to: u64, @ptr from: [u16], size: u64) = "RtlMoveMemory"
+    fn write_point(to: u64, p: PointL, size: u64) = "RtlMoveMemory"
+    fn length(s: u64) -> i32 = "lstrlenW"
+    fn read_text(@ptr mut to: [u16], from: u64, size: u64) = "RtlMoveMemory"
+    fn free(p: u64) -> u64 = "LocalFree"
+}
+
+/// A control that keeps its distance to the right or bottom edge, by moving or by growing.
+@derive(Copy)
+pub struct Follow {
+    pub id: i32
+    pub right: bool = false
+    pub bottom: bool = false
+    pub wider: bool = false
+    pub taller: bool = false
+}
+
+pub struct Cell {
+    pub text: str
+    pub color: u32
+}
+
+/// What the drawing needs to know about one window.
+pub struct Looks {
+    pub p: Paint
+    pub title: str = ""
+    pub can_size: bool = false
+    pub least: PointL
+    pub follow: Vec<Follow> = []
+    /// The window's size when they were last moved.
+    priv size: PointL
+    /// The list's titles, its rows and how it's sorted.
+    pub heads: Vec<str> = []
+    /// How much of the list's width each column gets, in percent. The last one gets what is left.
+    pub shares: Vec<i32> = []
+    pub rows: Vec<Vec<Cell>> = []
+    pub by: u64 = 0
+    pub down: bool = false
+    /// The dark sunken boxes behind text fields, each with its field's number.
+    pub boxes: Vec<(i32, Box)> = []
+    pub small_font: u64 = 0
+    /// Only sets how tall the list's title row is. The titles are written in `head_font`.
+    priv row_font: u64 = 0
+    priv title_font: u64 = 0
+    priv button_font: u64 = 0
+    pub text_font: u64 = 0
+    pub head_font: u64 = 0
+    priv over_x: bool = false
+    /// The control under the mouse.
+    priv over: u64 = 0
+    /// Where the scroll bar's knob is held, or -1.
+    priv grab: i32 = -1
+    priv scroll: ScrollInfo
+}
+
+/// A number that may be below zero, the way Windows takes it.
+pub fn as_word(v: i32) -> u64 { (v.to_i64() & 0xFFFFFFFF).to_u64() }
+
+/// Windows writes colours the other way round.
+pub fn win_color(c: u32) -> u32 { (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255) }
+
+priv fn ui_class(name: str, proc: u64, style: u32) -> u64 needs { WinCard } {
+    let at = kept_name(name)
+    let _ = WinCard.kind(WindowKind { size: 80, style, answer: proc, extra: 0, extra2: 0, module: WinCard.module(0), icon: 0, cursor: WinCard.load_cursor(0, 32512), back: 0, menu: 0, name: at, small_icon: 0 })
+    at
+}
+
+/// A window of the app. Close it with `close_frame`.
+pub struct Frame {
+    pub h: u64
+    /// Where its `Looks` are kept.
+    pub looks: u64
+    pub p: Paint
+}
+
+pub fn Frame.open(p: Paint, title: str, w: f64, h: f64, can_size: bool, least_w: f64, least_h: f64, icon: u64) -> Frame needs { Gdi, WinUi, WinCard } {
+    let zero = ScrollInfo { size: 28, mask: 0x17, least: 0, most: 0, page: 0, pos: 0, track: 0 }
+    let look = Looks { p: p.clone(), title: title.clone(), can_size, least: PointL { x: p.px(least_w), y: p.px(least_h) }, size: PointL { x: p.px(w), y: p.px(h) }, title_font: p.title(20.0 * p.k), button_font: p.title(17.0 * p.k),
+        text_font: gdi_font("Barlow", 15.0 * p.k), head_font: gdi_font("Barlow SemiBold", 14.0 * p.k), small_font: gdi_font("Barlow", 13.0 * p.k), row_font: gdi_font("Segoe UI", 15.0 * p.k), scroll: zero }
+    let looks = std.hot.box_new(move look)
+    // a window of this kind has a shadow
+    let kind = ui_class("PoE2SellCheck.Window", WinUi.frame_address().raw(), 0x20000)
+    let a = work_area(mouse_at())
+    let (fw, fh) = (p.px(w), p.px(h))
+    let x = std.num.max(a.left, a.left + (a.right - a.left - fw) / 2)
+    let y = std.num.max(a.top, a.top + (a.bottom - a.top - fh) / 2)
+    let name = kept_name(title)
+    // it can be made small from the taskbar, and what is in it isn't drawn over
+    let window = WinCard.create(0x40000, kind, name, 0x80000000 | 0x2000000 | 0x80000 | 0x20000, x, y, fw, fh, 0, 0, WinCard.module(0), looks)
+    let _ = WinUi.free(name)
+    if icon != 0 { for size in [0u64, 1] { let _ = WinUi.send(window, 0x80, size, icon) } }
+    Frame { h: window, looks, p: p.clone() }
+}
+
+pub fn Frame.alive(f: Frame) -> bool needs { WinUi } { f.h != 0 && WinUi.exists(f.h) != 0 }
+pub fn Frame.close(mut f: Frame) needs { WinCard, Gdi } {
+    let _ = WinCard.destroy(f.h)
+    if std.hot.try_box_into_inner<Looks>(f.looks) is .Some(u) {
+        for font in [u.text_font, u.head_font, u.small_font, u.row_font] { let _ = Gdi.drop_object(font) }
+        for font in [u.title_font, u.button_font] { Gdi.drop_font(font) }
+    }
+    f.h = 0
+}
+
+/// The font for normal words.
+pub fn Frame.font(f: Frame) -> u64 { std.hot.try_with_box(f.looks, { u: Looks => u.text_font }) ?? 0 }
+
+pub fn Frame.show(f: Frame) needs { WinUi, WinCard } {
+    // where the keyboard is only shows once a key is used
+    let _ = WinUi.send(f.h, 0x128, 0x30001, 0)
+    // a small one comes back first
+    let _ = WinCard.show(f.h, 9)
+    let _ = WinUi.front(f.h)
+}
+
+pub fn gdi_font(name: str, px: f32) -> u64 needs { WinUi } {
+    WinUi.font(0 - std.f64.ceil(px.to_f64()).to_i32(), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, wide(name))
+}
+
+/// A control in the window, in unscaled places. `kind` is Windows' own name for it.
+pub fn Frame.add(f: Frame, kind: str, text: str, id: i32, style: u32, at: Box, font: u64) -> u64 needs { WinUi, WinCard } {
+    let (name, words) = (kept_name(kind), kept_name(text))
+    let h = WinCard.create(0, name, words, 0x40000000 | 0x10000000 | 0x4000000 | style, at.x, at.y, at.w, at.h, f.h, id.to_u64(), WinCard.module(0), f.looks)
+    let _ = WinUi.free(name)
+    let _ = WinUi.free(words)
+    if font != 0 { let _ = WinUi.send(h, 0x30, font, 1) }
+    h
+}
+
+pub fn Frame.button(f: Frame, text: str, id: i32, at: Box) -> u64 needs { WinUi, WinCard } {
+    let h = f.add("BUTTON", text, id, 0x10000 | 0xB, at, 0)
+    dress(h, f.looks)
+    h
+}
+
+/// Words that stay where they are. `id` also says their colour, see ID_WORDS.
+pub fn Frame.say(f: Frame, text: str, id: i32, at: Box, small: bool) -> u64 needs { WinUi, WinCard, Gdi } {
+    let font = std.hot.try_with_box(f.looks, { u: Looks => if small { u.small_font } else { u.text_font } }) ?? 0
+    // room beside the words, a sixth of their height, as `gdi_text` leaves too
+    let tall = f.text_height(font).to_f64()
+    let (left, right) = (std.f64.ceil(tall / 6.0).to_i32(), std.f64.ceil(tall / 4.0).to_i32())
+    f.add("STATIC", text, id, 0x80, Box { x: at.x + left, y: at.y, w: at.w - left - right, h: at.h }, font)
+}
+
+priv fn Frame.text_height(f: Frame, font: u64) -> i32 needs { WinUi, Gdi } {
+    let dc = WinUi.dc(f.h)
+    let was = Gdi.choose(dc, font)
+    let m: Vec<u32> = Vec.filled(16, 0)
+    let _ = WinUi.metrics(dc, mut m)
+    let _ = Gdi.choose(dc, was)
+    let _ = WinUi.drop_dc(f.h, dc)
+    m[0].to_i32()
+}
+
+/// Words that open a page.
+pub fn Frame.link(f: Frame, text: str, id: i32, at: Box) -> u64 needs { WinUi, WinCard } { f.button(text, id, at) }
+
+/// A tick box in the same metal colours. Space ticks it, and it shows when the keyboard is on it.
+pub fn Frame.check(f: Frame, text: str, id: i32, at: Box, on: bool) -> u64 needs { WinUi, WinCard } {
+    let h = f.add("BUTTON", text, id, 0x10000 | 3, at, f.font())
+    dress(h, f.looks)
+    let _ = WinUi.send(h, 0xF1, if on { 1 } else { 0 }, 0)
+    h
+}
+
+/// A text field in a dark box. `box` is the box.
+pub fn Frame.edit(f: Frame, text: str, id: i32, box: Box, secret: bool) -> u64 needs { WinUi, WinCard } {
+    let tall = std.f64.ceil(18.0 * f.p.k.to_f64()).to_i32()
+    let h = f.add("EDIT", text, id, 0x10000 | 0x80 | (if secret { 0x20 } else { 0 }), Box { x: box.x + f.p.px(9.0), y: box.y + (box.h - tall) / 2, w: box.w - f.p.px(18.0), h: tall }, f.font())
+    let _ = WinUi.send(h, 0xD3, 3, 0) // no room at the sides
+    f.sink(id, box)
+    h
+}
+
+/// A list to choose from, in a dark box. `free`: something else can be typed too.
+pub fn Frame.combo(f: Frame, id: i32, box: Box, free: bool) -> u64 needs { WinUi, WinCard } {
+    let row = f.p.px(24.0)
+    // the height is with the list open
+    let h = f.add("COMBOBOX", "", id, 0x10000 | 0x200000 | 0x40 | 0x10 | 0x200 | (if free { 2 } else { 3 }), Box { x: box.x + 1, y: box.y, w: box.w - 2, h: row * 11 }, f.font())
+    for part in [std.u64.MAX, 0] { let _ = WinUi.send(h, 0x153, part, row.to_u64()) }
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.rect(h, mut r)
+    let _ = WinCard.place(h, 0, box.x + 1, box.y + (box.h - (r.bottom - r.top)) / 2, 0, 0, 0x1 | 0x4 | 0x10)
+    if free { let _ = WinUi.send(WinUi.child(h, 1001), 0xD3, 3, 0) }
+    dress(h, f.looks)
+    f.sink(id, box)
+    h
+}
+priv fn Frame.sink(f: Frame, id: i32, box: Box) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.boxes.push((id, box)) }) }
+
+pub fn combo_add(h: u64, text: str) needs { WinUi, WinCard } {
+    let words = kept_name(text)
+    let _ = WinUi.send(h, 0x143, 0, words)
+    let _ = WinUi.free(words)
+}
+/// Which one is chosen, or -1.
+pub fn combo_at(h: u64) -> i64 needs { WinUi } { WinUi.send(h, 0x147, 0, 0) }
+pub fn combo_choose(h: u64, i: u64) needs { WinUi } { let _ = WinUi.send(h, 0x14E, i, 0) }
+pub fn combo_clear(h: u64) needs { WinUi } { let _ = WinUi.send(h, 0x14B, 0, 0) }
+pub fn combo_words(h: u64, i: u64) -> str needs { WinUi } {
+    let n = WinUi.send(h, 0x149, i, 0)
+    if n < 0 { return "" }
+    let v: Vec<u16> = Vec.filled(n.to_u64() + 1, 0)
+    let _ = WinUi.words(h, 0x148, i, mut v)
+    std.utf16.utf16_to_utf8_lossy(v[..n.to_u64()])
+}
+
+/// Puts `child_proc` in front of a control's own answers.
+priv fn dress(h: u64, looks: u64) needs { WinUi } {
+    let _ = WinUi.set_value(h, -21, looks)
+    let _ = WinUi.set_value(h, -4, WinUi.child_address().raw())
+}
+
+/// The list. Its rows stay in `Looks`, and Windows asks for the words it needs.
+pub fn Frame.list(f: Frame, at: Box, heads: Vec<str>, shares: Vec<i32>, by: u64, down: bool) -> u64 needs { WinUi, WinCard } {
+    let font = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.heads = heads.clone()
+        u.shares = shares.clone()
+        u.by = by
+        u.down = down
+        u.text_font
+    }) ?? 0
+    // the list lives in a part of Windows that has to be loaded first
+    let _ = WinCard.library(wide("comctl32.dll"))
+    WinUi.controls()
+    let h = f.add("SysListView32", "", ID_LIST, 0x10000 | 1 | 8 | 0x1000, at, font)
+    let _ = WinUi.send(h, 0x1036, 0x20, 0x20) // the whole row is picked
+    let _ = WinUi.send(h, 0x1001, 0, win_color(BG).to_u64())
+    for i in 0..heads.len() {
+        let words = kept_name(heads[i])
+        let _ = WinUi.send_column(h, 0x1061, i, ListColumn { mask: 7, format: 0, width: 100, pad: 0, text: words, room: 0, item: 0, image: 0, order: 0, least: 0, normal: 0, ideal: 0, pad2: 0 })
+        let _ = WinUi.free(words)
+    }
+    let _ = WinUi.send(WinUi.send(h, 0x101F, 0, 0).to_u64(), 0x30, std.hot.try_with_box(f.looks, { u: Looks => u.row_font }) ?? 0, 1)
+    dress(h, f.looks)
+    let _ = ui_class("PoE2SellCheck.Scroll", WinUi.scroll_address().raw(), 0)
+    let bar = f.add("PoE2SellCheck.Scroll", "", ID_SCROLL, 0, Box { x: 0, y: 0, w: 1, h: 1 }, 0)
+    let _ = WinCard.timer(bar, 1, 30, 0)
+    fit_columns(h)
+    h
+}
+
+/// The columns always fill the list, so the title row has no bare Windows-coloured gap at its end.
+pub fn fit_columns(list: u64) needs { WinUi } {
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.inside(list, mut r)
+    let shares: Vec<i32> = std.hot.try_with_box(WinUi.value(list, -21), { u: Looks => u.shares.clone() }) ?? []
+    if r.right < 100 { return }
+    let used: i32 = 0
+    for i in 0..shares.len() {
+        let c = if i == shares.len() - 1 { r.right - used } else { r.right * shares[i] / 100 }
+        if WinUi.send(list, 0x101D, i, 0) != c.to_i64() { let _ = WinUi.send(list, 0x101E, i, c.to_u64()) }
+        used += c
+    }
+}
+
+pub fn Frame.follow(f: Frame, all: Vec<Follow>) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.follow = all.clone() }) }
+
+/// The rows picked in the list, from the top.
+pub fn picked(list: u64) -> Vec<u64> needs { WinUi } {
+    let v: Vec<u64> = []
+    let i = WinUi.send(list, 0x100C, std.u64.MAX, 2)
+    while i >= 0 {
+        v.push(i.to_u64())
+        i = WinUi.send(list, 0x100C, i.to_u64(), 2)
+    }
+    v
+}
+
+priv fn pick(list: u64, row: u64, on: bool) needs { WinUi } {
+    let state: u32 = if on { 2 } else { 0 }
+    let _ = WinUi.send_item(list, 0x102B, row, ListItem { mask: 0, item: 0, column: 0, state, state_mask: 2, pad: 0, text: 0, room: 0, image: 0, data: 0 })
+}
+
+/// New rows for the list. `keep` are the ones to pick. The list stays scrolled where it was.
+pub fn Frame.fill(f: Frame, list: u64, move rows: Vec<Vec<Cell>>, keep: Vec<u64>, by: u64, down: bool) needs { WinUi } {
+    let n = rows.len()
+    let top = WinUi.send(list, 0x1027, 0, 0)
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.rows = rows.clone()
+        u.by = by
+        u.down = down
+    })
+    let _ = WinUi.send_item(list, 0x102B, std.u64.MAX, ListItem { mask: 0, item: 0, column: 0, state: 0, state_mask: 3, pad: 0, text: 0, room: 0, image: 0, data: 0 })
+    // room for the scroll bar that may come with the rows, or Windows adds one for sideways too
+    let columns = WinUi.send(WinUi.send(list, 0x101F, 0, 0).to_u64(), 0x1200, 0, 0).to_u64()
+    if columns > 0 { let _ = WinUi.send(list, 0x101E, columns - 1, 1) }
+    let _ = WinUi.send(list, 0x102F, n, 2)
+    for i in keep { pick(list, i, true) }
+    let now = WinUi.send(list, 0x1027, 0, 0)
+    if top > 0 && top < n.to_i64() && top != now {
+        let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+        let _ = WinUi.send_rect(list, 0x100E, 0, mut r)
+        let _ = WinUi.send(list, 0x1014, 0, as_word((top - now).to_i32() * (r.bottom - r.top)))
+    }
+    fit_columns(list)
+    let _ = WinUi.redraw(list, 0, 0)
+    let _ = WinUi.redraw(WinUi.send(list, 0x101F, 0, 0).to_u64(), 0, 0)
+}
+
+/// Keys that work the same in every window. True if there's nothing left to do with this message.
+pub fn Frame.keys(f: Frame, m: Msg) -> bool needs { WinUi } {
+    if m.what == 0x100 {
+        let on = WinUi.focused()
+        let id = WinUi.value(on, -12).to_i32()
+        // an open drop-down list takes Enter and Esc itself
+        let list = if id == 1001 { WinUi.parent(on) } else { on }
+        let listed = WinUi.value(list, -12).to_i32()
+        if listed >= ID_COMBO && listed < ID_EDIT && WinUi.send(list, 0x157, 0, 0) != 0 { return WinUi.dialog(f.h, m) != 0 }
+        if m.w == 27 {
+            let _ = WinUi.post(f.h, UI_CLOSE, 0, 0)
+            return true
+        }
+        if m.w == 13 && (id >= ID_BUTTON && id < ID_CHECK || id >= ID_LINK && id < ID_COMBO) {
+            let _ = WinUi.post(on, 0xF5, 0, 0)
+            return true
+        }
+        if id == ID_LIST && m.w == 13 {
+            let _ = WinUi.post(f.h, UI_LIST, LIST_OPEN, 0)
+            return true
+        }
+    }
+    WinUi.dialog(f.h, m) != 0
+}
+
+// ---- What Windows calls ----
+
+priv fn looks_of(h: u64) -> u64 needs { WinUi } { WinUi.value(h, -21) }
+
+priv fn client(h: u64) -> (i32, i32) needs { WinUi } {
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.inside(h, mut r)
+    (r.right, r.bottom)
+}
+
+@c_fn("sellcheck_frame")
+priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, WinCard } {
+    let raw = looks_of(h)
+    match m {
+        0x81 => {
+            // the window is being made: what it was given comes first in the message
+            let looks: u64 = 0
+            WinUi.read_u64(mut looks, l, 8)
+            let _ = WinUi.set_value(h, -21, looks)
+        }
+        0x14 => return 1,
+        0xF => {
+            let ps: Vec<u64> = Vec.filled(9, 0)
+            let dc = WinUi.begin(h, mut ps)
+            let (cw, ch) = client(h)
+            let s = Sheet.new(cw, ch)
+            let g: u64 = 0
+            if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+                let on = WinUi.focused()
+                let id = WinUi.value(if WinUi.parent(on) == h { on } else { WinUi.parent(on) }, -12).to_i32()
+                let _ = std.hot.try_with_box(raw, { u: Looks =>
+                    u.frame(g, cw, ch)
+                    for b in u.boxes {
+                        fill_box(g, FIELD, b.1.x, b.1.y, b.1.w, b.1.h)
+                        outline(g, if b.0 == id { BRONZE } else { RULE }, b.1.x, b.1.y, b.1.w - 1, b.1.h - 1)
+                    }
+                })
+                Gdi.flush(g, 1)
+                Gdi.drop_graphics(g)
+                let _ = WinUi.copy(dc, 0, 0, cw, ch, s.dc, 0, 0, 0xCC0020)
+            }
+            s.drop()
+            let _ = WinUi.end(h, ps)
+            return 0
+        }
+        0x24 => {
+            if std.hot.try_with_box(raw, { u: Looks => u.least }) is .Some(p) { WinUi.write_point(l + 24, p, 8) }
+            return 0
+        }
+        0x84 => {
+            let usual = WinUi.usual(h, m, w, l)
+            if usual != 1 { return usual }
+            let p = PointL { x: signed16(l), y: signed16(l >> 16) }
+            let _ = WinUi.to_client(h, mut p)
+            let (cw, ch) = client(h)
+            return std.hot.try_with_box(raw, { u: Looks => u.part_at(p, cw, ch) }) ?? 1
+        }
+        0xA3 => return 0, // a double-click on the bar would stretch the window over the taskbar
+        0x200 | 0x2A3 => {
+            let (cw, _) = client(h)
+            let on = m == 0x200 && over_x(raw, cw, signed16(l), signed16(l >> 16))
+            if m == 0x200 {
+                let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 })
+                let _ = WinCard.use_cursor(WinCard.load_cursor(0, if on { 32649 } else { 32512 }))
+            }
+            let changed = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+                let was = u.over_x
+                u.over_x = on
+                was != on
+            }) ?? false
+            if changed { let _ = WinUi.redraw(h, 0, 0) }
+        }
+        0x202 => {
+            let (cw, _) = client(h)
+            if over_x(raw, cw, signed16(l), signed16(l >> 16)) { let _ = WinUi.post(h, UI_CLOSE, 0, 0) }
+        }
+        0x10 => {
+            let _ = WinUi.post(h, UI_CLOSE, 0, 0)
+            return 0
+        }
+        0x111 => {
+            let _ = WinUi.post(h, UI_COMMAND, w, 0)
+            // the box around a field shows that the keyboard is on it
+            let (id, what) = ((w & 65535).to_i32(), w >> 16)
+            if id >= ID_COMBO && id < ID_LIST && (what == 3 || what == 4 || what == 0x100 || what == 0x200) { let _ = WinUi.redraw(h, 0, 0) }
+            return 0
+        }
+        0x4E => return listen(h, raw, l),
+        0x2B => {
+            let d = DrawControl { kind: 0, id: 0, item: 0, action: 0, state: 0, pad: 0, window: 0, dc: 0, at: RectL { left: 0, top: 0, right: 0, bottom: 0 }, data: 0 }
+            WinUi.read_drawing(mut d, l, 64)
+            if d.kind == 4 && d.id.to_i32() >= ID_LINK { draw_link(raw, d) } else if d.kind == 4 { draw_button(raw, d) } else if d.kind == 3 && d.item < 100000 { draw_choice(raw, d) }
+            return 1
+        }
+        0x133 | 0x134 => {
+            // typed text, and the list under it
+            let _ = WinUi.text_color(w, win_color(FG))
+            let _ = WinUi.back_color(w, win_color(FIELD))
+            let _ = WinUi.brush(w, win_color(FIELD))
+            return WinUi.stock(18).to_i64()
+        }
+        0x138 => {
+            let id = WinUi.value(l, -12).to_i32()
+            let _ = WinUi.text_color(w, win_color(if id >= ID_WARN { BAD } else if id >= ID_DIM { DIM } else { FG }))
+            let _ = WinUi.back_color(w, win_color(BG))
+            let _ = WinUi.brush(w, win_color(BG))
+            return WinUi.stock(18).to_i64()
+        }
+        0x5 => {
+            if w != 1 { move_along(h, raw, PointL { x: signed16(l), y: signed16(l >> 16) }) }
+            let _ = WinUi.redraw(h, 0, 0)
+        }
+        _ => {}
+    }
+    WinUi.usual(h, m, w, l)
+}
+
+/// Done at once: while an edge is dragged, Windows doesn't let the app's own loop run.
+priv fn move_along(h: u64, raw: u64, now: PointL) needs { WinUi, WinCard } {
+    let zero = PointL { x: 0, y: 0 }
+    let (was, all) = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        let was = u.size
+        u.size = now
+        (was, u.follow.clone())
+    }) ?? (zero, [])
+    let (dx, dy) = (now.x - was.x, now.y - was.y)
+    if dx == 0 && dy == 0 { return }
+    for f in all {
+        let c = WinUi.child(h, f.id)
+        let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+        let _ = WinUi.rect(c, mut r)
+        let at = PointL { x: r.left, y: r.top }
+        let _ = WinUi.to_client(h, mut at)
+        let _ = WinCard.place(c, 0, at.x + (if f.right { dx } else { 0 }), at.y + (if f.bottom { dy } else { 0 }), r.right - r.left + (if f.wider { dx } else { 0 }),
+            r.bottom - r.top + (if f.taller { dy } else { 0 }), 0x4 | 0x10)
+    }
+}
+
+priv fn Looks.cross(u: Looks, w: i32) -> Box {
+    let s = u.p.px(24.0)
+    Box { x: w - u.p.px(44.0) - s - u.p.px(4.0), y: (u.p.bar() - s) / 2, w: s, h: s }
+}
+pub fn Paint.bar(p: Paint) -> i32 { p.get("barl").h }
+
+priv fn over_x(raw: u64, w: i32, x: i32, y: i32) -> bool { std.hot.try_with_box(raw, { u: Looks => u.cross(w).has(x, y) }) ?? false }
+
+/// Which part of a frame this is: an edge to size it by, the bar to move it by, or just the inside.
+priv fn Looks.part_at(u: Looks, p: PointL, w: i32, h: i32) -> i64 {
+    if u.can_size {
+        let e = u.p.px(7.0)
+        let (le, ri) = (p.x < e, p.x >= w - e)
+        let r: i64 = if p.y < u.p.px(4.0) { if le { 13 } else if ri { 14 } else { 12 } } else if p.y >= h - e { if le { 16 } else if ri { 17 } else { 15 } } else if le { 10 } else if ri { 11 } else { 0 }
+        if r != 0 { return r }
+    }
+    if p.y < u.p.bar() && !u.cross(w).has(p.x, p.y) { 2 } else { 1 }
+}
+
+priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32) needs { Gdi, WinUi } {
+    let bar = u.p.bar()
+    Gdi.clear(g, BG)
+    Gdi.text_hint(g, 5)
+    u.p.rails(g, 0, bar, w, h - bar)
+    u.p.plate(g, "bar", w)
+    u.p.carved(g, u.title, u.title_font, GOLD, RectF { x: u.p.px(80.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(160.0)).to_f32(), h: bar.to_f32() })
+    let x = u.cross(w)
+    let m = 7.5 * u.p.k
+    let (l, t, r, b) = (x.x.to_f32() + m, x.y.to_f32() + m, (x.x + x.w).to_f32() - m, (x.y + x.h).to_f32() - m)
+    let pen: u64 = 0
+    Gdi.smoothing(g, 4)
+    if WinUi.pen(if u.over_x { FG } else { LINK_COLOR }, 1.7 * u.p.k, 0, mut pen) == 0 {
+        WinUi.line(g, pen, l, t, r, b)
+        WinUi.line(g, pen, r, t, l, b)
+        WinUi.drop_pen(pen)
+    }
+    Gdi.smoothing(g, 3)
+    outline(g, 0xFF050403, 0, 0, w - 1, h - 1)
+}
+
+priv fn outline(g: u64, color: u32, x: i32, y: i32, w: i32, h: i32) needs { WinUi } {
+    let pen: u64 = 0
+    if WinUi.pen(color, 1.0, 0, mut pen) != 0 { return }
+    WinUi.outline(g, pen, x, y, w, h)
+    WinUi.drop_pen(pen)
+}
+
+priv fn window_words(h: u64) -> str needs { WinUi } {
+    let n = WinUi.send(h, 0xE, 0, 0).to_u64()
+    let v: Vec<u16> = Vec.filled(n + 1, 0)
+    let _ = WinUi.words(h, 0xD, n + 1, mut v)
+    std.utf16.utf16_to_utf8_lossy(v[..n])
+}
+
+priv fn draw_button(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+    let (w, h) = (d.at.right, d.at.bottom)
+    let words = window_words(d.window)
+    let s = Sheet.new(w, h)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        let _ = std.hot.try_with_box(raw, { u: Looks =>
+            Gdi.clear(g, BG)
+            Gdi.text_hint(g, 5)
+            u.p.plate(g, "btn", w)
+            let held = d.state & 1 != 0
+            if held || u.over == d.window { fill_box(g, if held { 0x5A000000 } else { 0x22FFCD78 }, 0, 0, w, h) }
+            if d.state & 0x10 != 0 && d.state & 0x200 == 0 { outline(g, GOLD, u.p.px(6.0), u.p.px(5.0), w - 1 - 2 * u.p.px(6.0), h - 1 - 2 * u.p.px(5.0)) }
+            u.p.carved(g, words, u.button_font, if d.state & 4 != 0 { DIM } else { GOLD }, RectF { x: u.p.px(8.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(16.0)).to_f32(), h: h.to_f32() })
+        })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = WinUi.copy(d.dc, 0, 0, w, h, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+}
+
+priv fn draw_link(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+    let words = window_words(d.window)
+    fill_dc(d.dc, BG, d.at.right, d.at.bottom)
+    let _ = std.hot.try_with_box(raw, { u: Looks =>
+        let over = u.over == d.window
+        let c = if d.state & 1 != 0 { FG } else { LINK_COLOR }
+        let _ = gdi_text(d.dc, words, u.small_font, c, 0, 0, d.at.right, d.at.bottom, 0)
+        let w = gdi_text(d.dc, words, u.small_font, c, 0, 0, 0, 0, 0x400)
+        let pad = u.p.px(3.0)
+        // underlined under the mouse, or when the keyboard is on it
+        if over || (d.state & 0x10 != 0 && d.state & 0x200 == 0) { line_dc(d.dc, c, pad, u.p.px(15.0), w - pad * 2) }
+    })
+}
+
+priv fn fill_dc(dc: u64, c: u32, w: i32, h: i32) needs { WinUi } {
+    let _ = WinUi.brush(dc, win_color(c))
+    let _ = WinUi.fill(dc, RectL { left: 0, top: 0, right: w, bottom: h }, WinUi.stock(18))
+}
+priv fn line_dc(dc: u64, c: u32, x: i32, y: i32, w: i32) needs { WinUi } {
+    let _ = WinUi.brush(dc, win_color(c))
+    let _ = WinUi.fill(dc, RectL { left: x, top: y, right: x + w, bottom: y + 1 }, WinUi.stock(18))
+}
+
+/// One line of a drop-down list, or the chosen one in its box.
+priv fn draw_choice(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+    let on = d.state & 1 != 0
+    let words = combo_words(d.window, d.item.to_u64())
+    let _ = WinUi.brush(d.dc, win_color(if on { 0xFF3E2F1A } else { FIELD }))
+    let _ = WinUi.fill(d.dc, d.at, WinUi.stock(18))
+    let font = std.hot.try_with_box(raw, { u: Looks => u.text_font }) ?? 0
+    let _ = gdi_text(d.dc, words, font, if on { GOLD } else { FG }, d.at.left, d.at.top, d.at.right - d.at.left, d.at.bottom - d.at.top, 4)
+}
+
+/// Windows paints a light border and arrow box; these go over the top.
+priv fn cover_combo(h: u64, raw: u64) needs { Gdi, WinUi } {
+    let (w, tall) = client(h)
+    let dc = WinUi.dc(h)
+    let g: u64 = 0
+    if WinUi.graphics(dc, mut g) == 0 {
+        let bar = WinUi.metric(2) + 3
+        fill_box(g, FIELD, w - bar, 0, bar, tall)
+        // one that can be typed in has a frame inside the border too
+        let rings: i32 = if WinUi.value(h, -16) & 3 == 2 { 3 } else { 2 }
+        for i in 0..rings { outline(g, FIELD, i, i, w - 1 - 2 * i, tall - 1 - 2 * i) }
+        let k = std.hot.try_with_box(raw, { u: Looks => u.p.k }) ?? 1.0
+        let x = w.to_f32() - bar.to_f32() / 2.0 - 2.0
+        let y = tall.to_f32() / 2.0 - 2.0 * k
+        let a = 4.5 * k
+        let b: u64 = 0
+        Gdi.smoothing(g, 4)
+        if Gdi.brush(LINK_COLOR, mut b) == 0 {
+            let points: [PointF; 3] = [PointF { x: x - a, y }, PointF { x: x + a, y }, PointF { x, y: y + a }]
+            Gdi.polygon(g, b, points, 3, 0)
+            Gdi.drop_brush(b)
+        }
+        Gdi.drop_graphics(g)
+    }
+    let _ = WinUi.drop_dc(h, dc)
+}
+
+priv fn draw_check(h: u64, raw: u64) needs { Gdi, WinUi } {
+    let ps: Vec<u64> = Vec.filled(9, 0)
+    let dc = WinUi.begin(h, mut ps)
+    let (w, tall) = client(h)
+    let words = window_words(h)
+    let ticked = WinUi.send(h, 0xF0, 0, 0) == 1
+    let focus = WinUi.focused() == h
+    let cue = focus && WinUi.send(h, 0x129, 0, 0) & 1 == 0
+    let s = Sheet.new(w, tall)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        let _ = std.hot.try_with_box(raw, { u: Looks =>
+            Gdi.clear(g, BG)
+            let z = u.p.px(20.0)
+            let y = (tall - z) / 2
+            fill_box(g, FIELD, 1, y, z, z)
+            outline(g, if focus { GOLD } else { BRONZE }, 1, y, z, z)
+            let pen: u64 = 0
+            if ticked && WinUi.pen(GOLD, 2.4 * u.p.k, 0, mut pen) == 0 {
+                let (zf, yf) = (z.to_f32(), y.to_f32())
+                Gdi.smoothing(g, 4)
+                let points: [PointF; 3] = [PointF { x: 1.0 + zf * 0.2, y: yf + zf * 0.52 }, PointF { x: 1.0 + zf * 0.42, y: yf + zf * 0.74 }, PointF { x: 1.0 + zf * 0.82, y: yf + zf * 0.28 }]
+                WinUi.lines(g, pen, points, 3)
+                Gdi.smoothing(g, 3)
+                WinUi.drop_pen(pen)
+            }
+            Gdi.flush(g, 1)
+            let x = z + u.p.px(10.0)
+            let _ = gdi_text(s.dc, words, u.text_font, FG, x, 0, w - x, tall, 4)
+            let long = gdi_text(s.dc, words, u.text_font, FG, 0, 0, 0, 0, 0x400)
+            let _ = WinUi.finish()
+            let high = u.p.px(18.0)
+            if cue { outline(g, GOLD, x - 2, (tall - high) / 2 - 1, long + 2, high + 1) }
+        })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = WinUi.copy(dc, 0, 0, w, tall, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+    let _ = WinUi.end(h, ps)
+}
+
+/// Buttons that light up under the mouse, tick boxes, drop-downs, and the list's title row.
+@c_fn("sellcheck_child")
+priv fn child_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, WinCard } {
+    let raw = looks_of(h)
+    let id = WinUi.value(h, -12).to_i32()
+    let button = id < ID_COMBO
+    let check = id >= ID_CHECK && id < ID_LINK
+    if m == FIT {
+        fit_columns(h)
+        return 0
+    }
+    if m == 0x4E {
+        let c = custom(l)
+        if c.code == -12 {
+            if c.stage == 1 { return 0x20 } // tell me about each title
+            if c.stage != 0x10001 { return 0 }
+            draw_title(raw, c)
+            return 4
+        }
+    }
+    if button && m == 0x20 {
+        let _ = WinCard.use_cursor(WinCard.load_cursor(0, 32649))
+        return 1
+    }
+    if button && (m == 0x200 || m == 0x2A3) {
+        let on = if m == 0x200 { h } else { 0 }
+        let changed = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+            let was = u.over
+            u.over = on
+            was != on
+        }) ?? false
+        if on != 0 { let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 }) }
+        if changed { let _ = WinUi.redraw(h, 0, 0) }
+    }
+    if check && m == 0xF {
+        draw_check(h, raw)
+        return 0
+    }
+    // Windows draws a tick box at once when one of these comes in, so it's kept from drawing for a moment
+    let quiet = check && (m == 0xF1 || m == 0xF3 || m == 7 || m == 8)
+    if quiet { let _ = WinUi.original(WinUi.class_value(h, -24), h, 0xB, 0, 0) }
+    let r = WinUi.original(WinUi.class_value(h, -24), h, m, w, l)
+    if quiet {
+        let _ = WinUi.original(WinUi.class_value(h, -24), h, 0xB, 1, 0)
+        let _ = WinUi.redraw(h, 0, 0)
+    }
+    if m == 0xF && id >= ID_COMBO && id < ID_EDIT { cover_combo(h, raw) }
+    // The list is still working out its scroll bars here, so its columns are fitted right after.
+    if m == 0x5 && id == ID_LIST { let _ = WinUi.post(h, FIT, 0, 0) }
+    r
+}
+
+priv fn custom(l: u64) -> CustomDraw needs { WinUi } {
+    let c = CustomDraw { window: 0, id: 0, code: 0, pad: 0, stage: 0, pad2: 0, dc: 0, at: RectL { left: 0, top: 0, right: 0, bottom: 0 }, item: 0, state: 0, pad3: 0, data: 0 }
+    WinUi.read_custom(mut c, l, 24)
+    if c.code == -12 { WinUi.read_custom(mut c, l, 80) }
+    c
+}
+
+/// Words drawn the way Windows Forms does it, with a little room on both sides. `flags`: 4 is in the middle, 0x8000 ends in ..., 0x400 only measures.
+pub fn gdi_text(dc: u64, s: str, font: u64, c: u32, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32 needs { WinUi, Gdi } {
+    let was = Gdi.choose(dc, font)
+    let m: Vec<u32> = Vec.filled(16, 0)
+    let _ = WinUi.metrics(dc, mut m)
+    let pad = m[0].to_f64() / 6.0
+    let _ = WinUi.text_color(dc, win_color(c))
+    let _ = WinUi.back_mode(dc, 1)
+    let u = std.utf16.utf8_to_utf16(s)
+    // halved apart, so the words land on the same line as before
+    let top = if flags & 4 != 0 { y + h / 2 - m[0].to_i32() / 2 } else { y }
+    let r = RectL { left: x, top, right: x + w, bottom: y + h }
+    let _ = WinUi.text(dc, u, u.len().to_i32(), mut r, (flags & 0xFFFFFFFB) | 0x20 | 0x800, TextRoom { size: 20, tab: 0, left: std.f64.ceil(pad).to_i32(), right: std.f64.ceil(pad * 1.5).to_i32(), drawn: 0 })
+    let _ = Gdi.choose(dc, was)
+    r.right - r.left
+}
+
+priv fn draw_title(raw: u64, c: CustomDraw) needs { WinUi, Gdi } {
+    let (w, h) = (c.at.right - c.at.left, c.at.bottom - c.at.top)
+    let s = Sheet.new(w, h)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        Gdi.clear(g, STRIP)
+        let _ = std.hot.try_with_box(raw, { u: Looks => if c.item < u.heads.len() { u.title_cell(g, s.dc, c.item, RectL { left: 0, top: 0, right: w, bottom: h }) } })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = WinUi.finish()
+        let _ = WinUi.copy(c.dc, c.at.left, c.at.top, w, h, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+}
+
+priv fn Looks.title_cell(u: Looks, g: u64, dc: u64, i: u64, r: RectL) needs { WinUi, Gdi } {
+    let (w, h, k) = (r.right - r.left, r.bottom - r.top, u.p.k)
+    fill_box(g, RULE, r.left, r.bottom - 1, w, 1)
+    if i > 0 { fill_box(g, RULE, r.left, r.top + h / 4, 1, h / 2) }
+    Gdi.flush(g, 1)
+    let x = r.left + u.p.px(6.0)
+    let _ = gdi_text(dc, u.heads[i], u.head_font, if i == u.by { GOLD } else { LINK_COLOR }, x, r.top, w - u.p.px(20.0), h, 0x8004)
+    if i != u.by { return }
+    // the little arrow behind the title it's sorted by
+    let left = (x + gdi_text(dc, u.heads[i], u.head_font, GOLD, 0, 0, 0, 0, 0x400)).to_f32() + 2.0 * k
+    let _ = WinUi.finish()
+    let y = r.top.to_f32() + h.to_f32() / 2.0
+    let a = 4.0 * k
+    let d = if u.down { a / 2.0 } else { 0.0 - a / 2.0 }
+    let b: u64 = 0
+    if Gdi.brush(GOLD, mut b) != 0 { return }
+    Gdi.smoothing(g, 4)
+    let points: [PointF; 3] = [PointF { x: left, y: y - d }, PointF { x: left + 2.0 * a, y: y - d }, PointF { x: left + a, y: y + d }]
+    Gdi.polygon(g, b, points, 3, 0)
+    Gdi.smoothing(g, 3)
+    Gdi.drop_brush(b)
+}
+
+/// What the list says to its window.
+priv fn listen(h: u64, raw: u64, l: u64) -> i64 needs { WinUi, Gdi } {
+    let n = Notice { window: 0, id: 0, code: 0, pad: 0, a: 0, b: 0 }
+    WinUi.read_notice(mut n, l, 24)
+    if n.id != ID_LIST.to_u64() { return 0 }
+    match n.code {
+        -12 => {
+            let c = custom(l)
+            if c.stage == 1 { return 0x20 } // tell me about each row
+            if c.stage != 0x10001 { return 0 }
+            draw_row(raw, c)
+            return 4
+        }
+        -177 => {
+            let it = ListItem { mask: 0, item: 0, column: 0, state: 0, state_mask: 0, pad: 0, text: 0, room: 0, image: 0, data: 0 }
+            WinUi.read_item(mut it, l + 24, 48)
+            if it.mask & 1 == 0 || it.text == 0 || it.room < 1 { return 0 }
+            let v = std.utf16.utf8_to_utf16(cell_words(raw, it.item.to_u64(), it.column.to_u64()))
+            let most = std.num.min(v.len(), it.room.to_u64() - 1)
+            let out = v[..most].to_vec()
+            out.push(0)
+            WinUi.write_text(it.text, out, out.len() * 2)
+        }
+        -179 => {
+            // typing a name goes to it
+            WinUi.read_notice(mut n, l, 32)
+            let how: u64 = 0
+            let at: u64 = 0
+            WinUi.read_u64(mut how, l + 32, 4)
+            WinUi.read_u64(mut at, l + 40, 8)
+            if how & 10 == 0 || at == 0 { return -1 } // not looking for words
+            let long = WinUi.length(at).to_u64()
+            let v: Vec<u16> = Vec.filled(long, 0)
+            WinUi.read_text(mut v, at, long * 2)
+            let want = std.text.lower(std.utf16.utf16_to_utf8_lossy(v))
+            return std.hot.try_with_box(raw, { u: Looks => find_name(u.rows, want, n.a) }) ?? (-1)
+        }
+        -3 => { let _ = WinUi.post(h, UI_LIST, LIST_OPEN, 0) }
+        -101 | -115 => { let _ = WinUi.post(h, UI_LIST, LIST_PICKED, 0) }
+        -108 => {
+            WinUi.read_notice(mut n, l, 32)
+            let _ = WinUi.post(h, UI_LIST, LIST_TITLE, n.b.to_u64())
+        }
+        _ => {}
+    }
+    0
+}
+
+/// The first row from `start` whose name begins with this, going round at the end. -1 if there's none.
+priv fn find_name(rows: Vec<Vec<Cell>>, want: str, start: i32) -> i64 {
+    let n = rows.len()
+    let from = if start < 0 { 0 } else { start.to_u64() }
+    for i in 0..n {
+        let at = (from + i) % n
+        if std.text.lower(rows[at][0].text).starts_with(want) { return at.to_i64() }
+    }
+    -1
+}
+
+priv fn cell_words(raw: u64, row: u64, column: u64) -> str {
+    std.hot.try_with_box(raw, { u: Looks => if row < u.rows.len() && column < u.rows[row].len() { u.rows[row][column].text.clone() } else { "" } }) ?? ""
+}
+
+priv fn draw_row(raw: u64, c: CustomDraw) needs { WinUi, Gdi } {
+    let row = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.send_rect(c.window, 0x100E, c.item, mut row)
+    let on = WinUi.send(c.window, 0x102C, c.item, 2) != 0
+    let (w, h) = (row.right - row.left, row.bottom - row.top)
+    let wide_cells: Vec<i32> = []
+    for i in 0..10u64 { wide_cells.push(WinUi.send(c.window, 0x101D, i, 0).to_i32()) }
+    let s = Sheet.new(w, h)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        Gdi.clear(g, if on { 0xFF382A17 } else { BG })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = std.hot.try_with_box(raw, { u: Looks =>
+            if c.item < u.rows.len() {
+                let x: i32 = 0
+                let cells = u.rows[c.item]
+                for i in 0..cells.len() {
+                    let _ = gdi_text(s.dc, cells[i].text, u.text_font, cells[i].color, x + u.p.px(6.0), 0, wide_cells[i] - u.p.px(8.0), h, 0x8004)
+                    x += wide_cells[i]
+                }
+            }
+        })
+        let _ = WinUi.finish()
+        let _ = WinUi.copy(c.dc, row.left, row.top, w, h, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+}
+
+// ---- The scroll bar: a slim bronze one laid over the list's own, which Windows can only draw in white or grey ----
+
+priv fn scroll_of(list: u64) -> ScrollInfo needs { WinUi } {
+    let s = ScrollInfo { size: 28, mask: 0x17, least: 0, most: 0, page: 0, pos: 0, track: 0 }
+    let _ = WinUi.scroll(list, 1, mut s)
+    s
+}
+
+/// How long the list is, how long the knob is and where it starts.
+priv fn Looks.knob(u: Looks, h: i32) -> (i32, i32, i32) {
+    let all = std.num.max(1, u.scroll.most - u.scroll.least + 1)
+    let page = u.scroll.page.to_i32()
+    let k = std.num.max(u.p.px(28.0), (h.to_i64() * page.to_i64() / all.to_i64()).to_i32())
+    let free = std.num.max(1, all - page)
+    (all, k, ((h - k).to_i64() * std.num.min(u.scroll.pos, free).to_i64() / free.to_i64()).to_i32())
+}
+
+/// The list counts rows; it scrolls in pixels.
+priv fn scroll_to(raw: u64, bar: u64, list: u64, want: i32) needs { WinUi } {
+    let s = scroll_of(list)
+    let most = s.most - s.least + 1 - s.page.to_i32()
+    let pos = std.num.max(0, std.num.min(most, want))
+    if pos != s.pos && s.most > 0 {
+        let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+        let _ = WinUi.send_rect(list, 0x100E, 0, mut r)
+        let _ = WinUi.send(list, 0x1014, 0, as_word((pos - s.pos) * (r.bottom - r.top)))
+    }
+    let now = scroll_of(list)
+    let _ = std.hot.try_with_box_mut(raw, { mut u: Looks => u.scroll = now })
+    let _ = WinUi.redraw(bar, 0, 0)
+}
+
+@c_fn("sellcheck_scroll")
+priv fn scroll_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, WinCard } {
+    let raw = looks_of(h)
+    let list = WinUi.child(WinUi.parent(h), ID_LIST)
+    let (cw, ch) = client(h)
+    let y = signed16(l >> 16)
+    match m {
+        0x81 => {
+            let looks: u64 = 0
+            WinUi.read_u64(mut looks, l, 8)
+            let _ = WinUi.set_value(h, -21, looks)
+        }
+        0x14 => return 1,
+        0x113 => {
+            follow(raw, h, list)
+            return 0
+        }
+        0x201 => {
+            let (_, k, at) = std.hot.try_with_box(raw, { u: Looks => u.knob(ch) }) ?? (1, 1, 0)
+            let on = y >= at && y < at + k
+            let now = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+                u.grab = if on { y - at } else { -1 }
+                u.scroll
+            }) ?? scroll_of(list)
+            let _ = WinUi.capture(h)
+            if !on { scroll_to(raw, h, list, if y < at { now.pos - now.page.to_i32() } else { now.pos + now.page.to_i32() }) }
+            let _ = WinUi.redraw(h, 0, 0)
+        }
+        0x200 => {
+            let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 })
+            let want = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+                let (all, k, _) = u.knob(ch)
+                u.over = h
+                if u.grab < 0 { -1 } else { std.num.max(0, round_even((y - u.grab).to_f64() * (all - u.scroll.page.to_i32()).to_f64() / std.num.max(1, ch - k).to_f64()).to_i32()) }
+            }) ?? (-1)
+            if want >= 0 { scroll_to(raw, h, list, want) } else { let _ = WinUi.redraw(h, 0, 0) }
+        }
+        0x202 | 0x2A3 | 0x215 => {
+            let _ = std.hot.try_with_box_mut(raw, { mut u: Looks => if m == 0x2A3 { u.over = 0 } else { u.grab = 0 - 1 } })
+            if m == 0x202 { let _ = WinUi.release() }
+            let _ = WinUi.redraw(h, 0, 0)
+        }
+        0xF => {
+            let ps: Vec<u64> = Vec.filled(9, 0)
+            let dc = WinUi.begin(h, mut ps)
+            let s = Sheet.new(cw, ch)
+            let g: u64 = 0
+            if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+                Gdi.clear(g, BG)
+                let _ = std.hot.try_with_box(raw, { u: Looks =>
+                    let (_, k, at) = u.knob(ch)
+                    let bw = u.p.px(8.0)
+                    fill_box(g, STRIP, (cw - bw) / 2, 0, bw, ch)
+                    fill_box(g, if u.over == h || u.grab >= 0 { BRONZE } else { 0xFF5E492A }, (cw - bw) / 2, at, bw, k)
+                })
+                Gdi.flush(g, 1)
+                Gdi.drop_graphics(g)
+                let _ = WinUi.copy(dc, 0, 0, cw, ch, s.dc, 0, 0, 0xCC0020)
+            }
+            s.drop()
+            let _ = WinUi.end(h, ps)
+            return 0
+        }
+        _ => {}
+    }
+    WinUi.usual(h, m, w, l)
+}
+
+/// Keeps the bar over the list's own, and hides it when everything fits.
+priv fn follow(raw: u64, bar: u64, list: u64) needs { WinUi, WinCard } {
+    if list == 0 || WinUi.shown(WinUi.parent(bar)) == 0 { return }
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.rect(list, mut r)
+    let (inner, _) = client(list)
+    let at = PointL { x: r.left, y: r.top }
+    let _ = WinUi.to_client(WinUi.parent(bar), mut at)
+    let w = WinUi.metric(2)
+    let need = inner < r.right - r.left
+    // on top of the list, without taking the focus
+    let _ = WinCard.place(bar, 0, at.x + r.right - r.left - w, at.y, w, r.bottom - r.top, 0x10 | (if need { 0x40 } else { 0x80 }))
+    let s = scroll_of(list)
+    let changed = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        let was = u.scroll
+        u.scroll = s
+        was.pos != s.pos || was.most != s.most || was.page != s.page
+    }) ?? false
+    if changed { let _ = WinUi.redraw(bar, 0, 0) }
+}
