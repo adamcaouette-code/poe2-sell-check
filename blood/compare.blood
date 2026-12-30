@@ -115,7 +115,8 @@ priv struct Change {
     priv short: str
 }
 
-priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kinds: Set<str>) -> Vec<Change> {
+/// With typed totals, each resistance as it stands and its cap. Only what moves you under the cap is worth anything.
+priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kinds: Set<str>, room: Option<([f64; 4], [f64; 4])>) -> Vec<Change> {
     let out: Vec<Change> = []
     if n.total > 0.0 || o.total > 0.0 {
         let a = useful_dps(n, kinds)
@@ -143,13 +144,38 @@ priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kin
         if by.abs() < 0.05 { continue }
         let info = trait_info(id)
         let strong = if build is .Some(b) { b.asked.get(id) ?? info.strong } else { info.strong }
+        let counts = by
+        if room is .Some(r) {
+            for i in 0..4 { if id == ELEMENTS[i] { counts = under_cap(r.0[i], by, r.1[i]) } }
+        }
         let points = if defs.lookup(id) is .Some(delta) {
             if best > 0.0 { size * emphasis(f, 'S') * delta / best } else { 0.0 }
-        } else { info.weight * wanted(id, slot, build, f) * by / strong }
+        } else { info.weight * wanted(id, slot, build, f) * counts / strong }
         out.push(Change { id: id.clone(), by, points, line: cap_first(trait_say(info.text, by.abs())), short: trait_say(info.short, by.abs()) })
     }
     out.sort_by { a, b => descending(a.points.abs(), b.points.abs()) }
     out
+}
+
+/// How much of a change is below the cap, where it matters.
+priv fn under_cap(now: f64, by: f64, cap: f64) -> f64 { (now + by).min(cap) - now.min(cap) }
+
+/// What a swap would leave short: "fire res drops to 61% and cold res to 40%", and whether that's too much to give up.
+priv fn drops(t: Tables, nu: Item, old: Item, gear: Gear) -> (str, bool) {
+    let now = gear.totals(t) ?? { return ("", false) }
+    let cap = (gear.res ?? { return ("", false) }).cap
+    let (gains, gone) = (res_of(t, nu), res_of(t, old))
+    let text = ""
+    let serious = false
+    for i in 0..4 {
+        let after = now[i] - gone[i] + gains[i]
+        let lost = -under_cap(now[i], after - now[i], cap[i])
+        if lost < 0.5 { continue }
+        let n = whole(round_even(after))
+        text.push(if text == "" { "${ELEMENTS[i]} res drops to $n%" } else { " and ${ELEMENTS[i]} res to $n%" })
+        if serious_drop(ELEMENTS[i], lost) { serious = true }
+    }
+    (text, serious)
 }
 
 priv fn wanted_hits(t: Tables, it: Item, at: Place, b: Build) -> u64 {
@@ -191,7 +217,10 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     let n = read_side(t, nu)
     let o = read_side(t, old)
     let kinds = damage_kinds(build)
-    let ch = changes(n, o, slot, build, f, kinds)
+    let room: Option<([f64; 4], [f64; 4])> = .None
+    if gear.totals(t) is .Some(now) && gear.res is .Some(r) { room = .Some((now, r.cap)) }
+    let ch = changes(n, o, slot, build, f, kinds, room)
+    let (short_of, too_short) = drops(t, nu, old, gear)
     let points: f64 = 0.0
     let r = comparison_card(nu, old, build)
     let weapon = family(slot) == "Weapon1"
@@ -219,9 +248,11 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     let old_star = old.rarity == "Unique" && uniques.contains(old.name)
     let big_loss = ""
     let worst: f64 = 0.0
+    // without typed totals, any 20 lost is a warning; with them, only what really drops under the cap is
+    if too_short { big_loss = short_of.clone() }
     for id in ["fire", "cold", "lightning", "chaos"] {
         for c in ch {
-            if c.id == id && c.by <= -20.0 && c.by < worst {
+            if room.is_none() && c.id == id && c.by <= -20.0 && c.by < worst {
                 worst = c.by
                 big_loss = c.short.clone()
             }
@@ -261,7 +292,7 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
         r.good.push("not the same kind of weapon")
     } else if points >= 0.3 && big_loss != "" {
         r.big = "for now"
-        r.good.push("better, but loses $big_loss")
+        r.good.push(if too_short { "better, but $short_of" } else { "better, but loses $big_loss" })
         r.why = "Swap if you can get that elsewhere"
     } else if points >= 0.3 {
         r.act = "Swap"
@@ -272,6 +303,10 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
         if dps_text == "" { r.big = if points > -0.3 { "about the same" } else { "worse stats" } }
         if losses.is_empty() { r.good.push("too small a change to matter") } else { lead(mut r, "loses ", losses) }
         r.why = listing("Gains ", gains)
+    }
+    if short_of != "" {
+        // the "for now" card names the drop already, but only while it's closed
+        if r.big == "for now" { r.note('-', cap_first(short_of)) } else { r.why = cap_first(short_of) }
     }
     for i in 0..std.num.min(9, ch.len()) { r.note(if ch[i].by > 0.0 { '+' } else { '-' }, ch[i].line) }
     if ch.len() > 9 {
@@ -371,7 +406,7 @@ priv fn plain_stats(t: Tables, it: Item) -> Map<str, PlainStat> {
 
 
 // Flasks, charms and jewels must improve without a tradeoff to earn a Swap.
-priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, build: Option<Build>) -> Comparison {
+priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build: Option<Build>) -> Comparison {
     let gem = nu.class == "Jewels"
     let r = comparison_card(nu, old, build)
     r.act = "Check"
@@ -398,10 +433,21 @@ priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, build: Option<B
         let by = a - b
         if by.abs() < 0.001 { continue }
         if (k.contains("reduced ") || k.contains("less ") || k.contains(" taken")) && !k.contains("charges per use") { unclear = true }
+        // a resistance only counts for as far as it moves you under the cap
+        let counts = by
+        if gear.totals(t) is .Some(now) && gear.res is .Some(r) {
+            let gives = traits_of(t, Mod { key: k.clone(), v: [by] }, .Other)
+            if !gives.is_empty() && gives.all({ x => std.slice.any(ELEMENTS, { e => e == x.0 }) }) {
+                counts = 0.0
+                for x in gives {
+                    for i in 0..4 { if x.0 == ELEMENTS[i] { counts += under_cap(now[i], x.1, r.cap[i]) } }
+                }
+            }
+        }
         let line = if x is .Some(now) {
             if y is .Some(was) { "${now.text} (yours ${was.amount})" } else { now.text.clone() }
         } else if y is .Some(was) { "missing: ${was.text}" } else { "" }
-        if by > 0.0 { gains = true } else { losses = true }
+        if counts > 0.0 { gains = true } else if counts < 0.0 { losses = true }
         r.note(if by > 0.0 { '+' } else { '-' }, cap_first(line))
     }
     let points: f64 = 0.0
@@ -437,7 +483,7 @@ pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Opt
     for slot in slots {
         let .Some(old) = gear.at(slot) else { continue }
         if nu.class == "Life Flasks" || nu.class == "Mana Flasks" || nu.class == "Charms" || nu.class == "Jewels" {
-            return .Some(compare_plain(t, nu, old, slot, build))
+            return .Some(compare_plain(t, nu, old, slot, gear, build))
         }
         let next = compare_one(t, nu, old, slot, gear, build, f)
         if best is .Some(prev) { if prev.points >= next.points { continue } }
@@ -468,7 +514,7 @@ test "compare treats ambiguous flask mods as a judgment call" {
     let t = Tables.load("", "", "", "", "")?
     let old = Item { class: "Life Flasks" }
     let nu = Item { class: "Life Flasks", mods: [read_mod(t, "20% reduced Something Unknown")] }
-    let a = compare_plain(t, nu, old, "Flask1", .None)
+    let a = compare_plain(t, nu, old, "Flask1", Gear {}, .None)
     assert a.card.act == "Check" && a.card.good[0] == "can't tell if a mod helps or hurts"
 }
 
