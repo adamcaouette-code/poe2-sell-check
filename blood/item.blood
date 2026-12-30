@@ -98,6 +98,7 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
     for n in 1..secs.len() {
         let kind_now = ""
         let tier_now: i64 = 0
+        let lines_of_affix: u64 = 0
         for raw in secs[n] {
             if raw.starts_with("Note:") {
                 if t.rx.groups(ASKING, raw) is .Some(m) {
@@ -133,6 +134,7 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
                 tier_now = if t.rx.groups(TIER, raw) is .Some(m) { int(m[1], 1000) } else { 0 }
                 if kind_now == "prefix" { it.prefixes += 1 }
                 if kind_now == "suffix" { it.suffixes += 1 }
+                lines_of_affix = 0
                 continue
             }
             if !after_ilvl {
@@ -153,7 +155,10 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
                 if advanced || (!t.rx.is(NUMBER, raw) && !raw.starts_with("Allocates ")) { continue }
                 kind = "explicit"
             }
-            it.mods.push(make_mod(t, raw, kind, tier_now, raw.contains("(fractured)")))
+            let found = make_mod(t, raw, kind, tier_now, raw.contains("(fractured)"))
+            found.joined = !kind_now.is_empty() && lines_of_affix > 0
+            lines_of_affix += 1
+            it.mods.push(move found)
         }
     }
     .Some(it)

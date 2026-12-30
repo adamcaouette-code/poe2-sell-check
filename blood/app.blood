@@ -60,6 +60,7 @@ pub struct App {
     pub icon: u64
     pub settings: Vec<Settings> = []
     pub recent: Vec<Recent> = []
+    pub lookup: Vec<Lookup> = []
     pub mouse: MouseWatch = MouseWatch {}
     pub game: GameWindow = GameWindow {}
     pub hotkey_on: bool = false
@@ -188,6 +189,7 @@ priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, W
     }
     // fresh prices are ready before the first check
     if !was { a.refresh() }
+    a.mouse.refresh()
     if a.cfg.trigger.starts_with("Key:") { a.take_hotkey() } else if a.cfg.trigger != "" && !a.mouse.on() { let _ = a.mouse.start(a.window, a.cfg.trigger) }
 }
 
@@ -301,7 +303,7 @@ priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, Wi
 }
 
 /// Shows the card for what was copied. `manual`: picked from the menu, so the same item twice doesn't mean "open the listings".
-pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort } {
+pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip } {
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
@@ -316,6 +318,14 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     a.last_text = if item is .Some(_) { text.clone() } else { "" }
     a.refresh()
     let .Some(it) = item else {
+        // the button again while the card still says so: look it up by name instead
+        if !manual && a.card.open && a.card.look.r.verdict == "NO ITEM FOUND" {
+            a.card.dismiss()
+            // done with this press, so what you copy while typing stays on the clipboard
+            a.give_up()
+            a.show_lookup(WinNative.foreground())
+            return
+        }
         a.show(no_item(), .None)
         return
     }
@@ -379,6 +389,20 @@ priv fn App.open_url(mut a: App) needs { std.sys.Fs, std.sys.Clock, WinCard, Win
     a.timer(BROWSE, 1500)
 }
 
+pub fn App.show_lookup(mut a: App, back: u64) needs { std.sys.Clock, Gdi, WinUi, WinCard } {
+    // old prices are fetched again, as for a check
+    a.refresh()
+    a.pb.now = utc_now()
+    if a.lookup.is_empty() || !a.lookup[0].f.alive() { a.lookup = [Lookup.open(a.paint, a.icon)] }
+    a.refill_lookup()
+    a.lookup[0].show(back)
+}
+
+/// After the prices change, so the open window doesn't keep showing the old ones.
+priv fn App.refill_lookup(mut a: App) needs { WinUi, WinCard } {
+    if !a.lookup.is_empty() { a.lookup[0].fill(a.pb) }
+}
+
 pub fn App.show_recent(mut a: App) needs { std.sys.Clock, Gdi, WinUi, WinCard, WinSort } {
     if !a.recent.is_empty() && a.recent[0].f.alive() {
         a.recent[0].f.show()
@@ -422,6 +446,8 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     }
     a.key_taken_shown = false
     a.start()
+    // the league may have changed
+    a.refill_lookup()
     if a.key != "" { a.want.push(Want.Test(true)) }
     a.say("PoE2 Sell Check is running", "In the game, hover an item and press: ${nice_trigger(a.cfg.trigger)}. Hold Ctrl too to compare it with your gear.", 0)
 }
@@ -430,6 +456,7 @@ priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi,
     let at = mouse_at()
     match tray_pick(a.window, gear_rows(a.gear), a.paused, at.x, at.y) {
         .Recent => a.show_recent()
+        .Lookup => a.show_lookup(0)
         .Settings => a.setup()
         .CheckCopied => {
             let seq: u32 = 0
@@ -492,7 +519,10 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
             if round != a.round || a.run.is_empty() { return }
             a.pb.now = utc_now()
             a.pb.arrived(mut a.run[0], a.file("prices"), move got)
-            if a.run[0].list() is .Some(list) { a.want.push(Want.List(round, list)) } else { a.run = [] }
+            if a.run[0].list() is .Some(list) { a.want.push(Want.List(round, list)) } else {
+                a.run = []
+                a.refill_lookup()
+            }
         }
         .Leagues(names) => { if !a.settings.is_empty() { a.settings[0].leagues(names) } }
         // at startup only a problem is worth a message. After saving Settings you want to know either way.
@@ -543,6 +573,14 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
             .None => {}
         }
         if a.settings[0].f.keys(m) { return }
+    }
+    if !a.lookup.is_empty() {
+        a.pb.now = utc_now()
+        if a.lookup[0].hear(m, a.pb) == LookupAsk.Closed {
+            a.lookup = []
+            return
+        }
+        if a.lookup[0].f.keys(m) { return }
     }
     if !a.recent.is_empty() {
         a.pb.now = utc_now()

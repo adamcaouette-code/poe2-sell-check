@@ -111,21 +111,24 @@ priv fn add_locked_notes(it: Item, mut r: Answer) {
     if it.fixed() { r.note('i', "${locked(it)}, so buyers can't improve it.") }
 }
 
-pub fn craft(_t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
+pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
     r.craft = ""
     r.craft_sub = ""
     r.craft_yes = false
     let n = it.prefixes + it.suffixes
     if n == 0 || it.unid || it.hidden > 0 || slot_for(it.class).is_none() { return }
     if it.rarity == "Magic" {
-        if it.fixed() || r.top_mods == 0 || it.ilvl < 80 { return }
+        if it.fixed() { return }
+        let base = r.top_mods > 0 && it.ilvl >= 80
+        if !base && !(r.damage_roll && (it.ilvl == 0 || it.ilvl >= 65)) { return }
+        let lead = if base { "Good base" } else { "Worth a try" }
         r.craft_yes = true
         if n == 1 {
-            r.craft = "Good base: Augmentation, then Regal"
+            r.craft = "$lead: Augmentation, then Regal"
             r.craft_sub = "Adds 2 random mods."
             r.craft_sub.push(cost(pb, ["Orb of Augmentation", "Regal Orb"]))
         } else {
-            r.craft = "Good base: 1 Regal Orb"
+            r.craft = "$lead: 1 Regal Orb"
             r.craft_sub = "Makes it rare and adds 1 random mod."
             r.craft_sub.push(cost(pb, ["Regal Orb"]))
         }
@@ -140,7 +143,18 @@ pub fn craft(_t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
         }
         return
     }
-    if !r.fits || r.good_mods < 2 || (it.ilvl > 0 && it.ilvl < 65) || (r.ex > 0.0 && r.ex < 1.0) { return }
+    if it.ilvl > 0 && it.ilvl < 65 { return }
+    // two top tiers are worth a try, whatever else the item lacks. A hybrid affix writes two lines and is one.
+    let top: u64 = 0
+    let counted = false
+    for m in it.mods {
+        if !m.joined { counted = false }
+        if !counted && m.explicit() && (m.tier == 1 || m.tier == 2) && !is_dull(t, m.key) {
+            top += 1
+            counted = true
+        }
+    }
+    if top < 2 && (!r.fits || r.good_mods < 2 || (r.ex > 0.0 && r.ex < 1.0)) { return }
     r.craft_yes = true
     r.craft = if rich { "Sell it, or gamble 1 Exalted Orb" } else { "Worth a gamble: 1 Exalted Orb" }
     let kind = if it.prefixes >= 3 { "suffix" } else if it.suffixes >= 3 { "prefix" } else { "mod" }
@@ -440,6 +454,8 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let young: Vec<Stat> = []
     let for_lv = " at item level ${it.ilvl}"
     let wep = sl.stats[0].id == "dps"
+    // casters' weapons too, which have no DPS of their own
+    let weapon = sl.cat.starts_with("weapon.")
     let end_good = if wep { sl.stats[0].good } else { 0.0 }
     let cap: (f64, f64) = if wep && it.rarity == "Rare" { max_dps(t, it.base, it.ilvl) } else { (0.0, 0.0) }
     let share = if cap.0 > 0.0 && cap.1 > 0.0 { std.num.min(1.0, cap.0 / cap.1) } else { 1.0 }
@@ -587,6 +603,10 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let max_level = if strong.is_empty() { 0 } else { lv + 3 }
     let pick = if strong.is_empty() { hits } else { strong }
     r.url = rare_url(t, it, .Some(move sl), tot, move pick, league, no_ms, "", [], max_level)
+    let damage: Vec<str> = ["dps", "lvl", "crit", "critd", "as", "eleatk", "proj", "basecrit", "spell", "spellmore", "extra", "cs", "allies"]
+    // physical and flat damage only show in the total, so a top tier of one counts before the total is there
+    r.damage_roll = weapon && (hits.any({ h => damage.contains(h.id) }) ||
+        it.mods.any({ m => m.explicit() && (m.tier == 1 || m.tier == 2) && t.rx.is(IN_DPS, m.key) }))
     craft(t, mut r, it, pb)
 }
 
@@ -632,3 +652,64 @@ pub fn audit(t: Tables, class: str, text: str) -> str {
     "$status\t$tags\t$other"
 }
 
+
+test "top tiers with room for more are worth a gamble, even on a weak weapon" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Talismans", rarity: "Rare", ilvl: 81, prefixes: 2, suffixes: 2, mods: [
+        Mod { key: "#% increased elemental damage with attacks", kind: "prefix", tier: 1, v: [90.0] },
+        Mod { key: "# to level of all melee skills", kind: "suffix", tier: 2, v: [3.0] }] }
+    let r = Answer {}
+    craft(t, mut r, it, PriceBook {})
+    assert r.craft_yes
+    it.corrupted = true
+    craft(t, mut r, it, PriceBook {})
+    assert !r.craft_yes
+    it.corrupted = false
+    it.mods = [it.mods[0].clone()]
+    craft(t, mut r, it, PriceBook {})
+    assert !r.craft_yes
+}
+
+test "a blue weapon with a great damage roll says craft it, not salvage it" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Talismans", rarity: "Magic", ilvl: 70, prefixes: 1, mods: [
+        Mod { key: "#% increased elemental damage with attacks", kind: "prefix", tier: 3, v: [130.0] }] }
+    let r = Answer {}
+    rare(t, it, PriceBook {}, "Test", mut r)
+    decide(mut r, it, PriceBook {}, 25.0)
+    assert r.craft_yes && r.act == "Craft"
+}
+
+test "a blue wand with great spell damage, or a weapon with a great critical roll, says craft it" {
+    let t = Tables.load("", "", "", "", "")?
+    let cases: Vec<(str, str, f64)> = [("Wands", "#% increased spell damage", 120.0), ("Spears", "#% to critical hit chance", 4.5)]
+    for pair in cases {
+        let it = Item { class: pair.0.clone(), rarity: "Magic", ilvl: 70, prefixes: 1, mods: [Mod { key: pair.1.clone(), kind: "prefix", tier: 3, v: [pair.2] }] }
+        let r = Answer {}
+        rare(t, it, PriceBook {}, "Test", mut r)
+        decide(mut r, it, PriceBook {}, 25.0)
+        // a wand with its key stat was already worth a look, so only the craft line is new there
+        assert r.craft_yes && r.act == (if pair.0 == "Wands" { "Check" } else { "Craft" })
+    }
+}
+
+test "one hybrid affix is one top tier, not two" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, "Item Class: Body Armours\nRarity: Rare\nDoom Coat\nPlate\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Hardened\" (Tier: 1) }\n30% increased Armour\n+40 to maximum Life\n{ Suffix Modifier \"of the Kiln\" (Tier: 6) }\n+10% to Fire Resistance") ?? Item {}
+    assert it.mods.len() == 3 && it.mods[0].tier == 1 && it.mods[1].tier == 1
+    let r = Answer {}
+    craft(t, mut r, it, PriceBook {})
+    assert !r.craft_yes
+}
+
+test "a blue weapon under item level 80 with a top physical roll says craft it" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "One Hand Maces", rarity: "Magic", ilvl: 70, prefixes: 1, mods: [
+        Mod { key: "#% increased physical damage", kind: "prefix", tier: 1, v: [150.0] }] }
+    let r = Answer {}
+    rare(t, it, PriceBook {}, "Test", mut r)
+    assert r.craft_yes
+    it.mods = [Mod { key: "#% increased physical damage", kind: "prefix", tier: 6, v: [40.0] }]
+    rare(t, it, PriceBook {}, "Test", mut r)
+    assert !r.craft_yes
+}

@@ -54,6 +54,11 @@ priv fn say(mut r: Answer, act: str, big: str, why: str) {
 /// min: the lowest price, in exalted, that's worth a shop slot and the wait.
 pub fn decide(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     choose(mut r, it, pb, min)
+    // Breaking an item can't be undone, and this one still has something to try.
+    if r.craft_yes && (r.act == "Salvage" || r.act == "Disenchant" || r.act == "Vendor") {
+        let why = if it.rarity == "Magic" { "Good damage roll. Try for more" } else { "Strong mods, and room for more" }
+        say(mut r, "Craft", "", why)
+    }
     // Already in the shop for too little: nothing on the card matters more than that.
     if r.lines.find_index({ l => l.text.starts_with("You're asking ") }) is .Some(i) {
         if r.lines[i].kind == '-' {

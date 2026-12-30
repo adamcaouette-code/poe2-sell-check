@@ -26,7 +26,7 @@ pub enum TrayPick {
     None
     Recent
     Settings
-    CheckCopied
+    CheckCopied, Lookup
     TakeOut(str)
     Pause
     About
@@ -137,6 +137,7 @@ priv fn tray_menu(rows: [(str, str, bool)], paused: bool) -> u64 needs { WinTray
     menu_line(menu, 0, 1, "Recent checks")
     menu_line(menu, 0, 2, "Settings")
     menu_line(menu, 0, 3, "Check the item I copied")
+    menu_line(menu, 0, 4, "Price lookup")
     menu_line(menu, 0x10, gear, "My gear")
     menu_line(menu, if paused { 8 } else { 0 }, 5, "Pause")
     menu_line(menu, 0, 6, "About")
@@ -150,6 +151,7 @@ priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
         1 => .Recent
         2 => .Settings
         3 => .CheckCopied
+        4 => .Lookup
         5 => .Pause
         6 => .About
         7 => .Exit
@@ -188,13 +190,13 @@ test "the menu has the same lines, and each id says what was chosen" {
         provide { WinTray, WinCard, WinUi } {
             let menu = tray_menu(rows, true)
             let seen: Vec<str> = []
-            for i in 0..7u32 {
+            for i in 0..8u32 {
                 let buf: Vec<u16> = Vec.filled(64, 0)
                 let n = WinTray.words(menu, i, mut buf, 64, 0x400)
                 seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
             }
             let _ = WinTray.drop_menu(menu)
-            assert seen == ["Recent checks", "Settings", "Check the item I copied", "My gear", "Pause", "About", "Exit"]
+            assert seen == ["Recent checks", "Settings", "Check the item I copied", "Price lookup", "My gear", "Pause", "About", "Exit"]
         }
     }
     assert pick_of(101, rows) == TrayPick.TakeOut("Ring1") && pick_of(7, rows) == TrayPick.Exit && pick_of(0, rows) == TrayPick.None

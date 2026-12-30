@@ -59,7 +59,7 @@ priv fn shade(shop: bool, c: u32) -> u32 { if shop { DIM } else { c } }
 priv fn verdict_color(v: str) -> u32 {
     match v {
         "VALUABLE" | "DON'T SELL THIS CHEAP" | "GOOD SALE" => GOOD,
-        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" => action_color(v),
+        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" | "Craft" => action_color(v),
         "DECENT SALE" | "PROBABLY WORTH SELLING" => FAIR,
         "CHECK THE LISTINGS" | "CHECK BEFORE SELLING" => CARE,
         _ => DIM,
@@ -184,4 +184,8 @@ test "times read like a clock today and like a date before" {
     let now = read_stamp("2026-12-29 22:00:00").get()?
     assert when(read_stamp("2026-12-29 00:05:00").get()?, now) == "12:05 AM" && when(read_stamp("2026-12-29 13:30:59").get()?, now) == "1:30 PM"
     assert when(read_stamp("2026-12-09 13:30:00").get()?, now) == "Dec 9" && when(0, now) == ""
+}
+
+test "an action has the same color in the list as on the card" {
+    for act in ["Sell", "Worth", "Salvage", "Disenchant", "Check", "Craft"] { assert verdict_color(act) == action_color(act) }
 }

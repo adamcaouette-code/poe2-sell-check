@@ -704,7 +704,7 @@ priv fn outline(g: u64, color: u32, x: i32, y: i32, w: i32, h: i32) needs { WinU
     WinUi.drop_pen(pen)
 }
 
-priv fn window_words(h: u64) -> str needs { WinUi } {
+pub fn window_words(h: u64) -> str needs { WinUi } {
     let n = WinUi.send(h, 0xE, 0, 0).to_u64()
     let v: Vec<u16> = Vec.filled(n + 1, 0)
     let _ = WinUi.words(h, 0xD, n + 1, mut v)

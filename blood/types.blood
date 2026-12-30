@@ -10,6 +10,8 @@ pub struct Mod {
     pub v: Vec<f64> = []
     pub roll: f64 = -1.0
     pub fractured: bool = false
+    /// A further line of the affix above it, as a hybrid affix has.
+    pub joined: bool = false
 }
 
 pub struct Item {
@@ -94,6 +96,8 @@ pub struct Answer {
     pub shaky: bool = false
     pub one: bool = false
     pub craft_yes: bool = false
+    /// A weapon with a damage stat buyers look for, so a blue one is worth finishing.
+    pub damage_roll: bool = false
     pub fits: bool = false
     pub scored: bool = false
     pub wait: bool = false
@@ -129,6 +133,8 @@ pub struct Base {
 }
 
 pub struct Price {
+    /// The type of a unique, such as "Tower Shield".
+    pub kind: str = ""
     pub name: str = ""
     pub base: str = ""
     pub list: str = ""

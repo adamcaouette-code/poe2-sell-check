@@ -16,7 +16,7 @@ priv fn bounds(lo: i64, hi: i64) -> std.json.Value {
 priv fn mod_url(t: Tables, it: Item, league: str, base: str, mut search: SearchMods, move f: std.json.ObjectBuilder) -> str {
     let q = new_query()
     q.push("type", .Str(base.clone()))
-    q.push("stats", finish_query(mut search, t, it))
+    q.push("stats", finish_query(mut search, t, it, Set.new()))
     q.push("filters", f.finish())
     trade_url(league, q.finish())
 }

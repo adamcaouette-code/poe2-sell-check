@@ -1,7 +1,10 @@
 namespace sellcheck
 
 const WAY_TIER: str = r"Waystone \(Tier (\d+)\)"
-priv fn query_patterns() -> Vec<str> { [WAY_TIER] }
+/// Mods the DPS and defence filters already ask for.
+const IN_DPS: str = r"^adds # to # \w+ damage$|^#% increased physical damage$|^#% increased attack speed$"
+const IN_DEF: str = r"^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$|^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$"
+priv fn query_patterns() -> Vec<str> { [WAY_TIER, IN_DPS, IN_DEF] }
 
 priv fn field(key: str, move value: std.json.Value) -> std.json.Value {
     let o = std.json.object()
@@ -96,17 +99,19 @@ priv fn add_stat(mut search: SearchMods, ids: str, min: f64, exact: bool) {
     }
 }
 
-priv fn finish_query(mut search: SearchMods, t: Tables, it: Item) -> std.json.Value {
-    // Other mods are initially disabled but can be ticked on the trade page.
+priv fn finish_query(mut search: SearchMods, t: Tables, it: Item, tick: Set<u64>) -> std.json.Value {
+    // Mods not in `tick` are there but unticked, so they can be ticked on the trade page.
     let n: u64 = 0
-    for m in it.mods {
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
         if !m.explicit() || n >= 8 { continue }
         let .Some(ids) = t.trade_ids.get_cloned(m.key) else { continue }
         let a = ids.split(",")
         if a.any({ id => search.have.contains(id) }) { continue }
         let _ = search.have.insert(a[0].clone())
         let v = if m.v.len() == 1 && positive_mod(m) { m.v[0] * 0.85 } else { 0.0 }
-        search.required.push(stat_filter(a[0], v, decimals(m), true))
+        // the site knows some stats two ways, and a ticked one must accept either
+        if tick.contains(i) { add_stat(mut search, ids, v, decimals(m)) } else { search.required.push(stat_filter(a[0], v, decimals(m), true)) }
         n += 1
     }
     let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
@@ -157,6 +162,13 @@ priv fn best_mod(t: Tables, it: Item, id: str) -> Option<u64> {
     best
 }
 
+priv fn asks(f: std.json.ObjectBuilder, key: str) -> bool {
+    for i in 0..f.keys.len() {
+        if f.keys[i] == key { return true }
+    }
+    false
+}
+
 priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move hits: Vec<Stat>,
     league: str, no_ms: bool, base: str, pick: Vec<u64>, max_level: i64) -> str {
     let q = new_query()
@@ -164,6 +176,8 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
     let eq = std.json.object()
     let n: u64 = 0
     let blue = it.rarity == "Magic" && sl.is_some()
+    // stats asked for as one total, so their own mods aren't asked for again
+    let totals: Vec<str> = []
     if blue {
         for i in ranked_mods(t, it, false) {
             if n == 2 { break }
@@ -179,6 +193,7 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
         }
         for h in hits {
             if n >= 4 { break }
+            if h.id == "life" || h.id == "mana" || h.id == "res" || h.id == "chaos" { totals.push(h.id.clone()) }
             let raw = tot.get(h.id) ?? 0.0
             let v = raw * 0.85
             match h.id {
@@ -205,12 +220,16 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
             n += 1
         }
     }
+    // a weapon is bought for its DPS, so that is always asked for
+    let dps = it.dps(true)
+    if dps > 0.0 && !asks(eq, "dps") { eq.push("dps", at_least(std.f64.floor(dps * 0.9))) }
     if (n == 0 || sl.is_none()) && it.class != "Waystones" {
         let choices = if pick.is_empty() { ranked_mods(t, it, true) } else { pick.clone() }
         let count: u64 = 0
         for i in choices {
             if count == 3 { break }
             let m = it.mods[i]
+            if asks(eq, "dps") && t.rx.is(IN_DPS, m.key) { continue }
             let .Some(ids) = t.trade_ids.lookup(m.key) else { continue }
             add_stat(mut search, ids, if m.v.len() == 1 { mod_value(m) * 0.85 } else { 0.0 }, decimals(m))
             count += 1
@@ -221,7 +240,21 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
         let _ = search.have.insert(id.clone())
         search.groups.push(group("not", 0, [stat_filter(id, 0.0, false, false)]))
     }
-    q.push("stats", finish_query(mut search, t, it))
+    let in_dps = asks(eq, "dps")
+    let in_def = asks(eq, "ar") || asks(eq, "ev") || asks(eq, "es") || asks(eq, "ward")
+    // every other stat is ticked too, apart from the ones no one buys for
+    let sums: Vec<str> = ["life", "mana", "res", "chaos"]
+    let tick: Set<u64> = Set.new()
+    if !blue && it.class != "Waystones" {
+        for i in 0..it.mods.len() {
+            let k = it.mods[i].key
+            if is_dull(t, k) || (in_dps && t.rx.is(IN_DPS, k)) || (in_def && t.rx.is(IN_DEF, k)) { continue }
+            // a total covers a mod only if all it gives is asked for: an elemental total leaves out a chaos half
+            if totals.any({ id => feeds(t, it, i, id) }) && !sums.any({ id => !totals.contains(id) && feeds(t, it, i, id) }) { continue }
+            let _ = tick.insert(i)
+        }
+    }
+    q.push("stats", finish_query(mut search, t, it, tick))
     let tf = std.json.object()
     tf.push("rarity", option_filter(if blue { "magic" } else { "nonunique" }))
     if blue && it.ilvl >= 80 { tf.push("ilvl", at_least(if it.ilvl >= 82 { 82.0 } else { 80.0 })) }
@@ -232,9 +265,8 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
     else if it.rarity != "Magic" || t.bases.contains(it.base) { q.push("type", .Str(it.base.clone())) }
     let f = std.json.object()
     f.push("type_filters", filters(tf.finish()))
-    let extra = it.sockets("S")
-    let norm = normal_sockets(it.class)
-    if sl.is_some() && norm > 0 && extra > norm { eq.push("rune_sockets", at_least(extra.to_f64())) }
+    let so = it.sockets("S")
+    if so > 0 { eq.push("rune_sockets", at_least(so.to_f64())) }
     if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
     if max_level > 0 {
         f.push("req_filters", filters(field("lvl", field("max", std.json.Value.from_i64(max_level)))))
@@ -251,4 +283,67 @@ test "trade URL preserves filter order, fractional minimum and apostrophe escapi
     let plain = ""
     std.url.decode_component(trade_url("Test League", q.finish()), mut plain)?
     assert plain.ends_with(r#"{"query":{"status":{"option":"securable"},"type":"Prospero\u0027s Coin","stats":[{"type":"and","filters":[{"id":"x","value":{"min":0.21},"disabled":false}]}],"filters":{}},"sort":{"price":"asc"}}"#)
+}
+
+priv fn decoded(url: str) -> str {
+    let plain = ""
+    let _ = try std.url.decode_component(url, mut plain)
+    plain
+}
+
+test "a weapon search asks for its DPS, sockets and every stat that matters" {
+    let t = Tables.load("", "", "", "", "")?
+    for pair in [("# to level of all melee skills", "explicit.lvl"), ("adds # to # fire damage", "explicit.fire"), ("# to accuracy rating", "explicit.acc"), ("#% increased rarity of items found", "explicit.rar")] {
+        t.trade_ids.insert(pair.0.clone(), pair.1.clone())
+    }
+    let it = Item.parse(t, "Item Class: Talismans\nRarity: Rare\nDoom Song\nAlpha Talisman\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.50\n--------\nSockets: S S\n--------\nItem Level: 80") ?? Item {}
+    it.mods = [
+        Mod { key: "# to level of all melee skills", kind: "suffix", v: [2.0] },
+        Mod { key: "adds # to # fire damage", kind: "prefix", v: [5.0, 9.0] },
+        Mod { key: "# to accuracy rating", kind: "suffix", v: [70.0] },
+        Mod { key: "#% increased rarity of items found", kind: "suffix", v: [20.0] }]
+    let u = decoded(rare_url(t, it, slot_for(it.class), Map.new(), [], "Test", false, "", [], 0))
+    assert u.contains(r#""rune_sockets":{"min":2}"#) && u.contains(r#""dps":{"min":"#)
+    assert u.contains(r#"{"id":"explicit.rar","value":{"min":17},"disabled":false}"#)
+    assert u.contains(r#""id":"explicit.fire","value":{},"disabled":true"#) && u.contains(r#""id":"explicit.acc","value":{"min":59},"disabled":true"#)
+}
+
+test "a unique search asks for its sockets" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, "Item Class: Body Armours\nRarity: Unique\nBig Coat\nPlate\n--------\nSockets: S S S\n--------\nItem Level: 80") ?? Item {}
+    assert decoded(unique_url(t, it, "Test", [])).contains(r#""rune_sockets":{"min":3}"#)
+}
+
+test "blue and unique weapons ask for their DPS too" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = "Item Class: Talismans\nRarity: Magic\nAlpha Talisman\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.50\n--------\nSockets: S S\n--------\nItem Level: 80"
+    let it = Item.parse(t, text) ?? Item {}
+    assert decoded(rare_url(t, it, slot_for(it.class), Map.new(), [], "Test", false, "", [], 0)).contains(r#""dps":{"min":"#)
+    let u = decoded(unique_url(t, it, "Test", []))
+    assert u.contains(r#""dps":{"min":"#) && u.contains(r#""rune_sockets":{"min":2}"#)
+}
+
+test "a stat the site knows two ways is ticked as either" {
+    let t = Tables.load("", "", "", "", "")?
+    t.trade_ids.insert("#% increased attack speed", "explicit.local,explicit.global")
+    let it = Item { class: "Gloves", rarity: "Rare", mods: [Mod { key: "#% increased attack speed", kind: "suffix", v: [10.0] }] }
+    // a strong stat of its own, so the other mods aren't picked as the fallback
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    let tot: Map<str, f64> = Map.new()
+    tot.insert("life", 120.0)
+    let u = decoded(rare_url(t, it, .Some(sl.clone()), tot, [sl.stats[0].clone()], "Test", false, "", [], 0))
+    assert u.contains(r#""type":"count","value":{"min":1},"filters":[{"id":"explicit.local""#) && u.contains(r#""id":"explicit.global""#)
+}
+
+test "an elemental total doesn't swallow the chaos half of a roll" {
+    let t = Tables.load("", "", "", "", "")?
+    t.trade_ids.insert("#% to fire and chaos resistances", "explicit.firechaos")
+    let it = Item { class: "Rings", rarity: "Rare", mods: [read_mod(t, "+20% to Fire and Chaos Resistances")] }
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    let hits: Vec<Stat> = []
+    for x in sl.stats { if x.id == "res" { hits.push(x.clone()) } }
+    let tot: Map<str, f64> = Map.new()
+    tot.insert("res", 80.0)
+    let u = decoded(rare_url(t, it, .Some(sl.clone()), tot, move hits, "Test", false, "", [], 0))
+    assert u.contains(r#"{"id":"explicit.firechaos","value":{"min":17},"disabled":false}"#)
 }
