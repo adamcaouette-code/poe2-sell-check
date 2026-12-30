@@ -1173,6 +1173,12 @@ static class Run {
                 "the seller's note is not sent");
             Ask(s, Fresh() + "\r\n\r\nDear diary, " + Secret);
             Is(!s.Bodies.Last().Contains("diary") && !s.Bodies.Last().Contains(Secret), "text pasted after an item is not sent");
+            string clean = Sage.Outgoing(Fresh());
+            foreach (var tail in new[] { "\n\n- my list\nsecret", "\n\n{\"token\": 1}\nsecret", "\n\n{ \"other\" : 42 }\nsecret",
+                         "\n\n{ unrelated }\nsecret", "\n\n--------\nsecret", "\nNote: ~b/o 1 divine\nsecret" }) {
+                var sent = Sage.Outgoing(Fresh() + tail);
+                Is(sent.StartsWith(clean) && !sent.Contains("secret"), "not sent after an item: " + tail.Trim().Split('\n')[0]);
+            }
             int n = s.Heads.Count;
             Is(Ask(s, "my bank details " + Secret).Error != "" && Ask(s, "Rarity: Rare\n" + Secret).Error != "" && s.Heads.Count == n,
                 "text that isn't an item is not sent at all");

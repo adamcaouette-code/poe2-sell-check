@@ -1,5 +1,7 @@
 # PoE2 Sell Check
 
+> **Legacy C# version.** This branch keeps the original C# app. The current app is written in Blood and lives on [`main`](https://github.com/adamcaouette-code/poe2-sell-check).
+
 A small Windows app for **Path of Exile 2**. Hover an item, press one button, and a card tells you what to do with it: sell it, salvage it, disenchant it, vendor it, or check the listings first.
 
 ![Example cards: Sell, Salvage and Worth](docs/cards.png)

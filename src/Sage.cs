@@ -260,22 +260,32 @@ public static class Sage {
     }
     // The game splits shields into three types. StashSage prices them all, but only knows them as "Shields". Bucklers are separate in both.
     static string SageClass(string c) { return c == "Targes" || c == "Tower Shields" || c == "Crest Shields" ? "Shields" : c; }
+    // What the game writes about an item as a whole. After a gap and a line of dashes, only these follow.
+    static readonly string[] Flags = { "--------", "Corrupted", "Twice Corrupted", "Mirrored", "Sanctified", "Fractured Item" };
+    // "{ Prefix Modifier \"Hale\" (Tier: 1) }". A pasted {"key": ...} or { note } isn't one.
+    static bool ModHeader(string l) {
+        return l.StartsWith("{ ") && l.EndsWith(" }") && !l.Contains("\":") && (l.Contains(" Modifier") || l.Contains(" Enhancement"));
+    }
     // Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything pasted after the item. "" if it isn't an item.
     public static string Outgoing(string item) {
         var it = Item.Parse(item);
         if (it == null || it.Class == "" || it.ILvl <= 0) return "";
         var keep = new List<string>();
-        bool gap = false;
+        bool gap = false, closing = false;
         foreach (var raw in item.Replace("\r", "").Trim().Split('\n')) {
-            // the game only leaves blank lines between modifiers
+            // the game leaves blank lines only before a modifier's header, or before the dashes that lead to its flags
             string l = Regex.Replace(raw, @"[\x00-\x1f\x7f]", " ").Trim();
             if (l == "") {
                 gap = true;
                 continue;
             }
-            if (gap && l[0] != '{' && l[0] != '-') break;
+            if (gap && l == "--------") closing = true;
+            if (closing && Array.IndexOf(Flags, l) < 0 && !l.StartsWith("Note:")) break;
+            if (gap && !closing && !ModHeader(l)) break;
             gap = false;
-            if (!l.StartsWith("Note:")) keep.Add(l);
+            // the seller's note is the last thing the game writes
+            if (l.StartsWith("Note:")) break;
+            keep.Add(l);
         }
         while (keep.Count > 0 && keep[keep.Count - 1].Trim('-') == "") keep.RemoveAt(keep.Count - 1);
         int at = keep.FindIndex(l => l.StartsWith("Item Class:"));
