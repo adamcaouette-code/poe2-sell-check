@@ -41,7 +41,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 Hold Ctrl and press your button on an item.
 
-- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping, or keep Ctrl and your button held for 2 seconds on the new item: it is saved over the piece it was compared with (for rings and one-hand weapons, the one the card picked), and the card offers **Undo**.
+- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. A two-handed weapon takes your off hand off, and a shield, focus or quiver takes a two-handed weapon off (a bow keeps its quiver); the card says so. Click "I'm wearing this now" after swapping, or keep Ctrl and your button held for 2 seconds on the new item: it is saved over the piece it was compared with (for rings and one-hand weapons, the one the card picked), and the card offers **Undo**.
 - In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
 - With your resistance totals typed in, a swap is judged by where it leaves you. See [Your resistances](#your-resistances). Without them, a clear upgrade still says Keep if it would lose 20 or more points of one resistance, because the app can't see your totals.
 - DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
@@ -79,6 +79,7 @@ For things you don't have, such as a recipe's rewards or something in the in-gam
 
 ## Settings
 
+- **When your league ends**, poe.ninja still answers with its last prices. Once the league is gone from poe.ninja's list, every card says it has ended. Pick the new one in Settings; the app doesn't switch by itself.
 - **Start with Windows** (off unless you tick it) puts a shortcut in your own Startup folder, and unticking removes it. No administrator rights are needed. Turning it off in Task Manager's Startup tab also works, though the box stays ticked.
 - **Card text size**: Normal, Large or Larger. The whole card grows, and never taller than your screen.
 
@@ -100,7 +101,7 @@ Tab moves around the Settings, Recent checks, Price lookup and Find an upgrade w
 
 | Where | What is sent | When |
 |---|---|---|
-| `poe.ninja` | The league name and which price list is wanted | About once an hour while you play, and when Settings or Price lookup opens |
+| `poe.ninja` | The league name and which price list is wanted, or a request for the list of leagues | Price lists about once an hour while you play, and when Settings or Price lookup opens. The list of leagues (nothing about you is sent) at startup, about once a day while the app runs, and when Settings opens |
 | `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings, to test it (no item), then for each rare you check |
 | `www.pathofexile.com` | A trade search for the item, or for an upgrade, opened in your own browser. An upgrade search has numbers worked out from your saved gear and typed resistances, or the name of a unique your build uses | Only when you press a second time, click a listing or click a search button |
 | `rheinze08.github.io` | Nothing but the page visit, in your own browser | Only when you click "How to get a free key" |

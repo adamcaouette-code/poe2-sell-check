@@ -61,6 +61,9 @@ pub struct App {
     /// The waystone mods that can be ticked as too dangerous.
     pub way: Vec<WayMod> = []
     pub asked: Asked = Asked {}
+    /// The leagues poe.ninja last listed, and when it was asked.
+    priv leagues: Vec<str> = []
+    priv leagues_at: i64 = 0
     pub card: CardWindow
     pub paint: Paint
     pub window: u64
@@ -167,6 +170,7 @@ priv fn App.rates(mut a: App) needs { std.sys.Clock } {
 
 priv fn App.show(mut a: App, move r: Answer, move link: GearLink) needs { Gdi, WinCard, std.sys.Clock } {
     a.rates()
+    league_ended(mut r, a.leagues, a.cfg.league)
     a.link = move link
     a.card.show(move r, a.at.x, a.at.y)
 }
@@ -185,6 +189,11 @@ priv fn App.unhook(mut a: App) needs { WinNative } {
 
 /// The button is only taken over while Path of Exile 2 is the active window, so it works normally everywhere else.
 priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinNative, WinClip, WinMouse, WinTray } {
+    // at startup and once a day, to notice a league that has ended
+    if utc_now() - a.leagues_at >= 86400 {
+        a.leagues_at = utc_now()
+        a.want.push(Want.Leagues)
+    }
     let was = a.front
     a.front = a.settings.is_empty() && !a.paused && a.game.in_front()
     if !a.front {
@@ -591,7 +600,9 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
                 apply(a.t, mut r, e, q.it, old)
                 decide(mut r, q.it, old, q.min)
             }
-            a.card.answer(q.card, r.clone())
+            let shown = r.clone()
+            league_ended(mut shown, a.leagues, a.cfg.league)
+            a.card.answer(q.card, move shown)
             a.remember(q.text, r)
         }
         .List(round, got) => {
@@ -604,7 +615,11 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
                 a.refill_lookup()
             }
         }
-        .Leagues(names) => { if !a.settings.is_empty() { a.settings[0].leagues(names) } }
+        .Leagues(names) => {
+            // a failed fetch keeps the list there was, and is tried again in an hour
+            if names.is_empty() { a.leagues_at = utc_now() - 82800 } else { a.leagues = names.clone() }
+            if !a.settings.is_empty() { a.settings[0].leagues(names) }
+        }
         // at startup only a problem is worth a message. After saving Settings you want to know either way.
         .Lost => a.note("a background job could not start"),
         .Tested(ok, said, always) => { if !ok || always { a.say(if ok { "StashSage is working" } else { "StashSage problem" }, said, if ok { 1 } else { 2 }) } }

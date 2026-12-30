@@ -8,7 +8,7 @@ pub enum GearLink {
     /// "I'm wearing this now": save it in this slot.
     Swap(str)
     /// Put back what was there. Empty text takes the piece off.
-    /// The last is an off hand a two-hander took off, or empty.
+    /// The last is what came off the other hand, or empty.
     Undo(str, str, str)
 }
 
@@ -74,7 +74,8 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
         return wear(t, mut gear, same, text, it, if unchanged { "You're wearing this" } else { "Updated in your gear" })
     }
     for s in slots {
-        if gear.at(s) is .None { return wear(t, mut gear, s, text, it, "Added to your gear") }
+        // a shield next to a two-hander isn't a first save: it takes the weapon off, so it's compared
+        if gear.at(s) is .None && !(s == "Offhand1" && gear.other_hand_lost(it).is_some()) { return wear(t, mut gear, s, text, it, "Added to your gear") }
     }
     let .Some(best) = compare_best(t, it, slots, gear, builds.find(c.build), c.focus) else {
         return (Answer { gear: true, verdict: "CAN'T COMPARE THIS" }, .None)
@@ -87,6 +88,20 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
     (move card, .Swap(best.slot.clone()))
 }
 
+pub fn other_hand(slot: str) -> str { if slot == "Offhand1" { "Weapon1" } else { "Offhand1" } }
+
+/// Says on a card that the saved league is gone from poe.ninja, so its prices are old ones. An empty list says nothing.
+pub fn league_ended(mut r: Answer, leagues: Vec<str>, league: str) {
+    let mine = std.text.lower(league)
+    if leagues.is_empty() || league == "" || leagues.any({ x => std.text.lower(x) == mine }) { return }
+    let said = "Your league has ended. Pick the new one in Settings."
+    // under the headline, where it shows without opening the card
+    if r.act == "" { return insert_line(mut r, 0, Line { kind: 'i', text: said }) }
+    if r.why != "" { insert_line(mut r, 0, Line { kind: 'i', text: r.why.clone() }) }
+    r.why = said
+    r.low = true
+}
+
 /// Saves a piece as worn, with a way back.
 pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str) -> (Answer, GearLink) needs { std.sys.Fs } {
     let was = gear.text_at(slot)
@@ -95,15 +110,16 @@ pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str
         .None => true
     }
     // only a swap changes what you wear: not saving or updating what's already on
-    let swap = slot == "Weapon1" && was.is_some() && gear.wearing(t, it, text) == ""
-    let lost: Option<Item> = if swap { gear.off_hand_lost(it) } else { .None }
-    let off = if lost.is_some() { gear.text_at("Offhand1") ?? "" } else { "" }
-    let ok = !changed || gear.set(t, slot, text)
-    if off != "" && !gear.force_off_hand(t, "") { ok = false }
+    let swap = gear.wearing(t, it, text) == "" && (was.is_some() || slot == "Offhand1")
+    let lost: Option<Item> = if swap { gear.other_hand_lost(it) } else { .None }
+    let other = other_hand(slot)
+    let off = if lost.is_some() { gear.text_at(other) ?? "" } else { "" }
+    let ok = !changed || (if off != "" { gear.force_hand(t, slot, text) } else { gear.set(t, slot, text) })
+    if off != "" && !gear.force_hand(t, other, "") { ok = false }
     let r = Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
         dps: it.dps_lines(), act: "Saved", big: gear_name(slot), good: [said.clone()], why: "${gear.count()}${if gear.count() == 1 { " item saved" } else { " items saved" }}" }
     if !ok { r.lines.push(Line { kind: '-', text: "It couldn't be saved to disk. Check that your disk isn't full." }) }
-    if lost is .Some(x) { r.note('i', "Your off hand (${x.name}) came off too.") }
+    if lost is .Some(x) { r.note('i', "Your ${gear_name(other)} (${x.name}) came off too.") }
     r.lines.push(Line { kind: 'i', text: "Ctrl and your button on another ${if slot.starts_with("Ring") { "ring" } else { gear_name(slot) }} compares it with this one." })
     if slot.starts_with("Jewel") { r.lines.push(Line { kind: 'i', text: "Save your weakest jewel: new ones are compared with it." }) }
     r.link = if changed { "Undo" } else { "Take it out" }
@@ -112,8 +128,11 @@ pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str
 
 /// Takes back what `wear` did, and says what is there now.
 pub fn undo_wear(t: Tables, mut gear: Gear, slot: str, was: str, off: str) -> str needs { std.sys.Fs } {
-    let _ = gear.set(t, slot, was)
-    if off != "" { let _ = gear.force_off_hand(t, off) }
+    if off == "" { let _ = gear.set(t, slot, was) }
+    else {
+        let _ = gear.force_hand(t, slot, was)
+        let _ = gear.force_hand(t, other_hand(slot), off)
+    }
     match gear.at(slot) {
         .Some(it) => "Back to ${it.name}."
         .None => "Your ${gear_name(slot)} slot is empty again."
@@ -211,6 +230,11 @@ test "a two-hander takes the shield off, counts it, and undo puts both back" {
         assert g.type_totals(t, [75.0, 75.0, 75.0, 0.0], [75.0, 75.0, 75.0, 75.0], 1)
         let card = compare_best(t, nu, g.slots_for(t, nu), g, .None, .Build).get()?.card
         assert card.act != "Swap"
+        let (_, plain) = compare_with_gear(t, mut g, Builds { file: "" }, Config {}, maul, nu)
+        assert plain == GearLink.Swap("Weapon1")
+        let bare = Gear.load(t, "bare.txt")
+        assert bare.set(t, "Weapon1", mace) && bare.set(t, "Offhand1", shield)
+        assert compare_best(t, nu, ["Weapon1"], bare, .None, .Build).get()?.card.why == "Your off hand (Ward) comes off too"
         let (_, link) = wear(t, mut g, "Weapon1", maul, nu, "Swapped in your gear")
         assert g.at("Offhand1").is_none() && g.totals(t).get()?[0] == 35.0
         let .Undo(slot, was, off) = link else { assert false
@@ -220,6 +244,43 @@ test "a two-hander takes the shield off, counts it, and undo puts both back" {
         // a bow keeps its quiver
         assert g.set(t, "Offhand1", "Item Class: Quivers\nRarity: Rare\nA\nBroadhead Quiver\n--------\nItem Level: 80")
         let bow = Item { class: "Bows" }
-        assert g.off_hand_lost(bow).is_none() && g.off_hand_lost(Item { class: "Crossbows" }).is_some() && g.off_hand_lost(Item { class: "Spears" }).is_none()
+        assert g.other_hand_lost(bow).is_none() && g.other_hand_lost(Item { class: "Crossbows" }).is_some() && g.other_hand_lost(Item { class: "Spears" }).is_none()
     }
+}
+
+test "a shield takes the two-hander off, counts it, and undo puts it back" {
+    let t = Tables.load("", "", "", "", "")?
+    let maul = "Item Class: Two Hand Maces\nRarity: Rare\nBig Maul\nMaul\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.20\n--------\nItem Level: 80\n--------\n+30% to Fire Resistance"
+    let shield = "Item Class: Shields\nRarity: Rare\nWard\nBoard\n--------\nItem Level: 80\n--------\n+40% to Fire Resistance"
+    let nu = Item.parse(t, shield).get()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Weapon1", maul)
+        let builds = Builds { file: "" }
+        let (card, link) = compare_with_gear(t, mut g, builds, Config {}, shield, nu)
+        assert link == GearLink.Swap("Offhand1") && g.at("Offhand1").is_none()
+        assert card.act != "Swap" && card.why == "Your weapon (Big Maul) comes off too"
+        assert g.type_totals(t, [75.0, 75.0, 75.0, 0.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let (_, undo) = wear(t, mut g, "Offhand1", shield, nu, "Swapped in your gear")
+        assert g.at("Weapon1").is_none() && g.at("Offhand1").is_some() && g.totals(t).get()?[0] == 85.0
+        let .Undo(slot, was, off) = undo else { assert false
+            return }
+        let _ = undo_wear(t, mut g, slot, was, off)
+        assert g.at("Weapon1").is_some() && g.at("Offhand1").is_none() && g.totals(t).get()?[0] == 75.0
+        // a quiver goes with a bow
+        assert g.set(t, "Weapon1", maul.replace("Two Hand Maces", "Bows"))
+        assert g.other_hand_lost(Item { class: "Quivers" }).is_none() && g.other_hand_lost(nu).is_some()
+    }
+}
+
+test "a card for an ended league says so under its headline" {
+    let r = Answer { act: "Sell", big: "2 divine", why: "Sure" }
+    league_ended(mut r, [], "Old")
+    league_ended(mut r, ["old"], "Old")
+    assert r.why == "Sure" && r.lines.is_empty()
+    league_ended(mut r, ["New"], "Old")
+    assert r.why.contains("has ended") && r.low && r.lines[0].text == "Sure"
+    let none = no_item()
+    league_ended(mut none, ["New"], "Old")
+    assert none.lines[0].text.contains("has ended")
 }

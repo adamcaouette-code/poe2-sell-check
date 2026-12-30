@@ -164,6 +164,13 @@ pub fn same_gear(t: Tables, text: str) -> str {
     t.rx.replace(CURRENT_CHARGES, without_note(t, text), { _ => "" }).replace("\r", "")
 }
 
+priv fn off_hand_only(class: str) -> bool {
+    match class {
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Foci" | "Quivers" => true
+        _ => false
+    }
+}
+
 priv fn paired(class: str) -> bool {
     match class {
         "Daggers" | "Claws" | "One Hand Swords" | "One Hand Axes" | "One Hand Maces" => true
@@ -178,20 +185,25 @@ priv fn two_handed(class: str) -> bool {
     }
 }
 
-/// What wielding `it` takes out of the off hand. A bow keeps its quiver.
-/// ponytail: Giant's Blood isn't known about, so it loses the off hand there too.
-pub fn Gear.off_hand_lost(gear: Gear, it: Item) -> Option<Item> {
-    if !two_handed(it.class) { return .None }
-    let off = gear.at("Offhand1") ?? { return .None }
-    if it.class == "Bows" && off.class == "Quivers" { .None } else { .Some(move off) }
+/// What putting on `it` takes out of the other hand: a two-hander takes the off hand, and a shield, focus or quiver
+/// takes the two-hander. A bow and a quiver go together.
+/// ponytail: Giant's Blood isn't known about, so it loses the other hand there too.
+pub fn Gear.other_hand_lost(gear: Gear, it: Item) -> Option<Item> {
+    if two_handed(it.class) {
+        let off = gear.at("Offhand1") ?? { return .None }
+        return if it.class == "Bows" && off.class == "Quivers" { .None } else { .Some(move off) }
+    }
+    if !off_hand_only(it.class) { return .None }
+    let w = gear.at("Weapon1") ?? { return .None }
+    if !two_handed(w.class) || (w.class == "Bows" && it.class == "Quivers") { .None } else { .Some(move w) }
 }
 
-/// Takes the off hand off, or puts it back (empty text takes off), when a two-hander forces it.
-/// Unlike `set`, the character really changes, so the totals move with it.
-pub fn Gear.force_off_hand(mut gear: Gear, t: Tables, text: str) -> bool needs { std.sys.Fs } {
-    let was = gear.at("Offhand1")
-    gear.put(t, "Offhand1", text)
-    gear.move_caps(t, was, gear.at("Offhand1"))
+/// Takes a piece off one hand, or puts it back (empty text takes off), when the other hand forces it.
+/// Unlike `set`, the character really changes, so the totals move with it, even for an empty slot.
+pub fn Gear.force_hand(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
+    let was = gear.at(slot)
+    gear.put(t, slot, text)
+    gear.move_caps(t, was, gear.at(slot))
     gear.save()
 }
 
@@ -212,7 +224,7 @@ pub fn Gear.slots_for(gear: Gear, t: Tables, it: Item) -> Vec<str> {
         "Boots" => ["Boots1"]
         "Amulets" => ["Amulet1"]
         "Belts" => ["Belt1"]
-        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Foci" | "Quivers" => ["Offhand1"]
+        x if off_hand_only(x) => ["Offhand1"]
         "Life Flasks" => ["Flask1"]
         "Mana Flasks" => ["Flask2"]
         "Jewels" => ["Jewel1"]
