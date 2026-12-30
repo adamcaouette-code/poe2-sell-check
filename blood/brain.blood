@@ -89,7 +89,8 @@ pub fn no_prices(pb: PriceBook, other: str) -> str {
 }
 
 pub fn check(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
-    let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() } }
+    let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
+        dps: it.dps_lines() }
     if it.base != it.name { r.sub.push("${it.base}  -  ") }
     if it.rarity != "Gem" && it.rarity != "Currency" { r.sub.push("${it.rarity} ") }
     r.sub.push(it.class)
