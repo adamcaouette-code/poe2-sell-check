@@ -1,0 +1,272 @@
+/// "Craft for me": whether one middling prefix or suffix in an open place would make a checked item beat what you wear.
+namespace sellcheck
+
+/// One tier of one prefix or suffix. See tools/mkaffixes.py.
+pub struct Affix {
+    pub prefix: bool
+    pub group: str
+    pub level: i64
+    /// The first of these the base has says whether the mod can roll on it.
+    priv tags: Vec<(str, bool)> = []
+    pub texts: Vec<str> = []
+}
+
+pub struct Affixes {
+    priv bases: Map<str, Set<str>> = Map.new()
+    priv mods: Vec<Affix> = []
+}
+
+const ROLL: str = r"\((-?[\d\.]+)-(-?[\d\.]+)\)"
+priv fn craft_patterns() -> Vec<str> { [ROLL] }
+
+pub fn Affixes.read(text: str) -> Affixes {
+    let out = Affixes {}
+    for line in split_lines(text) {
+        let p = line.split("\t")
+        if p.len() == 3 && p[0] == "B" {
+            let tags: Set<str> = Set.new()
+            for x in p[2].split(",") { let _ = tags.insert(x.clone()) }
+            out.bases.insert(p[1].clone(), move tags)
+        } else if p.len() == 6 && p[0] == "M" {
+            let tags: Vec<(str, bool)> = []
+            for x in p[4].split(",") {
+                let i = x.find("=") ?? { continue }
+                tags.push((x[..i].clone(), x[i + 1..] == "1"))
+            }
+            let texts: Vec<str> = [x.clone() for x in p[5].split("|")]
+            out.mods.push(Affix { prefix: p[1] == "P", group: p[2].clone(), level: std.num.parse_i64(p[3]) ?? 999, tags, texts })
+        }
+    }
+    out
+}
+
+priv fn rolls_on(m: Affix, base: Set<str>) -> bool {
+    for x in m.tags { if base.contains(x.0) { return x.1 } }
+    false
+}
+
+/// A mod's line with each range at its middle.
+priv fn middle_roll(t: Tables, line: str) -> str {
+    t.rx.replace(ROLL, line, { g =>
+        let (lo, hi) = (num(g[1]), num(g[2]))
+        let mid = (lo + hi) / 2.0
+        let whole_range = std.f64.floor(lo) == lo && std.f64.floor(hi) == hi
+        fmt(if whole_range { std.f64.floor(mid + 0.5) } else { mid }, if whole_range { 0 } else { 1 }, false)
+    })
+}
+
+/// The middle tier of a group that the item level allows, or nothing if the group can't roll here.
+priv fn middle_tier(a: Affixes, prefix: bool, group: str, base: Set<str>, ilvl: i64) -> Option<Affix> {
+    let tiers: Vec<Affix> = [m.clone() for m in a.mods if m.prefix == prefix && m.group == group && m.level <= ilvl && rolls_on(m, base)]
+    if tiers.is_empty() { return .None }
+    tiers.sort_by { x, y => if x.level < y.level { .Less } else if x.level > y.level { .Greater } else { .Equal } }
+    .Some(tiers[(tiers.len() - 1) / 2].clone())
+}
+
+priv fn number(t: Tables, v: f64) -> str { fmt(v, 2, false) }
+
+/// Changes "lo-hi" or a single number in one of the item's printed totals.
+priv fn change(t: Tables, mut it: Item, name: str, times: f64, add_low: f64, add_high: f64) {
+    let old = it.prop_text(name)
+    let found = [num(g[0]) for g in t.rx.all_groups(NUMBER, old.replace("-", " "))]
+    let lo = found.get(0) ?? 0.0
+    let hi = found.get(1) ?? lo
+    let low = std.f64.floor((lo * times + add_low) * 100.0 + 0.5) / 100.0
+    let high = std.f64.floor((hi * times + add_high) * 100.0 + 0.5) / 100.0
+    let range = found.len() > 1 || add_high != add_low
+    it.props.insert(name.clone(), if range { "${number(t, low)}-${number(t, high)}" } else { number(t, low) })
+}
+
+/// What the item already has of a "#% increased" local mod that names `word`.
+priv fn increased(it: Item, word: str) -> f64 {
+    let sum: f64 = 0.0
+    for m in it.mods {
+        if m.kind != "rune" && m.key.starts_with("#% increased ") && m.key.contains(word) { sum += m.v.get(0) ?? 0.0 }
+    }
+    sum
+}
+
+/// A weapon's or armour piece's own mods change its printed numbers, and Compare reads those, not the mod.
+priv fn add_local(t: Tables, mut it: Item, m: Mod) {
+    let k = m.key.clone()
+    let v = m.v.get(0) ?? 0.0
+    if it.props.contains("Attacks per Second") {
+        if k == "#% increased physical damage" {
+            let had = increased(it, "physical damage")
+            change(t, mut it, "Physical Damage", (100.0 + had + v) / (100.0 + had), 0.0, 0.0)
+        } else if k == "#% increased attack speed" {
+            let had = increased(it, "attack speed")
+            change(t, mut it, "Attacks per Second", (100.0 + had + v) / (100.0 + had), 0.0, 0.0)
+        } else if k.starts_with("adds # to # ") && k.ends_with(" damage") {
+            let kind = cap_first(k[12..k.len() - 7].clone())
+            let scale = if kind == "Physical" { 1.0 + increased(it, "physical damage") / 100.0 } else { 1.0 }
+            change(t, mut it, "$kind Damage", 1.0, v * scale, (m.v.get(1) ?? v) * scale)
+        }
+        return
+    }
+    for d in [("Armour", "armour"), ("Evasion Rating", "evasion"), ("Energy Shield", "energy shield"), ("Runic Ward", "runic ward")] {
+        let flat = k == "# to ${if d.1 == "evasion" { "evasion rating" } else if d.1 == "armour" { "armour" } else { "maximum ${d.1}" }}"
+        let had = increased(it, d.1)
+        if flat { change(t, mut it, d.0, 1.0, v * (1.0 + had / 100.0), v * (1.0 + had / 100.0)) }
+        else if it.props.contains(d.0) && k.starts_with("#% increased ") && k.contains(d.1) && def_pct(it) > 0.0 {
+            change(t, mut it, d.0, (100.0 + had + v) / (100.0 + had), 0.0, 0.0)
+        }
+    }
+}
+
+/// "life", "fire resistance", "energy shield": what the roll is of.
+priv fn roll_name(t: Tables, m: Mod, at: Place) -> str {
+    let k = m.key.clone()
+    if k.starts_with("#% increased ") && at == .Armour && (k.contains("armour") || k.contains("evasion") || k.contains("energy shield")) {
+        return if k.contains("energy shield") && !k.contains("armour") && !k.contains("evasion") { "energy shield" }
+            else if k.contains("evasion") && !k.contains("armour") { "evasion" } else { "armour" }
+    }
+    let got = traits_of(t, m, at)
+    let id = if got.is_empty() { "" } else { got[0].0.clone() }
+    match id {
+        "fire" | "cold" | "lightning" | "chaos" => "$id resistance"
+        "wep:inc" | "wep:physical" => "physical damage"
+        "wep:speed" | "as" => "attack speed"
+        "def:es" => "energy shield"
+        "def:ev" => "evasion"
+        "def:ar" => "armour"
+        "def:ward" => "runic ward"
+        "" => "damage"
+        _ => if id.starts_with("wep:") || id.starts_with("add:") { "${id[4..]} damage" }
+            else if id.starts_with("lvl:") { "skill level" }
+            else if id.starts_with("dmg:") { "${id[4..]} damage" }
+            else { std.text.lower(stat_name(id)) }
+    }
+}
+
+/// The line for the opened card, or "" when there's nothing honest to say.
+pub fn craft_for_me(t: Tables, affixes: Affixes, gear: Gear, build: Option<Build>, f: Focus, it: Item, text: str) -> str {
+    // a plain copy doesn't say which places are taken, and a hidden mod takes one we can't see
+    if it.fixed() || it.unid || it.plain || it.hidden > 0 || it.ilvl <= 0 { return "" }
+    let most: u64 = if it.rarity == "Rare" { 3 } else if it.rarity == "Magic" || it.rarity == "Normal" { 1 } else { 0 }
+    if it.class == "Jewels" || it.class == "Charms" || it.class.ends_with("Flasks") { return "" }
+    let open_prefix = it.prefixes.to_u64() < most
+    let open_suffix = it.suffixes.to_u64() < most
+    if !open_prefix && !open_suffix { return "" }
+    let base = affixes.bases.get_cloned(it.base) ?? { return "" }
+    if gear.wearing(t, it, text) != "" { return "" }
+    let slots: Vec<str> = [s.clone() for s in gear.slots_for(t, it) if gear.at(s).is_some()]
+    let now = compare_best(t, it, slots, gear, build.clone(), f) ?? { return "" }
+    if now.card.act != "Keep" { return "" }
+
+    // the groups the item has already: it can't roll a second of any.
+    // ponytail: matched by mod line, so a hybrid on the item also rules out its plain groups. That only ever
+    // says less; match by trade id and tier if lines it should show are missing.
+    let taken: Set<str> = Set.new()
+    let keys: Set<str> = Set.new()
+    for m in it.mods { if m.explicit() { let _ = keys.insert(m.key.clone()) } }
+    let groups: Vec<(bool, str)> = []
+    let seen: Set<str> = Set.new()
+    for a in affixes.mods {
+        if !rolls_on(a, base) { continue }
+        if a.texts.any({ x => keys.contains(read_mod(t, middle_roll(t, x)).key) }) { let _ = taken.insert(a.group.clone()) }
+        if (if a.prefix { open_prefix } else { open_suffix }) && seen.insert("${a.prefix}${a.group}") { groups.push((a.prefix, a.group.clone())) }
+    }
+
+    let best = ""
+    let points = 0.0
+    for g in groups {
+        if taken.contains(g.1) { continue }
+        let tier = middle_tier(affixes, g.0, g.1, base, it.ilvl) ?? { continue }
+        let tried = it.clone()
+        let added: Vec<Mod> = []
+        for line in tier.texts {
+            let m = read_mod(t, middle_roll(t, line))
+            m.kind = if g.0 { "prefix" } else { "suffix" }
+            add_local(t, mut tried, m)
+            tried.mods.push(m.clone())
+            added.push(move m)
+        }
+        let then = compare_best(t, tried, slots, gear, build.clone(), f) ?? { continue }
+        if then.card.act == "Swap" && (best == "" || then.points > points) {
+            points = then.points
+            let at: Place = if it.props.contains("Attacks per Second") { .Weapon } else if def_pct(it) > 0.0 { .Armour } else { .Other }
+            let slot = if then.slot.starts_with("Ring") { "ring" } else { gear_name(then.slot) }
+            best = "For you: an average ${roll_name(t, added[0], at)} roll would beat your $slot"
+        }
+    }
+    best
+}
+
+// ---- Tests ----
+
+const SAMPLE: str = "B\tGold Ring\tring,default\nB\tIron Gloves\tarmour,gloves,str_armour,default\nM\tP\tIncreasedLife\t1\tring=1,gloves=1,default=0\t+(10-19) to maximum Life\nM\tP\tIncreasedLife\t10\tring=1,gloves=1,default=0\t+(60-69) to maximum Life\nM\tP\tIncreasedLife\t50\tring=1,gloves=1,default=0\t+(150-159) to maximum Life\nM\tS\tFireResist\t1\tring=1,gloves=1,default=0\t+(4-8)% to Fire Resistance\nM\tP\tArmour\t1\tstr_armour=1,default=0\t(80-100)% increased Armour\n"
+
+priv fn advanced(class: str, rarity: str, base: str, ilvl: i64, prefixes: Vec<str>, suffixes: Vec<str>) -> str {
+    let s = "Item Class: $class\nRarity: $rarity\nTest Thing\n$base\n--------\nItem Level: $ilvl\n--------"
+    for p in prefixes { s.push("\n{ Prefix Modifier \"x\" (Tier: 3) }\n$p") }
+    for x in suffixes { s.push("\n{ Suffix Modifier \"y\" (Tier: 3) }\n$x") }
+    s
+}
+priv fn worn_ring(life: i64) -> str { advanced("Rings", "Rare", "Gold Ring", 80, ["+$life to maximum Life"], []) }
+/// What the line says for a new ring against a worn one with this much life.
+priv fn said(t: Tables, worn: str, text: str) -> str needs { std.sys.Fs } {
+    let g = Gear.load(t, "gear.txt")
+    let _ = g.set(t, "Ring1", worn)
+    let _ = g.set(t, "Ring2", worn.replace("Test Thing", "Other Thing").replace("to maximum Life", "to maximum Life\n{ Prefix Modifier \"z\" (Tier: 1) }\n+500 to maximum Mana"))
+    let it = Item.parse(t, text) ?? Item {}
+    craft_for_me(t, Affixes.read(SAMPLE), g, .None, .Build, it, text)
+}
+priv fn new_ring(rarity: str, ilvl: i64, prefixes: Vec<str>, suffixes: Vec<str>) -> str { advanced("Rings", rarity, "Gold Ring", ilvl, prefixes, suffixes).replace("Test Thing", "New Thing") }
+
+test "an open prefix that could beat the worn ring gets one line" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        assert said(t, worn_ring(40), new_ring("Rare", 80, ["+20 to maximum Mana"], [])) == "For you: an average life roll would beat your ring"
+    }
+}
+
+test "the roll is a middling one, not the best" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        // the middle tier gives 65 life: not enough against 100, though the best tier would be
+        assert said(t, worn_ring(100), new_ring("Rare", 80, ["+20 to maximum Mana"], [])) == ""
+    }
+}
+
+test "nothing is said without room, when corrupted, when it already wins, or from a plain copy" {
+    let t = Tables.load("", "", "", "", "")?
+    let open = new_ring("Rare", 80, ["+20 to maximum Mana"], [])
+    let full = new_ring("Rare", 80, ["+1 to maximum Mana", "+2 to maximum Mana", "+3 to maximum Mana"], ["+1 to Dexterity", "+2 to Strength", "+3 to Intelligence"])
+    provide { std.sys.MemFs } {
+        assert said(t, worn_ring(40), full) == ""
+        assert said(t, worn_ring(40), "$open\n--------\nCorrupted") == ""
+        assert said(t, worn_ring(10), new_ring("Rare", 80, ["+90 to maximum Life"], [])) == ""
+        assert said(t, worn_ring(40), "Item Class: Rings\nRarity: Rare\nNew Thing\nGold Ring\n--------\nItem Level: 80\n--------\n+20 to maximum Mana") == ""
+        // the one already worn
+        assert said(t, worn_ring(40), worn_ring(40)) == ""
+        // nothing saved to beat
+        let bare = Item.parse(t, open) ?? Item {}
+        assert craft_for_me(t, Affixes.read(SAMPLE), Gear.load(t, "none.txt"), .None, .Build, bare, open) == ""
+    }
+}
+
+test "only mods for the open side, this base and this item level" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        // a magic ring with its prefix taken: life can't go on it, and fire resistance alone doesn't beat 40 life
+        assert said(t, worn_ring(40), new_ring("Magic", 80, ["+20 to maximum Mana"], [])) == ""
+        // at item level 5 only the lowest life roll exists
+        assert said(t, worn_ring(40), new_ring("Rare", 5, ["+20 to maximum Mana"], [])) == ""
+        // the item already has a life mod, so it can't have another
+        assert said(t, worn_ring(40), new_ring("Rare", 80, ["+20 to maximum Life"], [])) == ""
+    }
+}
+
+test "a local defence roll is added to the item's own armour" {
+    let t = Tables.load("", "", "", "", "")?
+    let worn = advanced("Gloves", "Rare", "Iron Gloves", 80, [], ["+1 to Dexterity"]).replace("Item Level", "Armour: 150\n--------\nItem Level")
+    let next = worn.replace("Test Thing", "New Thing").replace("Armour: 150", "Armour: 100")
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        let _ = g.set(t, "Gloves1", worn)
+        let it = Item.parse(t, next) ?? Item {}
+        let only = Affixes.read("B\tIron Gloves\tarmour,str_armour,default\nM\tP\tArmour\t1\tstr_armour=1,default=0\t(80-100)% increased Armour\n")
+        assert craft_for_me(t, only, g, .None, .Build, it, next) == "For you: an average armour roll would beat your gloves"
+    }
+}
