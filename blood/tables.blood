@@ -1,0 +1,106 @@
+/// The game data in ../data, read once at startup. `Program.LoadIds` in the C#.
+namespace sellcheck
+
+/// Every pattern the program uses. Add a file's `*_patterns()` here.
+priv fn all_patterns() -> Vec<str> {
+    let all: Vec<str> = []
+    all.append_cloned(item_patterns())
+    all.append_cloned(compare_patterns())
+    all.append_cloned(gear_patterns())
+    all.append_cloned(builds_patterns())
+    all.append_cloned(traits_patterns())
+    all.append_cloned(others_patterns())
+    all.append_cloned(query_patterns())
+    all.append_cloned(rares_patterns())
+    all.append_cloned(rules_patterns())
+    all.append_cloned(price_patterns())
+    all.append_cloned(brain_patterns())
+    all.append_cloned(sage_patterns())
+    all.append_cloned(history_patterns())
+    all
+}
+
+pub fn Tables.load(stats: str, weapons: str, gear: str, coins: str, bases: str) -> Tables fails { regex.Refused } {
+    let t = Tables {}
+    t.rx.add(all_patterns())?
+    for l in stats.lines() {
+        let i = l.find("\t") ?? 0
+        if i > 0 { t.trade_ids.insert(l[..i].clone(), l[i + 1..].clone()) }
+    }
+    for l in weapons.lines() {
+        let p = l.split("\t")
+        if p.len() < 2 { continue }
+        let v: Vec<f64> = [num(p[i]) for i in 1..p.len()]
+        if p[0].starts_with("@") {
+            t.tiers.push_entry(int(p[0][1..], 1000), move v)
+        } else {
+            t.weapons.insert(p[0].clone(), move v)
+        }
+    }
+    for l in gear.lines() {
+        let p = l.split("\t")
+        if p.len() < 3 { continue }
+        if p[0] == "S" {
+            if p.len() > 4 { t.best.push_entry("${p[1]}/${p[2]}", (num(p[3]), num(p[4]))) }
+        } else {
+            let caps: Vec<(f64, f64)> = []
+            for i in 2..p.len() {
+                let q = p[i].split(":")
+                if q.len() > 1 { caps.push((num(q[0]), num(q[1]))) }
+            }
+            t.def_cap.insert(p[1].clone(), move caps)
+        }
+    }
+    for l in coins.lines() {
+        let p = l.split("\t")
+        if p.len() == 4 { t.coin_rolls.insert("${p[0]}${p[1]}", (num(p[2]), num(p[3]))) }
+    }
+    for l in bases.lines() {
+        let p = l.split("\t")
+        if p.len() == 3 { t.bases.insert(p[0].clone(), Base { level: int(p[1], 1000), kind: p[2].clone() }) }
+    }
+    t
+}
+
+/// The longest base whose name is in this one, as whole words. "" if there's none.
+pub fn Tables.find_base(t: Tables, name: str) -> str {
+    let best = ""
+    for b in t.bases.keys_view() {
+        if b.len() > best.len() && contains_word(name, b) { best = b.clone() }
+    }
+    best
+}
+
+pub fn contains_word(text: str, w: str) -> bool {
+    let s = text.replace("\u{a0}", " ")
+    let from: u64 = 0
+    while (try s.find_from(w, from)).ok() is .Some(i) {
+        let end = i + w.len()
+        if (i == 0 || std.text.is_ascii_space(s.byte(i - 1))) && (end == s.len() || std.text.is_ascii_space(s.byte(end))) { return true }
+        from = i + 1
+    }
+    false
+}
+
+/// The tables from a folder on disk.
+pub fn Tables.read(dir: str) -> Tables needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, regex.Refused } {
+    Tables.load(
+        std.sys.Fs.read_text(std.path.join(dir, "stats.txt"))?,
+        std.sys.Fs.read_text(std.path.join(dir, "weapons.txt"))?,
+        std.sys.Fs.read_text(std.path.join(dir, "gear.txt"))?,
+        std.sys.Fs.read_text(std.path.join(dir, "coins.txt"))?,
+        std.sys.Fs.read_text(std.path.join(dir, "bases.txt"))?,
+    )?
+}
+
+test "words are matched whole" {
+    assert contains_word("Fine Gold Ring of X", "Gold Ring") && !contains_word("Gold Rings", "Gold Ring") && !contains_word("Old", "Gold")
+}
+
+test "tables load" {
+    let t = Tables.load("# to maximum life\texplicit.stat_1\n", "Bow\t1\t2\t3\t4\t5\n@4\t1\t9\n@4\t5\t10\n", "S\tRings\tlife\t1\t28\nD\tCap\t1:0.5\t9:1\n", "P\t# x\t10\t25\n", "Gold Ring\t40\tRing\nRing\t1\tRing\n")?
+    assert t.trade_ids.get("# to maximum life")? == "explicit.stat_1" && t.weapons.get("Bow")?.len() == 5
+    assert t.tiers.get(4)?.len() == 2 && t.best.get("Rings/life")?[0].1 == 28.0 && t.def_cap.get("Cap")?[1].0 == 9.0
+    assert t.coin_rolls.get("P# x")?.0 == 10.0 && t.bases.get("Gold Ring")?.level == 40
+    assert t.find_base("Rich Gold Ring") == "Gold Ring"
+}

@@ -1,0 +1,224 @@
+/// Turns the game's text into an item. Item.cs.
+namespace sellcheck
+
+const SECTION: str = r"\n-{4,}\n?"
+const ASKING: str = r"~(?:b/o|price)\s+([\d\.,]+)\s+([A-Za-z\-]+)"
+const SKILL: str = r"Level (\d+)\s+(.+)$"
+const LEVEL: str = r"Level (\d+)"
+const ILVL: str = r"^Item Level:\s*(\d+)"
+const STACK: str = r"^Stack Size:\s*(\d[\d,\.\s]*)/"
+const TIER: str = r"\(Tier: (\d+)\)"
+const PROP: str = r"^([A-Za-z ]+):\s*(.+)$"
+const VIAL: str = r"^(Recovers|Lasts|Consumes) (\d.*)$"
+const USES: str = r"^(\d+) uses? remaining$"
+const TAG: str = r"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated)\)$"
+const ANY_TAG: str = r"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated|augmented|unmet)\)$"
+const UNSCALABLE: str = r"\s+—\s+Unscalable Value$"
+const ROLLED: str = r"(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)"
+const ROLL_NOTE: str = r"(\d)\(-?[\d\.]+(?:--?[\d\.]+)?\)"
+const NUMBER: str = r"\d+(?:\.\d+)?"
+const SIGNED: str = r"[+]?\d+(?:\.\d+)?"
+const PRICE_NOTE: str = r"-+\s*Note:[^\n]*\s*$"
+
+priv fn item_patterns() -> Vec<str> {
+    [SECTION, ASKING, SKILL, LEVEL, ILVL, STACK, TIER, PROP, VIAL, USES, TAG, ANY_TAG, UNSCALABLE, ROLLED, ROLL_NOTE, NUMBER, SIGNED, PRICE_NOTE]
+}
+
+/// The item's text without the price note at its end.
+pub fn without_note(t: Tables, text: str) -> str { trim_blanks(t.rx.replace(PRICE_NOTE, text, { _ => "" })) }
+
+priv fn any_line(secs: Vec<Vec<str>>, is: str -> bool) -> bool {
+    for i in 1..secs.len() {
+        for l in secs[i] {
+            if is(l) { return true }
+        }
+    }
+    false
+}
+
+pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
+    // the longest real items are under 2,000 characters
+    if utf16_len(raw_text) > 32768 { return .None }
+    let text = trim_blanks(raw_text.replace("\r", ""))
+    if !text.starts_with("Item Class:") && !text.starts_with("Rarity:") { return .None }
+    let size = text.split("\n")
+    if size.len() > 400 { return .None }
+    for l in size {
+        if utf16_len(l) > 1000 { return .None }
+    }
+    let secs: Vec<Vec<str>> = []
+    for s in t.rx.split(SECTION, text) {
+        let ls: Vec<str> = []
+        for l in s.split("\n") {
+            let x = trim_blanks(l)
+            if !x.is_empty() { ls.push(move x) }
+        }
+        secs.push(move ls)
+    }
+    let it = Item {}
+    let names: Vec<str> = []
+    for l in secs[0] {
+        if l.starts_with("Item Class:") {
+            it.class = trim_blanks(l[11..])
+        } else if l.starts_with("Rarity:") {
+            it.rarity = trim_blanks(l[7..])
+        } else if !l.starts_with("You cannot use") {
+            names.push(l.clone())
+        }
+    }
+    if !names.is_empty() {
+        it.name = names[0].clone()
+        let b = names[names.len() - 1].clone()
+        if it.rarity != "Currency" {
+            while b.starts_with("Superior ") || b.starts_with("Exceptional ") {
+                if b.starts_with("E") { it.exceptional = true }
+                let cut = (b.find(" ") ?? 0) + 1
+                b = b[cut..].clone()
+            }
+        }
+        it.base = move b
+    }
+    it.unid = any_line(secs, { l => l.starts_with("Unidentified") })
+    it.twice = any_line(secs, { l => l == "Twice Corrupted" })
+    it.corrupted = it.twice || any_line(secs, { l => l == "Corrupted" })
+    it.mirrored = any_line(secs, { l => l == "Mirrored" })
+    it.sanctified = any_line(secs, { l => l == "Sanctified" })
+    if it.rarity == "Magic" {
+        let b = t.find_base(it.name)
+        if !b.is_empty() {
+            it.base = b.clone()
+            // a premium version of a base the tables don't list isn't the plain one
+            if it.name.contains("Runemastered $b") { it.base = "Runemastered $b" }
+            if it.name.contains("Runeforged $b") { it.base = "Runeforged $b" }
+        }
+    }
+    let advanced = text.contains("Modifier \"") || text.contains("{ ")
+    it.plain = !advanced && (it.rarity == "Rare" || it.rarity == "Magic")
+    let after_ilvl = false
+    for n in 1..secs.len() {
+        let kind_now = ""
+        let tier_now: i64 = 0
+        for raw in secs[n] {
+            if raw.starts_with("Note:") {
+                if t.rx.groups(ASKING, raw) is .Some(m) {
+                    it.ask_n = num(m[1])
+                    it.ask_cur = std.text.lower(m[2])
+                }
+                continue
+            }
+            if raw.starts_with("Grants Skill:") {
+                if t.rx.groups(SKILL, raw) is .Some(m) {
+                    it.skill_lv = int(m[1], 1000)
+                    it.skill = m[2].clone()
+                }
+                continue
+            }
+            if raw == "Desecrated Prefix" || raw == "Desecrated Suffix" {
+                it.hidden += 1
+                continue
+            }
+            if t.rx.groups(ILVL, raw) is .Some(m) {
+                it.ilvl = int(m[1], 1000)
+                after_ilvl = true
+                continue
+            }
+            if t.rx.groups(STACK, raw) is .Some(m) {
+                let digits = ""
+                for i in 0..m[1].len() { if m[1].byte(i) >= '0' && m[1].byte(i) <= '9' { digits.push(m[1][i..i + 1]) } }
+                it.stack = std.num.max(1, int(digits, 10000000))
+                continue
+            }
+            if raw.starts_with("{") {
+                kind_now = if raw.contains("Implicit") { "implicit" } else if raw.contains("Prefix") { "prefix" } else if raw.contains("Suffix") { "suffix" } else { "unique" }
+                tier_now = if t.rx.groups(TIER, raw) is .Some(m) { int(m[1], 1000) } else { 0 }
+                if kind_now == "prefix" { it.prefixes += 1 }
+                if kind_now == "suffix" { it.suffixes += 1 }
+                continue
+            }
+            if !after_ilvl {
+                if t.rx.groups(PROP, raw) is .Some(m) {
+                    it.props.insert(m[1].clone(), m[2].clone())
+                } else if t.rx.groups(VIAL, raw) is .Some(m) {
+                    it.props.insert(m[1].clone(), m[2].clone())
+                }
+                continue
+            }
+            if raw.starts_with("(") { continue }
+            if t.rx.groups(USES, raw) is .Some(m) { it.uses = int(m[1], 1000) }
+            let kind = kind_now.clone()
+            if t.rx.groups(TAG, raw) is .Some(m) {
+                if m[1] == "rune" || m[1] == "enchant" || m[1] == "implicit" { kind = m[1].clone() }
+            }
+            if kind.is_empty() {
+                if advanced || (!t.rx.is(NUMBER, raw) && !raw.starts_with("Allocates ")) { continue }
+                kind = "explicit"
+            }
+            it.mods.push(make_mod(t, raw, kind, tier_now, raw.contains("(fractured)")))
+        }
+    }
+    .Some(it)
+}
+
+/// One mod on its own, the way a build file writes it.
+pub fn read_mod(t: Tables, line: str) -> Mod { make_mod(t, line, "explicit", 0, false) }
+
+priv fn make_mod(t: Tables, raw: str, kind: str, tier: i64, fractured: bool) -> Mod {
+    let x = raw.clone()
+    while t.rx.is(ANY_TAG, x) { x = t.rx.replace(ANY_TAG, x, { _ => "" }) }
+    x = t.rx.replace(UNSCALABLE, x, { _ => "" }).replace("(...)", "")
+    let sum = 0.0
+    let n: i64 = 0
+    for m in t.rx.all_groups(ROLLED, x) {
+        let v = num(m[1])
+        let a = num(m[2])
+        let b = num(m[3])
+        if a != b {
+            sum += ((v - a) / (b - a)).min(1.0).max(0.0)
+            n += 1
+        }
+    }
+    // "+4(3-5)" and "+4(4)" are both +4
+    x = t.rx.replace(ROLL_NOTE, x, { m => m[1].clone() })
+    let vals: Vec<f64> = []
+    for m in t.rx.all_groups(NUMBER, x) { vals.push(num(m[0])) }
+    let key = std.text.lower(t.rx.replace(SIGNED, x, { _ => "#" }))
+    Mod { kind: kind.clone(), text: move x, key: move key, tier, v: move vals, roll: if n > 0 { sum / n.to_f64() } else { -1.0 }, fractured }
+}
+
+/// The level a character needs to use it. 0 if it doesn't say.
+pub fn Item.level(it: Item, t: Tables) -> i64 {
+    if t.rx.groups(LEVEL, it.prop_text("Requires")) is .Some(m) { int(m[1], 1000) } else { 0 }
+}
+
+pub fn Item.prop_text(it: Item, k: str) -> str { it.props.get_cloned(k) ?? "" }
+pub fn Item.prop(it: Item, k: str) -> f64 { first_number(it.prop_text(k)) }
+
+/// The average hit of one damage type on a weapon, like "Physical Damage".
+pub fn Item.hit(it: Item, kind: str) -> f64 {
+    let r = range(it.prop_text(kind))
+    (r.0 + r.1) / 2.0
+}
+
+pub fn Item.sockets(it: Item, kind: str) -> i64 { std.text.count(it.prop_text("Sockets"), kind).to_i64() }
+
+/// Buyers judge gear at 20% quality, because anyone can add it. Corrupted and mirrored items are stuck as they are.
+pub fn Item.q_scale(it: Item) -> f64 {
+    let q = it.prop("Quality")
+    if it.fixed() || q >= 20.0 { 1.0 } else { 1.2 / (1.0 + q / 100.0) }
+}
+
+pub fn Item.dps(it: Item, at_max_quality: bool) -> f64 {
+    if !it.props.contains("Attacks per Second") { return 0.0 }
+    let tot = 0.0
+    for k in it.props.keys_view() {
+        if k.ends_with("Damage") { tot += it.hit(k) * (if at_max_quality && k == "Physical Damage" { it.q_scale() } else { 1.0 }) }
+    }
+    // a comma ends this number, unlike the others
+    tot * first_number(it.prop_text("Attacks per Second").replace(",", " "))
+}
+
+test "odd spacing in a stack size, and numbers no int can hold" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, "Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 1\t234/9999").get()?
+    assert it.stack == 1234
+}

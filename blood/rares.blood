@@ -1,0 +1,634 @@
+namespace sellcheck
+
+const SPELL_THEME: str = r"^#% increased (spell|cold|chaos|lightning|fire|elemental) damage$|^#% increased cast speed$|^damage penetrates|magnitude of shock|^herald skills deal|^triggered spells deal|curse magnitudes"
+const ATTACK_THEME: str = r"^#% increased (attack|melee|projectile|global physical|cold|lightning|fire|elemental|trap) damage$|^#% increased damage with (bows|crossbows|spears|quarterstaves|maces|swords|daggers)$|^#% increased attack speed$|^damage penetrates|magnitude of (poison|bleeding)|(ignite|impale) magnitude|equipped quiver|rage on melee hit|^empowered attacks deal|^herald skills deal"
+const MINION_THEME: str = r"^(minions|companions) (deal|have) #% increased (damage|critical damage bonus|attack and cast speed|critical hit chance)$"
+const ANY_BUILD: str = r"^#% increased critical damage bonus$|rare and unique enemies|^#% increased movement speed$|^recover #% of maximum (life|mana) on kill|^#% increased (maximum energy shield|armour|evasion rating|area of effect|cooldown recovery rate)$|damage taken recouped as life|magnitude of (damaging )?ailments|^upgrades radius to large|increased effect of (notable|small) passive skills in radius"
+const RADIUS: str = r"^(notable |small )?passive skills in radius also grant "
+const ODD_JEWEL: str = r"effect of (prefixes|suffixes)"
+const LEVEL_MOD: str = r"^# to level of all (.*?) ?skills$"
+
+priv fn rares_patterns() -> Vec<str> { [SPELL_THEME, ATTACK_THEME, MINION_THEME, ANY_BUILD, RADIUS, ODD_JEWEL, LEVEL_MOD] }
+
+priv fn whole(x: f64) -> str { fmt(x, 0, false) }
+
+priv fn def_text(it: Item, scale: f64, target: bool) -> str {
+    let parts: Vec<str> = []
+    for k in ["Armour", "Evasion Rating", "Energy Shield", "Runic Ward"] {
+        if it.prop(k) <= 0.0 { continue }
+        let v = it.prop(k) * scale
+        let label = if k == "Evasion Rating" { "evasion" } else { std.text.lower(k) }
+        if target {
+            let n = if v >= 200.0 { round_even(v / 10.0) * 10.0 } else { round_even(v) }
+            parts.push("${whole(n)}+ $label")
+        } else {
+            parts.push("${whole(v)} $label")
+        }
+    }
+    std.text.join(parts, ", ")
+}
+
+priv fn stat_text(s: Stat, v: f64) -> str {
+    let n = fmt(v, if s.id == "basecrit" { 1 } else { 0 }, false)
+    match s.id {
+        "dps" => "$n total DPS"
+        "life" | "mana" | "spirit" | "attr" | "lvl" | "tlimit" => "+$n ${s.label}"
+        "eflat" | "pflat" | "charm" | "jdef" | "jarm" => "$n ${s.label}"
+        _ => "$n% ${s.label}"
+    }
+}
+
+priv fn hit_text(it: Item, s: Stat, tot: Map<str, f64>) -> str {
+    if s.id == "def" { def_text(it, 1.0, false) } else { stat_text(s, tot.get(s.id) ?? 0.0) }
+}
+
+priv fn grade(t: Tables, it: Item, id: str) -> str {
+    if id == "dps" || id == "def" { return "" }
+    let text = ""
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if m.kind == "rune" || m.kind == "enchant" || !feeds(t, it, i, id) { continue }
+        if text != "" || m.tier == 0 { return "" }
+        let roll = if m.roll < 0.0 { "" } else if m.roll <= 0.34 { ", low roll" } else if m.roll >= 0.67 { ", high roll" } else { "" }
+        text = " (tier ${m.tier}$roll)"
+    }
+    text
+}
+
+priv fn short_name(it: Item, s: Stat) -> str {
+    match s.id {
+        "dps" => "DPS"
+        "def" => {
+            let found = ""
+            for k in ["Armour", "Evasion Rating", "Energy Shield"] {
+                if it.prop(k) > 0.0 {
+                    if found != "" { return "defences" }
+                    found = if k == "Evasion Rating" { "evasion" } else { std.text.lower(k) }
+                }
+            }
+            if found == "" { "defences" } else { found }
+        }
+        "ms" => "speed"
+        "res" => "res"
+        "chaos" => "chaos res"
+        "rarity" => "rarity"
+        "lvl" => "skill levels"
+        "basecrit" | "crit" => "crit chance"
+        "critd" => "crit damage"
+        "eflat" => "added damage"
+        "pflat" => "added phys"
+        "maxres" => "max res"
+        "eleatk" => "ele damage"
+        "spell" | "spellmore" | "extra" => "spell damage"
+        "proj" => "extra projectile"
+        "spiritpct" => "Spirit"
+        "incdef" => "defences"
+        _ => if utf16_len(s.label) <= 18 { s.label.clone() } else { "damage" }
+    }
+}
+
+priv fn cost(pb: PriceBook, orbs: Vec<str>) -> str {
+    let total = 0.0
+    for x in orbs {
+        let .Some(p) = pb.exchange(x) else { return "" }
+        total += pb.worth_in(p, "exalted", 1.0)
+    }
+    " Costs about ${short(total)} exalted"
+}
+
+priv fn locked(it: Item) -> str {
+    if it.corrupted { "Corrupted" } else if it.mirrored { "Mirrored" } else { "Sanctified" }
+}
+
+priv fn add_locked_notes(it: Item, mut r: Answer) {
+    if it.mods.any({ m => m.fractured }) {
+        r.note('i', "The search doesn't ask for the fracture. Compare that by hand.")
+    }
+    if it.hidden > 0 {
+        let what = if it.hidden == 1 { "is still hidden. Revealing it" } else { "are still hidden. Revealing them" }
+        r.note('i', "${it.hidden} of its mods $what can change the price a lot.")
+    }
+    if it.fixed() { r.note('i', "${locked(it)}, so buyers can't improve it.") }
+}
+
+pub fn craft(_t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
+    r.craft = ""
+    r.craft_sub = ""
+    r.craft_yes = false
+    let n = it.prefixes + it.suffixes
+    if n == 0 || it.unid || it.hidden > 0 || slot_for(it.class).is_none() { return }
+    if it.rarity == "Magic" {
+        if it.fixed() || r.top_mods == 0 || it.ilvl < 80 { return }
+        r.craft_yes = true
+        if n == 1 {
+            r.craft = "Good base: Augmentation, then Regal"
+            r.craft_sub = "Adds 2 random mods."
+            r.craft_sub.push(cost(pb, ["Orb of Augmentation", "Regal Orb"]))
+        } else {
+            r.craft = "Good base: 1 Regal Orb"
+            r.craft_sub = "Makes it rare and adds 1 random mod."
+            r.craft_sub.push(cost(pb, ["Regal Orb"]))
+        }
+        return
+    }
+    if it.rarity != "Rare" { return }
+    let rich = r.tone == .High
+    if it.fixed() || n >= 6 {
+        if rich {
+            r.craft = "No, sell it as it is"
+            r.craft_sub = if it.fixed() { "${locked(it)}, so it can't be changed" } else { "No room left to add a mod" }
+        }
+        return
+    }
+    if !r.fits || r.good_mods < 2 || (it.ilvl > 0 && it.ilvl < 65) || (r.ex > 0.0 && r.ex < 1.0) { return }
+    r.craft_yes = true
+    r.craft = if rich { "Sell it, or gamble 1 Exalted Orb" } else { "Worth a gamble: 1 Exalted Orb" }
+    let kind = if it.prefixes >= 3 { "suffix" } else if it.suffixes >= 3 { "prefix" } else { "mod" }
+    r.craft_sub = "Adds 1 random $kind."
+    r.craft_sub.push(cost(pb, ["Exalted Orb"]))
+}
+
+priv fn cutoff(sl: Slot, id: str) -> f64 {
+    for x in sl.stats { if x.id == id { return x.good } }
+    0.0
+}
+
+priv fn missing(it: Item, sl: Slot, tot: Map<str, f64>, full: Map<str, f64>) -> str {
+    if it.class == "Amulets" && full.len() > 0 {
+        let lvl = whole(cutoff(sl, "lvl"))
+        let spirit = whole(cutoff(sl, "spirit"))
+        let life = whole(cutoff(sl, "life"))
+        return "Missing +$lvl skill levels, $spirit+ Spirit or $life+ life, which is what's good at item level ${it.ilvl}."
+    }
+    let df = tot.get("def") ?? 0.0
+    if it.class != "Body Armours" || df <= 0.0 { return "" }
+    let want = if full.contains("def") { "A good one with this base and item level ${it.ilvl} has about " } else { "Buyers want about " }
+    let target = def_text(it, cutoff(sl, "def") / df, true)
+    "Only ${def_text(it, 1.0, false)}. $want$target."
+}
+
+
+priv fn rolled(x: f64) -> str {
+    if x >= 0.67 { "high roll" } else if x <= 0.34 { "low roll" } else { "middle roll" }
+}
+
+priv fn verdict(mut r: Answer, tone: Tone, text: str) {
+    r.tone = tone
+    r.verdict = text.clone()
+}
+
+priv fn insert_good(mut r: Answer, at: u64, text: str) {
+    r.good.push(text.clone())
+    let i = r.good.len() - 1
+    while i > at {
+        r.good.swap(i, i - 1)
+        i -= 1
+    }
+}
+
+priv fn jewel(t: Tables, it: Item, mut r: Answer) -> Vec<u64> {
+    let mods: Vec<u64> = []
+    let keys: Vec<str> = []
+    for i in 0..it.mods.len() {
+        if it.mods[i].explicit() {
+            mods.push(i)
+            keys.push(t.rx.replace(RADIUS, it.mods[i].key, { _ => "" }))
+        }
+    }
+    let fit: u64 = 0
+    let who = "most builds"
+    let best = ""
+    for theme in [(SPELL_THEME, "a spell build"), (ATTACK_THEME, "an attack build"), (MINION_THEME, "a minion build")] {
+        let count: u64 = 0
+        for k in keys { if t.rx.is(theme.0, k) { count += 1 } }
+        if count > fit {
+            fit = count
+            who = theme.1.clone()
+            best = theme.0.clone()
+        }
+    }
+    let good: Vec<u64> = []
+    let rest: Vec<u64> = []
+    let sum: f64 = 0.0
+    let rolls: f64 = 0.0
+    for j in 0..mods.len() {
+        let i = mods[j]
+        if (fit > 0 && t.rx.is(best, keys[j])) || t.rx.is(ANY_BUILD, keys[j]) {
+            good.push(i)
+            if it.mods[i].roll >= 0.0 {
+                sum += it.mods[i].roll
+                rolls += 1.0
+            }
+        } else { rest.push(i) }
+    }
+    let avg = if rolls > 0.0 { sum / rolls } else { 0.5 }
+    let n = good.len()
+    if n == 0 { r.note('-', "None of its mods are ones buyers usually look for.") }
+    else if n == 1 { r.note('-', "Only 1 of its ${mods.len()} mods is one buyers usually look for.") }
+    else { r.note(if n >= 3 { '+' } else { 'i' }, "$n of its ${mods.len()} mods suit $who.") }
+    good.sort_by { a, b => descending(it.mods[a].roll, it.mods[b].roll) }
+    let ordered = good.clone()
+    ordered.append_cloned(rest)
+    for j in 0..std.num.min(ordered.len(), 5) {
+        let m = it.mods[ordered[j]]
+        if j < n {
+            let suffix = if m.roll >= 0.0 { " (${rolled(m.roll)})" } else { "" }
+            r.note(if m.roll >= 0.0 && m.roll <= 0.34 { 'i' } else { '+' }, "${m.text}$suffix")
+        } else {
+            let label = if t.rx.is(ODD_JEWEL, m.key) { "Unusual" } else { "Filler" }
+            r.note('-', "$label: ${m.text}")
+        }
+    }
+    if n >= 4 && avg >= 0.4 { verdict(mut r, .High, "DON'T SELL THIS CHEAP") }
+    else if n >= 3 { verdict(mut r, .Maybe, "PROBABLY WORTH SELLING") }
+    else if n == 2 { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
+    else { verdict(mut r, .Low, "PROBABLY LOW VALUE") }
+    if n >= 3 && avg <= 0.34 { r.note('-', "The rolls are low, which cuts the price a lot on jewels.") }
+    r.scored = true
+    r.good_mods = n.to_i64()
+    r.miss = if n <= 1 { "the mods buyers want" } else { "" }
+    if n >= 2 {
+        r.good.push("$n wanted mods")
+        if avg >= 0.67 { r.good.push("high rolls") }
+    }
+    r.bad = if n == 0 { "no wanted mods" } else if n == 1 { "only 1 wanted mod" } else if avg <= 0.34 { "low rolls" } else { "" }
+    if mods.any({ i => t.rx.is(ODD_JEWEL, it.mods[i].key) }) {
+        r.miss = ""
+        r.bad = ""
+        insert_good(mut r, 0, "unusual mod")
+        r.note('i', "It changes the effect of its own mods, which these rules can't judge.")
+        if r.tone == .Low { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
+    }
+    good
+}
+
+priv fn wasted(t: Tables, it: Item, i: u64, sl: Option<Slot>) -> bool {
+    let .Some(s) = sl else { return false }
+    for id in ["spirit", "maxres"] {
+        if feeds(t, it, i, id) && !s.stats.any({ x => x.id == id }) { return true }
+    }
+    false
+}
+
+priv fn skill_levels(t: Tables, it: Item, mut tot: Map<str, f64>) -> str {
+    if !tot.contains("lvl") { return "" }
+    let levels: Vec<(str, f64)> = []
+    for m in it.mods {
+        if m.kind == "rune" || m.kind == "enchant" || m.v.is_empty() { continue }
+        if t.rx.groups(LEVEL_MOD, m.key) is .Some(g) { levels.push((g[1].clone(), m.v[0])) }
+    }
+    if levels.is_empty() { return "" }
+    let high = -1.0
+    let best = ""
+    for pair in levels {
+        let kind = pair.0
+        let sum: f64 = 0.0
+        for x in levels {
+            let wide = x.0
+            if wide == "" || wide == kind || kind.ends_with(" $wide") ||
+                (wide == "attack" && (kind == "melee" || kind == "projectile")) { sum += x.1 }
+        }
+        if sum > high {
+            best = kind.clone()
+            high = sum
+        }
+    }
+    tot.insert("lvl", high)
+    if best == "" { "skill levels" } else { "$best skill levels" }
+}
+
+// Unknown explicit mods prevent a scrap recommendation.
+priv fn worthless(t: Tables, it: Item, sl: Slot, tot: Map<str, f64>, used: Set<u64>) -> bool {
+    if it.rarity != "Rare" || it.hidden > 0 || it.plain || it.mods.is_empty() { return false }
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if m.explicit() && !used.contains(i) && !is_dull(t, m.key) { return false }
+    }
+    let sum: f64 = 0.0
+    for s in sl.stats {
+        if !tot.contains(s.id) { continue }
+        let part = ratio(tot, s)
+        if part >= 1.0 || (s.id == "dps" && part >= 0.5) { return false }
+        if s.id != "dps" && s.id != "def" { sum += part }
+    }
+    sum < 0.8
+}
+
+priv fn strong_for_level(t: Tables, it: Item, tot: Map<str, f64>) -> Vec<Stat> {
+    let level = it.level(t)
+    if it.rarity != "Rare" || level < 10 || level > 60 { return [] }
+    let .Some(sl) = slot_for(it.class) else { return [] }
+    let _ = fit_level(t, it, mut sl, mod_level_for(level))
+    let hits: Vec<Stat> = []
+    for s in sl.stats {
+        let .Some(v) = tot.lookup(s.id) else { continue }
+        if s.id != "dps" && v >= s.good { hits.push(s.clone()) }
+    }
+    hits.sort_by { a, b =>
+        first_true(sl.must.contains(a.id), sl.must.contains(b.id)).then(descending(ratio(tot, a), ratio(tot, b)))
+    }
+    if sl.stats[0].id == "dps" {
+        let best = best_dps_at_level(t, it.base, level)
+        if best <= 0.0 || (tot.get("dps") ?? 0.0) < best * 0.4 { return [] }
+        let dps = sl.stats[0].clone()
+        dps.good = best * 0.4
+        let out: Vec<Stat> = [move dps]
+        out.append_cloned(hits)
+        return out
+    }
+    if hits.len() >= 3 && (sl.must.is_empty() || hits.any({ h => sl.must.contains(h.id) })) { hits } else { [] }
+}
+
+
+priv fn leveling_notes(it: Item, level: i64, strong: Vec<Stat>, tot: Map<str, f64>, mut r: Answer) {
+    r.leveling = level
+    r.good = strong.map({ h => short_name(it, h) })
+    let prefix = if strong[0].id == "dps" { "high" } else { "good" }
+    r.good[0] = "$prefix ${r.good[0]}"
+    r.bad = ""
+    let said: Vec<str> = strong.map({ h => hit_text(it, h, tot) })
+    r.lines.retain { l =>
+        !l.text.starts_with("End-game buyers want about ") && !l.text.starts_with("None of the mods reach") &&
+        !l.text.contains(" total DPS, strong for this base") &&
+        (l.kind == '-' || l.text.contains("buyers want") || !said.any({ x => l.text.contains(x) }))
+    }
+    for l in mut r.lines {
+        if l.kind == '-' && (l.text.starts_with("Only ") || l.text.starts_with("No ") || l.text.starts_with("Missing ")) {
+            l.text = "For the end game: ${std.text.lower(l.text[..1])}${l.text[1..]}"
+        }
+    }
+    let first = std.text.join(said.slice(0, std.num.min(3, said.len())), ", ")
+    insert_line(mut r, 0, Line { kind: '+', text: "Strong for level $level: $first" })
+}
+
+priv fn top_tier(t: Tables, it: Item, id: str) -> bool {
+    // Match the C# prefix test, including tiers 10 through 19.
+    grade(t, it, id).starts_with(" (tier 1")
+}
+
+priv fn name_hits(t: Tables, it: Item, sl: Slot, tot: Map<str, f64>, move hits: Vec<Stat>, mut r: Answer) {
+    let named: Set<str> = Set.new()
+    hits.sort_by { a, b =>
+        first_true(sl.must.contains(a.id), sl.must.contains(b.id))
+            .then(first_true(top_tier(t, it, a.id), top_tier(t, it, b.id)))
+            .then(descending(ratio(tot, a), ratio(tot, b)))
+    }
+    for h in hits {
+        let name = short_name(it, h)
+        if !named.insert(name.clone()) { continue }
+        let rank = if top_tier(t, it, h.id) { "T1" } else if (tot.get(h.id) ?? 0.0) >= h.great { "great" }
+            else if h.id == "dps" || h.id == "def" { "high" } else { "good" }
+        r.good.push("$rank $name")
+    }
+}
+
+priv fn unscored(t: Tables, it: Item, league: str, tot: Map<str, f64>, mut r: Answer) {
+    verdict(mut r, .Info, "CHECK THE LISTINGS")
+    let pick: Vec<u64> = []
+    if it.class == "Jewels" {
+        r.lines.clear()
+        pick = jewel(t, it, mut r)
+    } else {
+        r.note('i', "No scoring for ${std.text.lower(it.class)} yet, so look at what similar ones are listed for.")
+        if it.class != "Waystones" {
+            let n: u64 = 0
+            for m in it.mods {
+                if m.explicit() && m.tier == 1 && n < 3 {
+                    r.note('+', "Top tier: ${m.text}")
+                    n += 1
+                }
+            }
+        }
+    }
+    add_locked_notes(it, mut r)
+    r.url = rare_url(t, it, .None, tot, [], league, false, "", pick, 0)
+}
+
+priv fn points(h: Stat, tot: Map<str, f64>) -> i64 {
+    if (tot.get(h.id) ?? 0.0) >= h.great { 2 } else { 1 }
+}
+
+pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
+    let slot = slot_for(it.class)
+    let tot: Map<str, f64> = Map.new()
+    let used: Set<u64> = Set.new()
+    for i in 0..it.mods.len() {
+        let k = it.mods[i].kind
+        if k != "rune" && k != "enchant" { add_mod_to(t, it, i, mut tot, mut used) }
+    }
+    let label = skill_levels(t, it, mut tot)
+    let dps = it.dps(true)
+    if dps > 0.0 { tot.insert("dps", dps) }
+    let df = def_pct(it)
+    if df > 0.0 { tot.insert("def", df) }
+    let odd: Vec<u64> = []
+    let tops: Vec<u64> = []
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if m.explicit() && m.tier == 1 && !is_dull(t, m.key) {
+            if !used.contains(i) || wasted(t, it, i, slot) { odd.push(i) }
+            if it.rarity == "Magic" { tops.push(i) }
+        }
+    }
+    let .Some(sl) = slot else {
+        unscored(t, it, league, tot, mut r)
+        return
+    }
+    for x in mut sl.stats { if x.id == "lvl" && label != "" { x.label = label.clone() } }
+    let full = fit_to_item_level(t, it, mut sl)
+    let hits: Vec<Stat> = []
+    let young: Vec<Stat> = []
+    let for_lv = " at item level ${it.ilvl}"
+    let wep = sl.stats[0].id == "dps"
+    let end_good = if wep { sl.stats[0].good } else { 0.0 }
+    let cap: (f64, f64) = if wep && it.rarity == "Rare" { max_dps(t, it.base, it.ilvl) } else { (0.0, 0.0) }
+    let share = if cap.0 > 0.0 && cap.1 > 0.0 { std.num.min(1.0, cap.0 / cap.1) } else { 1.0 }
+    let lower = share < 0.93
+    let ok_dps = if lower { round_even(end_good * share / 5.0) * 5.0 } else { end_good }
+    let early = lower && dps >= ok_dps && dps < end_good
+    let eff: i64 = odd.len().to_i64()
+    let young_pts: i64 = 0
+    for x in sl.stats {
+        let v = tot.get(x.id) ?? 0.0
+        if tot.contains(x.id) && v >= x.good {
+            hits.push(x.clone())
+            eff += points(x, tot)
+            if v < (full.get(x.id) ?? 0.0) {
+                young.push(x.clone())
+                young_pts += points(x, tot)
+            }
+        }
+    }
+    if early {
+        hits.push(sl.stats[0].clone())
+        eff += points(sl.stats[0], tot)
+    }
+    let must = sl.must.is_empty() || hits.any({ h => sl.must.contains(h.id) })
+    let no_ms = it.class == "Boots" && !tot.contains("ms")
+    if !must {
+        let msg = missing(it, sl, tot, full)
+        if no_ms { r.note('-', "No movement speed") }
+        else if it.class == "Boots" {
+            let speed = whole(tot.get("ms") ?? 0.0)
+            let want = if full.contains("ms") { "A good one$for_lv has ${whole(sl.stats[0].good)}%+." } else { "Buyers want 25-30%+." }
+            r.note('-', "Only $speed% movement speed. $want")
+        } else if msg != "" { r.note('-', msg) }
+        else if wep {
+            let want = if lower { "A good one with this base and item level ${it.ilvl} has about ${whole(ok_dps)}+." }
+                else { "Buyers want about ${whole(end_good)}+." }
+            r.note('-', "Only ${whole(dps)} total DPS. $want")
+        } else { r.note('-', "Missing ${sl.must_text}.") }
+    }
+    let basics: Vec<str> = match it.class {
+        "Rings" => ["life", "mana", "res", "chaos", "rarity", "lvl", "cs", "eflat", "pflat", "eledmg", "crit", "critd"]
+        "Belts" => ["life", "mana", "res", "chaos", "charm", "lvl"]
+        _ => []
+    }
+    let bare = !basics.is_empty() && odd.is_empty() &&
+        !sl.stats.any({ x => basics.contains(x.id) && tot.contains(x.id) && (tot.get(x.id) ?? 0.0) >= x.good * 0.6 })
+    let need = if it.class == "Rings" { "life, resistances or damage" } else { "life or resistances" }
+    if bare { r.note('-', "No good $need, which is what most buyers want.") }
+    r.scored = true
+    r.miss = if bare { need.clone() } else if must { "" } else if it.class == "Boots" { "good movement speed" }
+        else if wep { "good DPS" } else if it.class == "Body Armours" { "high defences" } else { "a key mod buyers want" }
+    let lv = it.level(t)
+    if early {
+        r.note('+', "${whole(dps)} total DPS, strong for this base at item level ${it.ilvl}")
+        let end = if lv > 0 && lv < 70 { ", so this suits someone leveling (level $lv+)." } else { "." }
+        r.note('i', "End-game buyers want about ${whole(end_good)}+$end")
+    }
+    let ranked = hits.clone()
+    ranked.sort_by { a, b => descending(ratio(tot, a), ratio(tot, b)) }
+    let count: u64 = 0
+    for h in ranked {
+        if early && h.id == "dps" { continue }
+        let great = if points(h, tot) == 2 { "Great: " } else { "" }
+        r.note('+', "$great${hit_text(it, h, tot)}${grade(t, it, h.id)}")
+        count += 1
+        if count == 5 { break }
+    }
+    if !young.is_empty() {
+        let intro = if young.len() == hits.len() && !early && must { "Good for item level ${it.ilvl}, but end-game" } else { "End-game" }
+        let want: Vec<str> = []
+        for h in young {
+            if want.len() == 2 { break }
+            if h.id == "def" { want.push("higher defences") }
+            else {
+                let value = stat_text(h, full.get(h.id) ?? 0.0).replace(" ${h.label}", "")
+                if h.id == "lvl" { want.push("$value ${h.label}") }
+                else { want.push("${value.replace("+", "")}+ ${h.label}") }
+            }
+        }
+        let list = std.text.join(want, " and ")
+        r.note('i', "$intro buyers want $list.")
+    }
+    let okay: Vec<Stat> = []
+    for x in sl.stats {
+        let v = tot.get(x.id) ?? 0.0
+        if tot.contains(x.id) && v >= x.good * 0.5 && v < x.good && x.id != "ms" && x.id != "dps" &&
+            !(x.id == "def" && !must && it.class == "Body Armours") { okay.push(x.clone()) }
+    }
+    okay.sort_by { a, b => descending(ratio(tot, a), ratio(tot, b)) }
+    for j in 0..std.num.min(okay.len(), 2) {
+        let h = okay[j]
+        r.note('i', "Just okay: ${hit_text(it, h, tot)}${grade(t, it, h.id)}")
+    }
+    for j in 0..std.num.min(odd.len(), 2) { r.note('+', "Top tier: ${it.mods[odd[j]].text}") }
+    if hits.is_empty() && odd.is_empty() { r.note('-', "None of the mods reach what buyers look for.") }
+    let so = it.sockets("S")
+    let norm = normal_sockets(it.class)
+    let extra = norm > 0 && so > norm
+    if extra {
+        eff += 1
+        r.note('+', "$so sockets. The usual number is $norm.")
+    }
+    if it.class != "Boots" && !sl.must.is_empty() {
+        for h in hits {
+            if (h.id == "dps" && !early) || (it.class == "Body Armours" && h.id == "def" && !young.any({ x => x.id == h.id })) {
+                eff += if points(h, tot) < 2 { 1 } else if h.id == "dps" { 3 } else { 2 }
+            }
+        }
+    }
+    let end_eff = eff - young_pts
+    if must && eff >= 5 && !bare && !early && end_eff >= (if young.is_empty() { 5 } else { 4 }) {
+        verdict(mut r, .High, "DON'T SELL THIS CHEAP")
+    } else if must && eff >= 3 && !bare { verdict(mut r, .Maybe, "PROBABLY WORTH SELLING") }
+    else if end_eff >= 5 || odd.len() >= 2 || (!sl.must.is_empty() && must) { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
+    else { verdict(mut r, .Low, "PROBABLY LOW VALUE") }
+    if !tops.is_empty() {
+        for i in tops {
+            if !odd.contains(i) && !hits.any({ h => h.id != "dps" && h.id != "def" && feeds(t, it, i, h.id) }) {
+                r.note('+', "Top tier: ${it.mods[i].text}")
+            }
+        }
+        if it.ilvl >= 80 { r.note('+', "Item level ${it.ilvl}, which crafters want.") }
+        else if it.ilvl > 0 && it.ilvl < 75 { r.note('-', "Item level ${it.ilvl}. Crafters usually want 80+.") }
+        r.note('i', "Blue items with a top mod can sell as crafting bases.")
+        if r.tone == .Low && it.ilvl >= 75 { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
+    }
+    add_locked_notes(it, mut r)
+    name_hits(t, it, sl, tot, hits.clone(), mut r)
+    if extra { r.good.push("extra socket") }
+    if (!odd.is_empty() || !tops.is_empty()) && !r.good.any({ x => x.starts_with("T1 ") }) { insert_good(mut r, 1, "T1 mod") }
+    r.bad = if bare { "no life or res" } else if !must && no_ms { "no movement speed" }
+        else if !must && it.class == "Boots" { "low movement speed" } else if !must && wep { "low DPS" }
+        else if !must && it.class == "Body Armours" { "low defences" } else if !must { "no key mod" }
+        else if r.good.is_empty() { "no strong mods" } else { "" }
+    let strong: Vec<Stat> = if bare || (must && !early && r.tone != .Low) { [] } else { strong_for_level(t, it, tot) }
+    if !strong.is_empty() { leveling_notes(it, lv, strong, tot, mut r) }
+    r.junk = strong.is_empty() && odd.is_empty() && tops.is_empty() && !extra && worthless(t, it, sl, tot, used)
+    if r.junk {
+        r.good.clear()
+        r.bad = "low rolls, nothing buyers want"
+    }
+    r.fits = must
+    r.good_mods = hits.len().to_i64() + odd.len().to_i64()
+    r.top_mods = tops.len().to_i64()
+    let max_level = if strong.is_empty() { 0 } else { lv + 3 }
+    let pick = if strong.is_empty() { hits } else { strong }
+    r.url = rare_url(t, it, .Some(move sl), tot, move pick, league, no_ms, "", [], max_level)
+    craft(t, mut r, it, pb)
+}
+
+test "tier prefix parity and unknown mod scrap guard" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Rings", rarity: "Rare", mods: [
+        Mod { key: "# to maximum life", kind: "prefix", tier: 10, v: [1.0] },
+        Mod { key: "unknown", kind: "suffix" }] }
+    assert top_tier(t, it, "life")
+    let r = Answer {}
+    rare(t, it, PriceBook {}, "Test", mut r)
+    assert !r.junk
+}
+
+
+pub fn audit(t: Tables, class: str, text: str) -> str {
+    let raw = "Item Class: $class\nRarity: Rare\nX\nY\n--------\nItem Level: 82\n--------\n$text"
+    let .Some(it) = Item.parse(t, raw) else { return "" }
+    let .Some(sl) = slot_for(class) else { return "" }
+    let tot: Map<str, f64> = Map.new()
+    let used: Set<u64> = Set.new()
+    let ids: Vec<str> = []
+    for i in 0..it.mods.len() {
+        add_mod_to(t, it, i, mut tot, mut used)
+        let tag = if t.trade_ids.contains(it.mods[i].key) { "id" } else { "NOID" }
+        if !ids.contains(tag) { ids.push(tag.clone()) }
+    }
+    let grades: Vec<str> = []
+    for x in sl.stats {
+        let .Some(v) = tot.lookup(x.id) else { continue }
+        let score = if v >= x.great { "2" } else if v >= x.good { "1" } else { "0" }
+        grades.push("${x.id}:$score")
+    }
+    let status = if !grades.is_empty() { std.text.join(grades, " ") }
+        else if used.len() == it.mods.len() { "indirect" }
+        else if it.mods.any({ m => is_dull(t, m.key) }) { "dull" } else { "unscored" }
+    let extra: Vec<str> = []
+    for k in tot.keys_view() {
+        if !sl.stats.any({ x => x.id == k }) { extra.push(k.clone()) }
+    }
+    let tags = std.text.join(ids, ",")
+    let other = std.text.join(extra, " ")
+    "$status\t$tags\t$other"
+}
+

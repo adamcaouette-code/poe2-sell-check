@@ -1,0 +1,193 @@
+/// The types every part shares. Field names follow the C# on the legacy-csharp branch, in snake_case.
+namespace sellcheck
+
+/// One mod line. `key` is the text in lower case with its numbers as `#`.
+pub struct Mod {
+    pub kind: str = ""
+    pub text: str = ""
+    pub key: str = ""
+    pub tier: i64 = 0
+    pub v: Vec<f64> = []
+    pub roll: f64 = -1.0
+    pub fractured: bool = false
+}
+
+pub struct Item {
+    pub class: str = ""
+    pub rarity: str = ""
+    pub name: str = ""
+    pub base: str = ""
+    pub ask_cur: str = ""
+    pub ask_n: f64 = 0.0
+    pub ilvl: i64 = 0
+    pub stack: i64 = 1
+    pub prefixes: i64 = 0
+    pub suffixes: i64 = 0
+    pub hidden: i64 = 0
+    /// Left on a tablet.
+    pub uses: i64 = 0
+    /// Copied without the lines that tell which mod is which.
+    pub plain: bool = false
+    pub unid: bool = false
+    pub corrupted: bool = false
+    pub twice: bool = false
+    pub mirrored: bool = false
+    pub sanctified: bool = false
+    pub exceptional: bool = false
+    pub skill_lv: i64 = 0
+    pub skill: str = ""
+    pub props: Map<str, str> = Map.new()
+    pub mods: Vec<Mod> = []
+}
+
+@derive(Copy, Eq, Show)
+pub enum Tone { Low, Maybe, High, Info }
+
+/// A line on the card. `kind` is '+' good, '-' missing, 'i' note, 'w' waiting.
+pub struct Line {
+    pub kind: u8
+    pub text: str
+}
+
+/// One price: how many, of which coin, and what that is in exalted.
+pub struct Money {
+    pub count: f64
+    pub coin: str
+    pub ex: f64
+}
+
+/// What the card says about an item. `Result` in the C#.
+pub struct Answer {
+    pub tone: Tone = Tone.Low
+    pub ex: f64 = 0.0
+    pub verdict: str = ""
+    pub price: str = ""
+    pub title: str = ""
+    pub sub: str = ""
+    pub rarity: str = ""
+    pub base: str = ""
+    pub drop: str = ""
+    pub source: str = ""
+    pub craft: str = ""
+    pub craft_sub: str = ""
+    pub sure: str = ""
+    pub miss: str = ""
+    pub act: str = ""
+    pub big: str = ""
+    pub why: str = ""
+    pub no_price: str = ""
+    pub amount: str = ""
+    pub ask: Option<Money> = .None
+    /// A rare's two estimates, in exalted, nothing rounded. 0 if there weren't two.
+    pub lo: f64 = 0.0
+    pub hi: f64 = 0.0
+    /// The most any similar item is listed for, when there are at least three. 0 otherwise.
+    pub listed: f64 = 0.0
+    /// Why the price can't be trusted enough to act on. Such an item is never scrapped.
+    pub doubt: str = ""
+    pub good: Vec<str> = []
+    pub bad: str = ""
+    /// The level it's needed at, when it's strong for that level but not for the end game.
+    pub leveling: i64 = 0
+    pub junk: bool = false
+    pub varies: bool = false
+    pub shaky: bool = false
+    pub one: bool = false
+    pub craft_yes: bool = false
+    pub fits: bool = false
+    pub scored: bool = false
+    pub wait: bool = false
+    pub low: bool = false
+    pub good_mods: i64 = 0
+    pub top_mods: i64 = 0
+    pub lines: Vec<Line> = []
+    pub link: str = ""
+    pub gear: bool = false
+    pub url: str = ""
+    /// The first row is the headings.
+    pub table: Vec<Vec<str>> = []
+}
+
+/// `sl.stats` is edited per item, so `slot_for` builds a fresh one each time.
+pub struct Stat {
+    pub id: str
+    pub label: str
+    pub good: f64
+    pub great: f64
+}
+
+pub struct Slot {
+    pub cat: str
+    pub must: Vec<str> = []
+    pub must_text: str = ""
+    pub stats: Vec<Stat> = []
+}
+
+pub struct Base {
+    pub level: i64
+    pub kind: str
+}
+
+pub struct Price {
+    pub name: str = ""
+    pub base: str = ""
+    pub list: str = ""
+    pub low_name: str = ""
+    pub low_base: str = ""
+    /// Unix seconds.
+    pub at: i64 = 0
+    pub value: f64 = 0.0
+    pub change: f64 = 0.0
+    pub recent: f64 = 0.0
+    pub listings: i64 = -1
+    pub volume: f64 = 0.0
+    /// `value` is in this coin, and these rates came in the same list.
+    pub primary: str = "divine"
+    pub rates: Map<str, f64> = Map.new()
+    pub corrupted: bool = false
+    pub variant: str = ""
+    pub always: i64 = 0
+    pub random: i64 = 0
+    pub fixed: Set<str> = Set.new()
+}
+
+/// One similar item: the currency its seller uses, and its price in exalted.
+@derive(Copy)
+pub struct Similar {
+    pub cur: u8
+    pub ex: f64
+}
+
+pub struct Estimate {
+    pub a: f64 = 0.0
+    pub b: f64 = 0.0
+    pub div_ex: f64 = 0.0
+    pub chaos_ex: f64 = 0.0
+    pub count: i64 = 0
+    pub dropped: i64 = 0
+    pub cur: u8 = ' '
+    /// Unix seconds. 0 if it didn't say.
+    pub as_of: i64 = 0
+    pub near: Vec<str> = []
+    pub each: Vec<Similar> = []
+    pub error: str = ""
+    pub code: str = ""
+}
+
+/// The game data and compiled patterns. Loaded once, then only read.
+pub struct Tables {
+    pub trade_ids: Map<str, str> = Map.new()
+    pub weapons: Map<str, Vec<f64>> = Map.new()
+    pub tiers: Map<i64, Vec<Vec<f64>>> = Map.new()
+    pub best: Map<str, Vec<(f64, f64)>> = Map.new()
+    pub def_cap: Map<str, Vec<(f64, f64)>> = Map.new()
+    pub coin_rolls: Map<str, (f64, f64)> = Map.new()
+    pub bases: Map<str, Base> = Map.new()
+    pub rx: Rx = Rx {}
+}
+
+pub fn Answer.note(mut r: Answer, kind: u8, text: str) { r.lines.push(Line { kind, text: text.clone() }) }
+
+pub fn Item.fixed(it: Item) -> bool { it.corrupted || it.mirrored || it.sanctified }
+pub fn Mod.explicit(m: Mod) -> bool { m.kind == "prefix" || m.kind == "suffix" || m.kind == "explicit" }
+pub fn Price.varies(p: Price) -> bool { p.random >= 4 || (p.random >= 3 && p.always <= 1) }

@@ -1,0 +1,494 @@
+namespace sellcheck
+
+pub const FOCUS_NAMES: [str; 3] = ["What my build asks for", "More damage", "Staying alive"]
+
+pub struct Comparison {
+    pub card: Answer
+    pub slot: str
+    pub points: f64 = 0.0
+}
+
+const APS_NUMBER: str = r"[\d\.]+"
+const PAREN_WORD: str = r"\([a-z]+\)"
+const CHARGE_MOD: str = r"charges per use|(increased|reduced) charges$"
+priv fn compare_patterns() -> Vec<str> { [APS_NUMBER, PAREN_WORD, CHARGE_MOD, NUMBER] }
+
+priv struct Side {
+    priv at: Place
+    priv values: Map<str, f64> = Map.new()
+    priv dps: Map<str, f64> = Map.new()
+    priv total: f64 = 0.0
+    priv runes: bool = false
+}
+
+priv fn without_rune(inc: Map<str, f64>, rune: Map<str, f64>, key: str) -> f64 {
+    let own = 100.0 + (inc.get(key) ?? 0.0)
+    own / (own + (rune.get(key) ?? 0.0))
+}
+
+priv fn read_side(t: Tables, it: Item) -> Side {
+    let at: Place = if it.props.contains("Attacks per Second") { .Weapon } else if def_pct(it) > 0.0 { .Armour } else { .Other }
+    let s = Side { at }
+    let rune: Map<str, f64> = Map.new()
+    let inc: Map<str, f64> = Map.new()
+    let extra: Map<str, f64> = Map.new()
+    for m in it.mods {
+        let socketed = m.kind == "rune"
+        if socketed { s.runes = true }
+        for x in traits_of(t, m, at) {
+            if socketed { add_total(mut rune, x.0, x.1) } else { add_total(mut s.values, x.0, x.1) }
+            if at == .Armour && m.key.starts_with("#% increased ") {
+                if socketed { add_total(mut extra, x.0, x.1) } else { add_total(mut inc, x.0, x.1) }
+            }
+        }
+    }
+    if at == .Weapon {
+        let aps = if t.rx.groups(APS_NUMBER, it.prop_text("Attacks per Second")) is .Some(g) { num(g[0]) } else { 0.0 }
+        let speed = aps * without_rune(s.values, rune, "wep:speed")
+        for e in ["Physical", "Fire", "Cold", "Lightning", "Chaos", "Elemental"] {
+            let key = std.text.lower(e)
+            let hit = it.hit("$e Damage")
+            if e == "Physical" { hit *= it.q_scale() * without_rune(s.values, rune, "wep:inc") }
+            else { hit = std.num.max(0.0, hit - (rune.get("wep:$key") ?? 0.0)) }
+            if hit > 0.0 {
+                s.dps.insert(move key, hit * speed)
+                s.total += hit * speed
+            }
+        }
+    }
+    if at == .Armour {
+        for d in [("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield"), ("ward", "Runic Ward")] {
+            let id = "def:${d.0}"
+            let scale = if d.0 == "ward" { 1.0 } else { it.q_scale() }
+            let v = it.prop(d.1) * scale * without_rune(inc, extra, id)
+            if v > 0.0 { s.values.insert(move id, round_even(v)) }
+            else { let _ = s.values.shift_remove(id) }
+        }
+    }
+    let holes = it.sockets("S")
+    if holes > 0 { s.values.insert("sockets", holes.to_f64()) }
+    s
+}
+
+priv fn emphasis(f: Focus, group: u8) -> f64 {
+    if f == .Build || group == 'U' { 1.0 } else if (group == 'D') == (f == .Damage) { 1.7 } else { 0.6 }
+}
+
+priv fn wanted(id: str, slot: str, build: Option<Build>, f: Focus) -> f64 {
+    let info = trait_info(id)
+    let w: f64 = if build is .Some(b) {
+        let n = b.slots(id)
+        if b.wants_in(slot, id) { 1.0 } else if n > 0 { 0.5 + 0.1 * std.num.min(4, n).to_f64() }
+        else if id.starts_with("g:") { 0.0 } else if id == "ms" { 1.0 }
+        else if id.starts_with("def:") || id == "life" || id == "lifepct" || id == "fire" || id == "cold" ||
+            id == "lightning" || id == "chaos" || id == "maxres" { 0.6 }
+        else if info.group == 'D' { 0.1 } else { 0.3 }
+    } else if id.starts_with("g:") { 0.0 } else { 1.0 }
+    w * emphasis(f, info.group)
+}
+
+priv fn damage_kinds(build: Option<Build>) -> Set<str> {
+    let kinds: Set<str> = Set.new()
+    let .Some(b) = build else { return kinds }
+    for k in ["physical", "fire", "cold", "lightning", "chaos"] {
+        if b.wants_in("Weapon1", "wep:$k") { let _ = kinds.insert(k.clone()) }
+    }
+    if kinds.len() > 0 && (kinds.contains("fire") || kinds.contains("cold") || kinds.contains("lightning") || b.wants_in("Weapon1", "eleatk")) {
+        for k in ["fire", "cold", "lightning", "elemental"] { let _ = kinds.insert(k.clone()) }
+    }
+    kinds
+}
+
+priv fn useful_dps(s: Side, kinds: Set<str>) -> f64 {
+    let sum: f64 = 0.0
+    for k in s.dps.keys_view() {
+        sum += (s.dps.get(k) ?? 0.0) * (if kinds.len() == 0 || kinds.contains(k) { 1.0 } else { 0.2 })
+    }
+    sum
+}
+
+priv struct Change {
+    priv id: str
+    priv by: f64
+    priv points: f64
+    priv line: str
+    priv short: str
+}
+
+priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kinds: Set<str>) -> Vec<Change> {
+    let out: Vec<Change> = []
+    if n.total > 0.0 || o.total > 0.0 {
+        let a = useful_dps(n, kinds)
+        let b = useful_dps(o, kinds)
+        let by = n.total - o.total
+        let points = 5.0 * emphasis(f, 'D') * (a - b) / a.max(b).max(1.0)
+        let label = if (a - b) * by < 0.0 { "DPS your build uses" } else { "${whole(round_even(by).abs())} DPS" }
+        out.push(Change { id: "dps", by, points, line: "Weapon DPS: ${whole(o.total)} to ${whole(n.total)}", short: move label })
+    }
+    let best: f64 = 0.0
+    let defs: Map<str, f64> = Map.new()
+    for d in ["ar", "ev", "es", "ward"] {
+        let id = "def:$d"
+        let weight = (if d == "es" { 3.0 } else if d == "ward" { 2.0 } else { 1.0 }) * wanted(id, slot, build, f)
+        let a = (n.values.get(id) ?? 0.0) * weight
+        let b = (o.values.get(id) ?? 0.0) * weight
+        defs.insert(move id, a - b)
+        best += a.max(b)
+    }
+    let size = if slot == "BodyArmour1" { 3.0 } else { 1.5 }
+    let keys = n.values.keys_view().to_vec()
+    for id in o.values.keys_view() { if !n.values.contains(id) { keys.push(id.clone()) } }
+    for id in keys {
+        let by = (n.values.get(id) ?? 0.0) - (o.values.get(id) ?? 0.0)
+        if by.abs() < 0.05 { continue }
+        let info = trait_info(id)
+        let strong = if build is .Some(b) { b.asked.get(id) ?? info.strong } else { info.strong }
+        let points = if defs.lookup(id) is .Some(delta) {
+            if best > 0.0 { size * emphasis(f, 'S') * delta / best } else { 0.0 }
+        } else { info.weight * wanted(id, slot, build, f) * by / strong }
+        out.push(Change { id: id.clone(), by, points, line: cap_first(trait_say(info.text, by.abs())), short: trait_say(info.short, by.abs()) })
+    }
+    out.sort_by { a, b => descending(a.points.abs(), b.points.abs()) }
+    out
+}
+
+priv fn wanted_hits(t: Tables, it: Item, at: Place, b: Build) -> u64 {
+    let hits: u64 = 0
+    for m in it.mods {
+        if !m.explicit() { continue }
+        if traits_of(t, m, at).any({ x => x.1 > 0.0 && b.slots(x.0) > 0 }) { hits += 1 }
+    }
+    hits
+}
+
+pub fn build_short_name(name: str) -> str {
+    let i = name.find(" - ") ?? 0
+    let s = if utf16_len(name[..i]) > 3 { name[..i].clone() } else { name.clone() }
+    if utf16_len(s) > 21 { "${trim_blanks(take_units(s, 20))}…" } else { s }
+}
+
+priv fn listing(verb: str, list: Vec<str>) -> str {
+    if list.is_empty() { return "" }
+    let s = "$verb${list[0]}"
+    if list.len() > 1 && utf16_len(s) + utf16_len(list[1]) < 36 { "$s, ${list[1]}" } else { s }
+}
+
+priv fn lead(mut r: Answer, verb: str, list: Vec<str>) {
+    for i in 0..std.num.min(3, list.len()) { r.good.push(if i == 0 { "$verb${list[i]}" } else { list[i].clone() }) }
+}
+
+
+priv fn comparison_card(nu: Item, old: Item, build: Option<Build>) -> Answer {
+    Answer { title: nu.name.clone(), rarity: nu.rarity.clone(), tone: .Info, verdict: "COMPARED",
+        base: "Compared with ${old.name}", source: if build is .Some(b) { build_short_name(b.name) } else { "No build picked" } }
+}
+
+priv fn wanted_note(t: Tables, nu: Item, old: Item, a: Place, z: Place, b: Build, mut r: Answer) {
+    r.note('i', "Wanted mods: ${wanted_hits(t, nu, a, b)} on this, ${wanted_hits(t, old, z, b)} on yours.")
+}
+
+priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build: Option<Build>, f: Focus) -> Comparison {
+    let n = read_side(t, nu)
+    let o = read_side(t, old)
+    let kinds = damage_kinds(build)
+    let ch = changes(n, o, slot, build, f, kinds)
+    let points: f64 = 0.0
+    let r = comparison_card(nu, old, build)
+    let weapon = family(slot) == "Weapon1"
+    if weapon || family(slot) == "Ring1" { r.base.push(", ${gear_name(slot)}") }
+    let gains: Vec<str> = []
+    let losses: Vec<str> = []
+    let dps_text = ""
+    let dps = false
+    for c in ch {
+        points += c.points
+        if c.points > 0.03 { gains.push(c.short.clone()) }
+        if c.points < -0.03 { losses.push(c.short.clone()) }
+        if c.id == "dps" {
+            dps = true
+            if o.total > 0.0 {
+                let pct = 100.0 * c.by / o.total
+                let sign = if pct > 0.0 { "+" } else { "-" }
+                dps_text = if pct.abs() < 1.0 { "same DPS" } else { "$sign${whole(pct.abs())}% DPS" }
+            }
+            if c.by > 0.0 && c.points < 0.0 { dps_text = "wrong damage" }
+        }
+    }
+    let uniques: Vec<str> = if build is .Some(b) { b.uniques(slot) } else { [] }
+    let new_star = nu.rarity == "Unique" && uniques.contains(nu.name)
+    let old_star = old.rarity == "Unique" && uniques.contains(old.name)
+    let big_loss = ""
+    let worst: f64 = 0.0
+    for id in ["fire", "cold", "lightning", "chaos"] {
+        for c in ch {
+            if c.id == id && c.by <= -20.0 && c.by < worst {
+                worst = c.by
+                big_loss = c.short.clone()
+            }
+        }
+    }
+    let kind = base_kind(t, nu.base)
+    let wrong: Vec<str> = []
+    if build is .Some(b) {
+        if weapon && kind != "" && !b.weapon_types.contains(kind) {
+            for k in b.weapon_types.items_view() { wrong.push("${std.text.lower(k)}s") }
+        }
+    }
+    r.big = dps_text.clone()
+    r.act = "Keep"
+    if !wrong.is_empty() {
+        points = -50.0
+        r.big = "wrong type"
+        let types = std.text.join(wrong, " or ")
+        r.good.push("your build uses $types")
+    } else if new_star && !old_star {
+        points = 100.0
+        r.act = "Swap"
+        r.good.push("a unique your build uses")
+        r.why = listing("Loses ", losses)
+    } else if old_star && !new_star {
+        points = -100.0
+        r.good.push("yours is a unique your build uses")
+    } else if nu.name != old.name && (nu.rarity == "Unique" || old.rarity == "Unique") {
+        points = points.min(0.0) - 10.0
+        r.act = "Check"
+        r.good.push("can't score a unique's effect")
+        r.why = listing("Loses ", losses)
+    } else if weapon && build.is_none() && kind != base_kind(t, old.base) {
+        points = -10.0
+        r.act = "Check"
+        r.big = "different type"
+        r.good.push("not the same kind of weapon")
+    } else if points >= 0.3 && big_loss != "" {
+        r.big = "for now"
+        r.good.push("better, but loses $big_loss")
+        r.why = "Swap if you can get that elsewhere"
+    } else if points >= 0.3 {
+        r.act = "Swap"
+        if dps_text == "" { r.big = "better stats" }
+        lead(mut r, "gains ", gains)
+        r.why = if losses.is_empty() { "Loses nothing that matters" } else { listing("Loses ", losses) }
+    } else {
+        if dps_text == "" { r.big = if points > -0.3 { "about the same" } else { "worse stats" } }
+        if losses.is_empty() { r.good.push("too small a change to matter") } else { lead(mut r, "loses ", losses) }
+        r.why = listing("Gains ", gains)
+    }
+    for i in 0..std.num.min(9, ch.len()) { r.note(if ch[i].by > 0.0 { '+' } else { '-' }, ch[i].line) }
+    if ch.len() > 9 {
+        let rest = many(ch.len().to_i64() - 9, "smaller change")
+        r.note('i', "And $rest.")
+    }
+    if ch.is_empty() { r.note('i', "They have the same stats.") }
+    if build is .Some(b) {
+        wanted_note(t, nu, old, n.at, o.at, b, mut r)
+        if !uniques.is_empty() && !new_star && !old_star {
+            let names = std.text.join(uniques, " or ")
+            r.note('i', "The guide uses $names here.")
+        }
+    } else { r.note('i', "Import your build in Settings for advice that fits it.") }
+    let other: f64 = 0.0
+    let most: f64 = 0.0
+    let label = ""
+    for k in n.dps.keys_view() {
+        if kinds.len() == 0 || kinds.contains(k) { continue }
+        let v = n.dps.get(k) ?? 0.0
+        other += v
+        if label == "" || v > most {
+            most = v
+            label = k.clone()
+        }
+    }
+    if label != "" && other > n.total * 0.2 { r.note('i', "Much of its DPS is $label, which your build's weapons don't use.") }
+    let top: i64 = 0
+    for s in GEAR_SLOTS {
+        if gear.at(s) is .Some(w) { top = std.num.max(top, w.level(t)) }
+    }
+    if nu.level(t) > top { r.note('i', "Needs level ${nu.level(t)}.") }
+    if nu.hidden > 0 { r.note('i', "It still has a hidden mod.") }
+    let quality = nu.q_scale() > 1.0 || old.q_scale() > 1.0
+    if n.runes || o.runes { r.note('i', if quality { "Runes not counted, both at 20% quality." } else { "Runes not counted." }) }
+    else if quality && (dps || n.at == .Armour) { r.note('i', "Both counted at 20% quality.") }
+    Comparison { card: move r, slot: slot.clone(), points }
+}
+
+priv struct PlainStat {
+    priv value: f64
+    priv amount: str
+    priv text: str
+}
+
+priv fn nums(t: Tables, s: str) -> Vec<f64> {
+    let clean = t.rx.replace(PAREN_WORD, s, { _ => "" })
+    [num(g[0]) for g in t.rx.all_groups(NUMBER, clean)]
+}
+
+priv fn amount(v: f64) -> str { fmt(v, 2, false) }
+
+priv fn plain_stats(t: Tables, it: Item) -> Map<str, PlainStat> {
+    let d: Map<str, PlainStat> = Map.new()
+    let p = it.prop_text("Recovers")
+    let recovery = nums(t, p)
+    if !recovery.is_empty() {
+        let what = if p.contains("Mana") { "mana" } else { "life" }
+        let n = amount(recovery[0])
+        d.insert("amount", PlainStat { value: recovery[0], amount: n.clone(), text: "$n $what recovered" })
+        let secs = recovery.get(1) ?? 0.0
+        let time = if secs == 0.0 { "at once" } else { "${amount(secs)} s" }
+        d.insert("seconds", PlainStat { value: -secs, amount: time.clone(), text: if secs == 0.0 { "recovers at once" } else { "recovers over $time" } })
+    }
+    let lasts = nums(t, it.prop_text("Lasts"))
+    if !lasts.is_empty() {
+        let time = "${amount(lasts[0])} s"
+        d.insert("lasts", PlainStat { value: lasts[0], amount: time.clone(), text: "lasts $time" })
+    }
+    let cost = nums(t, it.prop_text("Consumes"))
+    let charges = cost.len() > 1 && cost[0] > 0.0
+    if charges {
+        let uses = std.f64.floor(cost[1] / cost[0])
+        let n = amount(uses)
+        let unit = if uses == 1.0 { "use" } else { "uses" }
+        d.insert("uses", PlainStat { value: uses, amount: n.clone(), text: "$n $unit when full" })
+    }
+    for m in it.mods {
+        if m.kind == "rune" { continue }
+        let k = m.key
+        if !recovery.is_empty() && (k.contains("amount recovered") || k.contains("recovery rate")) { continue }
+        if !lasts.is_empty() && k.ends_with("duration") { continue }
+        if charges && t.rx.is(CHARGE_MOD, k) { continue }
+        let v: f64 = if m.v.is_empty() { 1.0 } else { 0.0 }
+        let values: Vec<str> = []
+        for x in m.v {
+            v += x
+            values.push(amount(x))
+        }
+        if k.contains("reduced ") { v = -v }
+        if k.contains("charges per use") { v = -v }
+        if d.get_view(k) is .Some(had) { v += had.value }
+        d.insert(k.clone(), PlainStat { value: v, text: m.text.clone(), amount: std.text.join(values, " to ") })
+    }
+    d
+}
+
+
+// Flasks, charms and jewels must improve without a tradeoff to earn a Swap.
+priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, build: Option<Build>) -> Comparison {
+    let gem = nu.class == "Jewels"
+    let r = comparison_card(nu, old, build)
+    r.act = "Check"
+    r.big = "your call"
+    if !gem { r.source = "" }
+    if nu.class == "Charms" && charm_kind(t, nu) != charm_kind(t, old) {
+        r.base = "No ${charm_kind(t, nu)} in your gear"
+        r.big = "new effect"
+        r.good.push("none of your charms is this kind")
+        return Comparison { card: move r, slot: "" }
+    }
+    let n = plain_stats(t, nu)
+    let o = plain_stats(t, old)
+    let gains = false
+    let losses = false
+    let unclear = false
+    let keys = n.keys_view().to_vec()
+    for k in o.keys_view() { if !n.contains(k) { keys.push(k.clone()) } }
+    for k in keys {
+        let x = n.get_view(k)
+        let y = o.get_view(k)
+        let a = if x is .Some(s) { s.value } else { 0.0 }
+        let b = if y is .Some(s) { s.value } else { 0.0 }
+        let by = a - b
+        if by.abs() < 0.001 { continue }
+        if (k.contains("reduced ") || k.contains("less ") || k.contains(" taken")) && !k.contains("charges per use") { unclear = true }
+        let line = if x is .Some(now) {
+            if y is .Some(was) { "${now.text} (yours ${was.amount})" } else { now.text.clone() }
+        } else if y is .Some(was) { "missing: ${was.text}" } else { "" }
+        if by > 0.0 { gains = true } else { losses = true }
+        r.note(if by > 0.0 { '+' } else { '-' }, cap_first(line))
+    }
+    let points: f64 = 0.0
+    if nu.name != old.name && (nu.rarity == "Unique" || old.rarity == "Unique") {
+        r.good.push("can't score a unique's effect")
+    } else if gem && nu.base.starts_with("Time-Lost") != old.base.starts_with("Time-Lost") {
+        r.good.push("a Time-Lost jewel works differently")
+    } else if unclear { r.good.push("can't tell if a mod helps or hurts") }
+    else if gains && losses { r.good.push("better in some ways, worse in others") }
+    else if gains {
+        r.act = "Swap"
+        r.big = "better"
+        r.good.push("nothing is worse than yours")
+        points = 1.0
+    } else {
+        r.act = "Keep"
+        r.big = if losses { "worse" } else { "the same" }
+        r.good.push(if losses { "nothing is better than yours" } else { "same stats as yours" })
+        if losses { points = -1.0 }
+    }
+    if r.lines.is_empty() { r.note('i', "They have the same stats.") }
+    if gem {
+        if build is .Some(b) { wanted_note(t, nu, old, .Other, .Other, b, mut r) }
+        r.note('i', "Jewels go in many sockets. This is against the one you saved.")
+    }
+    if nu.level(t) > old.level(t) { r.note('i', "Needs level ${nu.level(t)}.") }
+    Comparison { card: move r, slot: slot.clone(), points }
+}
+
+/// Pick the biggest improvement among occupied slots, keeping the first on ties.
+pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Option<Build>, f: Focus) -> Option<Comparison> {
+    let best: Option<Comparison> = .None
+    for slot in slots {
+        let .Some(old) = gear.at(slot) else { continue }
+        if nu.class == "Life Flasks" || nu.class == "Mana Flasks" || nu.class == "Charms" || nu.class == "Jewels" {
+            return .Some(compare_plain(t, nu, old, slot, build))
+        }
+        let next = compare_one(t, nu, old, slot, gear, build, f)
+        if best is .Some(prev) { if prev.points >= next.points { continue } }
+        best = .Some(move next)
+    }
+    best
+}
+
+test "compare chooses the weaker ring but protects large resistance losses" {
+    let t = Tables.load("", "", "", "", "")?
+    let old = "Item Class: Rings\nRarity: Rare\nOld\nGold Ring\n--------\nItem Level: 80\n--------\n+20 to maximum Life\n+31% to Fire Resistance"
+    let gear = Gear {}
+    provide { std.sys.MemFs } {
+        gear.file = "rings.txt"
+        assert gear.set(t, "Ring1", old.replace("+20", "+100"))
+        assert gear.set(t, "Ring2", old)
+    }
+    let nu = Item.parse(t, old.replace("+20", "+200")).get()?
+    let slots = gear.slots_for(t, nu)
+    let a = compare_best(t, nu, slots, gear, .None, .Build).get()?
+    assert a.slot == "Ring2" && a.card.act == "Swap"
+    let lost = Item.parse(t, old.replace("+20", "+200").replace("+31%", "+1%")).get()?
+    let b = compare_best(t, lost, slots, gear, .None, .Build).get()?
+    assert b.card.act == "Keep" && b.card.big == "for now"
+}
+
+test "compare treats ambiguous flask mods as a judgment call" {
+    let t = Tables.load("", "", "", "", "")?
+    let old = Item { class: "Life Flasks" }
+    let nu = Item { class: "Life Flasks", mods: [read_mod(t, "20% reduced Something Unknown")] }
+    let a = compare_plain(t, nu, old, "Flask1", .None)
+    assert a.card.act == "Check" && a.card.good[0] == "can't tell if a mod helps or hurts"
+}
+
+
+test "guide prefers useful dagger damage and the weaker hand" {
+    let t = Tables.load("", "", "", "", "Ritual Dagger\t1\tDagger\nStorm Dagger\t1\tDagger")?
+    let j = r#"{"inventory_slots":[{"inventory_id":"Weapon1","additional_text":"Ritual Dagger\n155% increased Physical Damage\nAdds 98 to 183 Chaos damage\n+4 to Level of all Melee Skills"}]}"#
+    let b = Build.read(t, j, "Poison")
+    let old = "Item Class: Daggers\nRarity: Rare\nOld Fang\nRitual Dagger\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.50\n--------\nItem Level: 80\n--------\n100% increased Physical Damage\n+2 to Level of all Melee Skills"
+    let gear = Gear { file: "gear.txt" }
+    provide { std.sys.MemFs } {
+        assert gear.set(t, "Weapon1", old)
+        assert gear.set(t, "Offhand1", old.replace("100-200", "50-100").replace("+2 to Level of all Melee Skills", "+20 to Dexterity"))
+    }
+    let nu = Item.parse(t, old.replace("Ritual", "Storm").replace("100-200", "60-110\nChaos Damage: 60-120").replace("+2", "+3")).get()?
+    let slots = gear.slots_for(t, nu)
+    let good = compare_best(t, nu, slots, gear, b, .Build).get()?
+    assert good.card.act == "Swap" && good.slot == "Offhand1"
+    let lightning = Item.parse(t, old.replace("Physical Damage: 100-200", "Lightning Damage: 10-400").replace("+2 to Level of all Melee Skills", "Adds 10 to 400 Lightning Damage")).get()?
+    let bad = compare_best(t, lightning, slots, gear, b, .Build).get()?
+    assert bad.card.act == "Keep"
+}
+

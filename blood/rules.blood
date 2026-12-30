@@ -1,0 +1,409 @@
+namespace sellcheck
+
+pub fn max_dps(t: Tables, base: str, ilvl: i64) -> (f64, f64) {
+    let .Some(b) = t.weapons.get_view(base) else { return (0.0, 0.0) }
+    if ilvl <= 0 || b.len() < 5 { return (0.0, 0.0) }
+    let .Some(rows) = t.tiers.get_view(b[3].to_i64()) else { return (0.0, 0.0) }
+    let m: Vec<f64> = Vec.filled(8, 0.0)
+    for row in rows {
+        if row.len() >= 8 && row[0] <= ilvl.to_f64() { m = row.clone() }
+    }
+    // Exactly three prefixes among the six possible damage mods.
+    let best = 0.0
+    for i in 0..64 {
+        let n: u64 = 0
+        let v: Vec<f64> = Vec.filled(6, 0.0)
+        for k in 0..6 {
+            if ((i >> k) & 1) == 1 {
+                n += 1
+                v[k] = m[k + 1]
+            }
+        }
+        if n == 3 {
+            let hit = (b[0] + v[0]) * (1.0 + v[1] + v[2]) * 1.2 + b[1] + v[3] + v[4] + v[5]
+            best = std.num.max(best, hit * b[2] * (1.0 + m[7]))
+        }
+    }
+    (best, b[4])
+}
+
+priv fn mod_level_for(level: i64) -> i64 { ((level.to_f64() + 0.99) / 0.8).to_i64() }
+
+pub fn best_dps_at_level(t: Tables, base: str, level: i64) -> f64 {
+    let .Some(me) = t.bases.get_view(base) else { return 0.0 }
+    let best = 0.0
+    for k in t.bases.keys_view() {
+        let .Some(b) = t.bases.get_view(k) else { continue }
+        if b.kind == me.kind && b.level <= level && !k.starts_with("Rune") {
+            best = std.num.max(best, max_dps(t, k, mod_level_for(level)).0)
+        }
+    }
+    best
+}
+
+pub fn top_base(t: Tables, base: str) -> bool {
+    let .Some(me) = t.bases.get_view(base) else { return false }
+    for k in t.bases.keys_view() {
+        let .Some(b) = t.bases.get_view(k) else { continue }
+        if b.kind == me.kind && b.level > me.level + 5 { return false }
+    }
+    true
+}
+
+pub fn normal_sockets(class: str) -> i64 {
+    match class {
+        "Body Armours" | "Two Hand Axes" | "Two Hand Maces" | "Two Hand Swords" | "Crossbows" |
+        "Bows" | "Quarterstaves" | "Staves" | "Talismans" | "Traps" => 2
+        "Rings" | "Amulets" | "Belts" | "Quivers" => 0
+        _ => if slot_for(class).is_some() { 1 } else { 0 }
+    }
+}
+
+priv fn def_key(c: str) -> str {
+    if c.ends_with("Shields") || c == "Targes" || c == "Bucklers" { "Shields" } else { c.clone() }
+}
+
+pub fn def_pct(it: Item) -> f64 {
+    let m: Vec<f64> = match def_key(it.class) {
+        "Body Armours" => [2948.0, 2749.0, 898.0, 1570.0]
+        "Helmets" => [1728.0, 1588.0, 528.0, 725.0]
+        "Boots" => [1128.0, 1034.0, 343.0, 575.0]
+        "Gloves" => [1095.0, 1005.0, 331.0, 400.0]
+        "Shields" => [1363.0, 1141.0, 207.0, 555.0]
+        "Foci" => [1363.0, 1141.0, 526.0, 515.0]
+        _ => { return 0.0 }
+    }
+    100.0 * (it.q_scale() * (it.prop("Armour") / m[0] + it.prop("Evasion Rating") / m[1] +
+        it.prop("Energy Shield") / m[2]) + it.prop("Runic Ward") / m[3])
+}
+
+pub fn fit_to_item_level(t: Tables, it: Item, mut sl: Slot) -> Map<str, f64> {
+    fit_level(t, it, mut sl, it.ilvl)
+}
+
+priv fn fit_level(t: Tables, it: Item, mut sl: Slot, ilvl: i64) -> Map<str, f64> {
+    let was: Map<str, f64> = Map.new()
+    if it.rarity != "Rare" || ilvl <= 0 { return was }
+    let cls = def_key(it.class)
+    for x in mut sl.stats {
+        if x.id == "dps" { continue }
+        let rows = if x.id == "def" { t.def_cap.get_view(it.base) } else { t.best.get_view("$cls/${x.id}") }
+        let .Some(caps) = rows else { continue }
+        let v = 0.0
+        let end = 0.0
+        for row in caps {
+            if row.0 <= ilvl.to_f64() { v = row.1 }
+            end = row.1
+        }
+        if v <= 0.0 || end <= 0.0 { continue }
+        if x.id == "def" { end = 1.0 }
+        let g = x.good
+        if x.id == "lvl" || x.id == "charm" || x.id == "tlimit" || x.id == "maxres" {
+            x.good = std.num.min(x.good, v)
+            x.great = std.num.min(x.great, std.num.max(v, x.good))
+        } else if v / end < 0.97 {
+            let k = v / end
+            x.good *= k
+            x.great *= k
+            if x.id != "basecrit" && x.id != "def" {
+                x.good = std.f64.ceil(x.good)
+                x.great = std.f64.ceil(x.great)
+            }
+            if x.id == "ms" {
+                x.good = std.num.min(g, std.f64.ceil(x.good / 5.0) * 5.0)
+                x.great = std.num.max(x.good, std.f64.ceil(x.great / 5.0) * 5.0)
+            }
+        }
+        if x.good < g { was.insert(x.id.clone(), g) }
+    }
+    was
+}
+
+priv fn stat(id: str, label: str, good: f64, great: f64) -> Stat {
+    Stat { id: id.clone(), label: label.clone(), good, great }
+}
+
+priv fn shield_cat(c: str) -> str {
+    match c {
+        "Targes" => "armour.targe"
+        "Crest Shields" => "armour.crestshield"
+        "Bucklers" => "armour.buckler"
+        "Tower Shields" => "armour.towershield"
+        _ => "armour.shield"
+    }
+}
+
+pub fn slot_for(c: str) -> Option<Slot> {
+    let res = stat("res", "elemental resistance", 70.0, 100.0)
+    let chaos = stat("chaos", "chaos resistance", 20.0, 24.0)
+    let rar = stat("rarity", "item rarity", 15.0, if c == "Boots" || c == "Gloves" { 18.0 } else { 25.0 })
+    let def = stat("def", "defences", 45.0, 62.0)
+    let eflat = stat("eflat", "added elemental attack damage", 23.0, 28.0)
+    let pflat = stat("pflat", "added physical attack damage", 14.0, 18.0)
+    .Some(match c {
+        "Boots" => Slot { cat: "armour.boots", must: [ "ms" ], must_text: "movement speed (buyers want 25-30%+)",
+            stats: [ stat("ms", "movement speed", 25.0, 30.0),
+            stat("life", "life", 100.0, 120.0),
+            stat("mana", "mana", 80.0, 90.0), res, chaos,
+            rar, def ] }
+        "Gloves" => Slot { cat: "armour.gloves",
+            stats: [ stat("life", "life", 100.0, 120.0),
+            stat("mana", "mana", 80.0, 90.0), res, chaos, rar, def,
+            stat("as", "attack speed", 11.0, 14.0),
+            stat("crit", "critical hit chance", 25.0, 30.0),
+            stat("lvl", "melee skill levels", 1.0, 2.0),
+            eflat, pflat ] }
+        "Helmets" => Slot { cat: "armour.helmet",
+            stats: [ stat("life", "life", 120.0, 140.0),
+            stat("mana", "mana", 90.0, 105.0), res, chaos, rar, def,
+            stat("lvl", "minion skill levels", 1.0, 2.0),
+            stat("crit", "critical hit chance", 25.0, 30.0) ] }
+        "Body Armours" => Slot { cat: "armour.chest", must: [ "def", "spirit" ],
+            must_text: "high armour, evasion, energy shield or ward, or Spirit",
+            stats: [ stat("life", "life", 180.0, 200.0),
+            stat("mana", "mana", 125.0, 150.0), res, chaos, rar, def,
+            stat("spirit", "Spirit", 51.0, 54.0),
+            stat("lvl", "spell levels", 1.0, 1.0),
+            stat("cs", "cast speed", 17.0, 19.0), eflat, pflat,
+            stat("eledmg", "spell or elemental damage", 29.0, 35.0),
+            stat("crit", "spell critical chance", 19.0, 22.0),
+            stat("critd", "critical damage", 22.0, 26.0) ] }
+        "Shields" | "Tower Shields" | "Targes" | "Crest Shields" | "Bucklers" => Slot { cat: shield_cat(c), stats: [ stat("life", "life", 140.0, 160.0), res, chaos, def,
+            stat("block", "block chance", 20.0, 25.0),
+            stat("maxres", "maximum resistance", 2.0, 3.0) ] }
+        "Amulets" => Slot { cat: "accessory.amulet", must: [ "lvl", "spirit", "life" ],
+            must_text: "+2 skill levels, 38+ Spirit or 100+ life",
+            stats: [ stat("lvl", "skill levels", 2.0, 3.0),
+            stat("spirit", "Spirit", 38.0, 47.0),
+            stat("life", "life", 100.0, 120.0),
+            stat("mana", "mana", 150.0, 165.0), res, chaos, rar,
+            stat("attr", "attributes", 57.0, 63.0),
+            stat("crit", "critical hit chance", 30.0, 35.0),
+            stat("critd", "critical damage", 30.0, 35.0),
+            stat("cs", "cast speed", 19.0, 21.0),
+            stat("incdef", "% armour/evasion/energy shield", 33.0, 39.0),
+            stat("jdef", "energy shield", 62.0, 71.0),
+            stat("eledmg", "spell damage", 33.0, 39.0) ] }
+        "Rings" => Slot { cat: "accessory.ring",
+            stats: [ stat("life", "life", 80.0, 100.0),
+            stat("mana", "mana", 125.0, 150.0), res, chaos, rar,
+            stat("attr", "attributes", 31.0, 45.0),
+            stat("lvl", "spell levels", 1.0, 1.0),
+            stat("cs", "cast speed", 17.0, 19.0), eflat, pflat,
+            stat("eledmg", "spell or elemental damage", 29.0, 35.0),
+            stat("crit", "spell critical chance", 19.0, 22.0),
+            stat("critd", "critical damage", 22.0, 26.0),
+            stat("jdef", "evasion", 142.0, 175.0) ] }
+        "Belts" => Slot { cat: "accessory.belt",
+            stats: [ stat("life", "life", 120.0, 140.0),
+            stat("mana", "mana", 80.0, 90.0), res, chaos,
+            stat("attr", "strength", 31.0, 36.0),
+            stat("charm", "charm slots", 1.0, 2.0),
+            stat("lvl", "minion skill levels", 1.0, 2.0),
+            stat("jdef", "energy shield", 62.0, 71.0),
+            stat("jarm", "armour", 226.0, 268.0) ] }
+        "Quivers" => Slot { cat: "armour.quiver", must: [ "as", "lvl", "eflat", "pflat", "crit", "critd", "bowdmg", "proj" ],
+            must_text: "a top-tier attack mod, like attack speed, critical damage or projectile levels",
+            stats: [ stat("as", "attack speed", 11.0, 14.0),
+            stat("lvl", "projectile skill levels", 1.0, 1.0),
+            stat("eflat", "added elemental attack damage", 20.0, 24.0), pflat,
+            stat("critd", "critical damage", 30.0, 35.0),
+            stat("crit", "critical hit chance", 30.0, 35.0),
+            stat("bowdmg", "damage with bow skills", 36.0, 41.0),
+            stat("proj", "chance for an extra projectile", 25.0, 41.0) ] }
+        "Wands" => caster_slot("weapon.wand", [ 3.0, 4.0, 47.0, 52.0, 71.0, 95.0, 25.0, 28.0, 25.0, 28.0, 54.0, 60.0, 30.0, 35.0, 105.0, 125.0 ])
+        "Staves" => caster_slot("weapon.staff", [ 4.0, 5.0, 77.0, 88.0, 130.0, 170.0, 49.0, 55.0, 38.0, 43.0, 80.0, 90.0, 45.0, 53.0, 209.0, 249.0 ])
+        "Foci" => caster_slot("armour.focus", [ 1.0, 1.0, 18.0, 20.0, 50.0, 75.0, 24.0, 28.0, 22.0, 25.0, 47.0, 54.0, 25.0, 30.0, 105.0, 125.0 ])
+        "Sceptres" => Slot { cat: "weapon.sceptre", must: [ "spiritpct", "lvl", "allies" ],
+            must_text: "50%+ increased Spirit, +3 minion levels or high ally damage",
+            stats: [ stat("spiritpct", "increased Spirit", 51.0, 56.0),
+            stat("lvl", "minion skill levels", 3.0, 4.0),
+            stat("allies", "damage for allies", 75.0, 90.0),
+            stat("mana", "mana", 105.0, 125.0) ] }
+        "Bows" => weapon_slot("weapon.bow", 290.0, 420.0, 3.0, 4.0, 14.0, 17.0, 73.0, 87.0)
+        "Crossbows" => weapon_slot("weapon.crossbow", 450.0, 650.0, 4.0, 5.0, 14.0, 17.0, 100.0, 120.0)
+        "Quarterstaves" => weapon_slot("weapon.warstaff", 440.0, 630.0, 4.0, 5.0, 23.0, 26.0, 100.0, 120.0)
+        "Talismans" => weapon_slot("weapon.talisman", 460.0, 670.0, 4.0, 5.0, 23.0, 26.0, 100.0, 120.0)
+        "Traps" => weapon_slot("weapon.trap", 445.0, 645.0, 4.0, 5.0, 14.0, 17.0, 100.0, 120.0)
+        "Spears" => weapon_slot("weapon.spear", 390.0, 570.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "Flails" => weapon_slot("weapon.flail", 320.0, 465.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "One Hand Maces" => weapon_slot("weapon.onemace", 370.0, 540.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "One Hand Swords" => weapon_slot("weapon.onesword", 385.0, 560.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "One Hand Axes" => weapon_slot("weapon.oneaxe", 350.0, 505.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "Daggers" => weapon_slot("weapon.dagger", 350.0, 505.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "Claws" => weapon_slot("weapon.claw", 375.0, 540.0, 3.0, 4.0, 23.0, 26.0, 73.0, 87.0)
+        "Two Hand Maces" => weapon_slot("weapon.twomace", 460.0, 670.0, 4.0, 5.0, 23.0, 26.0, 100.0, 120.0)
+        "Two Hand Swords" => weapon_slot("weapon.twosword", 450.0, 650.0, 4.0, 5.0, 23.0, 26.0, 100.0, 120.0)
+        "Two Hand Axes" => weapon_slot("weapon.twoaxe", 425.0, 615.0, 4.0, 5.0, 23.0, 26.0, 100.0, 120.0)
+        _ => { return .None }
+    })
+}
+
+priv fn weapon_slot(cat: str, g: f64, gr: f64, l: f64, lg: f64, a: f64, ag: f64, e: f64, eg: f64) -> Slot {
+    let sl = Slot { cat: cat.clone(), must: [ "dps" ], must_text: "high total DPS (about ${fmt(g, 0, false)}+)",
+            stats: [ stat("dps", "total DPS", g, gr),
+            stat("lvl", "skill levels", l, lg),
+            stat("basecrit", "base critical hit chance", 3.1, 3.8),
+            stat("crit", "critical hit chance", 47.0, 57.0),
+            stat("critd", "critical damage", 20.0, 23.0),
+            stat("as", "attack speed", a, ag),
+            stat("eleatk", "elemental attack damage", e, eg) ] }
+    if cat == "weapon.trap" {
+        sl.stats.push(stat("tcd", "trap cooldown speed", 24.0, 32.0))
+        sl.stats.push(stat("tlimit", "trap limit", 2.0, 3.0))
+    } else {
+        sl.stats.push(stat("proj", "chance for an extra projectile", 125.0, 175.0))
+    }
+    sl
+}
+
+priv fn caster_slot(cat: str, v: Vec<f64>) -> Slot {
+    Slot { cat: cat.clone(), must: [ "lvl", "spellmore", "spell", "extra" ],
+            must_text: "top spell levels, spell damage or extra damage",
+            stats: [ stat("lvl", "spell levels", v[0], v[1]),
+            stat("spellmore", "more spell damage", v[2], v[3]),
+            stat("spell", "increased damage", v[4], v[5]),
+            stat("extra", "damage gained as extra", v[6], v[7]),
+            stat("cs", "cast speed", v[8], v[9]),
+            stat("crit", "spell critical chance", v[10], v[11]),
+            stat("critd", "critical damage", v[12], v[13]),
+            stat("mana", "mana", v[14], v[15]),
+            stat("def", "defences", 45.0, 62.0),
+            stat("res", "elemental resistance", 70.0, 100.0),
+            stat("chaos", "chaos resistance", 20.0, 24.0) ] }
+}
+
+const DULL: str = r"light radius|stun|attribute requirement|thorns|accuracy|bleeding|poison|ignite|freeze|\bshock|flask|mana regeneration|life regeneration|per enemy killed|leech|charm|to (strength|dexterity|intelligence)$"
+
+priv fn rules_patterns() -> Vec<str> {
+    [DULL,
+        r"^#% to (fire|cold|lightning) resistance$",
+        r"^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$",
+        r"^#% to (fire|cold|lightning) and chaos resistances$",
+        r"^#% increased attack speed( with .*)?$",
+        r"^#% increased critical hit chance( for (spells|attacks))?$",
+        r"^#% (increased|to) critical (spell )?damage bonus( for attack damage| for spell damage)?$",
+        r"^#% to maximum (fire|cold|lightning|chaos) resistance$",
+        r"^#% increased (spell|spell physical|fire|cold|lightning|chaos|elemental) damage$",
+        r"^gain #% of .*damage as extra",
+        r"^allies in your presence deal #% increased",
+        r"^adds # to # \w+ damage to attacks$",
+        r"^# to (strength|dexterity|intelligence)$",
+        r"^# to (strength|dexterity|intelligence) and ",
+        r"^#% increased (armour|evasion rating|energy shield|maximum energy shield)$",
+        r"^# to (evasion rating|maximum energy shield)$",
+        r"^adds # to # \w+ damage$|^#% increased physical damage$|^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$|^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$"]
+}
+
+pub fn is_dull(t: Tables, key: str) -> bool { t.rx.is(DULL, key) }
+
+pub fn mod_value(m: Mod) -> f64 {
+    if m.v.len() > 1 && m.key.starts_with("adds") { (m.v[0] + m.v[1]) / 2.0 } else { m.v.get(0) ?? 0.0 }
+}
+
+priv fn add_total(mut tot: Map<str, f64>, id: str, v: f64) {
+    let old = tot.get(id) ?? 0.0
+    tot.insert(id.clone(), old + v)
+}
+
+pub fn add_mod_to(t: Tables, it: Item, i: u64, mut tot: Map<str, f64>, mut used: Set<u64>) {
+    let m = it.mods[i]
+    let k = m.key
+    let v = m.v.get(0) ?? 0.0
+    if k.contains("reduced") || k.starts_with("-") { return }
+    if k == "#% increased movement speed" {
+        add_total(mut tot, "ms", v)
+    } else if k == "# to maximum life" {
+        add_total(mut tot, "life", v)
+    } else if k == "# to maximum mana" {
+        add_total(mut tot, "mana", v)
+    } else if t.rx.is(r"^#% to (fire|cold|lightning) resistance$", k) {
+        add_total(mut tot, "res", v)
+    } else if t.rx.is(r"^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$", k) {
+        add_total(mut tot, "res", v * 2.0)
+    } else if k == "#% to all elemental resistances" {
+        add_total(mut tot, "res", v * 3.0)
+    } else if t.rx.is(r"^#% to (fire|cold|lightning) and chaos resistances$", k) {
+        add_total(mut tot, "res", v)
+        add_total(mut tot, "chaos", v)
+    } else if k == "#% to chaos resistance" {
+        add_total(mut tot, "chaos", v)
+    } else if k == "# to spirit" {
+        add_total(mut tot, "spirit", v)
+    } else if k == "#% increased spirit" {
+        add_total(mut tot, "spiritpct", v)
+    } else if k == "#% increased rarity of items found" {
+        add_total(mut tot, "rarity", v)
+    } else if k.starts_with("# to level of all ") && k.ends_with("skills") {
+        add_total(mut tot, "lvl", v)
+    } else if t.rx.is(r"^#% increased attack speed( with .*)?$", k) {
+        add_total(mut tot, "as", v)
+    } else if k == "#% increased cast speed" {
+        add_total(mut tot, "cs", v)
+    } else if k == "#% to critical hit chance" {
+        add_total(mut tot, "basecrit", v)
+    } else if t.rx.is(r"^#% increased critical hit chance( for (spells|attacks))?$", k) {
+        add_total(mut tot, "crit", v)
+    } else if t.rx.is(r"^#% (increased|to) critical (spell )?damage bonus( for attack damage| for spell damage)?$", k) {
+        add_total(mut tot, "critd", v)
+    } else if k == "#% more spell damage" {
+        add_total(mut tot, "spellmore", v)
+    } else if k == "#% increased elemental damage with attacks" {
+        add_total(mut tot, "eleatk", v)
+    } else if k == "#% increased damage with bow skills" {
+        add_total(mut tot, "bowdmg", v)
+    } else if k == "bow attacks have #% surpassing chance to fire an additional projectile" {
+        add_total(mut tot, "proj", v)
+    } else if k == "#% increased block chance" {
+        add_total(mut tot, "block", v)
+    } else if t.rx.is(r"^#% to maximum (fire|cold|lightning|chaos) resistance$", k) {
+        add_total(mut tot, "maxres", v)
+    } else if k == "#% to all maximum elemental resistances" {
+        add_total(mut tot, "maxres", v * 2.0)
+    } else if t.rx.is(r"^#% increased (spell|spell physical|fire|cold|lightning|chaos|elemental) damage$", k) {
+        add_total(mut tot, if it.class == "Rings" || it.class == "Amulets" || it.class == "Body Armours" { "eledmg" } else { "spell" }, v)
+    } else if t.rx.is(r"^gain #% of .*damage as extra", k) {
+        add_total(mut tot, "extra", v)
+    } else if t.rx.is(r"^allies in your presence deal #% increased", k) {
+        add_total(mut tot, "allies", v)
+    } else if t.rx.is(r"^adds # to # \w+ damage to attacks$", k) && m.v.len() > 1 {
+        add_total(mut tot, if k.contains("physical") { "pflat" } else { "eflat" }, (m.v[0] + m.v[1]) / 2.0)
+    } else if t.rx.is(r"^# to (strength|dexterity|intelligence)$", k) {
+        add_total(mut tot, "attr", v)
+    } else if t.rx.is(r"^# to (strength|dexterity|intelligence) and ", k) {
+        add_total(mut tot, "attr", v * 2.0)
+    } else if k == "#% increased cooldown recovery rate for throwing traps" {
+        add_total(mut tot, "tcd", v)
+    } else if k == "# to trap limit" {
+        add_total(mut tot, "tlimit", v)
+    } else if k == "# to all attributes" {
+        add_total(mut tot, "attr", v * 3.0)
+    } else if t.rx.is(r"^#% increased (armour|evasion rating|energy shield|maximum energy shield)$", k) && it.class == "Amulets" {
+        add_total(mut tot, "incdef", v)
+    } else if k.contains("charm slot") && m.explicit() {
+        add_total(mut tot, "charm", v)
+    } else if it.class == "Belts" && k == "# to armour" {
+        add_total(mut tot, "jarm", v)
+    } else if (it.class == "Rings" || it.class == "Amulets" || it.class == "Belts") && t.rx.is(r"^# to (evasion rating|maximum energy shield)$", k) {
+        add_total(mut tot, "jdef", v)
+    } else if t.rx.is(r"^adds # to # \w+ damage$|^#% increased physical damage$|^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$|^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$", k) {
+        // Already counted in DPS or defences.
+    } else { return }
+    let _ = used.insert(i)
+}
+
+pub fn feeds(t: Tables, it: Item, i: u64, id: str) -> bool {
+    let tot: Map<str, f64> = Map.new()
+    let used: Set<u64> = Set.new()
+    add_mod_to(t, it, i, mut tot, mut used)
+    tot.contains(id)
+}
+
+test "hybrid resistance feeds both stats and trap slots replace projectile" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { mods: [read_mod(t, "+17% to Fire and Chaos Resistances")] }
+    assert feeds(t, it, 0, "res") && feeds(t, it, 0, "chaos")
+    let .Some(sl) = slot_for("Traps") else { assert false
+        return }
+    assert sl.stats[7].id == "tcd" && sl.stats[8].id == "tlimit"
+}

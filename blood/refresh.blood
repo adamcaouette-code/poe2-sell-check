@@ -1,0 +1,133 @@
+/// Fetches prices from poe.ninja. The downloading half of PriceBook.cs. The background only downloads and reads one list
+/// at a time; the price book itself is changed in one place, so it needs no locks.
+namespace sellcheck
+
+const ECONOMY: str = "/poe2/api/economy/"
+
+/// One round of fetching the lists that are old.
+pub struct Refresh {
+    pub league: str
+    pub need: Vec<str> = []
+    pub at: u64 = 0
+    priv ok: u64 = 0
+    priv last: str = ""
+}
+pub fn Refresh.list(r: Refresh) -> Option<str> { if r.at < r.need.len() { .Some(r.need[r.at].clone()) } else { .None } }
+
+/// Prices change about hourly at the source, so each list is fetched at most once an hour, only when the tool is in use.
+/// A list that failed is tried again after a few minutes; the others aren't.
+priv fn PriceBook.old(pb: PriceBook) -> Vec<str> {
+    let need: Vec<str> = []
+    let order: Vec<str> = []
+    for x in EXCHANGE_LISTS { order.push(x.clone()) }
+    for x in ITEM_LISTS { order.push(x.clone()) }
+    for list in order {
+        if pb.parts.get_view(list) is .Some(p) { if pb.now - p.at < 3600 { continue } }
+        if !pb.parts.is_empty() && pb.now - (pb.failed.get(list) ?? 0) < 900 { continue }
+        need.push(list.clone())
+    }
+    need
+}
+
+/// `.None` when nothing is old, one is already running, or the last try was under five minutes ago.
+pub fn PriceBook.begin(mut pb: PriceBook, league: str) -> Option<Refresh> {
+    if pb.busy || (pb.tried != 0 && pb.now - pb.tried < 300) { return .None }
+    let need = pb.old()
+    if need.is_empty() { return .None }
+    pb.busy = true
+    pb.tried = pb.now
+    .Some(Refresh { league: league.clone(), need })
+}
+
+/// What one download brought: the text to save and the list read from it, or why there is none.
+pub struct Fetched {
+    pub body: str = ""
+    pub part: Part = Part {}
+    pub why: str = ""
+}
+
+/// Runs in the background.
+pub fn fetch_list(t: Tables, league: str, list: str, now: i64) -> Fetched needs { WinHttp, std.tasks.Tasks } {
+    read_list(t, ask_ninja(list_path(league, list)), list, now)
+}
+
+priv fn list_path(league: str, list: str) -> str {
+    let s = "$ECONOMY${if std.slice.any(EXCHANGE_LISTS, { x => x == list }) { "exchange/current/overview" } else { "stash/current/item/overview" }}?league="
+    std.enc.push_percent(mut s, league, .Component)
+    s.push("&type=$list")
+    s
+}
+
+priv fn read_list(t: Tables, r: Reply, list: str, now: i64) -> Fetched {
+    if !r.ok() { return Fetched { why: r.why.clone() } }
+    if r.body == "" { return Fetched { why: "empty answer" } }
+    let part = Part.read(t, list, r.body, now) ?? { return Fetched { why: "answer not readable" } }
+    Fetched { body: r.body.clone(), part }
+}
+
+/// Takes a downloaded list, or keeps the one it had: never good prices for nothing, or for a fraction of them.
+/// Moves on to the next list. When there is none, the round is over.
+pub fn PriceBook.arrived(mut pb: PriceBook, mut run: Refresh, dir: str, move got: Fetched) needs { std.sys.Fs } {
+    let .Some(list) = run.list() else { return }
+    let why = got.why.clone()
+    if why == "" { if pb.parts.get_view(list) is .Some(had) { why = refusal(had, got.part, pb.now) } }
+    if why == "" {
+        let _ = save(std.path.join(dir, price_file(run.league, list)), got.body)
+        pb.put(list, got.part.clone())
+        let _ = pb.failed.remove(list)
+        run.ok += 1
+        if list == "Currency" { pb.build() }
+    } else {
+        run.last = why
+        pb.failed.insert(list, pb.now)
+    }
+    run.at += 1
+    // the first two both failed: poe.ninja is down
+    if run.ok == 0 && run.at >= 2 { run.at = run.need.len() }
+    if run.at < run.need.len() { return }
+    pb.error = if run.ok == 0 { "Could not reach poe.ninja: ${run.last}" } else { "" }
+    pb.build()
+    pb.busy = false
+}
+
+/// The leagues poe.ninja has prices for, or why there are none.
+pub fn leagues() -> (Vec<str>, str) needs { WinHttp, std.tasks.Tasks } { read_leagues(ask_ninja("${ECONOMY}leagues")) }
+
+priv fn read_leagues(r: Reply) -> (Vec<str>, str) {
+    if !r.ok() { return ([], r.why.clone()) }
+    if r.body == "" { return ([], "empty answer") }
+    let o = std.json.decode_value_bytes(std.bytes.of_str(r.body), 40) ?? { return ([], "answer not readable") }
+    let l: Vec<str> = []
+    for i in 0..(if o.is_array() { o.len() } else { 0 }) {
+        let .Some(x) = o.at_view(i) else { continue }
+        let id = j_text(x, "id")
+        if id != "" && utf16_len(id) <= 100 && l.len() < 100 { l.push(id) }
+    }
+    if l.is_empty() { (l, "empty answer") } else { (l, "") }
+}
+
+test "a refresh keeps good prices, stops when poe.ninja is down, and waits before trying again" {
+    let t = Tables.load("", "", "", "", "")?
+    let good = Reply { status: 200, body: r#"{"core":{"primary":"divine","rates":{"exalted":300}},"items":[{"id":"a","name":"Exalted Orb"}],"lines":[{"id":"a","primaryValue":0.0033}]}"# }
+    provide { std.sys.MemFs } {
+        let pb = PriceBook.load(t, "p", "Rise of the Abyssal", 100000)
+        let run = pb.begin("Rise of the Abyssal").get()?
+        assert run.need.len() == 24 && pb.busy && pb.begin("x").is_none()
+        assert list_path("Rise of the Abyssal", "Runes") == "/poe2/api/economy/exchange/current/overview?league=Rise%20of%20the%20Abyssal&type=Runes"
+        pb.arrived(mut run, "p", read_list(t, good, "Currency", pb.now))
+        assert !pb.is_empty() && lines(std.path.join("p", "Rise_of_the_Abyssal.Currency.json"), 1 << 20).len() == 1
+        while run.list() is .Some(_) { pb.arrived(mut run, "p", Fetched { why: "Timeout" }) }
+        assert !pb.busy && pb.error == "" && !pb.is_empty()
+        pb.now += 299
+        assert pb.begin("x").is_none()
+        pb.now += 1
+        assert pb.begin("x").is_none()
+        pb.now += 3600
+        let again = pb.begin("Rise of the Abyssal").get()?
+        pb.arrived(mut again, "p", read_list(t, Reply { status: 200, body: r#"{"items":[],"lines":[]}"# }, "Currency", pb.now))
+        pb.arrived(mut again, "p", Fetched { why: "error 500" })
+        assert again.list().is_none() && !pb.is_empty() && pb.error == "Could not reach poe.ninja: error 500"
+    }
+    assert read_leagues(Reply { status: 200, body: r#"[{"id":"A"},{"id":""},7,{"name":"x"}]"# }).0.len() == 1
+    assert read_leagues(Reply { status: 200, body: "{}" }).1 == "empty answer"
+}

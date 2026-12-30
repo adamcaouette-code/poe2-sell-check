@@ -1,0 +1,187 @@
+/// The list of everything checked in the last two weeks. RecentWindow.cs.
+namespace sellcheck
+
+pub extern service WinSort {
+    /// Text the way Windows sorts it for this person's language.
+    fn key(place: u64, how: u32, @ptr s: [u16], n: i32, @ptr mut to: [u8], room: i32, a: u64, b: u64, c: u64) -> i32 = "LCMapStringEx"
+}
+
+const OPEN_LISTINGS: i32 = 100
+const MARK: i32 = 101
+const REMOVE: i32 = 102
+const CLEAR: i32 = 103
+
+@derive(Eq, Show)
+pub enum RecentAsk { None, Open(str), Closed }
+
+pub struct Recent {
+    pub f: Frame
+    pub list: u64
+    priv mark: u64
+    priv none: u64
+    /// Which check each row shows.
+    pub order: Vec<u64> = []
+    priv by: u64 = 2
+    priv down: bool = true
+}
+
+/// A button's place along the bottom.
+priv fn Paint.button_row(p: Paint, x: f64, w: f64, bottom: i32) -> Box { Box { x: p.px(x), y: bottom - p.px(50.0), w: p.px(w), h: p.px(36.0) } }
+
+pub fn Recent.open(p: Paint, icon: u64) -> Recent needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, "Recent checks", 900.0, 540.0, true, 700.0, 340.0, icon)
+    let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(900.0), p.px(540.0))
+    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: h - top - p.px(70.0) }, ["Item", "Price", "What to do", "How sure", "Checked", "In shop"], [28, 18, 16, 17, 10, 11], 2, true)
+    let none = f.add("STATIC", "Items you check in the game show up here.", ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(46.0), w: p.px(500.0), h: p.px(24.0) }, f.font())
+    let _ = f.button("See listings", OPEN_LISTINGS, p.button_row(14.0, 136.0, h))
+    let mark = f.button("Mark as in shop", MARK, p.button_row(160.0, 176.0, h))
+    let _ = f.button("Remove", REMOVE, p.button_row(346.0, 112.0, h))
+    let _ = f.button("Clear all", CLEAR, p.button_row(766.0, 120.0, h))
+    f.follow([Follow { id: ID_LIST, wider: true, taller: true }, Follow { id: OPEN_LISTINGS, bottom: true }, Follow { id: MARK, bottom: true }, Follow { id: REMOVE, bottom: true }, Follow { id: CLEAR, right: true, bottom: true }])
+    let _ = WinUi.focus(list)
+    Recent { f, list, mark, none }
+}
+
+priv fn when(t: i64, now: i64) -> str {
+    if t == 0 { return "" }
+    let s = stamp(t) // 2026-12-29 21:05:00
+    if s[..10] == stamp(now)[..10] {
+        let h = whole_number(s[11..13]) ?? 0
+        return "${if h % 12 == 0 { 12 } else { h % 12 }}:${s[14..16]} ${if h < 12 { "AM" } else { "PM" }}"
+    }
+    let months: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    "${months[(whole_number(s[5..7]) ?? 1).to_u64() - 1]} ${whole_number(s[8..10]) ?? 1}"
+}
+
+/// What is in the shop already is dimmed.
+priv fn shade(shop: bool, c: u32) -> u32 { if shop { DIM } else { c } }
+
+priv fn verdict_color(v: str) -> u32 {
+    match v {
+        "VALUABLE" | "DON'T SELL THIS CHEAP" | "GOOD SALE" => GOOD,
+        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" => action_color(v),
+        "DECENT SALE" | "PROBABLY WORTH SELLING" => FAIR,
+        "CHECK THE LISTINGS" | "CHECK BEFORE SELLING" => CARE,
+        _ => DIM,
+    }
+}
+
+priv fn sort_key(s: str) -> Vec<u8> needs { WinSort } {
+    let u = std.utf16.utf8_to_utf16(s)
+    let n = u.len().to_i32()
+    if n == 0 { return [] }
+    let room = n * 12 + 64
+    let v: Vec<u8> = Vec.filled(room.to_u64(), 0)
+    let got = WinSort.key(0, 0x400, u, n, mut v, room, 0, 0, 0)
+    v[..std.num.max(0, got).to_u64()].to_vec()
+}
+
+priv struct SortRow {
+    priv i: u64
+    priv t: i64
+    priv words: Vec<u8>
+    priv number: f64
+}
+
+/// The checks in the order the list shows them. The same place in the order: the newest first.
+priv fn in_order(h: History, t: Tables, pb: PriceBook, by: u64, down: bool) -> Vec<u64> needs { WinSort } {
+    let v: Vec<SortRow> = []
+    for i in 0..h.all.len() {
+        let s = h.all[i].clone()
+        let words = if by == 0 { sort_key(std.text.lower(s.name)) } else if by == 3 { sort_key(s.sure) } else { [] }
+        let number = if by == 1 { s.asked(t, pb) } else if by == 4 { s.t.to_f64() } else if by == 5 { s.listed.to_f64() } else if by == 2 { s.rank() } else { 0.0 }
+        v.push(SortRow { i, t: s.t, words, number })
+    }
+    v.sort_by { a, b =>
+        let c = a.words.cmp(b.words).then(descending(b.number, a.number))
+        (if down { c.reverse() } else { c }).then(b.t.cmp(a.t)).then(a.i.cmp(b.i))
+    }
+    v.map({ x => x.i })
+}
+
+/// Shows the list as it is now. Call it after every change.
+pub fn Recent.fill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64) needs { WinUi, WinSort, WinCard } {
+    w.refill(h, t, pb, now, w.keys_of(h))
+}
+
+/// What is picked, by the key that stays with a check.
+pub fn Recent.keys_of(w: Recent, h: History) -> Vec<str> needs { WinUi } {
+    let v: Vec<str> = []
+    for i in picked(w.list) { if i < w.order.len() && w.order[i] < h.all.len() { v.push(h.all[w.order[i]].key.clone()) } }
+    v
+}
+
+pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64, keep: Vec<str>) needs { WinUi, WinSort, WinCard } {
+    w.order = in_order(h, t, pb, w.by, w.down)
+    let rows: Vec<Vec<Cell>> = []
+    let on: Vec<u64> = []
+    for i in 0..w.order.len() {
+        let s = h.all[w.order[i]].clone()
+        if keep.contains(s.key) { on.push(i) }
+        let shop = s.listed != 0
+        rows.push([Cell { text: s.name.clone(), color: shade(shop, if s.rarity == "" { FG } else { rarity_color(s.rarity) }) },
+            Cell { text: if s.price != "" { s.price.clone() } else { "No price" }, color: shade(shop, if s.price != "" { FG } else { DIM }) },
+            Cell { text: sentence(s.verdict), color: shade(shop, verdict_color(s.verdict)) }, Cell { text: s.sure.clone(), color: shade(shop, sure_color(s.sure)) },
+            Cell { text: when(s.t, now), color: DIM }, Cell { text: when(s.listed, now), color: LINK_COLOR }])
+    }
+    w.f.fill(w.list, move rows, on, w.by, w.down)
+    let _ = WinCard.show(w.none, if w.order.is_empty() { 5 } else { 0 })
+    // on top of the empty list
+    let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+    w.name_mark(h)
+}
+
+/// Which checks are picked, as places in the history.
+pub fn Recent.chosen(w: Recent, h: History) -> Vec<u64> needs { WinUi } {
+    let v: Vec<u64> = []
+    for i in picked(w.list) { if i < w.order.len() && w.order[i] < h.all.len() { v.push(w.order[i]) } }
+    v
+}
+
+priv fn Recent.name_mark(w: Recent, h: History) needs { WinUi } {
+    let x = w.chosen(h)
+    let all = !x.is_empty() && x.all({ i => h.all[i].listed != 0 })
+    let _ = WinUi.set_text(w.mark, wide(if all { "Not in shop" } else { "Mark as in shop" }))
+    let _ = WinUi.redraw(w.mark, 0, 0)
+}
+
+/// Takes a message meant for this window. Anything it doesn't use is passed on to Windows.
+pub fn Recent.hear(mut w: Recent, m: Msg, mut h: History, t: Tables, pb: PriceBook, now: i64) -> RecentAsk needs { Gdi, WinUi, WinSort, WinCard, std.sys.Fs } {
+    let what: i32 = if m.window == w.f.h && m.what == UI_COMMAND { (m.w & 65535).to_i32() } else { 0 }
+    let list = if m.window == w.f.h && m.what == UI_LIST { m.w } else { 0 }
+    if m.window == w.f.h && m.what == UI_CLOSE {
+        w.f.close()
+        return .Closed
+    }
+    if what == OPEN_LISTINGS || list == LIST_OPEN {
+        let x = w.chosen(h)
+        return if x.is_empty() { .None } else { .Open(h.all[x[0]].url.clone()) }
+    }
+    if list == LIST_PICKED { w.name_mark(h) }
+    if list == LIST_TITLE {
+        if m.l == w.by { w.down = !w.down } else {
+            w.by = m.l
+            w.down = m.l != 0
+        }
+        w.fill(h, t, pb, now)
+    }
+    let remove = what == REMOVE || (m.window == w.list && m.what == 0x100 && m.w == 46)
+    if what == MARK || remove {
+        let x = w.chosen(h)
+        if x.is_empty() { return .None }
+        let keep = if remove { [] } else { w.keys_of(h) }
+        if remove { h.remove(x) } else { h.mark(x, now) }
+        w.refill(h, t, pb, now, keep)
+    }
+    if what == CLEAR && !h.all.is_empty() && WinUi.ask(w.f.h, wide("Remove all ${h.all.len()} checks from this list?"), wide("Recent checks"), 1) == 1 {
+        h.clear()
+        w.refill(h, t, pb, now, [])
+    }
+    .None
+}
+
+test "times read like a clock today and like a date before" {
+    let now = read_stamp("2026-12-29 22:00:00").get()?
+    assert when(read_stamp("2026-12-29 00:05:00").get()?, now) == "12:05 AM" && when(read_stamp("2026-12-29 13:30:59").get()?, now) == "1:30 PM"
+    assert when(read_stamp("2026-12-09 13:30:00").get()?, now) == "Dec 9" && when(0, now) == ""
+}

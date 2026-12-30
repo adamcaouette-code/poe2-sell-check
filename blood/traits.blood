@@ -1,0 +1,267 @@
+namespace sellcheck
+
+@derive(Copy, Eq)
+pub enum Place { Weapon, Armour, Other }
+
+pub struct Trait {
+    pub group: u8
+    pub strong: f64
+    pub weight: f64
+    pub text: str
+    pub short: str
+}
+
+pub fn trait_info(id: str) -> Trait {
+    let row: (u8, f64, f64, str, str) = match id {
+        "life" => ('S', 100.0, 1.0, "# life", "")
+        "lifepct" => ('S', 8.0, 1.0, "#% maximum life", "#% life")
+        "fire" => ('S', 35.0, 0.8, "#% fire resistance", "#% fire res")
+        "cold" => ('S', 35.0, 0.8, "#% cold resistance", "#% cold res")
+        "lightning" => ('S', 35.0, 0.8, "#% lightning resistance", "#% lightning res")
+        "chaos" => ('S', 20.0, 0.8, "#% chaos resistance", "#% chaos res")
+        "maxres" => ('S', 2.0, 1.4, "#% maximum resistances", "#% max res")
+        "defl" => ('S', 24.0, 0.8, "#% of evasion as deflection", "#% deflection")
+        "deflpct" => ('S', 10.0, 0.6, "#% deflection rating", "#% deflection")
+        "flat:ar" => ('S', 200.0, 0.4, "# armour", "")
+        "flat:ev" => ('S', 150.0, 0.4, "# evasion", "")
+        "flat:es" => ('S', 60.0, 0.5, "# energy shield", "# ES")
+        "inc:ar" => ('S', 33.0, 0.6, "#% increased armour", "#% armour")
+        "inc:ev" => ('S', 33.0, 0.6, "#% increased evasion", "#% evasion")
+        "inc:es" => ('S', 33.0, 0.6, "#% increased energy shield", "#% ES")
+        "block" => ('S', 25.0, 0.8, "#% block chance", "#% block")
+        "stun" => ('S', 200.0, 0.2, "# stun threshold", "")
+        "regen" => ('S', 15.0, 0.3, "# life regeneration", "# life regen")
+        "def:ar" => ('S', 1.0, 0.0, "# armour", "")
+        "def:ev" => ('S', 1.0, 0.0, "# evasion", "")
+        "def:es" => ('S', 1.0, 0.0, "# energy shield", "# ES")
+        "def:ward" => ('S', 1.0, 0.0, "# runic ward", "# ward")
+        "ms" => ('U', 30.0, 2.0, "#% movement speed", "#% move speed")
+        "spirit" => ('U', 45.0, 1.2, "# Spirit", "")
+        "spiritpct" => ('U', 50.0, 1.2, "#% increased Spirit", "#% Spirit")
+        "mana" => ('U', 90.0, 0.3, "# mana", "")
+        "rarity" => ('U', 18.0, 0.4, "#% item rarity", "#% rarity")
+        "strength" => ('U', 30.0, 0.25, "# Strength", "")
+        "dexterity" => ('U', 30.0, 0.25, "# Dexterity", "")
+        "intelligence" => ('U', 30.0, 0.25, "# Intelligence", "")
+        "lifekill" => ('U', 20.0, 0.15, "# life per kill", "")
+        "manakill" => ('U', 20.0, 0.1, "# mana per kill", "")
+        "leech" => ('U', 7.0, 0.3, "#% leech", "")
+        "sockets" => ('U', 1.0, 0.3, "# rune socket", "")
+        "as" => ('D', 14.0, 0.9, "#% attack speed", "")
+        "cs" => ('D', 20.0, 0.8, "#% cast speed", "")
+        "accuracy" => ('D', 300.0, 0.3, "# accuracy", "")
+        "crit" => ('D', 35.0, 0.6, "#% critical hit chance", "#% crit chance")
+        "basecrit" => ('D', 3.0, 0.8, "#% to critical hit chance", "#% base crit")
+        "critd" => ('D', 30.0, 0.6, "#% critical damage", "#% crit damage")
+        "add:physical" => ('D', 14.0, 0.9, "# added physical damage", "# added phys")
+        "add:chaos" => ('D', 14.0, 0.9, "# added chaos damage", "# added chaos")
+        "add:fire" => ('D', 24.0, 0.6, "# added fire damage", "# added fire")
+        "add:cold" => ('D', 24.0, 0.6, "# added cold damage", "# added cold")
+        "add:lightning" => ('D', 24.0, 0.6, "# added lightning damage", "# added lightning")
+        "eleatk" => ('D', 80.0, 0.6, "#% elemental attack damage", "#% ele damage")
+        "extra" => ('D', 25.0, 0.9, "#% of damage as extra", "#% extra damage")
+        "poison" => ('D', 30.0, 0.9, "#% poison magnitude", "#% poison")
+        "wither" => ('D', 30.0, 0.8, "#% withered magnitude", "#% withered")
+        "ailment" => ('D', 20.0, 0.9, "#% ailment magnitude", "#% ailments")
+        "faster" => ('D', 14.0, 0.9, "#% faster damaging ailments", "#% faster ailments")
+        "wep:speed" => ('D', 1.0, 0.0, "#% attack speed", "")
+        "wep:inc" => ('D', 1.0, 0.0, "#% physical damage", "#% phys damage")
+        "wep:fire" => ('D', 1.0, 0.0, "# added fire damage", "# added fire")
+        "wep:cold" => ('D', 1.0, 0.0, "# added cold damage", "# added cold")
+        "wep:lightning" => ('D', 1.0, 0.0, "# added lightning damage", "# added lightning")
+        "wep:physical" => ('D', 1.0, 0.0, "# added physical damage", "# added physical")
+        "wep:chaos" => ('D', 1.0, 0.0, "# added chaos damage", "# added chaos")
+        _ => {
+            if id.starts_with("lvl:") {
+                let kind = if id.len() == 4 { "" } else { "${id[4..]} " }
+                let s = "# ${kind}skill levels"
+                return Trait { group: 'D', strong: 2.0, weight: 1.0, text: s.clone(), short: s.replace(" skill", "") }
+            }
+            if id.starts_with("dmg:") {
+                let s = "#% ${id[4..]} damage"
+                return Trait { group: 'D', strong: 25.0, weight: 0.7, text: s.clone(), short: s.clone() }
+            }
+            let s = if id.starts_with("g:") { id[2..].clone() } else { id.clone() }
+            return Trait { group: 'U', strong: 1.0, weight: 0.5, text: s.clone(), short: s.clone() }
+        }
+    }
+    Trait { group: row.0, strong: row.1, weight: row.2, text: row.3.clone(),
+        short: if row.4 == "" { row.3.clone() } else { row.4.clone() } }
+}
+
+pub fn trait_say(pattern: str, v: f64) -> str {
+    let n = fmt(if v < 10.0 { round_even(v * 10.0) / 10.0 } else { round_even(v) }, 1, false)
+    let s = pattern.clone()
+    if (try pattern.find("#")).ok() is .Some(i) { s = "${pattern[..i]}$n${pattern[i + 1..]}" }
+    if n == "1" { s.replace("skill levels", "skill level").replace(" levels", " level") }
+    else if pattern == "# rune socket" { "${s}s" } else { s }
+}
+
+
+const DAMAGE_MOD: str = r"^#% increased ([a-z ]*?) ?damage( with [a-z ]+)?$"
+const LOCAL_DEF: str = r"^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$"
+const ADDED_MOD: str = r"^adds # to # (physical|fire|cold|lightning|chaos) damage( to attacks)?$"
+const RES_MOD: str = r"^#% to (\w+)( and (\w+))? resistances?$"
+const MAX_RES: str = r"^#% to (maximum \w+ resistance|all maximum (elemental )?resistances)$"
+const ATTR_MOD: str = r"^# to (strength|dexterity|intelligence)( and (strength|dexterity|intelligence))?$"
+const LEECH_MOD: str = r"^leeche?s? #% of "
+const CRIT_MOD: str = r"^#% increased critical hit chance( for (spells|attacks))?$"
+const BONUS_MOD: str = r"^#% (increased|to) critical (spell )?damage bonus( for attack damage| for spell damage)?$"
+const EXTRA_MOD: str = r"^gain #% of .*damage as extra"
+const AILMENT_MOD: str = r"magnitude of (damaging )?ailments"
+const FASTER_MOD: str = r"^damaging ailments deal damage #% faster"
+const FLAT_DEF: str = r"^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$"
+const GUIDE_LEVEL: str = r"(\w+)?\s*skill levels?|level of (?:all )?(\w+)? ?skills?"
+const GUIDE_WORDS: [(str, str); 25] = [
+    (r"move(ment)? speed", "ms"),
+    (r"\blife\b", "life"),
+    (r"\bspirit\b", "spirit"),
+    (r"chaos res", "chaos"),
+    (r"\bres(istance)?s?\b", "fire cold lightning"),
+    (r"attack speed", "as"),
+    (r"cast speed", "cs"),
+    (r"crit(ical)?( hit| strike)? chance", "crit"),
+    (r"crit(ical)? (damage|multi)", "critd"),
+    (r"\brarity\b", "rarity"),
+    (r"\bmana\b", "mana"),
+    (r"\baccuracy\b", "accuracy"),
+    (r"\bstrength\b", "strength"),
+    (r"\bdexterity\b", "dexterity"),
+    (r"\bintelligence\b", "intelligence"),
+    (r"\bevasion\b", "def:ev"),
+    (r"energy shield", "def:es"),
+    (r"\barmou?r\b", "def:ar"),
+    (r"phys(ical)?( damage| dps)", "wep:physical"),
+    (r"chaos damage", "wep:chaos"),
+    (r"poison", "poison"),
+    (r"withered", "wither"),
+    (r"ailment", "ailment"),
+    (r"deflect", "defl"),
+    (r"block", "block")
+]
+
+priv fn traits_patterns() -> Vec<str> {
+    let patterns: Vec<str> = [DAMAGE_MOD, LEVEL_MOD, LOCAL_DEF, ADDED_MOD, RES_MOD, MAX_RES, ATTR_MOD, LEECH_MOD, CRIT_MOD, BONUS_MOD, EXTRA_MOD, AILMENT_MOD, FASTER_MOD, FLAT_DEF, GUIDE_LEVEL]
+    for w in GUIDE_WORDS { patterns.push(w.0.clone()) }
+    patterns
+}
+
+pub fn traits_of(t: Tables, m: Mod, at: Place) -> Vec<(str, f64)> {
+    let k = m.key.clone()
+    let v = m.v.get(0) ?? 0.0
+    if k.starts_with("-") {
+        k = k[1..].clone()
+        v = -v
+    }
+    if k.contains("#% reduced ") {
+        k = k.replace("#% reduced ", "#% increased ")
+        v = -v
+    }
+    let simple = match k {
+        "# to maximum life" => "life"
+        "#% increased maximum life" => "lifepct"
+        "# to maximum mana" => "mana"
+        "#% increased deflection rating" => "deflpct"
+        "#% increased block chance" => "block"
+        "# to stun threshold" => "stun"
+        "# life regeneration per second" => "regen"
+        "#% increased movement speed" => "ms"
+        "# to spirit" => "spirit"
+        "#% increased spirit" => "spiritpct"
+        "#% increased rarity of items found" => "rarity"
+        "gain # life per enemy killed" => "lifekill"
+        "gain # mana per enemy killed" => "manakill"
+        "#% increased attack speed" => if at == .Weapon { "wep:speed" } else { "as" }
+        "#% increased cast speed" => "cs"
+        "# to accuracy rating" => "accuracy"
+        "#% to critical hit chance" => "basecrit"
+        "#% increased elemental damage with attacks" => "eleatk"
+        "#% increased physical damage" if at == .Weapon => "wep:inc"
+        _ => ""
+    }
+    if simple != "" { return [(move simple, v)] }
+    let out: Vec<(str, f64)> = []
+    if t.rx.groups(RES_MOD, k) is .Some(g) {
+        for e in [g[1].clone(), g[3].clone()] {
+            if e == "chaos" || e == "fire" || e == "cold" || e == "lightning" { out.push((e.clone(), v)) }
+        }
+        return out
+    }
+    if k == "#% to all elemental resistances" { return [("fire", v), ("cold", v), ("lightning", v)] }
+    if t.rx.is(MAX_RES, k) { return [("maxres", if k.contains(" all ") { v * 2.0 } else { v })] }
+    if k.contains("deflection rating equal to #% of evasion") { return [("defl", v)] }
+    if k == "# to all attributes" { return [("strength", v), ("dexterity", v), ("intelligence", v)] }
+    if t.rx.groups(ATTR_MOD, k) is .Some(g) {
+        out.push((g[1].clone(), v))
+        if g[3] != "" { out.push((g[3].clone(), v)) }
+        return out
+    }
+    if t.rx.is(LEECH_MOD, k) { return [("leech", v)] }
+    if t.rx.groups(LEVEL_MOD, k) is .Some(g) { return [("lvl:${g[1]}", v)] }
+    if t.rx.is(CRIT_MOD, k) { return [("crit", v)] }
+    if t.rx.is(BONUS_MOD, k) { return [("critd", v)] }
+    if m.v.len() > 1 {
+        if t.rx.groups(ADDED_MOD, k) is .Some(g) {
+            let pre = if at == .Weapon && g[2] == "" { "wep:" } else { "add:" }
+            return [("$pre${g[1]}", (m.v[0] + m.v[1]) / 2.0)]
+        }
+    }
+    if t.rx.is(EXTRA_MOD, k) { return [("extra", v)] }
+    if k.contains("magnitude of poison") { return [("poison", v)] }
+    if k.contains("withered magnitude") || k.contains("magnitude of withered") { return [("wither", v)] }
+    if t.rx.is(AILMENT_MOD, k) { return [("ailment", v)] }
+    if t.rx.is(FASTER_MOD, k) { return [("faster", v)] }
+    if t.rx.groups(DAMAGE_MOD, k) is .Some(g) {
+        return [(if g[1] == "" { "dmg:all" } else { "dmg:${g[1]}" }, v)]
+    }
+    let inc = t.rx.is(LOCAL_DEF, k) || k == "#% increased maximum energy shield"
+    if inc || t.rx.is(FLAT_DEF, k) {
+        for d in [("armour", "ar"), ("evasion", "ev"), ("energy shield", "es"), ("ward", "ward")] {
+            let pre = if at == .Armour || d.1 == "ward" { "def:" } else if inc { "inc:" } else { "flat:" }
+            if k.contains(d.0) { out.push(("$pre${d.1}", v)) }
+        }
+        return out
+    }
+    [("g:$k", v)]
+}
+
+pub fn from_words(t: Tables, line: str, at: Place) -> Vec<str> {
+    let s = std.text.lower(line)
+    let out: Vec<str> = []
+    if t.rx.groups(GUIDE_LEVEL, s) is .Some(lv) {
+        let k = "${lv[1]}${lv[2]}"
+        let id = match k {
+            "melee" | "attack" | "projectile" | "spell" | "minion" | "fire" | "cold" | "lightning" | "chaos" | "physical" => "lvl:$k"
+            _ => "lvl:"
+        }
+        out.push(move id)
+    }
+    for w in GUIDE_WORDS {
+        // Mask only excluded phrases so a later independent mention still counts.
+        let found = match w.1 {
+            "life" => t.rx.is(w.0, s.replace("life per", "_").replace("life on", "_").replace("life regen", "_"))
+            "mana" => t.rx.is(w.0, s.replace("mana per", "_").replace("mana on", "_"))
+            "fire cold lightning" => t.rx.is(w.0, s.replace("chaos res", "_"))
+            "def:ar" => t.rx.is(w.0, s.replace("body arm", "_"))
+            _ => t.rx.is(w.0, s)
+        }
+        if !found { continue }
+        for id in w.1.split(" ") {
+            if at != .Weapon && id.starts_with("wep:") { out.push("add:${id[4..]}") }
+            else if at == .Weapon && id == "as" { out.push("wep:speed") }
+            else if at != .Armour && id.starts_with("def:") { out.push("flat:${id[4..]}") }
+            else { out.push(id.clone()) }
+        }
+    }
+    out
+}
+
+test "guide words exclude body armour, regeneration and chaos-only resistance" {
+    let t = Tables.load("", "", "", "", "")?
+    let ids = from_words(t, "body armour life regen mana on kill chaos resistance", .Armour)
+    assert ids.len() == 1 && ids[0] == "chaos"
+    assert from_words(t, "life per kill and life", .Other).contains("life")
+    assert traits_of(t, read_mod(t, "20% reduced Attack Speed"), .Weapon)[0] == ("wep:speed", -20.0)
+    assert trait_say("# skill levels", 1.0) == "1 skill level"
+}
+
