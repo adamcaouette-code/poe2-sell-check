@@ -349,6 +349,27 @@ static class Run {
         Doubts(pb, est, scrap);
         Rates();
         Leftovers(pb);
+        CutShort();
+    }
+
+    // A refused list leaves the old one, and its file, in place.
+    static void CutShort() {
+        Area("Cut-short price lists");
+        var now = DateTime.Now;
+        Func<int, bool, double, PriceBook.Part> part = (rows, rated, hours) => new PriceBook.Part {
+            L = Enumerable.Range(0, rows).Select(i => new Price()).ToList(), At = now.AddHours(-hours),
+            Rates = rated ? new Dictionary<string, double> { { "exalted", 400 } } : null
+        };
+        Func<PriceBook.Part, PriceBook.Part, bool> taken = (had, fresh) => PriceBook.Refusal(had, fresh, now) == null;
+        var full = part(100, true, 2);
+        Is(!taken(full, part(3, true, 0)), "a few rows don't replace a full list");
+        Is(taken(full, part(97, true, 0)), "a list of about the same size is taken");
+        Is(taken(full, part(50, true, 0)) && !taken(full, part(49, true, 0)), "half the rows is taken, fewer is not");
+        Is(!taken(full, part(100, false, 0)), "a list that lost its exchange rates is refused");
+        Is(taken(part(100, false, 2), part(100, false, 0)), "a list that never had rates doesn't need them");
+        Is(taken(part(100, true, 25), part(3, false, 0)), "after 24 hours a list that really shrank is taken");
+        Is(!taken(part(100, true, 25), part(0, true, 0)), "an empty list is refused at any age");
+        Is(taken(null, part(3, false, 0)), "the first list ever is taken");
     }
 
     // Every value on the card is poe.ninja's own, at the rates of the list it came from.

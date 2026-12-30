@@ -103,11 +103,21 @@ public class PriceBook {
     }
 
     // One poe.ninja list: its prices, when they were fetched, and the exchange rates that came with it.
-    class Part {
+    internal class Part {
         public List<Price> L = new List<Price>();
         public Dictionary<string, double> Rates;
         public string Primary = "divine";
         public DateTime At;
+    }
+    // Why a new list must not replace the one already held, or null to take it. The 24 hours let a list that really shrank in.
+    internal static string Refusal(Part had, Part part, DateTime now) {
+        if (had == null) return null;
+        if (part.L.Count == 0 && had.L.Count > 0) return "poe.ninja sent an empty list";
+        if ((now - had.At).TotalHours >= 24) return null;
+        if (part.L.Count * 2 < had.L.Count) return "poe.ninja sent a cut-short list";
+        if (had.Rates != null && had.Rates.Count > 0 && (part.Rates == null || part.Rates.Count == 0))
+            return "poe.ninja sent no exchange rates";
+        return null;
     }
     readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
     readonly Dictionary<string, DateTime> failed = new Dictionary<string, DateTime>();
@@ -248,8 +258,9 @@ public class PriceBook {
                         var part = Read(t, body, DateTime.Now);
                         Part had;
                         lock (gate) parts.TryGetValue(t, out had);
-                        // never swap good prices for nothing
-                        if (part.L.Count == 0 && had != null && had.L.Count > 0) throw new NetProblem("poe.ninja sent an empty list");
+                        // never swap good prices for nothing, or for a fraction of them
+                        var no = Refusal(had, part, DateTime.Now);
+                        if (no != null) throw new NetProblem(no);
                         string f = FileFor(league, t);
                         Files.Save(f, tmp => File.WriteAllText(tmp, body));
                         lock (gate) {
