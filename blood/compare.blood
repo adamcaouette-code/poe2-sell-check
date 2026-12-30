@@ -164,7 +164,7 @@ priv fn wanted_hits(t: Tables, it: Item, at: Place, b: Build) -> u64 {
 pub fn build_short_name(name: str) -> str {
     let i = name.find(" - ") ?? 0
     let s = if utf16_len(name[..i]) > 3 { name[..i].clone() } else { name.clone() }
-    if utf16_len(s) > 21 { "${take_units(s, 20).trim()}…" } else { s }
+    if utf16_len(s) > 21 { "${trim_blanks(take_units(s, 20))}…" } else { s }
 }
 
 priv fn listing(verb: str, list: Vec<str>) -> str {

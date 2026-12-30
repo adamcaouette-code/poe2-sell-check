@@ -184,6 +184,7 @@ pub extern service WinUi {
     fn read_item(mut to: ListItem, from: u64, size: u64) = "RtlMoveMemory"
     fn lines(g: u64, p: u64, @ptr points: [PointF], n: i32) = "GdipDrawLines"
     fn fill(dc: u64, r: RectL, brush: u64) -> i32 = "FillRect"
+    fn caps(dc: u64, what: i32) -> i32 = "GetDeviceCaps"
     fn root(h: u64, how: u32) -> u64 = "GetAncestor"
     fn dc(h: u64) -> u64 = "GetDC"
     fn drop_dc(h: u64, dc: u64) -> i32 = "ReleaseDC"
@@ -448,10 +449,14 @@ pub fn Frame.follow(f: Frame, all: Vec<Follow>) { let _ = std.hot.try_with_box_m
 /// The rows picked in the list, from the top.
 pub fn picked(list: u64) -> Vec<u64> needs { WinUi } {
     let v: Vec<u64> = []
+    if list == 0 { return v }
     let i = WinUi.send(list, 0x100C, std.u64.MAX, 2)
     while i >= 0 {
         v.push(i.to_u64())
-        i = WinUi.send(list, 0x100C, i.to_u64(), 2)
+        let next = WinUi.send(list, 0x100C, i.to_u64(), 2)
+        // a window that's gone answers 0 for ever
+        if next <= i { break }
+        i = next
     }
     v
 }
@@ -489,6 +494,8 @@ pub fn Frame.fill(f: Frame, list: u64, move rows: Vec<Vec<Cell>>, keep: Vec<u64>
 
 /// Keys that work the same in every window. True if there's nothing left to do with this message.
 pub fn Frame.keys(f: Frame, m: Msg) -> bool needs { WinUi } {
+    // both windows can be open: only this one's keys, and those of what's in it (2: the outermost window)
+    if m.window != f.h && WinUi.root(m.window, 2) != f.h { return false }
     if m.what == 0x100 {
         let on = WinUi.focused()
         let id = WinUi.value(on, -12).to_i32()

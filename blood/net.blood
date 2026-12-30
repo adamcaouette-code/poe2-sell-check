@@ -40,6 +40,7 @@ pub shareable extern service WinHttp {
     fn read(h: u64, @ptr mut to: [u8], n: u32, mut got: u32) -> i32 = "WinHttpReadData"
     fn close(h: u64) -> i32 = "WinHttpCloseHandle"
     fn problem() -> u32 = "GetLastError"
+    fn ticks() -> u64 = "GetTickCount64"
 }
 
 priv fn wide(s: str) -> Vec<u16> { std.sys.utf8_to_utf16_nul(s) }
@@ -66,6 +67,7 @@ priv fn header_text(h: u64, what: u32) -> str needs { WinHttp } {
 
 /// One request and its answer. `key` and `post` are left out when empty. Redirects are reported, never followed.
 priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64, wait_ms: i32) -> Reply needs { WinHttp, std.tasks.Tasks } {
+    let until = WinHttp.ticks() + LIMIT_MS
     // 4: the proxy Windows is set to use
     let session = WinHttp.open(wide(agent), 4, 0, 0, 0)
     if session == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
@@ -78,12 +80,10 @@ priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64,
     defer { let _ = WinHttp.close(host) }
     let req = WinHttp.request(host, wide(if post == "" { "GET" } else { "POST" }), wide(path), 0, 0, 0, if at.secure { 8388608 } else { 0 })
     if req == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    defer { let _ = WinHttp.close(req) }
     // no cookies, no redirects, no Windows sign-in
     let off: u32 = 7
-    if WinHttp.option(req, 63, mut off, 4) == 0 {
-        let _ = WinHttp.close(req)
-        return Reply { why: "secure connection not available", ours: true }
-    }
+    if WinHttp.option(req, 63, mut off, 4) == 0 { return Reply { why: "secure connection not available", ours: true } }
     let unpack: u32 = 3
     let _ = WinHttp.option(req, 118, mut unpack, 4)
     let headers_max: u32 = 65536
@@ -91,30 +91,13 @@ priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64,
     // all the headers, however slowly they trickle in
     let headers_ms = wait_ms.to_u32()
     let _ = WinHttp.option(req, 7, mut headers_ms, 4)
-    // Ending the request from outside is the only way out of a call that a slow server keeps alive.
-    let done = std.sync.WaitFlag.new()
-    let r = Reply {}
-    let ended = false
-    scope {
-        let watch = fork { cut_off(done, req) }
-        r = talk(req, key, post, max)
-        done.notify_all()
-        ended = watch.join_ok()
-    }
-    std.sync.WaitFlag.close(move done)
-    if ended { return Reply { why: "Timeout" } }
-    let _ = WinHttp.close(req)
-    r
+    talk(req, key, post, max, until)
 }
 
-/// True if it had to end the request.
-priv fn cut_off(done: std.sync.WaitFlag, req: u64) -> bool needs { WinHttp } {
-    if done.wait_timeout(LIMIT_MS * 1000000) { return false }
-    let _ = WinHttp.close(req)
-    true
-}
-
-priv fn talk(req: u64, key: str, post: str, max: u64) -> Reply needs { WinHttp } {
+/// `until` is checked between calls; each call is also limited by Windows. Only this thread touches the request.
+/// ponytail: one call that keeps being fed a byte at a time can outlast `until`. Ending it safely needs WinHTTP's
+/// asynchronous mode, with its own callbacks and handle lifetime.
+priv fn talk(req: u64, key: str, post: str, max: u64, until: u64) -> Reply needs { WinHttp } {
     let extra = ""
     if key != "" { extra.push("X-API-Key: $key\r\n") }
     if post != "" { extra.push("Content-Type: application/json\r\n") }
@@ -123,7 +106,9 @@ priv fn talk(req: u64, key: str, post: str, max: u64) -> Reply needs { WinHttp }
     let sent = WinHttp.send(req, if extra == "" { .None } else { .Some(extra16) }, if extra == "" { 0 } else { std.u32.MAX },
         if post == "" { .None } else { .Some(std.bytes.of_str(post)) }, n, n, 0)
     if sent == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
     if WinHttp.receive(req, 0) == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
     let r = Reply { status: int(header_text(req, 19), 999) }
     if r.status >= 300 && r.status < 400 {
         r.to = header_text(req, 33)
@@ -139,9 +124,18 @@ priv fn talk(req: u64, key: str, post: str, max: u64) -> Reply needs { WinHttp }
     let buf: Vec<u8> = Vec.filled(32768, 0)
     let problem = ""
     loop {
+        if WinHttp.ticks() >= until {
+            problem = "Timeout"
+            break
+        }
         let ready: u32 = 0
         if WinHttp.waiting(req, mut ready) == 0 {
             problem = net_trouble(WinHttp.problem())
+            break
+        }
+        // an end that came too late doesn't count either
+        if WinHttp.ticks() >= until {
+            problem = "Timeout"
             break
         }
         if ready == 0 { break }

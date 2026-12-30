@@ -5,6 +5,14 @@ namespace sellcheck
 /// The game splits shields into three types. StashSage only knows them as "Shields". Bucklers are separate in both.
 priv fn sage_class(c: str) -> str { if c == "Targes" || c == "Tower Shields" || c == "Crest Shields" { "Shields" } else { c.clone() } }
 
+/// What the game writes about an item as a whole. After a gap and a line of dashes, only these follow.
+const FLAGS: [str; 6] = ["--------", "Corrupted", "Twice Corrupted", "Mirrored", "Sanctified", "Fractured Item"]
+
+/// "{ Prefix Modifier \"Hale\" (Tier: 1) }". A pasted {"key": ...} or { note } isn't one.
+priv fn mod_header(l: str) -> bool {
+    l.starts_with("{ ") && l.ends_with(" }") && !l.contains("\":") && (l.contains(" Modifier") || l.contains(" Enhancement"))
+}
+
 /// Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything
 /// pasted after the item. "" if it isn't an item.
 pub fn outgoing(t: Tables, item: str) -> str {
@@ -12,16 +20,21 @@ pub fn outgoing(t: Tables, item: str) -> str {
     if it.class == "" || it.ilvl <= 0 { return "" }
     let keep: Vec<str> = []
     let gap = false
+    let closing = false
     for raw in trim_blanks(item.replace("\r", "")).split("\n") {
         let l = trim_blanks(plain_line(raw))
-        // the game only leaves blank lines between modifiers
+        // the game leaves blank lines only before a modifier's header, or before the dashes that lead to its flags
         if l == "" {
             gap = true
             continue
         }
-        if gap && !l.starts_with("{") && !l.starts_with("-") { break }
+        if gap && l == "--------" { closing = true }
+        if closing && !std.slice.any(FLAGS, { x => x == l }) && !l.starts_with("Note:") { break }
+        if gap && !closing && !mod_header(l) { break }
         gap = false
-        if !l.starts_with("Note:") { keep.push(l) }
+        // the seller's note is the last thing the game writes
+        if l.starts_with("Note:") { break }
+        keep.push(l)
     }
     while !keep.is_empty() && keep[keep.len() - 1].replace("-", "") == "" { keep.truncate(keep.len() - 1) }
     let out = ""
@@ -170,9 +183,15 @@ pub fn note(file: str, now: i64, what: str) needs { std.sys.Fs } {
 
 test "only the item is sent, and a server can't put words in our mouth" {
     let t = Tables.load("", "", "", "", "")?
-    let item = "Item Class: Tower Shields\r\nRarity: Rare\r\nDoom Ward\r\nTower\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"A\" }\r\n+20 to \u{1}maximum Life\r\n\r\n{ Suffix }\r\n+3 to Strength\r\n--------\r\nNote: ~b/o 5 divine\r\n\u{a0}\r\nhello, my password is x"
-    assert outgoing(t, item) == "Item Class: Shields\nRarity: Rare\nDoom Ward\nTower\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"A\" }\n+20 to  maximum Life\n{ Suffix }\n+3 to Strength"
+    let item = "Item Class: Tower Shields\r\nRarity: Rare\r\nDoom Ward\r\nTower\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"A\" }\r\n+20 to \u{1}maximum Life\r\n\r\n{ Suffix Modifier }\r\n+3 to Strength\r\n--------\r\nNote: ~b/o 5 divine\r\n\u{a0}\r\nhello, my password is x"
+    assert outgoing(t, item) == "Item Class: Shields\nRarity: Rare\nDoom Ward\nTower\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"A\" }\n+20 to  maximum Life\n{ Suffix Modifier }\n+3 to Strength"
     assert outgoing(t, "just some text") == ""
+    assert outgoing(t, "Item Class: Boots\nRarity: Rare\nA\nB\n--------\nItem Level: 80\n\n{ Suffix Modifier }\n+3\n\n--------\nFractured Item\nsecret")
+        == "Item Class: Boots\nRarity: Rare\nA\nB\n--------\nItem Level: 80\n{ Suffix Modifier }\n+3\n--------\nFractured Item"
+    let short = "Item Class: Boots\nRarity: Rare\nA\nB\n--------\nItem Level: 80"
+    for tail in ["\n\n- my list\nsecret", "\n\n{ \"other\" : 42 }\nsecret", "\n\n{ unrelated }\nsecret", "\n\n--------\nsecret", "\n\n{\"token\": 1}\nsecret", "\n\n{ \"token\": 1 }\nsecret", "\nNote: ~b/o 1 divine\nsecret"] {
+        assert outgoing(t, "${short}${tail}") == short
+    }
     assert refused(Reply { status: 404, why: "error 404", body: "{\"error\":{\"code\":\"no_model\"}}" }).code == "404 no_model"
     assert refused(Reply { status: 500, why: "error 500", body: "{\"error\":{\"code\":\"Pay me!\"}}" }).error == "StashSage had a problem (500 )."
     assert refused(Reply { why: "Timeout" }).code == "0 Timeout"

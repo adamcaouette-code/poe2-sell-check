@@ -1,0 +1,154 @@
+/// What happens to an item once it has been read: its price, or how it does against your gear. The logic in App.cs.
+namespace sellcheck
+
+/// What the card's link does after a gear answer.
+@derive(Eq, Show)
+pub enum GearLink {
+    None
+    /// "I'm wearing this now": save it in this slot.
+    Swap(str)
+    /// Put back what was there. Empty text takes the piece off.
+    Undo(str, str)
+}
+
+pub struct Judged {
+    pub r: Answer
+    /// StashSage has to be asked. The card shows while it's on its way.
+    pub ask: bool = false
+}
+
+pub fn no_item() -> Answer {
+    Answer { tone: Tone.Info, verdict: "NO ITEM FOUND", lines: [Line { kind: 'i', text: "Hover the item so its details show, then press your button. If this keeps happening, start the game normally, not as administrator." }] }
+}
+
+/// `now` is in seconds, for what StashSage said in the last half hour.
+pub fn judge_item(t: Tables, it: Item, text: str, pb: PriceBook, c: Config, key: str, asked: Asked, now: i64) -> Judged {
+    let r = check(t, it, pb, c.league)
+    let ask = false
+    if it.rarity == "Rare" && !it.unid { ask = price_rare(t, mut r, it, text, pb, c.league, key, asked, now) }
+    if it.rarity == "Magic" && key != "" && r.price == "" && r.source == "" { r.source = "StashSage only prices rares" }
+    decide(mut r, it, pb, c.min)
+    Judged { r: move r, ask }
+}
+
+priv fn price_rare(t: Tables, mut r: Answer, it: Item, text: str, pb: PriceBook, league: str, key: str, asked: Asked, now: i64) -> bool {
+    if key == "" {
+        if it.class == "Waystones" { return false }
+        r.no_price = "Needs a StashSage key for a price"
+        r.lines.push(Line { kind: 'i', text: "Want a price here? Add a free StashSage key in Settings." })
+        return false
+    }
+    if asked.known(t, text, league, now) is .Some(known) {
+        apply(t, mut r, known, it, pb)
+        return false
+    }
+    if !asked.can(it, now) {
+        if it.class == "Waystones" { return false }
+        r.no_price = "StashSage can't price this type yet"
+        r.lines.push(Line { kind: 'i', text: "StashSage doesn't price this type of item yet." })
+        return false
+    }
+    r.lines.push(Line { kind: 'w', text: "Asking StashSage for a price..." })
+    r.wait = true
+    true
+}
+
+/// Boots without movement speed are asked about differently.
+pub fn no_move_speed(it: Item) -> bool { it.class == "Boots" && !it.mods.any({ m => m.key == "#% increased movement speed" }) }
+
+/// Ctrl and the button: saves the item if nothing is worn in its place yet, and compares it with your gear otherwise.
+pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, text: str, it: Item) -> (Answer, GearLink) needs { std.sys.Fs } {
+    let slots = gear.slots_for(t, it)
+    if slots.is_empty() {
+        return (Answer { gear: true, verdict: "CAN'T COMPARE THIS", lines: [Line { kind: 'i', text: "Comparing works for gear, jewels, charms and life and mana flasks." }] }, .None)
+    }
+    if it.unid {
+        return (Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: it.class.clone(), act: "Identify", big: "first", why: "Its mods are still hidden" }, .None)
+    }
+    let same = gear.wearing(t, it, text)
+    if same != "" {
+        let unchanged = same_gear(t, gear.text_at(same) ?? "") == same_gear(t, text)
+        return wear(t, mut gear, same, text, it, if unchanged { "You're wearing this" } else { "Updated in your gear" })
+    }
+    for s in slots {
+        if gear.at(s) is .None { return wear(t, mut gear, s, text, it, "Added to your gear") }
+    }
+    let .Some(best) = compare_best(t, it, slots, gear, builds.find(c.build), c.focus) else {
+        return (Answer { gear: true, verdict: "CAN'T COMPARE THIS" }, .None)
+    }
+    let card = best.card.clone()
+    card.gear = true
+    if best.slot == "" { return (move card, .None) }
+    card.link = "I'm wearing this now"
+    (move card, .Swap(best.slot.clone()))
+}
+
+/// Saves a piece as worn, with a way back.
+pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str) -> (Answer, GearLink) needs { std.sys.Fs } {
+    let was = gear.text_at(slot)
+    let changed = match was {
+        .Some(w) => same_gear(t, w) != same_gear(t, text)
+        .None => true
+    }
+    let ok = !changed || gear.set(t, slot, text)
+    let r = Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
+        act: "Saved", big: gear_name(slot), good: [said.clone()], why: "${gear.count()}${if gear.count() == 1 { " item saved" } else { " items saved" }}" }
+    if !ok { r.lines.push(Line { kind: '-', text: "It couldn't be saved to disk. Check that your disk isn't full." }) }
+    r.lines.push(Line { kind: 'i', text: "Ctrl and your button on another ${if slot.starts_with("Ring") { "ring" } else { gear_name(slot) }} compares it with this one." })
+    if slot.starts_with("Jewel") { r.lines.push(Line { kind: 'i', text: "Save your weakest jewel: new ones are compared with it." }) }
+    r.link = if changed { "Undo" } else { "Take it out" }
+    (move r, .Undo(slot.clone(), if changed { was ?? "" } else { "" }))
+}
+
+/// Takes back what `wear` did, and says what is there now.
+pub fn undo_wear(t: Tables, mut gear: Gear, slot: str, was: str) -> str needs { std.sys.Fs } {
+    let _ = gear.set(t, slot, was)
+    match gear.at(slot) {
+        .Some(it) => "Back to ${it.name}."
+        .None => "Your ${gear_name(slot)} slot is empty again."
+    }
+}
+
+/// The "My gear" lines of the menu by the clock: each slot, what to show, and whether it can be taken out.
+pub fn gear_rows(gear: Gear) -> Vec<(str, str, bool)> {
+    let out: Vec<(str, str, bool)> = []
+    for slot in GEAR_SLOTS {
+        let it = gear.at(slot)
+        // one empty charm line is enough
+        if it is .None && slot.starts_with("Charm") && slot != "Charm1" { continue }
+        let (name, used) = match it {
+            .Some(x) => (x.name.replace("&", "&&"), true)
+            .None => ("empty", false)
+        }
+        out.push((slot.clone(), "${sentence(gear_name(slot))}: $name", used))
+    }
+    out
+}
+
+test "a rare without a key says so, and with one it waits once" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\nItem Level: 70"
+    let it = Item.parse(t, text).get()?
+    let pb = PriceBook {}
+    let c = Config { league: "L", min: 10.0 }
+    let j = judge_item(t, it, text, pb, c, "", Asked {}, 0)
+    assert !j.ask && j.r.no_price == "Needs a StashSage key for a price"
+    let k = judge_item(t, it, text, pb, c, "key", Asked {}, 100000)
+    assert k.ask && k.r.wait
+}
+
+test "the first of a kind is saved and can be taken back" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = "Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\nItem Level: 70"
+    let it = Item.parse(t, text).get()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        let (r, link) = compare_with_gear(t, mut g, Builds { file: "" }, Config {}, text, it)
+        assert r.act == "Saved"
+        assert r.big == "ring 1"
+        assert r.why == "1 item saved"
+        assert link == GearLink.Undo("Ring1", "")
+        assert gear_rows(g).any({ row => row.1 == "ring 1: Doom Loop" && row.2 })
+        assert undo_wear(t, mut g, "Ring1", "") == "Your ring 1 slot is empty again."
+    }
+}

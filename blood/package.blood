@@ -4,7 +4,21 @@ Package {
     entry: "sellcheck.main"
     deps: [Dep { name: "regex", source: .Blood }, Dep { name: "zip", source: .Blood }]
     ffi: Ffi {
-        symbols: ["WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory",
+        symbols: ["SHCreateDirectoryExW", "TerminateProcess", "VerQueryValueW", "WriteFile",
+            "GetFullPathNameW", "GetSystemTimeAsFileTime", "K32EnumProcesses", "MoveFileExW", "OpenEventW", "ReadFile",
+            "FlushFileBuffers", "GetCurrentProcessId", "GetFileAttributesW", "GetFileSizeEx", "GetFileVersionInfoSizeW", "GetFileVersionInfoW",
+            "CreateFileW", "CreateProcessW", "DeleteFileW", "FindClose", "FindFirstFileW", "FindNextFileW",
+            "CoCreateGuid", "CoCreateInstance", "CoInitializeEx", "CompareStringOrdinal", "CopyFileW", "CoUninitialize",
+            "SetEvent", "SetThreadPriority", "SetWindowsHookExW", "UnhookWindowsHookEx", "WaitForMultipleObjects",
+            "CallNextHookEx", "CreateEventW", "CreateThread", "GetCurrentThread", "sellcheck_hook", "sellcheck_mouse",
+            "OleUninitialize", "OpenClipboard", "RegisterClipboardFormatW", "ReleaseStgMedium", "RtlZeroMemory", "SetClipboardData",
+            "GlobalLock", "GlobalSize", "GlobalUnlock", "IsClipboardFormatAvailable", "OleGetClipboard", "OleInitialize",
+            "@indirect", "CloseClipboard", "EmptyClipboard", "GetClipboardData", "GlobalAlloc", "GlobalFree",
+            "SetProcessDPIAware", "Sleep", "UnregisterHotKey", "WaitForSingleObject",
+            "OpenProcess", "PeekMessageW", "PostThreadMessageW", "QueryFullProcessImageNameW", "RegisterHotKey", "SendInput",
+            "GetForegroundWindow", "GetMessageW", "GetTickCount64", "GetWindowTextW", "GetWindowThreadProcessId", "MapVirtualKeyW",
+            "AddClipboardFormatListener", "AllowSetForegroundWindow", "ClipCursor", "CloseHandle", "GetClipboardSequenceNumber", "GetCurrentThreadId",
+            "WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory",
             "Gdip*", "GdiplusStartup", "SHCreateMemStream", "CreateCompatibleDC", "DeleteDC", "CreateDIBSection", "SelectObject", "DeleteObject",
             "AddFontMemResourceEx", "FindResourceW", "LoadResource", "LockResource", "SizeofResource",
             "GetModuleHandleW", "LoadLibraryW", "GetProcAddress", "RegisterClassExW", "CreateWindowExW", "DestroyWindow", "ShowWindow",
@@ -15,7 +29,10 @@ Package {
             "GetWindowLongPtrW", "GetWindowRect", "InitCommonControls", "InvalidateRect", "IsDialogMessageW", "IsWindow", "IsWindowVisible",
             "MessageBoxW", "PostMessageW", "ReleaseCapture", "ScreenToClient", "SendMessageW", "SetBkColor", "SetBkMode", "SetCapture",
             "SetDCBrushColor", "SetFocus", "SetForegroundWindow", "SetTextColor", "SetWindowLongPtrW", "SetWindowTextW", "TrackMouseEvent",
+            "Shell_NotifyIconW", "CreatePopupMenu", "AppendMenuW", "GetMenuStringW", "TrackPopupMenu", "DestroyMenu", "RegisterWindowMessageW", "DestroyIcon", "sellcheck_tray",
+            "ShellExecuteW", "GetDeviceCaps", "CreateMutexW", "ReleaseMutex",
+            "DispatchMessageW", "TranslateMessage",
             "lstrlenW", "sellcheck_child", "sellcheck_frame", "sellcheck_scroll"]
-        windows: Link { libs: ["winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32"] }
+        windows: Link { libs: ["version", "ole32", "kernel32", "winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32"] }
     }
 }

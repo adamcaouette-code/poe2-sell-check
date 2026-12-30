@@ -1,0 +1,299 @@
+/// Keep clipboard contents in movable Windows memory only. Clip.cs.
+namespace sellcheck
+
+pub extern service WinClip {
+    fn open(window: u64) -> i32 = "OpenClipboard"
+    fn close() -> i32 = "CloseClipboard"
+    fn empty() -> i32 = "EmptyClipboard"
+    fn available(format: u32) -> i32 = "IsClipboardFormatAvailable"
+    fn get(format: u32) -> u64 = "GetClipboardData"
+    fn set(format: u32, handle: u64) -> u64 = "SetClipboardData"
+    fn register(@ptr name: [u16]) -> u32 = "RegisterClipboardFormatW"
+    fn alloc(flags: u32, n: u64) -> u64 = "GlobalAlloc"
+    fn lock(handle: u64) -> u64 = "GlobalLock"
+    fn unlock(handle: u64) -> i32 = "GlobalUnlock"
+    fn size(handle: u64) -> u64 = "GlobalSize"
+    fn free(handle: u64) -> u64 = "GlobalFree"
+    fn copy(dest: u64, src: u64, n: u64) = "RtlMoveMemory"
+    fn zero(dest: u64, n: u64) = "RtlZeroMemory"
+    fn read_flag(mut value: u32, src: u64, n: u64) = "RtlMoveMemory"
+    fn write_flag(dest: u64, @ptr value: [u32], n: u64) = "RtlMoveMemory"
+    fn read_text(@ptr mut buf: [u16], src: u64, n: u64) = "RtlMoveMemory"
+    fn init(reserved: u64) -> i32 = "OleInitialize"
+    fn uninit() = "OleUninitialize"
+    fn clipboard(mut object: u64) -> i32 = "OleGetClipboard"
+    fn release_medium(@ptr mut medium: [u64]) = "ReleaseStgMedium"
+    @indirect fn get_data(fp: u64, object: u64, @ptr format: [u64], @ptr mut medium: [u64]) -> i32
+    @indirect fn release(fp: u64, object: u64) -> u32
+}
+
+priv const MIB: u64 = 1048576
+priv const MAX_CLIP: u64 = 128 * MIB
+priv const MAX_CHARS: u64 = 32768
+
+priv struct HeldFormat {
+    format: u32
+    handle: u64
+    bytes: u64
+}
+
+priv struct SavedClip {
+    marks: Vec<HeldFormat> = []
+    data: Vec<HeldFormat> = []
+    protected: bool = false
+}
+
+/// A thread-local token so even a stale copy cannot give or free the same handle twice.
+pub struct ClipKeep {
+    priv token: u64 = 0
+    protected: bool = false
+    too_big: bool = false
+    bytes: u64 = 0
+}
+
+pub enum ClipBack { Done, Newer, Busy }
+
+priv fn clip_open(hwnd: u64) -> bool needs { WinNative, WinClip } {
+    for _ in 0..5 {
+        if WinClip.open(hwnd) != 0 { return true }
+        WinNative.sleep(5)
+    }
+    false
+}
+
+priv fn clip_has(f: u32) -> bool needs { WinClip } { f != 0 && WinClip.available(f) != 0 }
+
+priv fn privacy_formats() -> Vec<u32> needs { WinClip } {
+    let result: Vec<u32> = []
+    for name in ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory",
+                 "CanUploadToCloudClipboard", "Clipboard Viewer Ignore"] {
+        result.push(WinClip.register(wide(name)))
+    }
+    result
+}
+
+priv fn clip_says(f: u32) -> bool needs { WinClip } {
+    let h = WinClip.get(f)
+    if h == 0 || WinClip.size(h) < 4 { return false }
+    let p = WinClip.lock(h)
+    if p == 0 { return false }
+    let value: u32 = 0
+    WinClip.read_flag(mut value, p, 4)
+    let _ = WinClip.unlock(h)
+    value != 0
+}
+
+priv fn clip_secret(flags: [u32]) -> bool needs { WinClip } {
+    clip_has(flags[0]) || clip_has(flags[3]) || (clip_has(flags[1]) && !clip_says(flags[1])) ||
+        (clip_has(flags[2]) && !clip_says(flags[2]))
+}
+
+priv fn clip_flag(f: u32, allow: bool) -> Option<HeldFormat> needs { WinClip } {
+    let h = WinClip.alloc(2, 4)
+    if h == 0 { return .None }
+    let p = WinClip.lock(h)
+    if p == 0 {
+        let _ = WinClip.free(h)
+        return .None
+    }
+    let value: [u32; 1] = [if allow { 1 } else { 0 }]
+    WinClip.write_flag(p, value, 4)
+    let _ = WinClip.unlock(h)
+    .Some(HeldFormat { format: f, handle: h, bytes: 4 })
+}
+
+priv fn clip_fits(n: u64, limit: u64, total: u64) -> bool {
+    n <= limit && total <= MAX_CLIP && n <= MAX_CLIP - total
+}
+
+priv fn keep_format(mut saved: SavedClip, mut keep: ClipKeep, f: u32, limit: u64) needs { WinClip } {
+    if !clip_has(f) { return }
+    let h = WinClip.get(f)
+    if h == 0 { return }
+    let n = WinClip.size(h)
+    if n == 0 { return }
+    if !clip_fits(n, limit, keep.bytes) {
+        keep.too_big = true
+        return
+    }
+    let mine = WinClip.alloc(2, n)
+    if mine == 0 { return }
+    let src = WinClip.lock(h)
+    let dest = WinClip.lock(mine)
+    if src != 0 && dest != 0 { WinClip.copy(dest, src, n) }
+    if src != 0 { let _ = WinClip.unlock(h) }
+    if dest != 0 { let _ = WinClip.unlock(mine) }
+    if src == 0 || dest == 0 {
+        let _ = WinClip.free(mine)
+        return
+    }
+    saved.data.push(HeldFormat { format: f, handle: mine, bytes: n })
+    keep.bytes += n
+}
+
+priv fn free_formats(items: [HeldFormat], protected: bool) needs { WinClip } {
+    for d in items {
+        if d.handle == 0 { continue }
+        if protected || d.bytes <= MIB {
+            let p = WinClip.lock(d.handle)
+            if p != 0 {
+                WinClip.zero(p, d.bytes)
+                let _ = WinClip.unlock(d.handle)
+            }
+        }
+        let _ = WinClip.free(d.handle)
+    }
+}
+
+priv fn free_clip(saved: SavedClip) needs { WinClip } {
+    free_formats(saved.marks, saved.protected)
+    free_formats(saved.data, saved.protected)
+}
+
+pub fn ClipKeep.dispose(mut keep: ClipKeep) needs { WinClip } {
+    if keep.token == 0 { return }
+    if std.hot.try_box_into_inner<SavedClip>(keep.token) is .Some(saved) { free_clip(saved) }
+    keep.token = 0
+    keep.bytes = 0
+}
+
+pub fn clip_take(hwnd: u64) -> Option<ClipKeep> needs { WinClip, WinNative } {
+    if !clip_open(hwnd) { return .None }
+    defer { let _ = WinClip.close() }
+    let flags = privacy_formats()
+    let secret = clip_secret(flags)
+    let saved = SavedClip { protected: secret }
+    let keep = ClipKeep { protected: secret }
+    for i in 0..flags.len() {
+        let f = flags[i]
+        if !clip_has(f) { continue }
+        let mark = clip_flag(f, (i == 1 || i == 2) && clip_says(f)) ?? {
+            free_clip(saved)
+            return .None
+        }
+        saved.marks.push(mark)
+    }
+    keep_format(mut saved, mut keep, 13, 8 * MIB)
+    keep_format(mut saved, mut keep, 8, 100 * MIB)
+    keep_format(mut saved, mut keep, 15, MIB)
+    keep_format(mut saved, mut keep, WinClip.register(wide("PNG")), 32 * MIB)
+    keep_format(mut saved, mut keep, WinClip.register(wide("HTML Format")), 8 * MIB)
+    keep_format(mut saved, mut keep, WinClip.register(wide("Rich Text Format")), 8 * MIB)
+    keep_format(mut saved, mut keep, WinClip.register(wide("Preferred DropEffect")), 64)
+    if saved.data.is_empty() && !keep.too_big {
+        free_clip(saved)
+        return .None
+    }
+    match std.hot.try_box_new(move saved) {
+        .Ok(id) => { keep.token = id }
+        .Err(unused) => {
+            free_clip(unused)
+            return .None
+        }
+    }
+    .Some(keep)
+}
+
+priv fn item_string(buf: [u16]) -> str {
+    let text = buf[..std.num.min(buf.len(), MAX_CHARS + 1)]
+    if text.len() > MAX_CHARS && !std.slice.any(text, { c => c == 0 }) { return "" }
+    wide_text(text)
+}
+
+priv fn clip_read(h: u64, strict: bool) -> str needs { WinClip } {
+    if h == 0 { return "" }
+    let n = WinClip.size(h) / 2
+    if n == 0 || (strict && n > MAX_CHARS) { return "" }
+    let p = WinClip.lock(h)
+    if p == 0 { return "" }
+    defer { let _ = WinClip.unlock(h) }
+    let buf: Vec<u16> = Vec.filled(std.num.min(n, MAX_CHARS + 1), 0)
+    let bytes = buf.len() * 2
+    WinClip.read_text(mut buf, p, bytes)
+    item_string(buf)
+}
+
+priv fn give_format(mut d: HeldFormat) -> bool needs { WinClip } {
+    if d.handle == 0 || WinClip.set(d.format, d.handle) == 0 { return false }
+    d.handle = 0
+    true
+}
+
+priv fn restore_clip(mut saved: SavedClip, hwnd: u64, seq: u32, text: str) -> ClipBack needs { WinNative, WinClip } {
+    if saved.data.is_empty() { return .Done }
+    if !clip_open(hwnd) { return .Busy }
+    defer { let _ = WinClip.close() }
+    if WinNative.sequence() != seq {
+        if clip_secret(privacy_formats()) || text.is_empty() || !clip_has(13) ||
+            clip_read(WinClip.get(13), true) != text { return .Newer }
+    }
+    if WinClip.empty() == 0 { return .Busy }
+    for i in 0..saved.marks.len() {
+        if !give_format(mut saved.marks[i]) {
+            let _ = WinClip.empty()
+            return .Done
+        }
+    }
+    for i in 0..saved.data.len() { let _ = give_format(mut saved.data[i]) }
+    .Done
+}
+
+/// Retry only Busy. Dispose after the last attempt, including when the user copied something newer.
+pub fn ClipKeep.put(keep: ClipKeep, hwnd: u64, seq: u32, text: str) -> ClipBack needs { WinNative, WinClip } {
+    if keep.token == 0 { return .Done }
+    let saved = std.hot.try_box_take<SavedClip>(keep.token) ?? { return .Busy }
+    let result = restore_clip(mut saved, hwnd, seq, text)
+    if std.hot.try_box_put(keep.token, move saved) is .Some(unused) { free_clip(unused) }
+    result
+}
+
+// As in WinForms, ask OLE for text without holding OpenClipboard across a delayed render.
+priv fn ole_text() -> Option<str> needs { WinClip, WinNative } {
+    if WinClip.init(0) < 0 { return .None }
+    defer { WinClip.uninit() }
+    let obj: u64 = 0
+    if WinClip.clipboard(mut obj) < 0 { return .None }
+    if obj == 0 { return .Some("") }
+    defer { let _ = WinClip.release(com_slot(obj, 2), obj) }
+    // FORMATETC: CF_UNICODETEXT, DVASPECT_CONTENT, lindex=-1, TYMED_HGLOBAL.
+    let format: [u64; 4] = [13, 0, 0xffffffff00000001, 1]
+    let medium: [u64; 3] = [0, 0, 0]
+    if WinClip.get_data(com_slot(obj, 3), obj, format, mut medium) < 0 { return .None }
+    defer { WinClip.release_medium(mut medium) }
+    if medium[0] & 0xffffffff != 1 { return .Some("") }
+    .Some(clip_read(medium[1], false))
+}
+
+/// None means busy or changing. Never read marked content.
+pub fn clip_text(mut seq: u32) -> Option<str> needs { WinNative, WinClip } {
+    seq = WinNative.sequence()
+    for f in privacy_formats() { if clip_has(f) { return .Some("") } }
+    let text: Option<str> = if clip_has(13) { ole_text() } else { .Some("") }
+    if seq == WinNative.sequence() { text } else { .None }
+}
+
+test "clipboard bounds and UTF-16 termination with synthetic data" {
+    assert clip_fits(64, 64, MAX_CLIP - 64)
+    assert !clip_fits(65, 64, 0) && !clip_fits(64, 64, MAX_CLIP - 63)
+    let buf: Vec<u16> = Vec.filled(MAX_CHARS + 1, 65)
+    assert item_string(buf).is_empty()
+    buf[MAX_CHARS] = 0
+    assert item_string(buf).len() == MAX_CHARS
+    buf[1] = 0
+    assert item_string(buf) == "A"
+}
+
+test "private movable memory only, no clipboard" {
+    provide { std.Unsafe } {
+        provide { WinClip } {
+            let flag = clip_flag(13, true).get()?
+            let handle = flag.handle
+            let saved = SavedClip { marks: [flag], protected: true }
+            let keep = ClipKeep { token: std.hot.box_new(move saved) }
+            let alias = keep.clone()
+            assert clip_read(handle, true) == "\u{1}"
+            keep.dispose()
+            alias.dispose()
+        }
+    }
+}
