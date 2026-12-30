@@ -206,6 +206,7 @@ static class Run {
             Dump(a[1], a[2]);
             return 0;
         }
+        foreach (var f in Directory.GetFiles(Path.Combine("tests", "prices"))) File.SetLastWriteTime(f, DateTime.Now);
         if (a.Length > 0 && a[0] == "--decisions") { // no clipboard and no key presses, so it's safe while the game is open
             Try("decisions", Decisions);
             Console.WriteLine(bad + " failed");
@@ -333,6 +334,18 @@ static class Run {
                 if (scrap(Decide(File.ReadAllText(f), null, p))) bad2++;
         }
         Is(bad2 == 0, "none of the " + rares + " sample rares is scrapped without a price");
+        Func<int, Estimate> near = n => {
+            var e = est(100, 100);
+            for (int i = 0; i < n; i++) e.Each.Add(new KeyValuePair<char, double>('e', 100));
+            return e;
+        };
+        Is(Decide(good, near(2), pb).Sure == "Rough guess", "two similar listings: never more than a rough guess");
+        Is(Decide(good, near(3), pb).Sure == "Estimates agree", "three: can say the estimates agree");
+        var stale = new PriceBook(Path.Combine("tests", "prices"));
+        stale.Load("Test League");
+        stale.RatesAt = DateTime.Now.AddHours(-5);
+        Is(Decide(good, new Estimate { A = 1000, B = 1000, DivEx = 500, ChaosEx = 12, Count = 3, Cur = 'd' }, stale).Big == "2 divine",
+            "rates over 3 hours old: StashSage's are used");
         Doubts(pb, est, scrap);
         Rates();
         Leftovers(pb);
