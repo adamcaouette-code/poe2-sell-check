@@ -132,6 +132,7 @@ pub extern service WinUi {
     @c_symbol("sellcheck_child") fn child_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
     @c_symbol("sellcheck_scroll") fn scroll_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
     fn usual(h: u64, m: u32, w: u64, l: u64) -> i64 = "DefWindowProcW"
+    fn enable(h: u64, on: i32) -> i32 = "EnableWindow"
     fn original(f: u64, h: u64, m: u32, w: u64, l: u64) -> i64 = "CallWindowProcW"
     fn class_value(h: u64, i: i32) -> u64 = "GetClassLongPtrW"
     fn value(h: u64, i: i32) -> u64 = "GetWindowLongPtrW"
@@ -689,7 +690,7 @@ priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32) needs { Gdi, WinUi } {
     Gdi.text_hint(g, 5)
     u.p.rails(g, 0, bar, w, h - bar)
     u.p.plate(g, "bar", w)
-    u.p.carved(g, u.title, u.title_font, GOLD, RectF { x: u.p.px(80.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(160.0)).to_f32(), h: bar.to_f32() })
+    u.p.carved(g, u.title, u.title_font, GOLD, RectF { x: u.p.px(80.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(160.0)).to_f32(), h: bar.to_f32() }, false)
     let x = u.cross(w)
     let m = 7.5 * u.p.k
     let (l, t, r, b) = (x.x.to_f32() + m, x.y.to_f32() + m, (x.x + x.w).to_f32() - m, (x.y + x.h).to_f32() - m)
@@ -731,7 +732,7 @@ priv fn draw_button(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
             let held = d.state & 1 != 0
             if held || u.over == d.window { fill_box(g, if held { 0x5A000000 } else { 0x22FFCD78 }, 0, 0, w, h) }
             if d.state & 0x10 != 0 && d.state & 0x200 == 0 { outline(g, GOLD, u.p.px(6.0), u.p.px(5.0), w - 1 - 2 * u.p.px(6.0), h - 1 - 2 * u.p.px(5.0)) }
-            u.p.carved(g, words, u.button_font, if d.state & 4 != 0 { DIM } else { GOLD }, RectF { x: u.p.px(8.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(16.0)).to_f32(), h: h.to_f32() })
+            u.p.carved(g, words, u.button_font, if d.state & 4 != 0 { DIM } else { GOLD }, RectF { x: u.p.px(8.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(16.0)).to_f32(), h: h.to_f32() }, false)
         })
         Gdi.flush(g, 1)
         Gdi.drop_graphics(g)
