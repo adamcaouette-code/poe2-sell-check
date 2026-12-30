@@ -1,0 +1,381 @@
+namespace sellcheck
+
+pub struct Ask {
+    pub slot: str
+    pub kind: str
+    pub text: str
+}
+
+pub struct Build {
+    pub name: str = ""
+    pub asks: Vec<Ask> = []
+    pub asked: Map<str, f64> = Map.new()
+    pub weapon_types: Set<str> = Set.new()
+    pub levels: Set<str> = Set.new()
+    priv by_slot: Map<str, Set<str>> = Map.new()
+    priv counts: Map<str, i64> = Map.new()
+    priv named: Map<str, Vec<str>> = Map.new()
+}
+
+pub fn family(slot: str) -> str {
+    match slot {
+        "Offhand1" => "Weapon1"
+        "Ring2" => "Ring1"
+        _ => slot.clone()
+    }
+}
+
+priv fn place_of(slot: str, kind: str) -> Place {
+    if family(slot) == "Weapon1" {
+        if kind.contains("Shield") || kind.contains("Buckler") || kind.contains("Targe") || kind.contains("Focus") { return .Armour }
+        if !kind.contains("Quarter") && (kind.contains("Wand") || kind.contains("Staff") || kind.contains("Sceptre") || kind.contains("Quiver")) { return .Other }
+        return .Weapon
+    }
+    if slot.starts_with("Helm") || slot.starts_with("Body") || slot.starts_with("Gloves") || slot.starts_with("Boots") { .Armour } else { .Other }
+}
+
+priv fn base_kind(t: Tables, base: str) -> str {
+    if t.bases.get_view(base) is .Some(b) { b.kind.clone() } else { "" }
+}
+
+pub fn Build.learn(mut b: Build, t: Tables) {
+    let groups: Map<str, Vec<Ask>> = Map.new()
+    for a in b.asks { groups.push_entry(a.slot.clone(), a.clone()) }
+    for slot in groups.keys_view() {
+        let .Some(asks) = groups.get_view(slot) else { continue }
+        let fam = family(slot)
+        let kind = ""
+        for a in asks {
+            if a.kind == "B" {
+                kind = base_kind(t, a.text)
+                if kind != "" { break }
+            }
+        }
+        let at = place_of(slot, kind)
+        if fam == "Weapon1" && kind != "" { let _ = b.weapon_types.insert(kind.clone()) }
+        let here: Set<str> = Set.new()
+        for a in asks {
+            if a.kind == "U" { b.named.push_entry(fam.clone(), a.text.clone()) }
+            else if a.kind == "W" {
+                for id in from_words(t, a.text, at) { let _ = here.insert(id.clone()) }
+            } else if a.kind == "M" {
+                for x in traits_of(t, read_mod(t, a.text), at) {
+                    if x.1 < 0.0 { continue }
+                    let _ = here.insert(x.0.clone())
+                    if x.0.starts_with("g:") && x.1 > 0.0 { b.asked.insert(x.0.clone(), x.1) }
+                }
+            }
+        }
+        let wanted = b.by_slot.get_cloned(fam) ?? Set.new()
+        for id in here.items_view() {
+            let _ = wanted.insert(id.clone())
+            let n = b.counts.get(id) ?? 0
+            b.counts.insert(id.clone(), n + 1)
+            if id.starts_with("lvl:") { let _ = b.levels.insert(id[4..].clone()) }
+        }
+        b.by_slot.insert(move fam, move wanted)
+    }
+}
+
+priv fn equivalents(b: Build, id: str) -> Vec<str> {
+    let out: Vec<str> = [id.clone()]
+    if (try std.text.split_once(id, ":")).ok() is .Some(pair) {
+        let k = pair.before
+        let what = pair.after
+        if k == "lvl" {
+            for l in b.levels.items_view() {
+                if l != what && (what == "" || l.ends_with(" $what") || (what == "attack" && (l == "melee" || l == "projectile"))) {
+                    out.push("lvl:$l")
+                }
+            }
+        }
+        if k == "def" || k == "flat" || k == "inc" {
+            for prefix in ["def", "flat", "inc"] { if prefix != k { out.push("$prefix:$what") } }
+        }
+        if k == "add" { out.push("wep:$what") }
+        if k == "wep" { out.push("add:$what") }
+    }
+    match id {
+        "as" => out.push("wep:speed")
+        "wep:speed" => out.push("as")
+        "wep:physical" => out.push("wep:inc")
+        "wep:inc" => out.push("wep:physical")
+        "defl" => out.push("deflpct")
+        "deflpct" => out.push("defl")
+        _ => ()
+    }
+    out
+}
+
+pub fn Build.wants_in(b: Build, slot: str, id: str) -> bool {
+    let .Some(h) = b.by_slot.get_view(family(slot)) else { return false }
+    for key in equivalents(b, id) { if h.contains(key) { return true } }
+    false
+}
+
+pub fn Build.slots(b: Build, id: str) -> i64 {
+    let n: i64 = 0
+    for key in equivalents(b, id) { n = std.num.max(n, b.counts.get(key) ?? 0) }
+    n
+}
+
+pub fn Build.uniques(b: Build, slot: str) -> Vec<str> { b.named.get_cloned(family(slot)) ?? [] }
+
+priv fn top_name(id: str) -> str {
+    if id == "wep:speed" || id == "as" { return "attack speed" }
+    if id == "wep:inc" { return "physical damage" }
+    if id.starts_with("wep:") || id.starts_with("add:") { return "${id[4..]} damage" }
+    if id.starts_with("def:") || id.starts_with("flat:") || id.starts_with("inc:") {
+        if id.ends_with(":ar") { return "armour" }
+        if id.ends_with(":ev") { return "evasion" }
+        if id.ends_with(":es") { return "energy shield" }
+        return "runic ward"
+    }
+    if id == "fire" || id == "cold" || id == "lightning" { return "resistances" }
+    if id == "defl" || id == "deflpct" { return "deflection" }
+    let label = trait_info(id).text
+    for prefix in ["#% increased ", "# increased ", "#% to ", "# to ", "#% ", "# "] {
+        if label.starts_with(prefix) { return label[prefix.len()..].clone() }
+    }
+    label
+}
+
+pub fn Build.top(b: Build) -> Vec<str> {
+    let scores: Map<str, f64> = Map.new()
+    for id in b.counts.keys_view() {
+        if id.starts_with("g:") { continue }
+        let weight = if id.starts_with("wep:") { 2.0 } else if id.starts_with("def:") { 0.9 }
+            else if id == "ms" { 1.0 } else { trait_info(id).weight }
+        let name = top_name(id)
+        add_total(mut scores, name, (b.counts.get(id) ?? 0).to_f64() * weight / (if name == "resistances" { 2.0 } else { 1.0 }))
+    }
+    let names = scores.keys_view().to_vec()
+    names.sort_by { a, z =>
+        descending(scores.get(a) ?? 0.0, scores.get(z) ?? 0.0).then(std.text.cmp(std.text.lower(a), std.text.lower(z)))
+    }
+    names
+}
+
+const BUILD_COUNT: u64 = 40
+const BUILD_LINES: u64 = 400
+const BUILD_BYTES: u64 = 256 << 10
+const ZIP_BYTES: u64 = 4 << 20
+const TAGGED: str = r"<[\w:]+>\{|\}"
+const BULLET: str = r"^\s*(\d+[.)]|[-*•])\s*"
+const BRACKET: str = r"\s*\[[^\]]*$"
+
+priv fn builds_patterns() -> Vec<str> { [TAGGED, BULLET, BRACKET] }
+
+priv fn build_slot(slot: str) -> bool {
+    match slot {
+        "Weapon1" | "Offhand1" | "Helm1" | "BodyArmour1" | "Gloves1" | "Boots1" | "Amulet1" | "Belt1" | "Ring1" | "Ring2" => true
+        _ => false
+    }
+}
+
+priv fn take_units(s: str, max: u64) -> str {
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let width = std.text.scalar_len(s.byte(i))
+        n += if width == 4 { 2 } else { 1 }
+        if n > max { break }
+        i += width
+    }
+    s[..i].clone()
+}
+
+priv fn clean_build(s: str, max: u64) -> str {
+    let out = ""
+    let space = false
+    for ch in s.chars() {
+        let c: u32 = ch
+        if c <= 32 || (c >= 127 && c <= 159) {
+            if !space { out.push(" ") }
+            space = true
+        } else {
+            out.push_char(ch)
+            space = false
+        }
+    }
+    take_units(trim_blanks(out), max)
+}
+
+pub struct Builds {
+    pub file: str
+    pub all: Vec<Build> = []
+}
+
+pub fn Builds.find(b: Builds, name: str) -> Option<Build> { b.all.find({ x => x.name == name }) }
+
+pub fn Builds.load(t: Tables, file: str) -> Builds needs { std.sys.Fs } {
+    let out = Builds { file: file.clone() }
+    for line in lines(file, 2 << 20) {
+        let p = line.split("\t")
+        if p.len() == 2 && p[0] == "BUILD" {
+            if out.all.len() >= BUILD_COUNT { break }
+            out.all.push(Build { name: clean_build(p[1], 80) })
+        } else if p.len() == 3 && !out.all.is_empty() && build_slot(p[0]) && p[1].len() == 1 && "MWUB".contains(p[1]) {
+            let i = out.all.len() - 1
+            if out.all[i].asks.len() < BUILD_LINES {
+                out.all[i].asks.push(Ask { slot: p[0].clone(), kind: p[1].clone(), text: clean_build(p[2], 200) })
+            }
+        }
+    }
+    for x in mut out.all { x.learn(t) }
+    out
+}
+
+priv fn save_builds(b: Builds) -> bool needs { std.sys.Fs } {
+    let text = ""
+    for x in b.all {
+        text.push("BUILD\t${x.name}\r\n")
+        for a in x.asks { text.push("${a.slot}\t${a.kind}\t${a.text}\r\n") }
+    }
+    save(b.file, text)
+}
+
+
+priv fn build_text(o: std.json.Value, key: str) -> str {
+    let .Some(v) = o.get_view(key) else { return "" }
+    v.as_str() ?? ""
+}
+
+pub fn Build.read(t: Tables, json: str, fallback: str) -> Option<Build> {
+    if utf16_len(json) > BUILD_BYTES { return .None }
+    let root = std.json.decode_value_bytes(std.bytes.of_str(json), 20) ?? { return .None }
+    let .Some(slots) = root.get_view("inventory_slots") else { return .None }
+    if !slots.is_array() { return .None }
+    let name = clean_build(build_text(root, "name"), 80)
+    let whole_name = trim_blanks(t.rx.replace(BRACKET, name, { _ => "" }))
+    if whole_name == name && utf16_len(name) >= 40 {
+        if (try std.text.rsplit_once(name, " ")).ok() is .Some(parts) { whole_name = parts.before.clone() }
+    }
+    let b = Build { name: if whole_name == "" { clean_build(fallback, 80) } else { whole_name } }
+    for i in 0..slots.len() {
+        if b.asks.len() >= BUILD_LINES { break }
+        let .Some(s) = slots.at_view(i) else { continue }
+        let slot = build_text(s, "inventory_id")
+        if !build_slot(slot) { continue }
+        let un = clean_build(build_text(s, "unique_name"), 80)
+        if un != "" { b.asks.push(Ask { slot: slot.clone(), kind: "U", text: move un }) }
+        let text = t.rx.replace(TAGGED, build_text(s, "additional_text"), { _ => "" })
+        let raw = std.text.splitn(text, "\n", 41)
+        for j in 0..std.num.min(40, raw.len()) {
+            if b.asks.len() >= BUILD_LINES { break }
+            let line = clean_build(t.rx.replace(BULLET, raw[j], { _ => "" }), 200)
+            if line == "" { continue }
+            let kind = if t.bases.contains(line) { "B" }
+                else if t.rx.is(NUMBER, line) && !line.contains(">") && !line.contains("/") { "M" } else { "W" }
+            b.asks.push(Ask { slot: slot.clone(), kind: move kind, text: move line })
+        }
+    }
+    if !b.asks.any({ a => a.kind != "B" }) { return .None }
+    b.learn(t)
+    .Some(move b)
+}
+
+priv fn try_build(t: Tables, bytes: [u8], path: str, mut got: Vec<Build>) {
+    if bytes.len() > BUILD_BYTES { return }
+    let name = std.path.file_name(path.replace("\\", "/")) ?? ""
+    let fallback = if (try std.text.rsplit_once(name, ".")).ok() is .Some(p) { p.before.clone() } else { name }
+    let json = std.text.from_utf8_lossy(bytes)
+    let start: u64 = 0
+    while json[start..].starts_with("\u{feff}") { start += 3 }
+    if Build.read(t, json[start..], fallback) is .Some(b) { got.push(move b) }
+}
+
+priv fn read_archive(t: Tables, bytes: [u8], mut got: Vec<Build>) {
+    // Never extract a path. Bound both the input and each decompressed build.
+    let opts = zip.Options { max_archive_bytes: ZIP_BYTES, max_inflate_bytes: BUILD_BYTES }
+    let archive = zip.Archive.from_bytes_with(bytes, opts) ?? { return }
+    let count: u64 = 0
+    for i in 0..archive.entries().len() {
+        let entry = archive.entries()[i]
+        if !std.text.ascii_lower_str(entry.path).ends_with(".build") { continue }
+        count += 1
+        if count > BUILD_COUNT { break }
+        if entry.uncompressed_size > BUILD_BYTES { continue }
+        if (try archive.bytes_at(i, opts)).ok() is .Some(data) { try_build(t, data, entry.path, mut got) }
+    }
+}
+
+pub fn Builds.import_files(mut b: Builds, t: Tables, paths: Vec<str>) -> (Vec<Build>, str) needs { std.sys.Fs } {
+    let got: Vec<Build> = []
+    for i in 0..std.num.min(BUILD_COUNT, paths.len()) {
+        let path = paths[i]
+        let archive = std.text.ascii_lower_str(path).ends_with(".zip")
+        let max = if archive { ZIP_BYTES } else { BUILD_BYTES }
+        let .Some(bytes) = (try std.sys.Fs.read_regular_bounded(path, max)).ok() else { continue }
+        if archive { read_archive(t, bytes.view_of(), mut got) }
+        else { try_build(t, bytes.view_of(), path, mut got) }
+    }
+    if got.is_empty() { return ([], "No build found in that file. It needs gear in it.") }
+    // First appearance decides the order, last copy supplies the contents.
+    let latest: Map<str, u64> = Map.new()
+    for i in 0..got.len() { latest.insert(got[i].name.clone(), i) }
+    let all: Vec<Build> = []
+    for name in latest.keys_view() {
+        if all.len() >= BUILD_COUNT { break }
+        if latest.lookup(name) is .Some(i) { all.push(got[i].clone()) }
+    }
+    for old in b.all {
+        if all.len() >= BUILD_COUNT { break }
+        if !latest.contains(old.name) { all.push(old.clone()) }
+    }
+    b.all = move all
+    let problem = if save_builds(b) { "" } else { "Imported, but it couldn't be saved. Check that your disk isn't full." }
+    (move got, move problem)
+}
+
+test "build archive imports only valid guides and persists learned stats" {
+    let t = Tables.load("", "", "", "", "Ritual Dagger\t1\tDagger")?
+    let json = r#"{"name":"Late - Test\tPoison","inventory_slots":[{"inventory_id":"Weapon1","additional_text":"Ritual Dagger\n1. Adds 98 to 183 Chaos damage\n2. +4 to Level of all Melee Skills"},{"inventory_id":"Boots1","additional_text":"<m>{Movement Speed}\nLife > resistances"},{"inventory_id":"Belt1","unique_name":"Headhunter"},{"inventory_id":"bad","unique_name":"junk"}]}"#
+    let z = zip.Archive.new()
+    z.put("../../one.build", json, .Deflated)?
+    z.put("bad.build", "{", .Stored)?
+    z.put("other.txt", json, .Stored)?
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write("example.zip", z.to_bytes())?
+        let builds = Builds.load(t, "builds.txt")
+        let result = builds.import_files(t, ["example.zip"])
+        assert result.0.len() == 1 && result.1 == ""
+        let b = Builds.load(t, "builds.txt").find("Late - Test Poison").get()?
+        assert b.wants_in("Offhand1", "lvl:") && b.wants_in("Weapon1", "wep:chaos")
+        assert b.weapon_types.contains("Dagger") && b.wants_in("Boots1", "cold") && b.wants_in("Boots1", "ms")
+        assert b.uniques("Belt1")[0] == "Headhunter" && b.asks.len() == 6
+        assert !std.sys.Fs.exists("one.build")?
+    }
+}
+
+
+test "inflation stops at 256 KiB even if the directory understates the build size" {
+    let data: Vec<u8> = Vec.filled(BUILD_BYTES + 1, ' ')
+    let source = zip.Archive.new()
+    source.put("large.build", data.view_of(), .Deflated)?
+    let entries = zip.Archive.into_entries(move source)
+    let entry = entries.pop()?
+    entry.uncompressed_size = BUILD_BYTES
+    let z = zip.Archive.new()
+    z.put_entry(move entry)?
+    z.put("valid.build", r#"{"inventory_slots":[{"inventory_id":"Belt1","unique_name":"Headhunter"}]}"#, .Stored)?
+    let bytes = z.to_bytes()
+    let parsed = zip.Archive.from_bytes(bytes.view_of())?
+    let stopped = try {
+        let _ = parsed.bytes_at(0, zip.Options { max_inflate_bytes: BUILD_BYTES })?
+        false
+    } catch {
+        zip.Error.InflatedTooLarge { limit } => limit == BUILD_BYTES
+        _ => false
+    }
+    assert stopped
+    let t = Tables.load("", "", "", "", "")?
+    let got: Vec<Build> = []
+    read_archive(t, bytes.view_of(), mut got)
+    assert got.len() == 1 && got[0].name == "valid"
+}
+
+
+test "clean imported names before truncating to the display limit" {
+    assert clean_build("\u{a0}\u{2003}Mage\u{3000}", 4) == "Mage"
+}

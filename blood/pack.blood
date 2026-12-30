@@ -1,0 +1,91 @@
+/// Not in the app itself. Puts the data, fonts, pictures, manifest and version details into a finished exe:
+/// pack.exe <the exe> <the project folder>
+namespace sellcheck.pack
+
+pub extern service WinPack {
+    fn begin(@ptr file: [u16], wipe: i32) -> u64 = "BeginUpdateResourceW"
+    fn add(h: u64, kind: u64, name: u64, language: u16, @ptr data: [u8], size: u32) -> i32 = "UpdateResourceW"
+    fn end(h: u64, throw_away: i32) -> i32 = "EndUpdateResourceW"
+}
+
+@derive(Show)
+struct Failed { what: str }
+
+pub fn main() needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, Failed } {
+    let a = std.os.args()
+    if a.len() != 2 { fail Failed { what: "pack.exe <the exe> <the project folder>" } }
+    provide { WinPack } {
+        // what the linker put in goes: its manifest would win over ours
+        let h = WinPack.begin(std.sys.utf8_to_utf16_nul(a[0]), 1)
+        if h == 0 { fail Failed { what: "can't open ${a[0]}" } }
+        for i in 0..sellcheck.PACKED.len() {
+            put(h, 10, i + 1, std.sys.Fs.read(sellcheck.packed_path(a[1], sellcheck.PACKED[i]))?)?
+        }
+        put(h, 24, 1, std.sys.Fs.read("${a[1]}/blood/app.manifest")?)?
+        put(h, 16, 1, version_block(sellcheck.VERSION))?
+        if WinPack.end(h, 0) == 0 { fail Failed { what: "can't write ${a[0]}" } }
+    }
+    windowed(a[0])?
+    std.sys.Stdio.write_out("packed ${sellcheck.PACKED.len()} files, version ${sellcheck.VERSION}\n")?
+}
+
+priv fn windowed(path: str) needs { std.sys.Fs } fails { std.sys.IoError, Failed } {
+    let b = std.sys.Fs.read(path)?
+    // where the program header starts is written in the 4 bytes at 60; the kind of program is 92 bytes into it: 2 has no console
+    if b.len() < 64 || b[0] != 77 || b[1] != 90 { fail Failed { what: "not a program: $path" } }
+    let start = b[60].to_u64() | (b[61].to_u64() << 8) | (b[62].to_u64() << 16) | (b[63].to_u64() << 24)
+    let at = start + 92
+    // "PE", and 0x20B: a 64-bit program
+    if at + 2 > b.len() || b[start] != 80 || b[start + 1] != 69 || b[start + 2] != 0 || b[start + 3] != 0 || b[start + 24] != 0x0B || b[start + 25] != 2 { fail Failed { what: "not a program: $path" } }
+    b[at] = 2
+    b[at + 1] = 0
+    std.sys.Fs.write(path, b)?
+}
+
+priv fn put(h: u64, kind: u64, name: u64, data: Vec<u8>) needs { WinPack } fails { Failed } {
+    if WinPack.add(h, kind, name, 0, data, data.len().to_u32()) == 0 { fail Failed { what: "can't add $kind $name" } }
+}
+
+priv fn u16_to(mut v: Vec<u8>, x: u64) {
+    v.push((x & 255).to_u8())
+    v.push((x >> 8 & 255).to_u8())
+}
+priv fn align(mut v: Vec<u8>) { while v.len() % 4 != 0 { v.push(0) } }
+
+/// One block of Windows' version details: its sizes, its name, its value and the blocks in it.
+priv fn block(name: str, value: Vec<u8>, count: u64, is_text: bool, inner: Vec<Vec<u8>>) -> Vec<u8> {
+    let v: Vec<u8> = []
+    u16_to(mut v, 0)
+    u16_to(mut v, count)
+    u16_to(mut v, if is_text { 1 } else { 0 })
+    for c in std.sys.utf8_to_utf16_nul(name) { u16_to(mut v, c.to_u64()) }
+    align(mut v)
+    for b in value { v.push(b) }
+    for x in inner {
+        align(mut v)
+        for b in x { v.push(b) }
+    }
+    let n = v.len()
+    v[0] = (n & 255).to_u8()
+    v[1] = (n >> 8).to_u8()
+    v
+}
+
+priv fn text(name: str, value: str) -> Vec<u8> {
+    let v: Vec<u8> = []
+    let u = std.sys.utf8_to_utf16_nul(value)
+    for c in u { u16_to(mut v, c.to_u64()) }
+    block(name, v, u.len(), true, [])
+}
+
+priv fn version_block(version: str) -> Vec<u8> {
+    let n = version.split(".").map({ x => std.num.parse_u64(x) ?? 0 })
+    let fixed: Vec<u8> = []
+    // the mark, the layout, the version twice, then: a finished program for Windows
+    for x in [0x04BDu64, 0xFEEF, 0, 1, n[1], n[0], 0, n[2], n[1], n[0], 0, n[2], 0x3F, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0] { u16_to(mut fixed, x) }
+    let words = block("040904b0", [], 0, true, [text("CompanyName", ""), text("FileDescription", "PoE2 Sell Check"), text("FileVersion", "$version.0"), text("InternalName", "PoE2SellCheck.exe"),
+        text("OriginalFilename", "PoE2SellCheck.exe"), text("ProductName", "PoE2 Sell Check"), text("ProductVersion", "$version.0")])
+    let language: Vec<u8> = []
+    for x in [0x0409u64, 0x04B0] { u16_to(mut language, x) }
+    block("VS_VERSION_INFO", fixed, 52, false, [block("StringFileInfo", [], 0, true, [words]), block("VarFileInfo", [], 0, true, [block("Translation", language, 4, false, [])])])
+}

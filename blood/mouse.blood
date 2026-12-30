@@ -1,0 +1,140 @@
+/// MouseWatch.cs. Only the configured button goes to the app.
+namespace sellcheck
+
+pub const MOUSE_PRESS: u32 = 0x801f
+pub const MOUSE_RELEASE: u32 = 0x8020
+priv const MOUSE_CONTEXT: u32 = 0x8021
+
+pub extern service WinMouse {
+    @c_symbol("sellcheck_hook") fn hook_address() -> std.ffi.CFn<fn(i32, u64, u64) -> i64>
+    @c_symbol("sellcheck_mouse") fn worker_address() -> std.ffi.CFn<fn(u64) -> u32>
+    fn install(kind: i32, proc: u64, module: u64, tid: u32) -> u64 = "SetWindowsHookExW"
+    fn remove(h: u64) -> i32 = "UnhookWindowsHookEx"
+    fn next(h: u64, code: i32, w: u64, l: u64) -> i64 = "CallNextHookEx"
+    fn post(hwnd: u64, msg: u32, w: u64, l: u64) -> i32 = "PostMessageW"
+    fn thread(attr: u64, stack: u64, proc: u64, arg: u64, flags: u32, mut id: u32) -> u64 = "CreateThread"
+    fn current() -> u64 = "GetCurrentThread"
+    fn priority(h: u64, level: i32) -> i32 = "SetThreadPriority"
+    fn event(attr: u64, manual: i32, initial: i32, name: u64) -> u64 = "CreateEventW"
+    fn signal(h: u64) -> i32 = "SetEvent"
+    fn wait_any(n: u32, @ptr handles: [u64], all: i32, ms: u32) -> u32 = "WaitForMultipleObjects"
+}
+
+pub struct MouseWatch {
+    priv thread: u64 = 0
+    priv tid: u32 = 0
+    priv until: u64 = 0
+}
+
+priv struct MouseState {
+    hwnd: u64
+    button: u64
+    ready: u64
+    down: bool = false
+}
+
+priv fn mouse_action(w: u64, data: u64, want: u64, down: bool) -> u32 {
+    if w < 0x207 || w > 0x20c || w == 0x20a { return 0 }
+    let button: u64 = if w <= 0x209 { 0 } else { (data >> 16) & 65535 }
+    if button != want || (w > 0x209 && button == 0) { return 0 }
+    if w == 0x207 || w == 0x20b { return MOUSE_PRESS }
+    if down { MOUSE_RELEASE } else { 0 }
+}
+
+@c_fn("sellcheck_hook")
+priv fn mouse_hook(code: i32, w: u64, l: u64) -> i64 needs { WinNative, WinMouse } {
+    if code >= 0 && w >= 0x207 && w <= 0x20c && w != 0x20a && l != 0 {
+        let msg: [u64; 6] = [0, 0, 0, 0, 0, 0]
+        if WinNative.peek_message(mut msg, 0, MOUSE_CONTEXT, MOUSE_CONTEXT, 0) != 0 && (msg[1] & 0xffffffff) == MOUSE_CONTEXT.to_u64() {
+            let id = msg[2]
+            if std.hot.try_box_take<MouseState>(id) is .Some(state) {
+                let data: u64 = 0
+                if w >= 0x20b { WinNative.read_word(mut data, l + 8, 8) }
+                let action = mouse_action(w, data, state.button, state.down)
+                let hide = action != 0
+                if action == MOUSE_PRESS {
+                    let ctrl: u64 = if WinNative.key_state(17) < 0 { 1 } else { 0 }
+                    hide = WinMouse.post(state.hwnd, action, ctrl, WinNative.ticks()) != 0
+                    state.down = hide || state.down
+                } else if action == MOUSE_RELEASE {
+                    state.down = false
+                    let _ = WinMouse.post(state.hwnd, action, 0, 0)
+                }
+                std.hot.box_put(id, move state)
+                if hide { return 1 }
+            }
+        }
+    }
+    WinMouse.next(0, code, w, l)
+}
+
+@c_fn("sellcheck_mouse")
+priv fn mouse_worker(arg: u64) -> u32 needs { WinNative, WinMouse } {
+    let state = std.hot.try_box_into_inner<MouseState>(arg) ?? { return 1 }
+    let ready = state.ready
+    let id = std.hot.box_new(move state)
+    defer { std.hot.box_drop<MouseState>(id) }
+    let _ = WinMouse.priority(WinMouse.current(), 1)
+    let msg: [u64; 6] = [0, 0, 0, 0, 0, 0]
+    let _ = WinNative.peek_message(mut msg, 0, 0, 0, 0)
+    // Keep the thread-local box token queued. The pump dispatches sent hooks and takes only WM_QUIT.
+    if WinNative.post_thread(WinNative.thread_id(), MOUSE_CONTEXT, id, 0) == 0 { return 1 }
+    let hook = WinMouse.install(14, WinMouse.hook_address().raw(), WinNative.module(0), 0)
+    if hook == 0 { return 1 }
+    defer { let _ = WinMouse.remove(hook) }
+    if WinMouse.signal(ready) == 0 { return 1 }
+    while WinNative.get_message(mut msg, 0, 0x12, 0x12) > 0 {}
+    0
+}
+
+pub fn MouseWatch.on(m: MouseWatch) -> bool { m.thread != 0 }
+
+pub fn MouseWatch.start(mut m: MouseWatch, hwnd: u64, trigger: str) -> bool needs { WinMouse, WinNative } {
+    if m.on() { return true }
+    let button: u64 = match trigger { "Mouse:M" => 0, "Mouse:1" => 1, "Mouse:2" => 2, _ => return false }
+    if hwnd == 0 { return false }
+    let ready = WinMouse.event(0, 1, 0, 0)
+    if ready == 0 { return false }
+    defer { let _ = WinNative.close(ready) }
+    let arg = std.hot.box_new_shared(MouseState { hwnd, button, ready })
+    let thread = WinMouse.thread(0, 0, WinMouse.worker_address().raw(), arg, 0, mut m.tid)
+    if thread == 0 {
+        std.hot.box_drop<MouseState>(arg)
+        return false
+    }
+    let handles: [u64; 2] = [ready, thread]
+    if WinMouse.wait_any(2, handles, 0, 0xffffffff) != 0 {
+        let _ = WinNative.close(thread)
+        return false
+    }
+    m.thread = thread
+    m.until = 0
+    true
+}
+
+pub fn MouseWatch.hear(mut m: MouseWatch, what: u32, l: u64) {
+    if what == MOUSE_PRESS { m.until = std.num.min(l, std.u64.MAX - 3000) + 3000 }
+    if what == MOUSE_RELEASE { m.until = 0 }
+}
+
+pub fn MouseWatch.held(m: MouseWatch) -> bool needs { WinNative } { m.on() && WinNative.ticks() < m.until }
+
+pub fn MouseWatch.stop(mut m: MouseWatch) needs { WinNative } {
+    if !m.on() { return }
+    if WinNative.wait(m.thread, 0) == 258 {
+        let _ = WinNative.post_thread(m.tid, 0x12, 0, 0)
+        if WinNative.wait(m.thread, 1000) != 0 { return }
+    }
+    let _ = WinNative.close(m.thread)
+    m.thread = 0
+    m.until = 0
+}
+
+test "mouse routing never eats an unmatched release or wheel" {
+    assert mouse_action(0x208, 0, 0, false) == 0
+    assert mouse_action(0x207, 0, 0, false) == MOUSE_PRESS
+    assert mouse_action(0x20a, 65536, 1, true) == 0
+    assert mouse_action(0x20b, 65536, 2, false) == 0
+    assert mouse_action(0x20b, 131072, 2, false) == MOUSE_PRESS
+    assert mouse_action(0x20c, 131072, 2, true) == MOUSE_RELEASE
+}

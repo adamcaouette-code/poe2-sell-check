@@ -1,0 +1,205 @@
+/// Every request this program makes goes through here, on Windows' own HTTPS. Net.cs.
+/// Only two servers can be named at all, and every answer has a size and time limit.
+namespace sellcheck
+
+pub const VERSION: str = "2.3.0"
+const AGENT: str = "PoE2SellCheck/$VERSION (+https://github.com/adamcaouette-code/poe2-sell-check)"
+const NINJA_MAX: u64 = 16777216
+const ERROR_MAX: u64 = 65536
+/// The whole exchange has to finish within this time, whatever the server does.
+const LIMIT_MS: u64 = 30000
+
+/// What came back. `status` is 0 if nothing did, and `why` then says so in our own words: nothing a server sends ends up there.
+pub struct Reply {
+    pub status: i64 = 0
+    pub body: str = ""
+    pub why: str = ""
+    /// This program turned the answer down. Otherwise it's the network, or the server said no.
+    pub ours: bool = false
+    priv to: str = ""
+}
+pub fn Reply.ok(r: Reply) -> bool { r.why == "" }
+
+/// Where a request goes. Made only in this file, and by the test that talks to a server on this computer.
+priv struct Goal {
+    priv host: str
+    priv port: u16 = 443
+    priv secure: bool = true
+}
+
+pub shareable extern service WinHttp {
+    fn open(@ptr agent: [u16], access: u32, proxy: u64, bypass: u64, flags: u32) -> u64 = "WinHttpOpen"
+    fn timeouts(h: u64, resolve: i32, connect: i32, send: i32, receive: i32) -> i32 = "WinHttpSetTimeouts"
+    fn option(h: u64, option: u32, mut value: u32, size: u32) -> i32 = "WinHttpSetOption"
+    fn connect(h: u64, @ptr host: [u16], port: u16, reserved: u32) -> u64 = "WinHttpConnect"
+    fn request(h: u64, @ptr verb: [u16], @ptr path: [u16], version: u64, referrer: u64, accept: u64, flags: u32) -> u64 = "WinHttpOpenRequest"
+    fn send(h: u64, @ptr headers: Option<[u16]>, headers_len: u32, @ptr body: Option<[u8]>, body_len: u32, total: u32, context: u64) -> i32 = "WinHttpSendRequest"
+    fn receive(h: u64, reserved: u64) -> i32 = "WinHttpReceiveResponse"
+    fn header(h: u64, what: u32, name: u64, @ptr mut text: [u16], mut size: u32, index: u64) -> i32 = "WinHttpQueryHeaders"
+    fn waiting(h: u64, mut n: u32) -> i32 = "WinHttpQueryDataAvailable"
+    fn read(h: u64, @ptr mut to: [u8], n: u32, mut got: u32) -> i32 = "WinHttpReadData"
+    fn close(h: u64) -> i32 = "WinHttpCloseHandle"
+    fn problem() -> u32 = "GetLastError"
+    fn ticks() -> u64 = "GetTickCount64"
+}
+
+priv fn wide(s: str) -> Vec<u16> { std.sys.utf8_to_utf16_nul(s) }
+
+/// Windows' number for what went wrong, in the words .NET used.
+priv fn net_trouble(code: u32) -> str {
+    match code {
+        12002 => "Timeout",
+        12007 => "NameResolutionFailure",
+        12029 => "ConnectFailure",
+        12030 => "ConnectionClosed",
+        12152 => "ServerProtocolViolation",
+        12175 => "TrustFailure",
+        _ => "Windows error $code",
+    }
+}
+
+priv fn header_text(h: u64, what: u32) -> str needs { WinHttp } {
+    let buf: Vec<u16> = Vec.filled(2048, 0)
+    let size: u32 = 4096
+    if WinHttp.header(h, what, 0, mut buf, mut size, 0) == 0 { return "" }
+    std.utf16.utf16_to_utf8_lossy(buf[..(size / 2).to_u64()])
+}
+
+/// One request and its answer. `key` and `post` are left out when empty. Redirects are reported, never followed.
+priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64, wait_ms: i32) -> Reply needs { WinHttp, std.tasks.Tasks } {
+    let until = WinHttp.ticks() + LIMIT_MS
+    // 4: the proxy Windows is set to use
+    let session = WinHttp.open(wide(agent), 4, 0, 0, 0)
+    if session == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    defer { let _ = WinHttp.close(session) }
+    let _ = WinHttp.timeouts(session, wait_ms, wait_ms, wait_ms, wait_ms)
+    let tls: u32 = 2048 // TLS 1.2
+    if WinHttp.option(session, 84, mut tls, 4) == 0 { return Reply { why: "secure connection not available", ours: true } }
+    let host = WinHttp.connect(session, wide(at.host), at.port, 0)
+    if host == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    defer { let _ = WinHttp.close(host) }
+    let req = WinHttp.request(host, wide(if post == "" { "GET" } else { "POST" }), wide(path), 0, 0, 0, if at.secure { 8388608 } else { 0 })
+    if req == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    defer { let _ = WinHttp.close(req) }
+    // no cookies, no redirects, no Windows sign-in
+    let off: u32 = 7
+    if WinHttp.option(req, 63, mut off, 4) == 0 { return Reply { why: "secure connection not available", ours: true } }
+    let unpack: u32 = 3
+    let _ = WinHttp.option(req, 118, mut unpack, 4)
+    let headers_max: u32 = 65536
+    let _ = WinHttp.option(req, 91, mut headers_max, 4)
+    // all the headers, however slowly they trickle in
+    let headers_ms = wait_ms.to_u32()
+    let _ = WinHttp.option(req, 7, mut headers_ms, 4)
+    talk(req, key, post, max, until)
+}
+
+/// `until` is checked between calls; each call is also limited by Windows. Only this thread touches the request.
+/// ponytail: one call that keeps being fed a byte at a time can outlast `until`. Ending it safely needs WinHTTP's
+/// asynchronous mode, with its own callbacks and handle lifetime.
+priv fn talk(req: u64, key: str, post: str, max: u64, until: u64) -> Reply needs { WinHttp } {
+    let extra = ""
+    if key != "" { extra.push("X-API-Key: $key\r\n") }
+    if post != "" { extra.push("Content-Type: application/json\r\n") }
+    let extra16 = wide(extra)
+    let n = post.len().to_u32()
+    let sent = WinHttp.send(req, if extra == "" { .None } else { .Some(extra16) }, if extra == "" { 0 } else { std.u32.MAX },
+        if post == "" { .None } else { .Some(std.bytes.of_str(post)) }, n, n, 0)
+    if sent == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
+    if WinHttp.receive(req, 0) == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
+    if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
+    let r = Reply { status: int(header_text(req, 19), 999) }
+    if r.status >= 300 && r.status < 400 {
+        r.to = header_text(req, 33)
+        r.why = "unexpected redirect"
+        r.ours = true
+        return r
+    }
+    let good = r.status >= 200 && r.status < 300
+    if !good { r.why = "error ${r.status}" }
+    // Counted after unpacking, so a small compressed answer can't grow into a huge one.
+    let most = if good { max } else { ERROR_MAX }
+    let all: Vec<u8> = []
+    let buf: Vec<u8> = Vec.filled(32768, 0)
+    let problem = ""
+    loop {
+        if WinHttp.ticks() >= until {
+            problem = "Timeout"
+            break
+        }
+        let ready: u32 = 0
+        if WinHttp.waiting(req, mut ready) == 0 {
+            problem = net_trouble(WinHttp.problem())
+            break
+        }
+        // an end that came too late doesn't count either
+        if WinHttp.ticks() >= until {
+            problem = "Timeout"
+            break
+        }
+        if ready == 0 { break }
+        let got: u32 = 0
+        if WinHttp.read(req, mut buf, std.num.min(ready, 32768), mut got) == 0 {
+            problem = net_trouble(WinHttp.problem())
+            break
+        }
+        if got == 0 { break }
+        if all.len() + got.to_u64() > most {
+            problem = "answer too big"
+            break
+        }
+        all.append_move(buf[..got.to_u64()].to_vec())
+    }
+    if problem == "" { r.body = std.text.from_utf8_lossy(all) } else if good {
+        r.ours = problem == "answer too big"
+        r.why = problem
+        r.status = 0
+    }
+    r
+}
+
+/// Where a redirect from `host` leads, as a path on the same server. "" if it leaves it.
+priv fn same_host(host: str, to: str) -> str {
+    let home = "https://$host/"
+    let path = if std.text.ascii_lower_str(to).starts_with(home) { to[home.len() - 1..].clone() } else { to.clone() }
+    if !path.starts_with("/") || path.starts_with("//") || path.contains("\\") { return "" }
+    path[..path.find("#") ?? path.len()].clone()
+}
+
+/// poe.ninja needs no key. A redirect is only followed when it stays on poe.ninja.
+pub fn ask_ninja(path: str) -> Reply needs { WinHttp, std.tasks.Tasks } { get_public(Goal { host: "poe.ninja" }, AGENT, path) }
+
+priv fn get_public(at: Goal, agent: str, path: str) -> Reply needs { WinHttp, std.tasks.Tasks } {
+    let next = path.clone()
+    for _ in 0..3 {
+        let r = exchange(at, agent, next, "", "", NINJA_MAX, 15000)
+        if r.status < 300 || r.status >= 400 { return r }
+        next = same_host(at.host, r.to)
+        if next == "" { break }
+    }
+    Reply { why: "too many redirects", ours: true }
+}
+
+/// Carries the StashSage key, so a redirect is never followed. An empty `post` asks, anything else sends it.
+pub fn ask_stashsage(path: str, key: str, post: str) -> Reply needs { WinHttp, std.tasks.Tasks } {
+    if !key_ok(key) { return Reply { why: "key not usable", ours: true } }
+    exchange(Goal { host: "stashsage-serve.fly.dev" }, AGENT, path, key, post, SAGE_MAX, 20000)
+}
+
+/// Plain characters only, so a bad paste can't add anything to the request.
+pub fn key_ok(k: str) -> bool {
+    if k.is_empty() || k.len() > 512 { return false }
+    for i in 0..k.len() { if k.byte(i) <= ' ' || k.byte(i) > '~' { return false } }
+    true
+}
+
+test "redirects stay on the same server and keys can't add a header" {
+    assert same_host("poe.ninja", "https://poe.ninja/a?b=1#c") == "/a?b=1"
+    assert same_host("poe.ninja", "HTTPS://POE.NINJA/a") == "/a"
+    assert same_host("poe.ninja", "/a") == "/a"
+    for bad in ["https://poe.ninja.evil.com/a", "https://poe.ninja@evil.com/", "http://poe.ninja/a", "//evil.com/a", "/\\evil.com", "", "a"] {
+        assert same_host("poe.ninja", bad) == ""
+    }
+    assert key_ok("abc-123") && !key_ok("") && !key_ok("a b") && !key_ok("a\r\nHost: x") && !key_ok("é")
+}

@@ -1,0 +1,26 @@
+/// The browser is only ever sent to the official trade site, or to StashSage's own help page. Links.cs.
+/// Opening a link comes with the Windows part.
+namespace sellcheck
+
+pub const SAGE_HELP: str = "https://rheinze08.github.io/StashSage/#api-access"
+const TRADE: str = "https://www.pathofexile.com/trade2/search/poe2/"
+
+/// The C# lets the address be spelled other ways (":443", capitals). This app never writes those, so they're refused here.
+pub fn link_ok(url: str) -> bool {
+    if url == SAGE_HELP { return true }
+    if url.len() > 16000 || !url.starts_with(TRADE) { return false }
+    for i in 0..url.len() {
+        let c = url.byte(i)
+        if c <= ' ' || c > '~' || c == '"' || c == '<' || c == '>' || c == '\\' { return false }
+    }
+    // no climbing out of the folder, also when the dots are written as %2e
+    let path = url[TRADE.len()..std.num.min(url.find("?") ?? url.len(), url.find("#") ?? url.len())].clone()
+    for part in std.text.lower(path).replace("%2e", ".").split("/") { if part == "." || part == ".." { return false } }
+    true
+}
+
+test "only the trade site and the help page open" {
+    for good in [SAGE_HELP, "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A1%7D"] { assert link_ok(good) }
+    for bad in ["", "file:///c:/windows", "http://www.pathofexile.com/trade2/search/poe2/X", "https://www.pathofexile.com.evil.com/trade2/search/poe2/X", "https://a@www.pathofexile.com/trade2/search/poe2/X",
+        "https://www.pathofexile.com/trade2/search/poe2/../../../x", "https://www.pathofexile.com/trade2/search/poe2/%2E%2e/x", "https://www.pathofexile.com/trade2/search/poe2/a b", "https://www.pathofexile.com/trade2/search/poe2/\"&calc"] { assert !link_ok(bad) }
+}

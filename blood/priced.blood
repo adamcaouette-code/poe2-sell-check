@@ -1,0 +1,329 @@
+namespace sellcheck
+
+priv fn maybe_list(mut r: Answer) {
+    if r.tone == .Low { verdict(mut r, .Maybe, "CHECK THE LISTINGS") }
+}
+
+priv fn type_query(base: str) -> std.json.ObjectBuilder {
+    let q = new_query()
+    q.push("type", .Str(base.clone()))
+    q.push("stats", stats([]))
+    q
+}
+
+priv fn rarity_filters(rarity: str) -> std.json.ObjectBuilder {
+    let f = std.json.object()
+    f.push("type_filters", filters(field("rarity", option_filter(rarity))))
+    f
+}
+
+pub fn white(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
+    let so = it.sockets("S")
+    let norm = normal_sockets(it.class)
+    let ql = it.prop("Quality")
+    let jewel_base = it.class == "Rings" || it.class == "Amulets" || it.class == "Belts"
+    let extra = norm > 0 && so > norm
+    let over = ql > 20.0
+    let gamble = match it.base {
+        "Heavy Belt" => "Headhunter"
+        "Utility Belt" => "Mageblood"
+        "Stellar Amulet" => "Astramentis"
+        _ => ""
+    }
+    verdict(mut r, .Low, "LOW VALUE")
+    if extra || over || it.exceptional {
+        verdict(mut r, .High, "DON'T SELL THIS CHEAP")
+        if extra { r.note('+', "$so sockets. The usual number is $norm.") }
+        if over { r.note('+', "${whole(ql)}% quality. The usual limit is 20%.") }
+        if !extra && !over { r.note('+', "Exceptional base.") }
+        r.note('i', "Crafters pay extra for these, so check the listings before you price it.")
+    }
+    let win = false
+    if !it.fixed() && gamble != "" {
+        let prizes = pb.uniques(gamble, it.base)
+        prizes.sort_by { a, b => descending(a.value, b.value) }
+        if prizes.is_empty() {
+            maybe_list(mut r)
+            r.note('i', "People buy plain ones to gamble for a $gamble, but its price is missing right now.")
+        } else if pb.worth_in(prizes[0], "divine", 1.0) >= 5.0 {
+            win = true
+            maybe_list(mut r)
+            r.note('+', "People buy plain ones to gamble for a ${prizes[0].name} (${pb.fmt_price(prizes[0], 1.0)}).")
+        }
+    }
+    if it.base.starts_with("Runemastered ") {
+        maybe_list(mut r)
+        r.note('i', "Runemastered bases can be worth far more than plain ones.")
+    }
+    if it.ilvl >= 80 && (top_base(t, it.base) || jewel_base) {
+        maybe_list(mut r)
+        let why = if jewel_base { ". Crafters want 80 or higher." } else { " on one of the best bases. Crafters buy these." }
+        r.note('+', "Item level ${it.ilvl}$why")
+    }
+    if it.skill_lv >= 20 {
+        maybe_list(mut r)
+        r.note('+', "Comes with level ${it.skill_lv} ${it.skill}.")
+        r.note('i', "The search doesn't filter on that skill's level. Check it by hand.")
+    }
+    if !win && !it.fixed() {
+        for p in pb.uniques_on_base(it.base) {
+            if pb.same_base(p, it.base) && pb.worth_in(p, "divine", 1.0) >= 20.0 {
+                maybe_list(mut r)
+                r.note('i', "${p.name} (${pb.fmt_price(p, 1.0)}) uses this base, so plain ones may sell to people trying for it.")
+                break
+            }
+        }
+    }
+    if r.tone == .High && it.ilvl > 0 && it.ilvl < 75 { r.note('-', "Item level ${it.ilvl} is low, which cuts the price.") }
+    if r.tone == .Low {
+        r.note('-', "Plain white items mostly sell at item level 80+ on the best bases, or with extra sockets or quality.")
+    }
+    add_locked_notes(it, mut r)
+    r.lines.sort_by { a, b => first_true(a.kind != 'i', b.kind != 'i') }
+    let q = type_query(it.base)
+    let tf = std.json.object()
+    tf.push("rarity", option_filter("normal"))
+    let il: f64 = if it.ilvl >= 82 { 82.0 } else if it.ilvl >= 80 { 80.0 } else if it.ilvl >= 75 { 75.0 } else { 0.0 }
+    if il > 0.0 { tf.push("ilvl", at_least(il)) }
+    if over { tf.push("quality", at_least(ql)) }
+    let f = std.json.object()
+    f.push("type_filters", filters(tf.finish()))
+    if extra { f.push("equipment_filters", filters(field("rune_sockets", at_least(so.to_f64())))) }
+    same_corruption(it, mut f)
+    q.push("filters", f.finish())
+    r.url = trade_url(league, q.finish())
+}
+
+pub fn gem(_t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
+    let lv = to_int(it.prop("Level"))
+    let so = it.sockets("G")
+    let ql = it.prop("Quality")
+    if lv >= 19 { r.note('+', "Level $lv.") }
+    if ql >= 16.0 { r.note('+', "${whole(ql)}% quality.") }
+    if so >= 5 {
+        let cost_text = if pb.exchange("Perfect Jeweller's Orb") is .Some(p) {
+            " The orb for the fifth costs about ${pb.fmt_price(p, 1.0)}."
+        } else { "" }
+        r.note('+', "$so sockets.$cost_text")
+    }
+    if !r.lines.is_empty() { verdict(mut r, .Maybe, "CHECK THE LISTINGS") }
+    else {
+        verdict(mut r, .Low, "PROBABLY LOW VALUE")
+        r.note('-', "Buyers mostly look for level 19+, 16%+ quality or 5 sockets.")
+    }
+    add_locked_notes(it, mut r)
+    let q = type_query(it.name)
+    let f = std.json.object()
+    let mf = std.json.object()
+    corruption(it, mut mf)
+    if lv >= 19 { mf.push("gem_level", at_least(lv.to_f64())) }
+    if so >= 5 { mf.push("gem_sockets", at_least(so.to_f64())) }
+    f.push("misc_filters", filters(mf.finish()))
+    if ql >= 16.0 { f.push("type_filters", filters(field("quality", at_least(ql)))) }
+    q.push("filters", f.finish())
+    r.url = trade_url(league, q.finish())
+}
+
+priv fn list_for(pb: PriceBook, p: Price) -> str {
+    if pb.worth_in(p, "exalted", 1.0) < 0.75 { "Under 1 exalted" } else { "List for about ${pb.ask_of(p)}" }
+}
+
+priv fn add_drop(mut r: Answer, pb: PriceBook, p: Price) {
+    if r.price.starts_with("List for about ") { r.drop = drop_line(pb.ask_of(p), pb.div_ex_of(p), pb.chaos_ex_of(p)) }
+}
+
+pub fn tablet(t: Tables, it: Item, p: Price, pb: PriceBook, league: str, mut r: Answer) {
+    let ex = pb.worth_in(p, "exalted", 1.0)
+    worth(mut r, pb, ex, pb.div_ex_of(p), pb.chaos_ex_of(p))
+    r.ask = pb.quote_of(p)
+    r.price = list_for(pb, p)
+    let plain = it.rarity == "Normal"
+    r.sure = if p.listings < 10 { "Rough guess" } else if plain { "Market price" } else { "Average price" }
+    r.varies = !plain
+    if it.uses > 0 && it.uses < 10 {
+        let left = many(it.uses, "use")
+        r.doubt = "Only $left left"
+        r.note('-', "$left left. The price is for full ones, and a new plain one has 10.")
+    }
+    if !plain {
+        r.note('i', "poe.ninja's average for a ${std.text.lower(it.rarity)} ${p.base} is ${pb.fmt_price(p, 1.0)}. Mods can move yours up or down.")
+    }
+    if p.listings < 10 { r.note('i', "Only ${p.listings} listed, so the price is shaky.") }
+    if plain { r.note('i', "poe.ninja's value: ${pb.fmt_price(p, 1.0)}.") }
+    add_drop(mut r, pb, p)
+    r.note('i', trend(p))
+    add_locked_notes(it, mut r)
+    if plain { r.source = source_text(pb, p) }
+    check_ask(mut r, it, pb, ex, ex)
+    if plain {
+        let q = type_query(p.base)
+        let f = rarity_filters("normal")
+        same_corruption(it, mut f)
+        q.push("filters", f.finish())
+        r.url = trade_url(league, q.finish())
+    } else {
+        r.url = rare_url(t, it, .None, Map.new(), [], league, false, p.base, [], 0)
+    }
+}
+
+
+priv fn unidentified(it: Item, pb: PriceBook, mut r: Answer) {
+    let seen: Set<str> = Set.new()
+    let choices: Vec<Price> = []
+    for p in pb.uniques_on_base(it.base) {
+        if seen.insert(p.name.clone()) { choices.push(p.clone()) }
+    }
+    verdict(mut r, .Info, "IDENTIFY IT FIRST")
+    if choices.is_empty() { return }
+    r.note('i', if choices.len() == 1 { "The only unique poe.ninja lists on this base:" } else { "Uniques on this base:" })
+    for i in 0..std.num.min(5, choices.len()) {
+        let p = choices[i]
+        r.note('i', "${p.name}: ${pb.fmt_price(p, 1.0)}")
+    }
+    if pb.worth_in(choices[0], "divine", 1.0) >= 1.0 { r.tone = .High }
+}
+
+priv fn unique_url(t: Tables, it: Item, league: str, own: Vec<Mod>) -> str {
+    let groups: Vec<std.json.Value> = [group("and", 0, [])]
+    let ids: Vec<std.json.Value> = []
+    let count: u64 = 0
+    for x in own {
+        let .Some(trade) = t.trade_ids.get_cloned(x.key) else { continue }
+        let v = if x.v.len() != 1 { 0.0 } else if x.v[0] <= 10.0 { x.v[0] } else { x.v[0] * 0.85 }
+        for id in trade.split(",") { ids.push(stat_filter(id, v, false, false)) }
+        count += 1
+        if count == 5 { break }
+    }
+    if count > 0 {
+        let need = if count <= 2 { count } else { (count + 2) / 2 }
+        groups.push(group("count", need, move ids))
+    }
+    let q = new_query()
+    q.push("name", .Str(it.name.clone()))
+    q.push("type", .Str(it.base.clone()))
+    q.push("stats", json_list(move groups))
+    let f = std.json.object()
+    same_corruption(it, mut f)
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+priv fn unique_rolls(it: Item, mut r: Answer) {
+    let sum: f64 = 0.0
+    let n: f64 = 0.0
+    for x in it.mods {
+        if x.roll >= 0.0 && x.kind != "rune" && x.kind != "enchant" {
+            sum += x.roll
+            n += 1.0
+        }
+    }
+    if n == 0.0 { return }
+    let avg = sum / n
+    let pct = whole(avg * 100.0)
+    if avg >= 0.8 {
+        r.good.push("high rolls")
+        r.note('+', "High rolls ($pct% of max). It may sell for more than this.")
+        maybe_list(mut r)
+    } else if avg <= 0.3 {
+        r.bad = "low rolls"
+        r.note('-', "Low rolls ($pct% of max). Price it a bit below this.")
+    } else { r.note('i', "Average rolls ($pct% of max).") }
+}
+
+pub fn unique(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
+    if it.unid {
+        unidentified(it, pb, mut r)
+        return
+    }
+    let prices = pb.uniques(it.name, it.base)
+    prices.retain { p => pb.worth_in(p, "exalted", 1.0) > 0.0 }
+    if prices.any({ p => p.corrupted == it.corrupted }) {
+        prices.retain { p => p.corrupted == it.corrupted }
+    } else if !prices.is_empty() {
+        r.doubt = if it.corrupted { "Only uncorrupted ones have a price" } else { "Only corrupted ones have a price" }
+    }
+    let unique_mods = it.mods.any({ x => x.kind == "unique" })
+    let varies = prices.any({ p => p.varies() || (p.always + p.random == 0 && unique_mods) })
+    let own: Vec<Mod> = []
+    if varies {
+        for x in it.mods {
+            if x.kind == "rune" || x.kind == "enchant" || x.kind == "implicit" { continue }
+            let key = mod_key(t, x.text)
+            if !prices.any({ p => p.fixed.contains(key) }) { own.push(x.clone()) }
+        }
+        if own.any({ x => t.trade_ids.contains(x.key) }) { own.retain { x => t.trade_ids.contains(x.key) } }
+    }
+    r.url = unique_url(t, it, league, own)
+    if prices.is_empty() {
+        verdict(mut r, .Info, "NO PRICE FOUND")
+        let others = pb.uniques(it.name, "")
+        others.sort_by { a, b => descending(a.value, b.value) }
+        let reason = if !others.is_empty() { "This version has no price of its own. Check live listings before selling." }
+            else { "It may be rare or new. Check live listings before selling." }
+        r.note('i', no_prices(pb, reason))
+        for i in 0..std.num.min(3, others.len()) {
+            let p = others[i]
+            r.note('i', "For comparison, on ${p.base}: ${pb.fmt_price(p, 1.0)}.")
+        }
+        return
+    }
+    let first = prices[0]
+    let lo = pb.worth_in(first, "exalted", 1.0)
+    let hi = lo
+    let listings: i64 = 0
+    for p in prices {
+        let v = pb.worth_in(p, "exalted", 1.0)
+        lo = std.num.min(lo, v)
+        hi = std.num.max(hi, v)
+        listings += p.listings
+    }
+    let div = pb.div_ex_of(first)
+    let chaos = pb.chaos_ex_of(first)
+    worth(mut r, pb, hi, div, chaos)
+    r.ask = pb.quote_of(first)
+    if varies {
+        r.varies = true
+        r.price = "Average: ${pb.ask_of(first)}"
+        r.sure = "Average price"
+        maybe_list(mut r)
+        r.note('-', "Depending on those, it could be worth far more or less than the average.")
+        for i in 0..std.num.min(5, own.len()) { r.note('i', "Yours: ${own[i].text}") }
+        if own.any({ x => t.trade_ids.contains(x.key) }) {
+            let which = if own.len() > 2 { "most of these mods." } else if own.len() == 2 { "both mods." } else { "that mod." }
+            r.note('i', "The button below finds copies with $which")
+        }
+    } else {
+        r.price = list_for(pb, first)
+        r.sure = if listings < 10 { "Rough guess" } else { "Market price" }
+        if hi > lo * 1.3 {
+            let range_text = span(lo, hi, div, chaos, ' ', true)
+            let _ = start_price(t, mut r, range_text.0, range_text.1)
+            if lo < 0.75 && range_text.0.contains(" to ") { r.drop = "Could be worth under 1 exalted" }
+            r.note('i', "This unique has ${prices.len()} versions with different prices.")
+        }
+        unique_rolls(it, mut r)
+        if first.list == "UniqueWeapons" || first.list == "UniqueArmours" || first.list == "UniqueAccessories" {
+            if pb.exchange("Chance Shard") is .Some(shard) {
+                if !it.fixed() && r.tone == .Low && hi < pb.worth_in(shard, "exalted", 1.0) * 1.5 {
+                    r.note('+', "Easier: disenchant it. The Chance Shard sells for about ${pb.fmt_price(shard, 1.0)}.")
+                }
+            }
+        }
+    }
+    if it.corrupted && !first.corrupted { r.note('i', "Yours is corrupted, which can change the price a lot.") }
+    if it.hidden > 0 { add_locked_notes(it, mut r) }
+    add_drop(mut r, pb, first)
+    let end = if varies { " on average." } else { "." }
+    r.note('i', "poe.ninja's value: ${pb.fmt_price(first, 1.0)}$end")
+    r.note('i', trend(first))
+    if listings < 10 { r.note('i', "Only $listings listed, so the price is shaky.") }
+    r.source = source_text(pb, first)
+    if !varies { check_ask(mut r, it, pb, lo, hi) }
+}
+
+test "unidentified unique does not get an asking price" {
+    let r = Answer {}
+    unique(Tables {}, Item { unid: true }, PriceBook {}, "Test", mut r)
+    assert r.verdict == "IDENTIFY IT FIRST" && r.ask.is_none() && r.url == ""
+}
+

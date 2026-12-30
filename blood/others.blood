@@ -1,0 +1,292 @@
+namespace sellcheck
+
+const VIAL_GOOD: str = r"charges per second|reduced charges per use|increased recovery rate|increased amount recovered|more recovery if used while on low|recovery applied instantly|^instant recovery|recover # (life|mana) when used|also grants # guard|increased duration$|chance to gain a charge"
+const VIAL_BASE: str = r"(\w+) (Charm|Life Flask|Mana Flask)\b"
+const RELIC_BASE: str = r"(\w+) Relic\b"
+
+priv fn others_patterns() -> Vec<str> { [VIAL_GOOD, VIAL_BASE, RELIC_BASE] }
+
+priv fn bounds(lo: i64, hi: i64) -> std.json.Value {
+    let o = std.json.object()
+    o.push("min", std.json.Value.from_i64(lo))
+    o.push("max", std.json.Value.from_i64(hi))
+    o.finish()
+}
+
+priv fn mod_url(t: Tables, it: Item, league: str, base: str, mut search: SearchMods, move f: std.json.ObjectBuilder) -> str {
+    let q = new_query()
+    q.push("type", .Str(base.clone()))
+    q.push("stats", finish_query(mut search, t, it))
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+pub fn waystone(t: Tables, it: Item, league: str, mut r: Answer) {
+    let tier: i64 = 0
+    let base = it.base.clone()
+    r.base = "Waystone"
+    if t.rx.groups(WAY_TIER, "${it.base} ${it.name}") is .Some(g) {
+        tier = int(g[1], 1000)
+        base = g[0].clone()
+        if it.name != base { r.base = base.clone() }
+    }
+    r.source = "No price data for waystones"
+    let mf = std.json.object()
+    if tier > 0 { mf.push("map_tier", bounds(tier, tier)) }
+    let bonuses: Vec<(str, str, str, f64, f64)> = [
+        ("Waystone Drop Chance", "waystone drop chance", "map_bonus", 100.0, 140.0),
+        ("Monster Effectiveness", "monster effectiveness", "", 35.0, 50.0),
+        ("Pack Size", "pack size", "map_packsize", 25.0, 35.0),
+        ("Item Rarity", "item rarity", "map_iir", 45.0, 65.0),
+        ("Monster Rarity", "monster rarity", "", 35.0, 50.0),
+        ("Rare Monsters", "more rare monsters", "map_rare_monsters", 50.0, 70.0)
+    ]
+    if tier < 14 {
+        verdict(mut r, .Low, "LOW VALUE")
+        r.note('-', "Tier $tier. Buyers mostly want tier 15 and 16.")
+        r.note('i', "Run it, or combine three into the next tier at the Forgemaster's Bench.")
+    } else {
+        let why = if tier == 16 { ", which mostly comes from corrupting a tier 15." }
+            else if tier == 14 { ". One step below what most buyers want." } else { "." }
+        r.note(if tier >= 15 { '+' } else { 'i' }, "Tier $tier$why")
+        let pts: i64 = 0
+        for w in bonuses {
+            let v = it.prop(w.0)
+            if v < w.3 { continue }
+            let great = if v >= w.4 { "Great: " } else { "" }
+            pts += if v >= w.4 { 2 } else { 1 }
+            r.note('+', "$great+${whole(v)}% ${w.1}")
+        }
+        if it.unid {
+            verdict(mut r, .Info, "IDENTIFY IT FIRST")
+            r.note('i', "Its bonuses are still hidden.")
+        } else if it.rarity != "Rare" && pts == 0 {
+            verdict(mut r, .Low, "LOW VALUE")
+            r.note('i', "Plain ones mostly sell in stacks. Making it rare adds the bonuses people pay for.")
+        } else if tier >= 15 && pts >= 3 { verdict(mut r, .Maybe, "PROBABLY WORTH SELLING") }
+        else if pts >= 1 { verdict(mut r, .Maybe, "CHECK THE LISTINGS") }
+        else {
+            verdict(mut r, .Low, "PROBABLY LOW VALUE")
+            r.note('-', "None of its bonuses are high. Better to run it than sell it.")
+        }
+    }
+    bonuses.sort_by { a, b => descending(it.prop(a.0) / a.3, it.prop(b.0) / b.3) }
+    let count: u64 = 0
+    for w in bonuses {
+        if w.2 == "" || it.prop(w.0) <= 0.0 { continue }
+        mf.push(w.2, at_least(std.f64.floor(it.prop(w.0) * 0.85)))
+        count += 1
+        if count == 3 { break }
+    }
+    let f = rarity_filters("nonunique")
+    if mf.keys.len() > 0 { f.push("map_filters", filters(mf.finish())) }
+    let search = SearchMods {}
+    r.url = mod_url(t, it, league, base, mut search, move f)
+}
+
+pub fn vial(t: Tables, it: Item, _pb: PriceBook, league: str, mut r: Answer) {
+    let charm = it.class == "Charms"
+    let base = if t.rx.groups(VIAL_BASE, it.name) is .Some(g) { g[0].clone() } else { it.base.clone() }
+    r.base = if base == it.name { it.class.clone() } else { base.clone() }
+    r.source = if charm { "No price data for charms" } else { "No price data for flasks" }
+    let ql = it.prop("Quality")
+    let end = charm || base.starts_with("Ultimate") || base.starts_with("Transcendent")
+    let mods: Vec<(bool, u64)> = []
+    let good: u64 = 0
+    let top: u64 = 0
+    let search = SearchMods {}
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if !m.explicit() { continue }
+        let want = t.rx.is(VIAL_GOOD, m.key)
+        mods.push((want, i))
+        if !want { continue }
+        good += 1
+        if m.tier > 0 && m.tier <= 2 { top += 1 }
+        if t.trade_ids.lookup(m.key) is .Some(ids) {
+            add_stat(mut search, ids, if m.v.len() == 1 && !m.key.contains("reduced") { m.v[0] * 0.85 } else { 0.0 }, decimals(m))
+        }
+    }
+    mods.sort_by { a, b =>
+        first_true(a.0, b.0).then(descending(it.mods[b.1].tier.to_f64(), it.mods[a.1].tier.to_f64()))
+    }
+    for entry in mods {
+        let m = it.mods[entry.1]
+        let high = entry.0 && m.tier > 0 && m.tier <= 2
+        let label = if high { "Top mod" } else if entry.0 { "Useful" } else { "Not in demand" }
+        let suffix = if m.tier > 0 { " (tier ${m.tier})" } else { "" }
+        r.note(if high { '+' } else if entry.0 { 'i' } else { '-' }, "$label: ${m.text}$suffix")
+    }
+    if !end { r.note('-', "Buyers mostly want Ultimate flasks. This is a lower base.") }
+    if ql > 20.0 { r.note('+', "${whole(ql)}% quality. The usual limit is 20%.") }
+    if end && ((good >= 2 && (top >= 1 || it.plain)) || ql > 20.0) {
+        verdict(mut r, .Maybe, if top >= 2 { "PROBABLY WORTH SELLING" } else { "CHECK THE LISTINGS" })
+    } else if end && it.rarity == "Normal" && it.ilvl >= 82 {
+        verdict(mut r, .Maybe, "CHECK THE LISTINGS")
+        r.note('+', "Item level ${it.ilvl}, so it can roll the best mods.")
+    } else {
+        verdict(mut r, .Low, "PROBABLY LOW VALUE")
+        if end {
+            r.note('i', if mods.is_empty() { "Plain ones are common. Buyers want two good mods." }
+                else { "Buyers want two good mods, with at least one at tier 1 or 2." })
+        }
+    }
+    add_locked_notes(it, mut r)
+    let f = rarity_filters(if it.rarity == "Normal" { "normal" } else { "nonunique" })
+    same_corruption(it, mut f)
+    r.url = mod_url(t, it, league, base, mut search, move f)
+}
+
+pub fn relic(t: Tables, it: Item, league: str, mut r: Answer) {
+    let base = if t.rx.groups(RELIC_BASE, it.name) is .Some(g) { g[0].clone() } else { it.base.clone() }
+    r.base = if base == it.name { "Relic" } else { base.clone() }
+    r.source = "No price data for relics"
+    let small_base = base.starts_with("Urn") || base.starts_with("Seal")
+    let pts: i64 = 0
+    let n: u64 = 0
+    let search = SearchMods {}
+    for m in it.mods {
+        if !m.explicit() { continue }
+        let need: f64 = match m.key {
+            "#% to honour resistance" => if small_base { 17.0 } else { 31.0 }
+            "#% to maximum honour resistance" => 4.0
+            "#% increased maximum honour" => if small_base { 22.0 } else { 35.0 }
+            _ => 0.0
+        }
+        let high = need > 0.0 && (m.v.get(0) ?? 0.0) >= need
+        pts += if high { 2 } else if need > 0.0 { 1 } else { 0 }
+        let label = if high { "High roll: " } else if need > 0.0 { "Useful: " } else { "" }
+        r.note(if high { '+' } else { 'i' }, "$label${m.text}")
+        if n < 2 {
+            if t.trade_ids.lookup(m.key) is .Some(ids) {
+                add_stat(mut search, ids, if m.v.len() == 1 { m.v[0] * 0.9 } else { 0.0 }, false)
+                n += 1
+            }
+        }
+    }
+    if pts >= 2 { verdict(mut r, .Maybe, "CHECK THE LISTINGS") }
+    else {
+        verdict(mut r, .Low, "PROBABLY LOW VALUE")
+        r.note('-', "Buyers look for high honour resistance or maximum honour first.")
+    }
+    r.url = mod_url(t, it, league, base, mut search, rarity_filters("nonunique"))
+}
+
+pub fn trial(_t: Tables, it: Item, league: str, mut r: Answer) {
+    let lv = to_int(it.prop("Area Level"))
+    let n = to_int(it.prop("Number of Trials"))
+    let steps: Vec<i64> = if it.name.contains("Ultimatum") { [1, 60, 75] } else { [1, 45, 60, 75] }
+    let lo: i64 = 0
+    for step in steps { if lv >= step { lo = step } }
+    r.base = if it.class == it.name { "Trial key" } else { it.class.clone() }
+    r.source = "No price data for trial keys"
+    verdict(mut r, .Info, "CHECK THE LISTINGS")
+    if lv > 0 {
+        let trials = if n > 0 { ", ${many(n, "trial")}." } else { "." }
+        r.note(if lo == 75 { '+' } else { 'i' }, "Area level $lv$trials")
+    }
+    if lo == 75 {
+        let more = if lv <= lo + 2 { " It's also close to the lowest level that gives them, which makes it easier." } else { "" }
+        r.note('+', "High enough for the last ascendancy points.$more")
+    } else if lo > 0 {
+        verdict(mut r, .Low, "PROBABLY LOW VALUE")
+        r.note('-', "Too low for the last ascendancy points. That takes area level 75.")
+    }
+    let q = type_query(it.name)
+    if lv > 0 { q.push("filters", field("misc_filters", filters(field("area_level", bounds(lo, lv))))) }
+    r.url = trade_url(league, q.finish())
+}
+
+
+priv fn coin_min(t: Tables, it: Item, m: Mod, ids: str) -> f64 {
+    let v = if m.v.len() == 1 && positive_mod(m) { m.v[0] * 0.85 } else { 0.0 }
+    if v >= 1.0 || ids.contains(",") { return v }
+    // The roll can be on a second line with the same trade ID.
+    for x in it.mods {
+        if x.v.len() == 1 && x.v[0] >= 2.0 && positive_mod(x) && (t.trade_ids.get_cloned(x.key) ?? "") == ids {
+            return x.v[0] * 0.85
+        }
+    }
+    v
+}
+
+priv fn coin_note(mut r: Answer, label: str, text: str, x: f64) {
+    if text == "" { return }
+    let kind: u8 = if x >= 0.67 { '+' } else if x >= 0.0 && x <= 0.34 { '-' } else { 'i' }
+    let roll = if x >= 0.0 { " (${rolled(x)})" } else { "" }
+    r.note(kind, "$label: $text$roll")
+}
+
+pub fn coin(t: Tables, it: Item, league: str, mut r: Answer) {
+    let d = it.name.find(" - ") ?? 0
+    r.title = if d > 0 { it.name[d + 3..].clone() } else { it.name.clone() }
+    r.base = "Prospero's Coin"
+    r.sub = if d > 0 { "Prospero's Coin  -  ${it.class}" } else { it.class.clone() }
+    verdict(mut r, .Info, "CHECK THE LISTINGS")
+    r.source = "No price data for coins yet"
+    let search = SearchMods {}
+    let seen: Set<str> = Set.new()
+    let pre: f64 = -1.0
+    let suf: f64 = -1.0
+    let pt = ""
+    let st = ""
+    for m in it.mods {
+        let prefix = m.kind == "prefix" || (m.kind != "suffix" && t.coin_rolls.contains("P${m.key}"))
+        let key = if prefix { "P${m.key}" } else { "S${m.key}" }
+        let x: f64 = -1.0
+        if t.coin_rolls.get_cloned(key) is .Some(g) {
+            if g.1 > g.0 && !m.v.is_empty() { x = std.num.clamp((m.v[0] - g.0) / (g.1 - g.0), 0.0, 1.0) }
+        }
+        if prefix {
+            pre = x
+            pt = m.text.clone()
+        } else {
+            if x < 0.0 { x = m.roll }
+            if st != "" { st.push(" / ") }
+            st.push(m.text)
+            if x >= 0.0 { suf = x }
+            if t.trade_ids.get_cloned(m.key) is .Some(ids) {
+                if search.required.len() < 2 && seen.insert(ids.clone()) {
+                    add_stat(mut search, ids, coin_min(t, it, m, ids), false)
+                }
+            }
+        }
+    }
+    coin_note(mut r, "Suffix", st, suf)
+    coin_note(mut r, "Prefix", pt, pre)
+    let what = if !seen.is_empty() { "the same one." } else { "the same base, because the trade site can't search this suffix." }
+    r.note('i', "The suffix matters most. The button below finds coins with $what")
+    r.url = mod_url(t, it, league, "Prospero's Coin", mut search, rarity_filters("nonunique"))
+}
+
+test "coin suffix takes the second line roll and keeps one filter" {
+    let t = Tables.load("first\tid\nsecond\tid", "", "", "", "")?
+    let it = Item { mods: [
+        Mod { kind: "suffix", key: "first", text: "A" },
+        Mod { kind: "suffix", key: "second", text: "B", v: [20.0], roll: 0.7 }] }
+    let r = Answer {}
+    coin(t, it, "Test", mut r)
+    let url = ""
+    std.url.decode_component(r.url, mut url)?
+    assert r.lines[0].text == "Suffix: A / B (high roll)"
+    assert url.contains(r#""min":17"#) && std.text.count(url, "disabled") == 1
+}
+
+
+test "plain charm without mods explains what buyers want" {
+    let t = Tables.load("", "", "", "", "")?
+    let r = Answer {}
+    vial(t, Item { class: "Charms", rarity: "Normal", name: "Golden Charm" }, PriceBook {}, "Test", mut r)
+    assert r.lines[0].text == "Plain ones are common. Buyers want two good mods."
+}
+
+test "oversized gem and trial levels use the C# integer conversion" {
+    let it = Item {}
+    for k in ["Area Level", "Number of Trials", "Level"] { it.props.insert(k.clone(), "9999999999999999999999999999999999999999") }
+    let key = Answer {}
+    trial(Tables {}, it, "Test", mut key)
+    assert key.lines.is_empty()
+    let skill = Answer {}
+    gem(Tables {}, it, PriceBook {}, "Test", mut skill)
+    assert skill.tone == .Low
+}

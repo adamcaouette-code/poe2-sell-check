@@ -1,0 +1,196 @@
+/// Works out what an item is and hands it to the part that knows how to judge it. Brain.cs.
+namespace sellcheck
+
+const WAYSTONE: str = r"Waystone \(Tier \d+\)"
+const SPAN_TEXT: str = r"^(\S+) to (\S+) (\w+)$"
+const RELIC: str = r" Relic( |$)"
+
+priv fn brain_patterns() -> Vec<str> { [WAYSTONE, SPAN_TEXT, RELIC] }
+
+/// One scale for everything, so the headline always matches the price.
+/// div_ex, chaos_ex: rates to use when the book has none. With no rates at all, nothing is made up.
+pub fn worth(mut r: Answer, pb: PriceBook, ex: f64, div_ex: f64, chaos_ex: f64) {
+    r.ex = ex
+    let d = if pb.div_ex() > 0.0 { pb.div_ex() } else { div_ex }
+    let c = if pb.chaos_ex() > 0.0 { pb.chaos_ex() } else { chaos_ex }
+    if ex <= 0.0 || d <= 0.0 || c <= 0.0 {
+        r.tone = Tone.Info
+        r.verdict = "CHECK THE LISTINGS"
+    } else if ex >= d * 0.5 {
+        r.tone = Tone.High
+        r.verdict = "VALUABLE"
+    } else if ex >= c {
+        r.tone = Tone.Maybe
+        r.verdict = if ex >= c * 5.0 { "GOOD SALE" } else { "DECENT SALE" }
+    } else {
+        r.tone = Tone.Low
+        r.verdict = if ex >= 3.0 { "SMALL SALE" } else { "LOW VALUE" }
+    }
+}
+
+/// Whatever the estimate, an item without the thing buyers look for first isn't called valuable.
+pub fn cap_verdict(mut r: Answer) {
+    if r.miss.is_empty() || r.verdict != "VALUABLE" { return }
+    r.tone = Tone.Maybe
+    r.verdict = "CHECK BEFORE SELLING"
+    if !r.lines.any({ l => l.text.ends_with("Check the listings first.") }) {
+        r.note('i', "The estimate is high for something missing ${r.miss}. Check the listings first.")
+    }
+}
+
+/// "8 to 120 exalted" becomes "Start at 120 exalted", with the low end underneath: one number to type in.
+pub fn start_price(t: Tables, mut r: Answer, both: str, top: Option<Money>) -> str {
+    let .Some(m) = t.rx.groups(SPAN_TEXT, both) else { return "" }
+    r.ask = top.clone()
+    r.price = "Start at ${m[2]} ${m[3]}"
+    r.drop = "Could be as low as ${m[1]} ${m[3]}"
+    r.sure = "Rough guess"
+    "${m[2]} ${m[3]}"
+}
+
+/// If the item already has a price on it, compare that with the estimate.
+pub fn check_ask(mut r: Answer, it: Item, pb: PriceBook, lo: f64, hi: f64) {
+    r.lines.retain({ l => !l.text.starts_with("You're asking ") })
+    if it.ask_n <= 0.0 || lo <= 0.0 { return }
+    let rate = match it.ask_cur {
+        "divine" => pb.div_ex()
+        "chaos" => pb.chaos_ex()
+        "exalted" => 1.0
+        _ => 0.0
+    }
+    if rate <= 0.0 { return }
+    let ask = it.ask_n * rate
+    let s = "You're asking ${fmt(it.ask_n, 2, false)} ${it.ask_cur}"
+    let l = if ask < lo * 0.7 { Line { kind: '-', text: "$s. That looks too low." } }
+        else if ask > hi * 1.5 { Line { kind: 'i', text: "$s, which is well above the estimate." } }
+        else { Line { kind: '+', text: "$s, which fits the estimate." } }
+    insert_line(mut r, 0, move l)
+}
+
+/// `at` past the end adds it last.
+pub fn insert_line(mut r: Answer, at: u64, move l: Line) {
+    r.lines.push(move l)
+    let i = r.lines.len() - 1
+    while i > at {
+        r.lines.swap(i, i - 1)
+        i -= 1
+    }
+}
+
+pub fn source_text(pb: PriceBook, p: Price) -> str {
+    let s = pb.now - p.at
+    if s > 6 * 3600 { "poe.ninja, ${s / 3600} hours ago" } else { "poe.ninja" }
+}
+
+pub fn no_prices(pb: PriceBook, other: str) -> str {
+    if !pb.is_empty() { other.clone() }
+    else if pb.busy { "Prices are still downloading. Try again in a few seconds." }
+    else { "No prices loaded yet. ${pb.error}" }
+}
+
+pub fn check(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
+    let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() } }
+    if it.base != it.name { r.sub.push("${it.base}  -  ") }
+    if it.rarity != "Gem" && it.rarity != "Currency" { r.sub.push("${it.rarity} ") }
+    r.sub.push(it.class)
+    if it.rarity == "Unique" {
+        unique(t, it, pb, league, mut r)
+        return r
+    }
+    if it.rarity != "Rare" && it.rarity != "Magic" {
+        let found = pb.exchange(it.name)
+        if found.is_none() { found = pb.exchange(it.base) }
+        if found is .Some(p) {
+            on_exchange(it, p, pb, mut r)
+            return r
+        }
+    }
+    if it.rarity == "Gem" {
+        gem(t, it, pb, league, mut r)
+        return r
+    }
+    if pb.tablet(it) is .Some(p) {
+        tablet(t, it, p, pb, league, mut r)
+        return r
+    }
+    if it.unid && it.class != "Waystones" {
+        r.tone = Tone.Info
+        r.verdict = "IDENTIFY IT FIRST"
+        r.note('i', "The mods decide the price, and they're still hidden.")
+        return r
+    }
+    if it.name.starts_with("Prospero's Coin") {
+        coin(t, it, league, mut r)
+    } else if it.class == "Waystones" || t.rx.is(WAYSTONE, "${it.base} ${it.name}") {
+        waystone(t, it, league, mut r)
+    } else if it.class.contains("Flasks") || it.class.contains("Charms") {
+        vial(t, it, pb, league, mut r)
+    } else if it.class == "Relics" || t.rx.is(RELIC, it.name) {
+        relic(t, it, league, mut r)
+    } else if it.name.ends_with("Barya") || it.name == "Inscribed Ultimatum" {
+        trial(t, it, league, mut r)
+    } else if it.rarity == "Rare" || it.rarity == "Magic" {
+        rare(t, it, pb, league, mut r)
+    } else if it.rarity == "Normal" && slot_for(it.class).is_some() {
+        white(t, it, pb, league, mut r)
+    } else {
+        r.tone = Tone.Info
+        r.verdict = "CHECK THE LISTINGS"
+        r.note('i', no_prices(pb, "Nobody publishes a price for this one. The listings are the best guide."))
+        let q = new_query()
+        q.push("type", std.json.Value.Str(if t.rx.groups(WAYSTONE, it.base) is .Some(m) { m[0].clone() } else { it.base.clone() }))
+        let f = std.json.object()
+        f.push("type_filters", filters(std.json.object().finish()))
+        same_corruption(it, mut f)
+        q.push("filters", f.finish())
+        q.push("stats", stats([]))
+        r.url = trade_url(league, q.finish())
+    }
+    r
+}
+
+priv fn on_exchange(it: Item, p: Price, pb: PriceBook, mut r: Answer) {
+    let n = it.stack.to_f64()
+    let thin = pb.own(p.volume, "divine") < 5.0
+    worth(mut r, pb, pb.worth_in(p, "exalted", n), 0.0, 0.0)
+    r.sure = if thin { "Rough guess" } else { "Market price" }
+    r.price = pb.fmt_price(p, n)
+    // a Chaos Orb is never shown as "1 chaos"
+    for c in COINS {
+        if p.low_name == "$c orb" && r.price.ends_with(" $c") {
+            let other = if c == "chaos" { "exalted" } else { "chaos" }
+            // no rate for that one
+            if pb.worth_in(p, other, n) <= 0.0 { other = if other == "chaos" { "exalted" } else { "divine" } }
+            if pb.worth_in(p, other, n) > 0.0 { r.price = "${short(pb.worth_in(p, other, n))} $other" }
+        }
+    }
+    r.amount = r.price.clone()
+    r.price.push(if it.stack > 1 { " for all ${it.stack}" } else { " each" })
+    currency_table(mut r, p, it.stack, pb)
+    r.note('i', "Sell on the Currency Exchange. ${trend(p)}")
+    if thin { r.note('i', "Very few of these trade, so the price is shaky.") }
+    r.source = source_text(pb, p)
+}
+
+/// What one is worth in each main currency, and how many it takes to buy one of them. Buying rounds up, because you can't trade part of an orb.
+priv fn currency_table(mut r: Answer, p: Price, stack: i64, pb: PriceBook) {
+    let rows: Vec<Vec<str>> = []
+    for c in COINS {
+        if p.low_name == "$c orb" { continue }
+        let v = pb.worth_in(p, c, 1.0)
+        if v <= 0.0 { continue }
+        let n = if v > 1.005 { "under 1" } else { commas(std.f64.ceil(1.0 / v - 0.005)) }
+        rows.push(if stack > 1 { [cap_first(c), small(v), small(v * stack.to_f64()), move n] } else { [cap_first(c), small(v), move n] })
+    }
+    if rows.is_empty() { return }
+    r.table.push(if stack > 1 { ["", "1 is worth", "Your ${commas(stack.to_f64())}", "Cost of 1"] } else { ["", "1 is worth", "Cost of 1"] })
+    for x in move rows { r.table.push(move x) }
+}
+priv fn small(v: f64) -> str { if v < 0.0001 { "under 0.0001" } else { short(v) } }
+
+pub fn trend(p: Price) -> str {
+    let c = p.change
+    if c.abs() < 10.0 { return "Price is steady this week." }
+    let end = if c < 0.0 && p.recent <= -5.0 { " and still falling." } else if c > 0.0 && p.recent >= 5.0 { " and still rising." } else { "." }
+    "${if c > 0.0 { "Up " } else { "Down " }}${commas(c.abs())}% this week$end"
+}

@@ -1,0 +1,299 @@
+/// Per-user installer and Startup shortcut. Install.cs, Windows x64.
+namespace sellcheck
+
+pub extern service WinInstall {
+    fn version_size(@ptr path: [u16], unused: u64) -> u32 = "GetFileVersionInfoSizeW"
+    fn version(@ptr path: [u16], unused: u32, size: u32, @ptr mut data: [u8]) -> i32 = "GetFileVersionInfoW"
+    fn query(@ptr data: [u8], @ptr key: [u16], mut address: u64, mut len: u32) -> i32 = "VerQueryValueW"
+    fn words(@ptr mut dst: [u16], addr: u64, bytes: u64) = "RtlMoveMemory"
+    fn full(@ptr path: [u16], n: u32, @ptr mut buf: [u16], file: u64) -> u32 = "GetFullPathNameW"
+    fn compare(@ptr a: [u16], n: i32, @ptr b: [u16], m: i32, ignore_case: i32) -> i32 = "CompareStringOrdinal"
+    fn event(access: u32, inherit: i32, @ptr name: [u16]) -> u64 = "OpenEventW"
+    fn signal(h: u64) -> i32 = "SetEvent"
+    fn pid() -> u32 = "GetCurrentProcessId"
+    fn processes(@ptr mut ids: [u32], bytes: u32, mut used: u32) -> i32 = "K32EnumProcesses"
+    fn terminate(process: u64, code: u32) -> i32 = "TerminateProcess"
+    fn folder(hwnd: u64, which: i32, token: u64, flags: u32, @ptr mut buf: [u16]) -> i32 = "SHGetFolderPathW"
+    fn mkdir(hwnd: u64, @ptr path: [u16], attr: u64) -> i32 = "SHCreateDirectoryExW"
+    fn guid(@ptr mut buf: [u32]) -> i32 = "CoCreateGuid"
+    fn open(@ptr path: [u16], access: u32, share: u32, security: u64, mode: u32, flags: u32, template: u64) -> u64 = "CreateFileW"
+    fn write(h: u64, @ptr data: [u8], n: u32, mut done: u32, async_ptr: u64) -> i32 = "WriteFile"
+    fn flush(h: u64) -> i32 = "FlushFileBuffers"
+    fn read(h: u64, @ptr mut buf: [u8], n: u32, mut done: u32, async_ptr: u64) -> i32 = "ReadFile"
+    fn size(h: u64, mut n: u64) -> i32 = "GetFileSizeEx"
+    fn backup(@ptr from: [u16], @ptr to: [u16], exclusive: i32) -> i32 = "CopyFileW"
+    fn swap(@ptr from: [u16], @ptr to: [u16], flags: u32) -> i32 = "MoveFileExW"
+    fn delete(@ptr path: [u16]) -> i32 = "DeleteFileW"
+    fn attributes(@ptr path: [u16]) -> u32 = "GetFileAttributesW"
+    fn error() -> u32 = "GetLastError"
+    fn launch(@ptr app: [u16], @ptr mut cmd: [u16], process: u64, thread: u64, inherit: i32, flags: u32, env: u64,
+              @ptr dir: [u16], @ptr info: [u64], @ptr mut result: [u64]) -> i32 = "CreateProcessW"
+    fn now(mut time: u64) = "GetSystemTimeAsFileTime"
+    fn first(@ptr pattern: [u16], @ptr mut data: [u16]) -> u64 = "FindFirstFileW"
+    fn next(h: u64, @ptr mut data: [u16]) -> i32 = "FindNextFileW"
+    fn end(h: u64) -> i32 = "FindClose"
+    fn init(reserved: u64, flags: u32) -> i32 = "CoInitializeEx"
+    fn uninit() = "CoUninitialize"
+    fn create(@ptr cls: [u32], outer: u64, context: u32, @ptr iid: [u32], mut object: u64) -> i32 = "CoCreateInstance"
+    @indirect fn set_path(fp: u64, object: u64, @ptr path: [u16]) -> i32
+    @indirect fn interface(fp: u64, object: u64, @ptr iid: [u32], mut value: u64) -> i32
+    @indirect fn persist(fp: u64, object: u64, @ptr path: [u16], remember: i32) -> i32
+    @indirect fn release(fp: u64, object: u64) -> u32
+}
+
+priv fn hex_word(n: u32, digits: u64) -> str {
+    let s = ""
+    for i in 0..digits {
+        let d = (n.to_u64() >> ((digits - i - 1) * 4)) & 15
+        s.push("0123456789abcdef"[d..d+1])
+    }
+    s
+}
+
+priv fn version_words(data: [u8], key: str, n: u64, string: bool) -> Vec<u16> needs { WinInstall } {
+    let addr: u64 = 0
+    let len: u32 = 0
+    if WinInstall.query(data, wide(key), mut addr, mut len) == 0 || addr == 0 { return [] }
+    let count = if string { len.to_u64() } else { len.to_u64() / 2 }
+    if count < n || count > data.len() / 2 { return [] }
+    let buf: Vec<u16> = Vec.filled(count, 0)
+    WinInstall.words(mut buf, addr, count * 2)
+    buf
+}
+
+priv fn file_version(path: str) -> (str, u64) needs { WinInstall } {
+    let size = WinInstall.version_size(wide(path), 0)
+    if size == 0 || size > 4194304 { return ("", 0) }
+    let buf: Vec<u8> = Vec.filled(size.to_u64(), 0)
+    if WinInstall.version(wide(path), 0, size, mut buf) == 0 { return ("", 0) }
+    let fixed = version_words(buf, "\\", 26, false)
+    if fixed.is_empty() || fixed[0] != 0x04bd || fixed[1] != 0xfeef { return ("", 0) }
+    let langs = version_words(buf, r"\VarFileInfo\Translation", 2, false)
+    if langs.is_empty() { return ("", 0) }
+    let id = hex_word(langs[0].to_u32(), 4)
+    id.push(hex_word(langs[1].to_u32(), 4))
+    let name = version_words(buf, "\\StringFileInfo\\$id\\OriginalFilename", 1, true)
+    let v = (fixed[5].to_u64() << 48) | (fixed[4].to_u64() << 32) | (fixed[7].to_u64() << 16) | fixed[6].to_u64()
+    (wide_text(name), v)
+}
+
+/// Four 16-bit components, most significant first. Zero means missing or another product.
+pub fn version_of(path: str) -> u64 needs { WinInstall } {
+    let (name, v) = file_version(path)
+    if name == "PoE2SellCheck.exe" { v } else { 0 }
+}
+
+pub fn version_text(v: u64) -> str { "${v >> 48}.${(v >> 32) & 65535}.${(v >> 16) & 65535}" }
+
+priv fn full_path(path: str) -> str needs { WinInstall } {
+    if path.is_empty() || path.contains("\u{0}") { return "" }
+    let buf: Vec<u16> = Vec.filled(32768, 0)
+    let n = WinInstall.full(wide(path), 32768, mut buf, 0)
+    if n == 0 || n >= 32768 { "" } else { wide_text(buf) }
+}
+
+pub fn same_path(a: str, b: str) -> bool needs { WinInstall } {
+    let x = full_path(a)
+    let y = full_path(b)
+    !x.is_empty() && !y.is_empty() && WinInstall.compare(wide(x), -1, wide(y), -1, 1) == 2
+}
+
+priv fn stop_copy(pid: u32, target: str) needs { WinInstall, WinNative } {
+    if pid == 0 || pid == WinInstall.pid() || !same_path(path_of(pid), target) { return }
+    // Recheck the image on the very handle used to terminate, even if the PID was recycled.
+    let h = WinNative.open_process(0x101001, 0, pid)
+    if h == 0 { return }
+    defer { let _ = WinNative.close(h) }
+    if WinNative.wait(h, 2500) == 258 && same_path(process_image(h), target) && WinInstall.terminate(h, 1) != 0 {
+        let _ = WinNative.wait(h, 3000)
+    }
+}
+
+pub fn stop_running(target: str) needs { WinInstall, WinNative } {
+    let event = WinInstall.event(2, 0, wide("PoE2SellCheck.Quit"))
+    if event != 0 {
+        let _ = WinInstall.signal(event)
+        let _ = WinNative.close(event)
+    }
+    let ids: Vec<u32> = Vec.filled(16384, 0)
+    let used: u32 = 0
+    if WinInstall.processes(mut ids, 65536, mut used) == 0 { return }
+    for i in 0..(used.to_u64() / 4) { stop_copy(ids[i], target) }
+}
+
+priv fn file_matches(h: u64, program: [u8]) -> bool needs { WinInstall } {
+    let n: u64 = 0
+    if WinInstall.size(h, mut n) == 0 || n != program.len() { return false }
+    let buf: Vec<u8> = Vec.filled(65536, 0)
+    let at: u64 = 0
+    while at < n {
+        let chunk = std.num.min(n - at, 65536)
+        let got: u32 = 0
+        if WinInstall.read(h, mut buf, chunk.to_u32(), mut got, 0) == 0 || got.to_u64() != chunk { return false }
+        if buf[..chunk] != program[at..at+chunk] { return false }
+        at += chunk
+    }
+    true
+}
+
+priv fn open_program(path: str) -> u64 needs { WinInstall } {
+    WinInstall.open(wide(path), 0x80000000, 1, 0, 3, 0, 0)
+}
+
+priv fn install_error(e: u32) -> str {
+    if e == 5 { "Windows didn't allow it" } else { "the disk may be full or busy" }
+}
+
+priv fn write_program(h: u64, program: [u8]) -> str needs { WinInstall, WinNative } {
+    defer { let _ = WinNative.close(h) }
+    let done: u32 = 0
+    if WinInstall.write(h, program, program.len().to_u32(), mut done, 0) == 0 ||
+        done.to_u64() != program.len() || WinInstall.flush(h) == 0 { return install_error(WinInstall.error()) }
+    ""
+}
+
+priv fn part_name(target: str) -> str needs { WinInstall } {
+    let guid: [u32; 4] = [0, 0, 0, 0]
+    if WinInstall.guid(mut guid) < 0 { return "" }
+    let base = if std.text.ascii_lower_str(target).ends_with(".exe") { target[..target.len()-4].clone() } else { target.clone() }
+    base.push(".")
+    for x in guid { base.push(hex_word(x, 8)) }
+    base.push(".new")
+    base
+}
+
+/// Empty means success. Flush, reopen and compare every byte before the atomic swap.
+pub fn replace_program(program: [u8], target: str, tries: u32) -> str needs { WinNative, WinInstall } {
+    let dir = std.path.parent_in(.Windows, target) ?? { return "Windows didn't allow it" }
+    if program.is_empty() || program.len() > 0xffffffff || tries == 0 { return "the copy didn't match" }
+    let status = WinInstall.mkdir(0, wide(dir), 0)
+    if status != 0 && status != 183 && status != 80 { return "Windows didn't allow it" }
+    let part = part_name(target)
+    if part.is_empty() { return "the disk may be full or busy" }
+    let file = WinInstall.open(wide(part), 0x40000000, 0, 0, 1, 0, 0)
+    if file == std.u64.MAX { return install_error(WinInstall.error()) }
+    let moved = false
+    defer { if !moved { let _ = WinInstall.delete(wide(part)) } }
+    let error = write_program(file, program)
+    if !error.is_empty() { return error }
+    let h = open_program(part)
+    if h == std.u64.MAX { return install_error(WinInstall.error()) }
+    let ok = file_matches(h, program)
+    let _ = WinNative.close(h)
+    if !ok { return "the copy didn't match" }
+    if version_of(target) != 0 { let _ = WinInstall.backup(wide(target), wide("$target.old"), 0) }
+    let why = ""
+    for _ in 0..tries.to_u64() {
+        if WinInstall.swap(wide(part), wide(target), 9) != 0 {
+            moved = true
+            return ""
+        }
+        let e = WinInstall.error()
+        why = if e == 5 || e == 32 { "the old version is still in use" } else { "Windows error $e" }
+        WinNative.sleep(300)
+    }
+    why
+}
+
+pub fn restore_program(target: str) -> bool needs { WinInstall } {
+    let old = "$target.old"
+    version_of(old) != 0 && WinInstall.swap(wide(old), wide(target), 9) != 0
+}
+
+pub fn launch_program(target: str, args: str, program: Option<[u8]>) -> bool needs { WinNative, WinInstall } {
+    let dir = std.path.parent_in(.Windows, target) ?? { return false }
+    let h = open_program(target)
+    if h == std.u64.MAX { return false }
+    defer { let _ = WinNative.close(h) }
+    match program {
+        .Some(bytes) => { if !file_matches(h, bytes) { return false } }
+        .None => { if version_of(target) == 0 { return false } }
+    }
+    let info: Vec<u64> = Vec.filled(13, 0)
+    info[0] = 104
+    let result: [u64; 3] = [0, 0, 0]
+    let cmd = wide("\"$target\" $args")
+    if WinInstall.launch(wide(target), mut cmd, 0, 0, 0, 0, 0, wide(dir), info, mut result) == 0 { return false }
+    let _ = WinNative.close(result[0])
+    let _ = WinNative.close(result[1])
+    true
+}
+
+priv fn stale_part(data: [u16], now: u64) -> bool {
+    // WIN32_FIND_DATAW.ftLastWriteTime starts at byte 20.
+    let t = data[10].to_u64() | (data[11].to_u64() << 16) | (data[12].to_u64() << 32) | (data[13].to_u64() << 48)
+    (data[0] & 16) == 0 && t < now && now - t > 1200000000
+}
+
+pub fn tidy_program(target: str) needs { WinInstall } {
+    let dir = std.path.parent_in(.Windows, target) ?? { return }
+    if !std.text.ascii_lower_str(target).ends_with(".exe") { return }
+    let base = target[..target.len()-4]
+    let data: Vec<u16> = Vec.filled(296, 0)
+    let h = WinInstall.first(wide("$base.*.new"), mut data)
+    if h != std.u64.MAX {
+        let now: u64 = 0
+        WinInstall.now(mut now)
+        loop {
+            if stale_part(data, now) {
+                let name = wide_text(data[22..282])
+                let _ = WinInstall.delete(wide(std.path.join_in(.Windows, dir, name)))
+            }
+            if WinInstall.next(h, mut data) == 0 { break }
+        }
+        let _ = WinInstall.end(h)
+    }
+    let _ = WinInstall.delete(wide("$target.old"))
+    let _ = WinInstall.delete(wide("$target.new"))
+}
+
+/// IShellLinkW.SetPath, then IPersistFile.Save. No command interpreter or registry setting.
+pub fn shortcut(link: str, exe: str) -> bool needs { WinInstall, WinNative } {
+    if link.is_empty() || exe.is_empty() || WinInstall.init(0, 2) < 0 { return false }
+    defer { WinInstall.uninit() }
+    let cls: [u32; 4] = [0x21401, 0, 0xc0, 0x46000000]
+    let shell: [u32; 4] = [0x214f9, 0, 0xc0, 0x46000000]
+    let persist: [u32; 4] = [0x10b, 0, 0xc0, 0x46000000]
+    let obj: u64 = 0
+    if WinInstall.create(cls, 0, 1, shell, mut obj) < 0 || obj == 0 { return false }
+    defer { let _ = WinInstall.release(com_slot(obj, 2), obj) }
+    if WinInstall.set_path(com_slot(obj, 20), obj, wide(exe)) < 0 { return false }
+    let file: u64 = 0
+    if WinInstall.interface(com_slot(obj, 0), obj, persist, mut file) < 0 || file == 0 { return false }
+    defer { let _ = WinInstall.release(com_slot(file, 2), file) }
+    WinInstall.persist(com_slot(file, 6), file, wide(link), 1) >= 0
+}
+
+priv fn startup_link() -> str needs { WinInstall } {
+    let buf: Vec<u16> = Vec.filled(260, 0)
+    if WinInstall.folder(0, 7, 0, 0, mut buf) != 0 || buf[0] == 0 { return "" }
+    std.path.join_in(.Windows, wide_text(buf), "PoE2 Sell Check.lnk")
+}
+
+priv fn link_exists(link: str) -> bool needs { WinInstall } {
+    if link.is_empty() { return false }
+    let attr = WinInstall.attributes(wide(link))
+    attr != 0xffffffff && (attr & 16) == 0
+}
+
+pub fn startup_on() -> bool needs { WinInstall } { link_exists(startup_link()) }
+
+pub fn startup_set(on: bool, exe: str) -> bool needs { WinInstall, WinNative } {
+    let link = startup_link()
+    if link.is_empty() { return false }
+    if on {
+        if !shortcut(link, exe) { return false }
+    } else if WinInstall.delete(wide(link)) == 0 && WinInstall.error() != 2 { return false }
+    link_exists(link) == on
+}
+
+test "install version ordering and stale file boundary" {
+    assert version_text(0x0002000200040000) == "2.2.4"
+    let data: Vec<u16> = Vec.filled(296, 0)
+    data[10] = 10
+    assert !stale_part(data, 1200000010) && stale_part(data, 1200000011)
+    data[0] = 16
+    assert !stale_part(data, 1200000011)
+    assert (std.path.parent_in(.Windows, r"C:\folder\app.exe") ?? "") == r"C:\folder"
+    assert hex_word(0x409, 4) == "0409"
+}

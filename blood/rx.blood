@@ -1,0 +1,66 @@
+/// Patterns are compiled once and looked up by their own text. List each one a file uses in its `*_patterns()`,
+/// and add that list to `all_patterns` in tables.blood. Using one that isn't listed traps.
+namespace sellcheck
+
+pub struct Rx {
+    priv list: Vec<regex.Matcher> = []
+    priv ix: Map<str, u64> = Map.new()
+}
+
+pub fn Rx.add(mut rx: Rx, patterns: Vec<str>) fails { regex.Refused } {
+    for p in patterns {
+        if !rx.ix.contains(p) {
+            rx.ix.insert(p.clone(), rx.list.len())
+            rx.list.push(regex.Matcher.compile(p, regex.CompileOptions {})?)
+        }
+    }
+}
+
+/// Out of range, so it traps, if the pattern was never listed.
+priv fn Rx.at(rx: Rx, p: str) -> u64 { rx.ix.get(p) ?? std.u64.MAX }
+
+priv fn rx_texts(c: regex.Captures, s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..c.len() { out.push(c.text(s, i) ?? "") }
+    out
+}
+
+pub fn Rx.is(rx: Rx, p: str, s: str) -> bool { regex.is_match(rx.list[rx.at(p)], s) }
+
+/// The whole match at 0, then its groups. A group that took no part is "".
+pub fn Rx.groups(rx: Rx, p: str, s: str) -> Option<Vec<str>> {
+    let .Some(c) = rx.list[rx.at(p)].captures(s) else { return .None }
+    .Some(rx_texts(c, s))
+}
+
+pub fn Rx.all_groups(rx: Rx, p: str, s: str) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    for c in rx.list[rx.at(p)].captures_all(s) { out.push(rx_texts(c, s)) }
+    out
+}
+
+/// Every match replaced by what `with` makes of its groups.
+pub fn Rx.replace(rx: Rx, p: str, s: str, with: Vec<str> -> str) -> str {
+    let out = ""
+    let at: u64 = 0
+    for c in rx.list[rx.at(p)].captures_all(s) {
+        let .Some(span) = c.get(0) else { continue }
+        out.push(s[at..span.lo])
+        out.push(with(rx_texts(c, s)))
+        at = span.hi
+    }
+    out.push(s[at..].clone())
+    out
+}
+
+pub fn Rx.split(rx: Rx, p: str, s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    for c in rx.list[rx.at(p)].captures_all(s) {
+        let .Some(span) = c.get(0) else { continue }
+        out.push(s[at..span.lo].clone())
+        at = span.hi
+    }
+    out.push(s[at..].clone())
+    out
+}

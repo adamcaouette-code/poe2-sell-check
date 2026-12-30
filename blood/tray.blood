@@ -1,0 +1,201 @@
+/// The app's own window, which is never shown, and the icon by the clock with its menu. The NotifyIcon parts of App.cs.
+namespace sellcheck
+
+/// What Windows sends about the icon, and what the loop gets for it: `l` says what the mouse did.
+const TRAY_CALL: u32 = 0x8028
+pub const TRAY_EVENT: u32 = 0x802D
+/// NOTIFYICONDATAW is 976 bytes on x64. It's built in 8 byte steps.
+const ICON_WORDS: u64 = 122
+
+pub extern service WinTray {
+    @c_symbol("sellcheck_tray") fn tray_address() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> i64>
+    fn notify(what: u32, @ptr data: [u64]) -> i32 = "Shell_NotifyIconW"
+    fn menu() -> u64 = "CreatePopupMenu"
+    fn item(menu: u64, flags: u32, id: u64, text: u64) -> i32 = "AppendMenuW"
+    fn words(menu: u64, i: u32, @ptr mut to: [u16], room: i32, how: u32) -> i32 = "GetMenuStringW"
+    fn show_menu(menu: u64, flags: u32, x: i32, y: i32, zero: i32, window: u64, rect: u64) -> i32 = "TrackPopupMenu"
+    fn drop_menu(menu: u64) -> i32 = "DestroyMenu"
+    fn message_id(name: u64) -> u32 = "RegisterWindowMessageW"
+    fn drop_icon(icon: u64) -> i32 = "DestroyIcon"
+    fn ellipse(g: u64, brush: u64, x: i32, y: i32, w: i32, h: i32) = "GdipFillEllipseI"
+    fn icon_of(image: u64, mut out: u64) -> i32 = "GdipCreateHICONFromBitmap"
+}
+
+@derive(Eq, Show)
+pub enum TrayPick {
+    None
+    Recent
+    Settings
+    CheckCopied
+    TakeOut(str)
+    Pause
+    About
+    Exit
+}
+
+/// The gold coin with a tick.
+pub fn make_icon() -> u64 needs { Gdi, WinUi, WinTray } {
+    let image: u64 = 0
+    let g: u64 = 0
+    let icon: u64 = 0
+    if Gdi.bitmap(32, 32, 0, 0x26200A, 0, mut image) != 0 { return 0 }
+    if Gdi.graphics(image, mut g) == 0 {
+        Gdi.smoothing(g, 4)
+        Gdi.clear(g, 0)
+        let brush: u64 = 0
+        if Gdi.brush(0xFFC89B46, mut brush) == 0 {
+            WinTray.ellipse(g, brush, 2, 2, 28, 28)
+            Gdi.drop_brush(brush)
+        }
+        let pen: u64 = 0
+        if WinUi.pen(0xFF281E0F, 4.0, 0, mut pen) == 0 {
+            let points: [PointF; 3] = [PointF { x: 9.0, y: 16.0 }, PointF { x: 14.0, y: 22.0 }, PointF { x: 23.0, y: 10.0 }]
+            WinUi.lines(g, pen, points, 3)
+            WinUi.drop_pen(pen)
+        }
+        Gdi.drop_graphics(g)
+        let _ = WinTray.icon_of(image, mut icon)
+    }
+    Gdi.drop_image(image)
+    icon
+}
+
+/// Makes the hidden window everything else reports to.
+pub fn app_window() -> u64 needs { WinTray, WinUi, WinCard } {
+    let name = kept_name("PoE2SellCheck.App")
+    let _ = WinCard.kind(WindowKind { size: 80, style: 0, answer: WinTray.tray_address().raw(), extra: 0, extra2: 0, module: WinCard.module(0), icon: 0, cursor: 0, back: 0, menu: 0, name, small_icon: 0 })
+    let h = WinCard.create(0, name, name, 0, 0, 0, 0, 0, 0, 0, WinCard.module(0), 0)
+    // Explorer says this when it starts again, and the icon has to be put back
+    let _ = WinUi.set_value(h, -21, WinTray.message_id(kept_name("TaskbarCreated")).to_u64())
+    h
+}
+
+@c_fn("sellcheck_tray")
+priv fn tray_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi } {
+    // Sent straight here rather than queued, so it goes in the queue for the loop.
+    if m == TRAY_CALL || (m.to_u64() == WinUi.value(h, -21) && m >= 0xC000) {
+        let _ = WinUi.post(h, TRAY_EVENT, w, if m == TRAY_CALL { l } else { 0 })
+        return 0
+    }
+    if m == 0x10 || (m == 0x16 && w != 0) {
+        let _ = WinUi.post(h, UI_CLOSE, 0, 0)
+        return 0
+    }
+    WinUi.usual(h, m, w, l)
+}
+
+priv fn put(mut d: Vec<u64>, at: u64, v: u64) { d[at / 8] |= v << (at % 8 * 8).to_u32() }
+/// At most `room` letters with the ending one, at byte `at`.
+priv fn put_words(mut d: Vec<u64>, at: u64, room: u64, s: str) {
+    let u = std.utf16.utf8_to_utf16(s)
+    for i in 0..std.num.min(u.len(), room - 1) { put(mut d, at + i * 2, u[i].to_u64()) }
+}
+priv fn icon_data(window: u64, flags: u64) -> Vec<u64> {
+    let d: Vec<u64> = Vec.filled(ICON_WORDS, 0)
+    put(mut d, 0, ICON_WORDS * 8)
+    put(mut d, 8, window)
+    put(mut d, 16, 1)
+    put(mut d, 20, flags)
+    d
+}
+
+/// Puts the icon by the clock, or back there.
+pub fn tray_add(window: u64, icon: u64, tip: str) -> bool needs { WinTray } {
+    let d = icon_data(window, 1 | 2 | 4)
+    put(mut d, 24, TRAY_CALL.to_u64())
+    put(mut d, 32, icon)
+    put_words(mut d, 40, 128, tip)
+    WinTray.notify(0, d) != 0
+}
+
+/// A message by the clock. `kind`: 0 plain, 1 information, 2 warning.
+pub fn tray_say(window: u64, title: str, text: str, kind: u64, ms: u64) needs { WinTray } {
+    let _ = WinTray.notify(1, balloon(window, title, text, kind, ms))
+}
+priv fn balloon(window: u64, title: str, text: str, kind: u64, ms: u64) -> Vec<u64> {
+    let d = icon_data(window, 0x10)
+    put_words(mut d, 304, 256, text)
+    put(mut d, 816, ms)
+    put_words(mut d, 820, 64, title)
+    put(mut d, 948, kind)
+    d
+}
+
+pub fn tray_remove(window: u64) needs { WinTray } { let _ = WinTray.notify(2, icon_data(window, 0)) }
+
+priv fn menu_line(menu: u64, flags: u32, id: u64, text: str) needs { WinTray, WinCard, WinUi } {
+    let words = kept_name(text)
+    let _ = WinTray.item(menu, flags, id, words)
+    let _ = WinUi.free(words)
+}
+
+/// The menu, with the gear lines from `gear_rows`.
+priv fn tray_menu(rows: [(str, str, bool)], paused: bool) -> u64 needs { WinTray, WinCard, WinUi } {
+    let gear = WinTray.menu()
+    for i in 0..rows.len() { menu_line(gear, if rows[i].2 { 0 } else { 1 }, 100 + i, rows[i].1) }
+    let menu = WinTray.menu()
+    menu_line(menu, 0, 1, "Recent checks")
+    menu_line(menu, 0, 2, "Settings")
+    menu_line(menu, 0, 3, "Check the item I copied")
+    menu_line(menu, 0x10, gear, "My gear")
+    menu_line(menu, if paused { 8 } else { 0 }, 5, "Pause")
+    menu_line(menu, 0, 6, "About")
+    menu_line(menu, 0, 7, "Exit")
+    menu
+}
+
+priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
+    if id >= 100 && (id - 100).to_u64() < rows.len() { return .TakeOut(rows[(id - 100).to_u64()].0.clone()) }
+    match id {
+        1 => .Recent
+        2 => .Settings
+        3 => .CheckCopied
+        5 => .Pause
+        6 => .About
+        7 => .Exit
+        _ => .None
+    }
+}
+
+/// Shows the menu at the mouse and waits for a choice.
+pub fn tray_pick(window: u64, rows: [(str, str, bool)], paused: bool, x: i32, y: i32) -> TrayPick needs { WinTray, WinCard, WinUi } {
+    let menu = tray_menu(rows, paused)
+    // without this the menu stays when you click elsewhere
+    let _ = WinUi.front(window)
+    let id = WinTray.show_menu(menu, 0x100 | 0x2, x, y, 0, window, 0)
+    let _ = WinUi.post(window, 0, 0, 0)
+    let _ = WinTray.drop_menu(menu)
+    pick_of(id, rows)
+}
+
+pub fn about_box(window: u64) needs { WinUi } {
+    let _ = WinUi.ask(window, std.sys.utf8_to_utf16_nul("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.\n\nPrices: poe.ninja\nRare estimates: StashSage\nTier data: Path of Building Community\nTrade stat list: Exiled Exchange 2 (MIT License, (c) 2020 Alexander Drozdov)"), std.sys.utf8_to_utf16_nul("PoE2 Sell Check $VERSION"), 0)
+}
+
+test "the icon's details sit where Windows looks for them" {
+    let d = balloon(0x1122334455, "Hi", "Text", 2, 5000)
+    assert d.len() == 122 && d[0] == 976 && d[1] == 0x1122334455
+    // uID 1 at byte 16 and the flags at 20
+    assert d[2] == (1u64 | 0x10u64 << 32)
+    assert d[38] == 0x0074007800650054
+    assert d[102] & 0xFFFFFFFF == 5000 && d[102] >> 32 == 0x00690048
+    assert d[118] >> 32 == 2
+}
+
+test "the menu has the same lines, and each id says what was chosen" {
+    let rows: Vec<(str, str, bool)> = [("Weapon1", "weapon: empty", false), ("Ring1", "ring 1: Doom Loop", true)]
+    provide { std.Unsafe } {
+        provide { WinTray, WinCard, WinUi } {
+            let menu = tray_menu(rows, true)
+            let seen: Vec<str> = []
+            for i in 0..7u32 {
+                let buf: Vec<u16> = Vec.filled(64, 0)
+                let n = WinTray.words(menu, i, mut buf, 64, 0x400)
+                seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
+            }
+            let _ = WinTray.drop_menu(menu)
+            assert seen == ["Recent checks", "Settings", "Check the item I copied", "My gear", "Pause", "About", "Exit"]
+        }
+    }
+    assert pick_of(101, rows) == TrayPick.TakeOut("Ring1") && pick_of(7, rows) == TrayPick.Exit && pick_of(0, rows) == TrayPick.None
+}
