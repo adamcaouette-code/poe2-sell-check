@@ -10,6 +10,8 @@ __pycache__/
 # Things the app stores about you. Never commit these.
 settings.txt
 history.tsv
+/gear.txt
+/builds.txt
 *.log
 prices/
 !tests/prices/

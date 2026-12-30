@@ -46,6 +46,35 @@ class BronzeButton : Button {
     }
 }
 
+// A tick box in the same metal colours. Space ticks it, and it shows when the keyboard is on it.
+class BronzeCheck : CheckBox {
+    public BronzeCheck() {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque,
+            true);
+        Cursor = Cursors.Hand;
+    }
+    protected override void OnPaint(PaintEventArgs e) {
+        var g = e.Graphics;
+        g.Clear(Art.Bg);
+        int s = Art.Px(20), y = (Height - s) / 2;
+        using (var b = new SolidBrush(Art.Field)) g.FillRectangle(b, 1, y, s, s);
+        using (var p = new Pen(Focused ? Art.Gold : Art.Bronze)) g.DrawRectangle(p, 1, y, s, s);
+        if (Checked) {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var p = new Pen(Art.Gold, 2.4f * Art.K))
+                g.DrawLines(p, new[] { new PointF(1 + s * .2f, y + s * .52f), new PointF(1 + s * .42f, y + s * .74f),
+                    new PointF(1 + s * .82f, y + s * .28f) });
+            g.SmoothingMode = SmoothingMode.None;
+        }
+        var at = new Rectangle(s + Art.Px(10), 0, Width - s - Art.Px(10), Height);
+        TextRenderer.DrawText(g, Text, Font, at, Art.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        if (Focused && ShowFocusCues) {
+            var size = TextRenderer.MeasureText(g, Text, Font);
+            using (var p = new Pen(Art.Gold)) g.DrawRectangle(p, at.X - 2, (Height - size.Height) / 2 - 1, size.Width + 2, size.Height + 1);
+        }
+    }
+}
+
 // A window with the bronze bar and rails in place of the normal Windows frame. Drag it by the bar; Esc or the X closes it.
 class BronzeWindow : Form {
     protected bool CanSize;

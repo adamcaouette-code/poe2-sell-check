@@ -50,6 +50,18 @@ public static partial class Brain {
         }
         return best;
     }
+    // The highest mod level an item for a character of this level can have: a mod adds 80% of its level to what the item needs.
+    static int ModLevelFor(int level) { return (int)((level + 0.99) / 0.8); }
+    // The highest DPS any weapon of this type could have for a character of this level. Runeforged ones aren't leveling gear, whatever they need.
+    static double BestDpsAtLevel(string bas, int level) {
+        KeyValuePair<int, string> me;
+        if (!Bases.TryGetValue(bas, out me)) return 0;
+        double top;
+        return Bases.Where(b => b.Value.Value == me.Value && b.Value.Key <= level && !b.Key.StartsWith("Rune"))
+            .Select(b => MaxDps(b.Key, ModLevelFor(level), out top))
+            .DefaultIfEmpty(0)
+            .Max();
+    }
     // Best total each stat can reach by item level, and each armour base's share of the best defence for its kind. See mkgear.py.
     public static Dictionary<string, List<double[]>> Best = new Dictionary<string, List<double[]>>(),
                                                      DefCap = new Dictionary<string, List<double[]>>();
@@ -151,7 +163,8 @@ public static partial class Brain {
     static Stat S(string id, string label, double g, double gr) { return new Stat(id, label, g, gr); }
     static Slot SlotFor(string c) {
         Stat res = S("res", "elemental resistance", 70, 100), chaos = S("chaos", "chaos resistance", 20, 24),
-             rar = S("rarity", "item rarity", 15, 25), def = S("def", "defences", 45, 62);
+             rar = S("rarity", "item rarity", 15, c == "Boots" || c == "Gloves" ? 18 : 25), // 18 is the most those two can roll
+            def = S("def", "defences", 45, 62);
         Stat eflat = S("eflat", "added elemental attack damage", 23, 28), pflat = S("pflat", "added physical attack damage", 14, 18);
         switch (c) {
             case "Boots":
@@ -202,7 +215,7 @@ public static partial class Brain {
                         S("critd", "critical damage", 22, 26), S("jdef", "evasion", 142, 175) } };
             case "Belts":
                 return new Slot { Cat = "accessory.belt",
-                    Stats = new[] { S("life", "life", 120, 140), S("mana", "mana", 80, 90), res, chaos, S("attr", "strength", 31, 45),
+                    Stats = new[] { S("life", "life", 120, 140), S("mana", "mana", 80, 90), res, chaos, S("attr", "strength", 31, 36),
                         S("charm", "charm slots", 1, 2), S("lvl", "minion skill levels", 1, 2), S("jdef", "energy shield", 62, 71),
                         S("jarm", "armour", 226, 268) } };
             case "Quivers":

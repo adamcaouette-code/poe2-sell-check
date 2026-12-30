@@ -98,7 +98,8 @@ public static partial class Brain {
                     (m.Tier > 0 ? " (tier " + m.Tier + ")" : "")));
         if (!charm && !end) r.Lines.Add(new Line('-', "Buyers mostly want Ultimate flasks. This is a lower base."));
         if (ql > 20) r.Lines.Add(new Line('+', ql.ToString("0") + "% quality. The usual limit is 20%."));
-        if (end && good.Count >= 2 && top >= 1 || end && ql > 20) {
+        // without the mod headers there are no tiers, so two good mods are reason enough to look
+        if (end && good.Count >= 2 && (top >= 1 || it.Plain) || end && ql > 20) {
             r.Tone = Tone.Maybe;
             r.Verdict = top >= 2 ? "PROBABLY WORTH SELLING" : "CHECK THE LISTINGS";
         } else if (end && it.Rarity == "Normal" && it.ILvl >= 82) {
@@ -117,7 +118,7 @@ public static partial class Brain {
         var and = new List<object>();
         var either = new List<object>();
         foreach (var m in good.Where(m => TradeIds.ContainsKey(m.Key)))
-            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] >= 1 ? m.V[0] * 0.85 : 0 : 0);
+            AddStat(and, either, TradeId(m.Key), m.V.Length == 1 && !m.Key.Contains("reduced") ? m.V[0] * 0.85 : 0, Decimals(m));
         either.Insert(0, new Dictionary<string, object> { { "type", "and" }, { "filters", and } });
         var q = NewQuery();
         q["type"] = bas;

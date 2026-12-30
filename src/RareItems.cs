@@ -31,6 +31,39 @@ public static partial class Brain {
         return " (tier " + src[0].Tier + (r < 0 ? "" : r <= 0.34 ? ", low roll" : r >= 0.67 ? ", high roll" : "") + ")";
     }
 
+    static bool TopTier(Item it, string id) { return Grade(it, id).StartsWith(" (tier 1"); }
+    // The name of a stat in as few words as possible.
+    static string ShortName(Item it, Stat s) {
+        switch (s.Id) {
+            case "dps": return "DPS";
+            case "def": {
+                double ar = it.Prop("Armour"), ev = it.Prop("Evasion Rating"), es = it.Prop("Energy Shield");
+                return (ar > 0 ? 1 : 0) + (ev > 0 ? 1 : 0) + (es > 0 ? 1 : 0) != 1 ? "defences"
+                    : ar > 0                                                       ? "armour"
+                    : ev > 0                                                       ? "evasion"
+                                                                                   : "energy shield";
+            }
+            case "ms": return "speed";
+            case "res": return "res";
+            case "chaos": return "chaos res";
+            case "rarity": return "rarity";
+            case "lvl": return "skill levels";
+            case "basecrit":
+            case "crit": return "crit chance";
+            case "critd": return "crit damage";
+            case "eflat": return "added damage";
+            case "pflat": return "added phys";
+            case "maxres": return "max res";
+            case "eleatk": return "ele damage";
+            case "spell":
+            case "spellmore":
+            case "extra": return "spell damage";
+            case "proj": return "extra projectile";
+            case "spiritpct": return "Spirit";
+            case "incdef": return "defences";
+        }
+        return s.Label.Length <= 18 ? s.Label : "damage";
+    }
     public static string Audit(string cls, string text) {
         var it = Item.Parse("Item Class: " + cls + "\nRarity: Rare\nX\nY\n--------\nItem Level: 82\n--------\n" + text);
         var sl = SlotFor(cls);
@@ -62,7 +95,7 @@ public static partial class Brain {
             foreach (var x in o) {
                 var p = pb.Exchange(x);
                 if (p == null) return "";
-                t += pb.In(p.Value, "exalted");
+                t += pb.In(p, "exalted");
             }
             return " Costs about " + PriceBook.Short(t) + " exalted";
         };
@@ -135,6 +168,7 @@ public static partial class Brain {
     static readonly Regex AnyBuild = new Regex(
         @"^#% increased critical damage bonus$|rare and unique enemies|^#% increased movement speed$|^recover #% of maximum (life|mana) on kill|^#% increased (maximum energy shield|armour|evasion rating|area of effect|cooldown recovery rate)$|damage taken recouped as life|magnitude of (damaging )?ailments|^upgrades radius to large|increased effect of (notable|small) passive skills in radius");
     static readonly Regex Radius = new Regex(@"^(notable |small )?passive skills in radius also grant ");
+    static readonly Regex OddJewel = new Regex(@"effect of (prefixes|suffixes)");
     static List<Mod> Jewel(Item it, Result r) {
         var mods = it.Mods.Where(m => it.Explicit(m)).ToList();
         Func<Mod, string> key = m => Radius.Replace(m.Key, "");
@@ -156,7 +190,10 @@ public static partial class Brain {
             r.Lines.Add(new Line(!g                 ? '-'
                     : m.Roll >= 0 && m.Roll <= 0.34 ? 'i'
                                                     : '+',
-                (g ? "" : "Filler: ") + m.Text + (g && m.Roll >= 0 ? " (" + Rolled(m.Roll) + ")" : "")));
+                (g                                ? ""
+                        : OddJewel.IsMatch(m.Key) ? "Unusual: "
+                                                  : "Filler: ") +
+                    m.Text + (g && m.Roll >= 0 ? " (" + Rolled(m.Roll) + ")" : "")));
         }
         if (n >= 4 && avg >= 0.4) {
             r.Tone = Tone.High;
@@ -175,20 +212,92 @@ public static partial class Brain {
         r.Scored = true;
         r.GoodMods = n;
         r.Miss = n <= 1 ? "the mods buyers want" : "";
+        if (n >= 2) r.Good.Add(n + " wanted mods");
+        if (n >= 2 && avg >= 0.67) r.Good.Add("high rolls");
+        r.Bad = n == 0 ? "no wanted mods" : n == 1 ? "only 1 wanted mod" : avg <= 0.34 ? "low rolls" : "";
+        // Mods that change the jewel's other mods. The rules can't put a value on those, so they don't get to call it junk.
+        if (mods.Any(m => OddJewel.IsMatch(m.Key))) {
+            r.Miss = r.Bad = "";
+            r.Good.Insert(0, "unusual mod");
+            r.Lines.Add(new Line('i', "It changes the effect of its own mods, which these rules can't judge."));
+            if (r.Tone == Tone.Low) {
+                r.Tone = Tone.Maybe;
+                r.Verdict = "CHECK BEFORE SELLING";
+            }
+        }
         return good.OrderByDescending(m => m.Roll).ToList();
     }
 
+    // A strong mod that was read, but that this kind of item has no score for.
+    static bool Wasted(Item it, Mod m, Slot sl) {
+        return sl != null && new[] { "spirit", "maxres" }.Any(id => Feeds(it, m, id) && !sl.Stats.Any(x => x.Id == id));
+    }
+    // Levels of different skill types don't add up: +2 melee and +1 minion is +2, not +3. General ones count for every type they cover.
+    static void SkillLevels(Item it, Slot sl, Dictionary<string, double> tot) {
+        var l = it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant" && m.V.Length > 0)
+                    .Select(m => new { M = Regex.Match(m.Key, "^# to level of all (.*?) ?skills$"), V = m.V[0] })
+                    .Where(x => x.M.Success)
+                    .Select(x => new { Type = x.M.Groups[1].Value, x.V })
+                    .ToList();
+        if (l.Count == 0 || !tot.ContainsKey("lvl")) return;
+        Func<string, string, bool> covers = (wide, type) =>
+            wide == "" || wide == type || type.EndsWith(" " + wide) || (wide == "attack" && (type == "melee" || type == "projectile"));
+        var best = l.Select(x => x.Type)
+                       .Distinct()
+                       .Select(t => new { Type = t, Sum = l.Where(x => covers(x.Type, t)).Sum(x => x.V) })
+                       .OrderByDescending(x => x.Sum)
+                       .First();
+        tot["lvl"] = best.Sum;
+        var s = sl == null ? null : sl.Stats.FirstOrDefault(x => x.Id == "lvl");
+        if (s != null) s.Label = (best.Type == "" ? "" : best.Type + " ") + "skill levels";
+    }
+    // Every mod was read and understood, and all of them together don't come close to one good one. Kept narrow, because this can lead to scrapping.
+    static bool Worthless(Item it, Slot sl, Dictionary<string, double> tot, HashSet<Mod> used) {
+        if (it.Rarity != "Rare" || it.Hidden > 0 || it.Plain || it.Mods.Count == 0) return false;
+        if (it.Mods.Any(m => it.Explicit(m) && !used.Contains(m) && !Dull.IsMatch(m.Key))) return false;
+        double sum = 0;
+        foreach (var s in sl.Stats.Where(x => tot.ContainsKey(x.Id))) {
+            double part = tot[s.Id] / s.Good;
+            if (part >= 1 || (s.Id == "dps" && part >= 0.5)) return false;
+            if (s.Id != "dps" && s.Id != "def") sum += part; // those two are mostly the base
+        }
+        return sum < 0.8;
+    }
+    // Gear for leveling: judged against the best a character of that level could have, whatever its own item level is.
+    // Gives the stats that stand out, or null if it's not special. A weapon needs strong damage, other gear needs three good stats with the key one among them.
+    static List<Stat> StrongForItsLevel(Item it, Dictionary<string, double> tot) {
+        if (it.Rarity != "Rare" || it.Level < 10 || it.Level > 60) return null;
+        var sl = SlotFor(it.Class);
+        int own = it.ILvl;
+        it.ILvl = ModLevelFor(it.Level);
+        FitToItemLevel(it, sl);
+        it.ILvl = own;
+        var hits = sl.Stats.Where(s => s.Id != "dps" && tot.ContainsKey(s.Id) && tot[s.Id] >= s.Good)
+                       .OrderByDescending(s => sl.Must != null && sl.Must.Contains(s.Id))
+                       .ThenByDescending(s => tot[s.Id] / s.Good)
+                       .ToList();
+        if (sl.Stats[0].Id == "dps") {
+            double best = BestDpsAtLevel(it.Base, it.Level);
+            if (best <= 0 || !tot.ContainsKey("dps") || tot["dps"] < best * 0.4) return null;
+            sl.Stats[0].Good = best * 0.4;
+            hits.Insert(0, sl.Stats[0]);
+            return hits;
+        }
+        return hits.Count >= 3 && (sl.Must == null || sl.Must.Any(id => hits.Any(h => h.Id == id))) ? hits : null;
+    }
     static Result Rare(Item it, PriceBook pb, string league, Result r) {
         var sl = SlotFor(it.Class);
         var tot = new Dictionary<string, double>();
         var used = new HashSet<Mod>();
         foreach (var m in it.Mods.Where(m => m.Kind != "rune" && m.Kind != "enchant")) AddModTo(it, m, tot, used);
+        SkillLevels(it, sl, tot);
         double dps = it.Dps(true);
         if (dps > 0) tot["dps"] = dps;
         double df = DefPct(it);
         if (df > 0) tot["def"] = df;
         // Safety net: strong mods the rules don't know about should never be called junk.
-        var odd = it.Mods.Where(m => it.Explicit(m) && !used.Contains(m) && m.Tier == 1 && !Dull.IsMatch(m.Key)).ToList();
+        var odd =
+            it.Mods.Where(m => it.Explicit(m) && m.Tier == 1 && !Dull.IsMatch(m.Key) && (!used.Contains(m) || Wasted(it, m, sl))).ToList();
         if (sl == null) {
             r.Tone = Tone.Info;
             r.Verdict = "CHECK THE LISTINGS";
@@ -252,12 +361,7 @@ public static partial class Brain {
             : it.Class == "Body Armours" ? "high defences"
                                          : "a key mod buyers want";
         if (early) {
-            int lv = 0;
-            string rq;
-            if (it.Props.TryGetValue("Requires", out rq)) {
-                var lm = Regex.Match(rq, @"Level (\d+)");
-                if (lm.Success) lv = Item.Int(lm.Groups[1].Value, 1000);
-            }
+            int lv = it.Level;
             r.Lines.Add(new Line('+', dps.ToString("0") + " total DPS, strong for this base at item level " + it.ILvl));
             r.Lines.Add(new Line('i',
                 "End-game buyers want about " + endGood.ToString("0") + "+" +
@@ -325,7 +429,54 @@ public static partial class Brain {
             }
         }
         AddLockedNotes(it, r);
-        r.Url = RareUrl(it, sl, tot, hits, used, league, noMs);
+        var named = new HashSet<string>();
+        foreach (var h in hits.OrderByDescending(h => sl.Must != null && sl.Must.Contains(h.Id))
+                     .ThenByDescending(h => TopTier(it, h.Id))
+                     .ThenByDescending(h => tot[h.Id] / h.Good)) {
+            string rank = TopTier(it, h.Id) ? "T1 " : tot[h.Id] >= h.Great ? "great " : h.Id == "dps" || h.Id == "def" ? "high " : "good ";
+            if (named.Add(ShortName(it, h))) r.Good.Add(rank + ShortName(it, h));
+        }
+        if (so > norm && norm > 0) r.Good.Add("extra socket");
+        if ((odd.Count > 0 || tops.Count > 0) && !r.Good.Any(x => x.StartsWith("T1 "))) r.Good.Insert(Math.Min(1, r.Good.Count), "T1 mod");
+        r.Bad = bare                              ? "no life or res"
+            : !must && noMs                       ? "no movement speed"
+            : !must && it.Class == "Boots"        ? "low movement speed"
+            : !must && wep                        ? "low DPS"
+            : !must && it.Class == "Body Armours" ? "low defences"
+            : !must                               ? "no key mod"
+            : r.Good.Count == 0                   ? "no strong mods"
+                                                  : "";
+        // already good for the end game: its price stands, whatever level it needs
+        var strong = bare || (must && !early && r.Tone != Tone.Low) ? null : StrongForItsLevel(it, tot);
+        if (strong != null) {
+            r.Leveling = it.Level;
+            r.Good = strong.Select(h => ShortName(it, h)).ToList();
+            r.Good[0] = (strong[0].Id == "dps" ? "high " : "good ") + r.Good[0];
+            r.Bad = "";
+            // what's good is said once, for its own level. What's left is what it's missing for the end game.
+            var said = strong.Select(h => h.Id == "def" ? DefText(it) : V(h, tot[h.Id])).ToList();
+            r.Lines.RemoveAll(l => l.Text.StartsWith("End-game buyers want about ") || l.Text.StartsWith("None of the mods reach") ||
+                    l.Text.Contains(" total DPS, strong for this base") ||
+                    (l.Kind != '-' && !l.Text.Contains("buyers want") && said.Any(x => l.Text.Contains(x))));
+            foreach (var l in r.Lines.Where(
+                         l => l.Kind == '-' && (l.Text.StartsWith("Only ") || l.Text.StartsWith("No ") || l.Text.StartsWith("Missing "))))
+                l.Text = "For the end game: " + char.ToLowerInvariant(l.Text[0]) + l.Text.Substring(1);
+            r.Lines.Insert(0,
+                new Line('+',
+                    "Strong for level " + it.Level + ": " +
+                        string.Join(", ",
+                            strong.Take(3)
+                                .Select(h => h.Id == "dps" ? dps.ToString("0") + " total DPS"
+                                        : h.Id == "def"    ? DefText(it)
+                                                           : V(h, tot[h.Id]))
+                                .ToArray())));
+        }
+        r.Junk = strong == null && odd.Count == 0 && tops.Count == 0 && !(norm > 0 && so > norm) && Worthless(it, sl, tot, used);
+        if (r.Junk) {
+            r.Good.Clear();
+            r.Bad = "low rolls, nothing buyers want";
+        }
+        r.Url = RareUrl(it, sl, tot, strong ?? hits, used, league, noMs, "", null, strong != null ? it.Level + 3 : 0);
         r.Fits = must;
         r.GoodMods = hits.Count + odd.Count;
         r.TopMods = tops.Count;

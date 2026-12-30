@@ -26,7 +26,35 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 - Judges mods, DPS and defences against what's possible **at that item level**.
 - Compares selling with the salvage or disenchant value, and skips sales below a minimum you choose.
 - Converts currency to divine, chaos and exalted.
-- Says "Check" when the estimates disagree or there's no price, rather than guessing. It never suggests scrapping a rare without a real price.
+- Says "Check" rather than guessing when the estimates are far apart, only one of them reaches your minimum price, the price is an average, a mod is hidden, or there's no price.
+- Spots gear that's strong for its level. StashSage doesn't look at level, so those say "Check", and the listings only show gear for about the same level or lower.
+- Gives the reason in a few words, like "T1 life, but no movement speed". Items with only low rolls aren't suggested for sale, even when sellers ask a lot for similar ones.
+- Prices for rares are estimates from what sellers ask, not from what sold. StashSage is weak at some types, like shields, traps and most tablets, and those are marked as a rough guess.
+
+## Comparing gear
+
+Hold Ctrl and press your button on an item.
+
+- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping.
+- In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
+- A clear upgrade still says Keep if it would lose 20 or more points of one resistance, because the app can't see your totals.
+- DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
+- "My gear" in the menu by the clock lists what's saved.
+
+**Flasks, charms and jewels** are compared too, but the app doesn't guess how much one stat is worth against another. It says **Swap** or **Keep** only when one is at least as good in every way; otherwise it says **Check** and lists what you'd gain and lose. It also says Check for a different unique, or a "reduced" or "taken" mod it can't call good or bad.
+
+- Life flasks are compared with your life flask, mana flasks with your mana flask.
+- A charm is compared with your charm of the same kind (a Silver Charm with a Silver Charm). A new kind is saved in an empty place. The app can't see how many charm slots your belt gives.
+- Jewels go in many sockets, so save the weakest one you use. New jewels are compared with that one.
+
+## Settings
+
+- **Start with Windows** (off unless you tick it) puts a shortcut in your own Startup folder, and unticking removes it. No administrator rights are needed. Turning it off in Task Manager's Startup tab also works, though the box stays ticked.
+- **Card text size**: Normal, Large or Larger. The whole card grows, and never taller than your screen.
+
+## Keyboard
+
+Tab moves around the Settings and Recent checks windows and Esc closes them. In Recent checks, Enter opens the listings and Delete removes the check.
 
 ## What it doesn't do
 
@@ -58,12 +86,14 @@ Like any website, these can also see your IP address and the app's name and vers
 
 **What's stored**, all in `%LOCALAPPDATA%\PoE2SellCheck`:
 
-- `settings.txt`: your button, league, minimum price, and your StashSage key encrypted by Windows for your account
+- `settings.txt`: your button, league, minimum price, card text size, and your StashSage key encrypted by Windows for your account
 - `history.tsv`: items you checked (name, price, trade link), up to 500 and two weeks
+- `gear.txt`: the text of the gear, flasks, charms and jewel you saved for comparing. It's never sent anywhere
+- `builds.txt`: the stats from builds you imported
 - `stashsage.log`: the last 200 requests (item type, estimate, time taken), without your key or the item's text
 - `prices`: saved price lists
 
-Recent checks > Clear all empties the history and deletes the log. To remove everything, exit the app and delete that folder and the desktop shortcut.
+Recent checks > Clear all empties the history and deletes the log. To remove everything, untick Start with Windows, exit the app and delete that folder and the desktop shortcut.
 
 ## How the code fits together
 
@@ -78,6 +108,7 @@ Everything the program is made of is in `src/`, one job per file.
 | `Rules.cs` | What buyers want on each kind of gear, adjusted to the item level |
 | `Sage.cs` | Asks StashSage about rares, and settles it when its two estimates disagree |
 | `Decide.cs` | Turns all of that into one action: Sell, Salvage, Disenchant, Vendor or Check |
+| `Traits.cs`, `Builds.cs`, `Gear.cs`, `Compare.cs` | Comparing: reads mods as stats, imports builds, keeps your gear, and says Swap or Keep |
 | `TradeLinks.cs` | Builds the "See matching listings" searches |
 | `Card.cs`, `CardLayout.cs` | The card: how it behaves, and what's written on it |
 | `SettingsWindow.cs`, `RecentWindow.cs`, `Controls.cs`, `Art.cs`, `Fonts.cs` | The other windows and the bronze look |
@@ -100,7 +131,7 @@ It's C# WinForms with no packages. On Linux with Mono:
 ./build.sh
 ```
 
-This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`. Run them inside `data/`, because they write their files where you are.
+This makes `PoE2SellCheck.exe`, which targets .NET Framework 4.7.2. `./build.sh tests` makes `tests/Regression.exe`; run it on Windows from the project folder. `tests/golden.tsv` holds saved answers for the sample items. It catches accidental changes, but doesn't show that a price is right. The scripts in `tools/` are only for rebuilding the game data. They need copies of Exiled Exchange 2 and Path of Building, with their folders in `EE2_DIR` and `POB_DIR`. Run them inside `data/`, because they write their files where you are.
 
 ## Checking your download
 

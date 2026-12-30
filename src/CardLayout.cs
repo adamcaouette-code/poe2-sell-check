@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 
 namespace SellCheck {
 // What is written on the card, from top to bottom. Each part draws itself at "y" and moves "y" down past it.
@@ -41,19 +42,35 @@ partial class Card {
     void DrawName() {
         string name = r.Title != "" ? r.Title : Sentence(r.Verdict);
         var plate = new RectangleF(Art.Px(50), Art.Px(43), Art.Px(212), Art.Px(37));
-        var font = TextWidth(name, nameFont) <= plate.Width ? nameFont
-            : TextWidth(name, nameFontSmall) <= plate.Width ? nameFontSmall
-                                                            : nameFontSmallest;
+        var font = TextWidth(name, nameFont) <= plate.Width    ? nameFont
+            : TextWidth(name, nameFontSmall) <= plate.Width    ? nameFontSmall
+            : TextWidth(name, nameFontSmallest) <= plate.Width ? nameFontSmallest
+                                                               : nameFontTwoLines;
         Art.Carved(g, name, font, r.Title != "" ? NameColor() : Art.Gold, plate);
     }
     // "Sell   2 divine", with the reason under it.
     void ActionLine() {
         var act = TextSize(r.Act, actionFont);
-        var font = TextWidth(r.Big, priceFont) <= width - act.Width - 10 * zoom ? priceFont : priceFontSmall;
+        float room = width - act.Width - 6 * zoom;
+        // a long word and a long price share the line by writing "ex" for "exalted"
+        string price = TextWidth(r.Big, priceFontSmall) <= room ? r.Big : r.Big.Replace(" exalted", " ex");
+        var font = TextWidth(price, priceFont) <= room - 4 * zoom ? priceFont : priceFontSmall;
         Put(r.Act, actionFont, Art.ForAction(r.Act), left, y);
-        if (r.Big != "") PutRight(r.Big, font, Fg, y + (act.Height - TextSize(r.Big, font).Height) / 2);
-        y += RoundUp(act.Height) + Zoom(1);
+        var big = TextSize(price, font);
+        // still too long: the price goes under the word
+        if (price != "" && big.Width > room) {
+            y += RoundUp(act.Height);
+            PutRight(price, font, Fg, y);
+            y += RoundUp(big.Height) + Zoom(1);
+        } else {
+            if (price != "") PutRight(price, font, Fg, y + (act.Height - big.Height) / 2);
+            y += RoundUp(act.Height) + Zoom(1);
+        }
+        // Why, in a few words. Opened, the card lists it all.
+        if (!more) Paragraph(r.Reason(s => TextWidth(s, textFont) <= width), textFont, Fg, 0);
         Paragraph(r.Why, textFont, r.Low ? Art.Bad : Dim, 0);
+        // How to do it. Opened, the card has its own row for this.
+        if (r.Act == "Check" && r.Url != "" && !more) Paragraph("Press again to see listings", textFont, Art.Link, 0);
         y += Zoom(8);
     }
     // What a currency is worth in the three main ones. The first row holds the headings.
@@ -87,10 +104,12 @@ partial class Card {
         Divider();
         y += Zoom(6);
         string name = r.Title != "" ? r.Base : "";
-        if (name == "" && r.Sure == "") return;
-        PutRight(r.Sure, smallFont, SureColor(r.Sure), y);
+        // not when the line above already says it
+        string sure = r.Act == "Check" || r.Why.StartsWith("Rough guess") ? "" : r.Sure;
+        if (name == "" && sure == "") return;
+        PutRight(sure, smallFont, SureColor(sure), y);
         // A long base name wraps before it runs into the words on the right.
-        float room = r.Sure == "" ? width : width - TextWidth(r.Sure, smallFont) - 10 * zoom;
+        float room = sure == "" ? width : width - TextWidth(sure, smallFont) - 10 * zoom;
         Paragraph(name == "" ? " " : name, smallFont, Dim, 5, 0, room);
     }
     // The good and bad things about the item, with a small + or - in front.
@@ -119,35 +138,40 @@ partial class Card {
             if (overListings) Fill(Color.FromArgb(44, 34, 20), listingsRow.X, listingsRow.Y, listingsRow.Width, listingsRow.Height);
             y += Zoom(7);
             PutRight("press again", smallFont, Dim, y + 2 * zoom);
-            Paragraph("See matching listings", textFont, Fg, 0);
+            Paragraph("See matching listings", textFont, overListings ? Fg : Art.Link, 0);
             y = listingsRow.Bottom;
         } else {
             y += Zoom(6);
         }
-        var size = TextSize("Recent checks", smallFont);
+        string link = r.Link != "" ? r.Link : "Recent checks";
+        var size = TextSize(link, smallFont);
         recentLink = new Rectangle(left + width - (int)size.Width - Zoom(6), y - Zoom(3), (int)size.Width + Zoom(14),
             (int)size.Height + Zoom(6)); // a little bigger than the words, so it's easy to hit
-        PutRight("Recent checks", smallFont, overRecent ? Fg : Art.Link, y);
+        PutRight(link, smallFont, overRecent ? Fg : r.Link != "" ? Art.Link : Dim, y);
         Paragraph(r.Source == "" ? " " : r.Source, smallFont, Dim, 6);
     }
     // "1 Div = 24 Chaos      1 Chaos = 12 Ex"
     void Rates() {
         var pb = Book == null ? null : Book();
-        if (pb == null || pb.DivEx <= 0 || pb.ChaosEx <= 0) return;
+        if (r.Gear || pb == null || pb.DivEx <= 0 || pb.ChaosEx <= 0) return;
         double divine = pb.DivEx / pb.ChaosEx, chaos = pb.ChaosEx, hoursOld = (DateTime.Now - pb.RatesAt).TotalHours;
         bool stale = hoursOld > 3;
-        int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), height = line + Zoom(9) + (stale ? line : 0);
+        string a = "1 Div = " + PriceBook.Short(divine) + " Chaos";
+        string b = "1 Chaos = " + PriceBook.Short(chaos) + " Ex";
+        float dot = 7 * zoom, bWidth = TextWidth(b, smallFont);
+        // long numbers would run into each other, so the second rate drops to its own line
+        bool two = TextWidth(a, smallFont) + bWidth + 2 * dot + 23 * zoom > width;
+        int top = y, line = RoundUp(TextSize("1 Divine", smallFont).Height), rows = (two ? 2 : 1) + (stale ? 1 : 0),
+            height = line * rows + Zoom(9);
         Fill(Strip, cardX + Art.Rail, top, cardWidth - Art.Rail * 2, height);
         Divider();
-        string a = "1 Div = " + PriceBook.Short(Math.Round(divine, divine < 10 ? 1 : 0)) + " Chaos";
-        string b = "1 Chaos = " + PriceBook.Short(Math.Round(chaos, chaos < 10 ? 1 : 0)) + " Ex";
-        float textY = top + 5 * zoom, dot = 7 * zoom, dotY = textY + line / 2f - dot / 2, bWidth = TextWidth(b, smallFont);
+        float textY = top + 5 * zoom, dotY = textY + line / 2f - dot / 2;
         var color = Color.FromArgb(179, 166, 141);
         Diamond(Art.Divine, left, dotY, dot);
-        Diamond(Art.Chaos, left + width - bWidth - dot - 6 * zoom, dotY, dot);
+        Diamond(Art.Chaos, two ? left : left + width - bWidth - dot - 6 * zoom, dotY + (two ? line : 0), dot);
         Put(a, smallFont, color, left + dot + 7 * zoom, textY);
-        Put(b, smallFont, color, left + width - bWidth, textY);
-        if (stale) Put("These rates are " + (int)hoursOld + " hours old", smallFont, Art.Care, left, textY + line);
+        Put(b, smallFont, color, two ? left + dot + 7 * zoom : left + width - bWidth, textY + (two ? line : 0));
+        if (stale) Put((int)hoursOld + " hours ago", smallFont, Art.Care, left, textY + line * (two ? 2 : 1));
         y = top + height;
     }
 
