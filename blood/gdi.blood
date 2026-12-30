@@ -1,0 +1,439 @@
+/// Drawing: Windows' GDI+, the ready-made bronze pictures and the app's fonts. Art.cs and Fonts.cs.
+/// Nothing is sculpted or lit while the app runs. See art/bake.py.
+namespace sellcheck
+
+@repr(C) @derive(Copy)
+pub struct GdiStart {
+    version: u32
+    pad: u32
+    debug: u64
+    no_thread: i32
+    no_codecs: i32
+}
+@repr(C) @derive(Copy)
+pub struct RectF {
+    x: f32
+    y: f32
+    w: f32
+    h: f32
+}
+@repr(C) @derive(Copy)
+pub struct PointF {
+    x: f32
+    y: f32
+}
+@repr(C) @derive(Copy)
+pub struct BitmapInfo {
+    size: u32
+    w: i32
+    h: i32
+    planes: u16
+    bits: u16
+    compression: u32
+    bytes: u32
+    per_meter_x: i32
+    per_meter_y: i32
+    used: u32
+    important: u32
+    colour: u32
+}
+
+/// Calls whose failure would only leave something undrawn give nothing back.
+pub extern service Gdi {
+    fn startup(mut token: u64, input: GdiStart, output: u64) -> i32 = "GdiplusStartup"
+    fn mem_stream(data: u64, n: u32) -> u64 = "SHCreateMemStream"
+    fn load(stream: u64, mut out: u64) -> i32 = "GdipCreateBitmapFromStream"
+    fn bitmap(w: i32, h: i32, stride: i32, format: i32, bits: u64, mut out: u64) -> i32 = "GdipCreateBitmapFromScan0"
+    fn drop_image(image: u64) = "GdipDisposeImage"
+    fn width(image: u64, mut out: u32) = "GdipGetImageWidth"
+    fn height(image: u64, mut out: u32) = "GdipGetImageHeight"
+    fn graphics(image: u64, mut out: u64) -> i32 = "GdipGetImageGraphicsContext"
+    fn drop_graphics(g: u64) = "GdipDeleteGraphics"
+    fn clear(g: u64, color: u32) = "GdipGraphicsClear"
+    fn smoothing(g: u64, mode: i32) = "GdipSetSmoothingMode"
+    fn offset(g: u64, mode: i32) = "GdipSetPixelOffsetMode"
+    fn stretching(g: u64, mode: i32) = "GdipSetInterpolationMode"
+    fn text_hint(g: u64, mode: i32) = "GdipSetTextRenderingHint"
+    fn zoom(g: u64, x: f32, y: f32, order: i32) = "GdipScaleWorldTransform"
+    fn flush(g: u64, how: i32) = "GdipFlush"
+    fn part(g: u64, image: u64, x: i32, y: i32, w: i32, h: i32, sx: i32, sy: i32, sw: i32, sh: i32, unit: i32, look: u64, stop: u64, data: u64) = "GdipDrawImageRectRectI"
+    fn brush(color: u32, mut out: u64) -> i32 = "GdipCreateSolidFill"
+    fn drop_brush(b: u64) = "GdipDeleteBrush"
+    fn fill(g: u64, brush: u64, x: f32, y: f32, w: f32, h: f32) = "GdipFillRectangle"
+    fn fill_whole(g: u64, brush: u64, x: i32, y: i32, w: i32, h: i32) = "GdipFillRectangleI"
+    fn polygon(g: u64, brush: u64, @ptr points: [PointF], n: i32, how: i32) = "GdipFillPolygon"
+    fn collection(mut out: u64) -> i32 = "GdipNewPrivateFontCollection"
+    fn add_font(c: u64, data: u64, n: i32) -> i32 = "GdipPrivateAddMemoryFont"
+    fn family(@ptr name: [u16], c: u64, mut out: u64) -> i32 = "GdipCreateFontFamilyFromName"
+    fn font(family: u64, em: f32, style: i32, unit: i32, mut out: u64) -> i32 = "GdipCreateFont"
+    fn drop_font(font: u64) = "GdipDeleteFont"
+    fn typographic(mut out: u64) -> i32 = "GdipStringFormatGetGenericTypographic"
+    fn copy_format(f: u64, mut out: u64) -> i32 = "GdipCloneStringFormat"
+    fn format_flags(f: u64, flags: i32) = "GdipSetStringFormatFlags"
+    fn format_cut(f: u64, how: i32) = "GdipSetStringFormatTrimming"
+    fn format_across(f: u64, how: i32) = "GdipSetStringFormatAlign"
+    fn format_down(f: u64, how: i32) = "GdipSetStringFormatLineAlign"
+    fn text(g: u64, @ptr s: [u16], n: i32, font: u64, at: RectF, format: u64, brush: u64) = "GdipDrawString"
+    fn measure(g: u64, @ptr s: [u16], n: i32, font: u64, at: RectF, format: u64, mut out: RectF, fitted: u64, lines: u64) -> i32 = "GdipMeasureString"
+    fn memory_dc(like: u64) -> u64 = "CreateCompatibleDC"
+    fn drop_dc(dc: u64) -> i32 = "DeleteDC"
+    fn picture(dc: u64, info: BitmapInfo, how: u32, mut bits: u64, section: u64, from: u32) -> u64 = "CreateDIBSection"
+    fn choose(dc: u64, what: u64) -> u64 = "SelectObject"
+    fn drop_object(what: u64) -> i32 = "DeleteObject"
+    fn shared_font(data: u64, n: u32, zero: u64, mut count: u32) -> u64 = "AddFontMemResourceEx"
+    fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
+    fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
+    fn put_pixels(to: u64, @ptr from: [u32], size: u64) = "RtlMoveMemory"
+    fn get_pixels(@ptr mut to: [u32], from: u64, size: u64) = "RtlMoveMemory"
+    fn find(module: u64, name: u64, kind: u64) -> u64 = "FindResourceW"
+    fn resource(module: u64, info: u64) -> u64 = "LoadResource"
+    fn lock(data: u64) -> u64 = "LockResource"
+    fn size(module: u64, info: u64) -> u32 = "SizeofResource"
+}
+
+const PARGB: i32 = 0xE200B
+
+// Colours, as 0xAARRGGBB.
+pub const BG: u32 = 0xFF0B0907
+pub const FIELD: u32 = 0xFF14100C
+pub const STRIP: u32 = 0xFF17120C
+pub const RULE: u32 = 0xFF4A3A22
+pub const BRONZE: u32 = 0xFF8A6D3F
+pub const GOLD: u32 = 0xFFD9BD84
+pub const LINK_COLOR: u32 = 0xFFC8A96A
+pub const FG: u32 = 0xFFE6DCC6
+pub const DIM: u32 = 0xFFA39680
+pub const GOOD: u32 = 0xFF7FBF74
+pub const FAIR: u32 = 0xFFB4C79A
+pub const CARE: u32 = 0xFFE0AD4C
+pub const BAD: u32 = 0xFFD6624A
+pub const SALVAGE: u32 = 0xFFE29648
+pub const DISENCHANT: u32 = 0xFF78AAD7
+pub const DIVINE: u32 = 0xFFE6D9A8
+pub const CHAOS: u32 = 0xFFC98A4B
+pub const EXALTED: u32 = 0xFFB0A080
+
+/// Each action on the card has its own colour.
+pub fn action_color(act: str) -> u32 {
+    match act {
+        "Sell" | "Swap" | "Saved" | "Worth" => GOOD,
+        "Keep" | "Identify" => LINK_COLOR,
+        "Salvage" => SALVAGE,
+        "Disenchant" => DISENCHANT,
+        "Check" => CARE,
+        _ => DIM, // Vendor, Run it
+    }
+}
+
+/// Close to the game's own.
+pub fn rarity_color(rarity: str) -> u32 {
+    match rarity {
+        "Normal" => 0xFFC8C8C8,
+        "Magic" => 0xFF8F8FFF,
+        "Rare" => 0xFFF2DF62,
+        "Unique" => 0xFFD9814A,
+        "Gem" => 0xFF3CBEB4,
+        "Currency" => 0xFFBEAF8C,
+        _ => 0xFF697076,
+    }
+}
+
+/// The files the exe carries, in the order the packing step numbers them, from 1.
+pub const PACKED: [str; 64] = [
+    "stats.txt", "weapons.txt", "gear.txt", "coins.txt", "bases.txt", "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf",
+    "AlegreyaSC_700Bold.ttf", "barl_100.png", "barl_125.png", "barl_150.png", "barl_200.png", "barm_100.png", "barm_125.png",
+    "barm_150.png", "barm_200.png", "barr_100.png", "barr_125.png", "barr_150.png", "barr_200.png", "btnl_100.png",
+    "btnl_125.png", "btnl_150.png", "btnl_200.png", "btnr_100.png", "btnr_125.png", "btnr_150.png", "btnr_200.png",
+    "head0_100.png", "head0_125.png", "head0_150.png", "head0_200.png", "head1_100.png", "head1_125.png", "head1_150.png",
+    "head1_200.png", "head2_100.png", "head2_125.png", "head2_150.png", "head2_200.png", "head3_100.png", "head3_125.png",
+    "head3_150.png", "head3_200.png", "head4_100.png", "head4_125.png", "head4_150.png", "head4_200.png", "head5_100.png",
+    "head5_125.png", "head5_150.png", "head5_200.png", "head6_100.png", "head6_125.png", "head6_150.png", "head6_200.png",
+    "railh_100.png", "railh_125.png", "railh_150.png", "railh_200.png", "railv_100.png", "railv_125.png", "railv_150.png",
+    "railv_200.png"]
+
+/// Where one of them is in the project folder.
+pub fn packed_path(dir: str, name: str) -> str {
+    "$dir/${if name.ends_with(".ttf") { "fonts" } else if name.ends_with(".png") { "art/baked" } else { "data" }}/$name"
+}
+
+/// Where a carried file is in memory, and its size. It stays there as long as the app runs.
+@derive(Copy)
+priv struct Kept {
+    priv at: u64
+    priv size: u32
+}
+
+/// `dir` is the project folder for test runs. When it's empty, the files come out of the exe itself.
+priv fn carried(dir: str, name: str) -> Kept needs { Gdi, std.sys.Fs } {
+    if dir != "" {
+        let raw = std.sys.Fs.read(packed_path(dir, name)) ?? { return Kept { at: 0, size: 0 } }
+        let at = Gdi.alloc(0, raw.len())
+        if at != 0 { Gdi.put(at, raw, raw.len()) }
+        return Kept { at, size: raw.len().to_u32() }
+    }
+    for i in 0..PACKED.len() {
+        if PACKED[i] != name { continue }
+        let info = Gdi.find(0, i + 1, 10)
+        if info != 0 { return Kept { at: Gdi.lock(Gdi.resource(0, info)), size: Gdi.size(0, info) } }
+    }
+    Kept { at: 0, size: 0 }
+}
+
+@derive(Copy)
+pub struct Pic {
+    pub image: u64 = 0
+    pub w: i32 = 0
+    pub h: i32 = 0
+}
+
+/// Everything loaded once and kept: pictures at the size this screen needs, fonts, and the ways text is lined up.
+pub struct Paint {
+    pub dir: str = ""
+    /// How much bigger than normal Windows shows things: 1.5 for 150%.
+    pub k: f32 = 1.0
+    pub tight: u64 = 0
+    pub right: u64 = 0
+    priv mid: u64 = 0
+    priv own: u64 = 0
+    priv art: Map<str, Pic> = Map.new()
+    priv sizes: Map<str, RectF> = Map.new()
+}
+
+pub fn Paint.new(dir: str, k: f32) -> Paint needs { Gdi, std.sys.Fs } {
+    let token: u64 = 0
+    let _ = Gdi.startup(mut token, GdiStart { version: 1, pad: 0, debug: 0, no_thread: 0, no_codecs: 0 }, 0)
+    let p = Paint { dir: dir.clone(), k }
+    let _ = Gdi.collection(mut p.own)
+    for name in ["Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf", "AlegreyaSC_700Bold.ttf"] {
+        let f = carried(dir, name)
+        if f.at == 0 { continue }
+        let _ = Gdi.add_font(p.own, f.at, f.size.to_i32())
+        // for normal buttons and lists
+        let n: u32 = 0
+        let _ = Gdi.shared_font(f.at, f.size, 0, mut n)
+    }
+    let base: u64 = 0
+    let _ = Gdi.typographic(mut base)
+    let _ = Gdi.copy_format(base, mut p.tight)
+    Gdi.format_flags(p.tight, 0)
+    Gdi.format_cut(p.tight, 0)
+    let _ = Gdi.copy_format(p.tight, mut p.right)
+    Gdi.format_across(p.right, 2)
+    Gdi.format_flags(p.right, 0x1000) // never wraps
+    let _ = Gdi.copy_format(base, mut p.mid)
+    Gdi.format_flags(p.mid, 0)
+    Gdi.format_across(p.mid, 1)
+    Gdi.format_down(p.mid, 1)
+    Gdi.format_cut(p.mid, 3) // ends in ...
+    for name in PICTURES { p.art.insert(name.clone(), load_pic(dir, name, k)) }
+    p
+}
+
+/// If one of the app's own fonts can't be loaded, the Windows one is used.
+priv fn Paint.font(p: Paint, name: str, style: i32, other: str, px: f32) -> u64 needs { Gdi } {
+    let family: u64 = 0
+    let font: u64 = 0
+    if Gdi.family(wide(name), p.own, mut family) == 0 && Gdi.font(family, px, style, 2, mut font) == 0 { return font }
+    let _ = Gdi.family(wide(other), 0, mut family)
+    let _ = Gdi.font(family, px * 0.92, 0, 2, mut font)
+    font
+}
+pub fn Paint.body(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Barlow", 0, "Segoe UI", px) }
+pub fn Paint.semi(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Barlow SemiBold", 0, "Segoe UI Semibold", px) }
+pub fn Paint.title(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Alegreya SC", 1, "Segoe UI Semibold", px) }
+
+pub fn Paint.px(p: Paint, v: f64) -> i32 { std.f64.round_ties_even(v * p.k.to_f64()).to_i32() }
+
+/// The names of the pictures. Loaded at the start, at the size this screen needs, so drawing never reads a file.
+const PICTURES: [str; 14] = ["barl", "barm", "barr", "btnl", "btnr", "railh", "railv", "head0", "head1", "head2", "head3", "head4", "head5", "head6"]
+
+/// One that couldn't be loaded is empty, and simply isn't drawn.
+pub fn Paint.get(p: Paint, name: str) -> Pic { p.art.get_cloned(name) ?? Pic {} }
+
+priv fn load_pic(dir: str, name: str, k: f32) -> Pic needs { Gdi, std.sys.Fs } {
+    let tag = if k <= 1.01 { "100" } else if k <= 1.26 { "125" } else if k <= 1.51 { "150" } else { "200" }
+    let z = k * 100.0 / num(tag).to_f32()
+    let f = carried(dir, "${name}_$tag.png")
+    let from: u64 = 0
+    // ponytail: the stream isn't released, about 1 MB once. Needs a COM call if that ever matters.
+    if f.at == 0 || Gdi.load(Gdi.mem_stream(f.at, f.size), mut from) != 0 { return Pic {} }
+    let w0: u32 = 0
+    let h0: u32 = 0
+    Gdi.width(from, mut w0)
+    Gdi.height(from, mut h0)
+    let w = std.num.max(1, std.f64.round_ties_even((w0.to_f32() * z).to_f64()).to_i32())
+    let h = std.num.max(1, std.f64.round_ties_even((h0.to_f32() * z).to_f64()).to_i32())
+    let to: u64 = 0
+    let g: u64 = 0
+    let made = Pic {}
+    if Gdi.bitmap(w, h, 0, PARGB, 0, mut to) == 0 && Gdi.graphics(to, mut g) == 0 {
+        if w != w0.to_i32() {
+            Gdi.stretching(g, 7)
+            Gdi.offset(g, 2)
+        }
+        Gdi.part(g, from, 0, 0, w, h, 0, 0, w0.to_i32(), h0.to_i32(), 2, 0, 0, 0)
+        Gdi.drop_graphics(g)
+        made = Pic { image: to, w, h }
+    }
+    Gdi.drop_image(from)
+    made
+}
+
+pub fn put_pic(g: u64, b: Pic, x: i32, y: i32, sx: i32, sy: i32, w: i32, h: i32) needs { Gdi } {
+    if w > 0 && h > 0 { Gdi.part(g, b.image, x, y, w, h, sx, sy, w, h, 2, 0, 0, 0) }
+}
+
+/// Braided strips down both sides and along the bottom.
+pub fn Paint.rails(p: Paint, g: u64, x: i32, y: i32, w: i32, h: i32) needs { Gdi } {
+    let v = p.get("railv")
+    let u = p.get("railh")
+    if v.h == 0 || u.w == 0 { return }
+    let i: i32 = 0
+    while i < h {
+        let n = std.num.min(v.h, h - i)
+        put_pic(g, v, x, y + i, 0, 0, v.w, n)
+        put_pic(g, v, x + w - v.w, y + i, 0, 0, v.w, n)
+        i += v.h
+    }
+    i = 0
+    while i < w {
+        put_pic(g, u, x + i, y + h - u.h, 0, 0, std.num.min(u.w, w - i), u.h)
+        i += u.w
+    }
+}
+pub fn Paint.rail(p: Paint) -> i32 { p.get("railv").w }
+
+/// A title bar ("bar") or a button ("btn"), as wide as asked.
+pub fn Paint.plate(p: Paint, g: u64, kind: str, w: i32) needs { Gdi } {
+    let l = p.get("${kind}l")
+    let r = p.get("${kind}r")
+    let a = std.num.min(l.w, w)
+    put_pic(g, l, 0, 0, 0, 0, a, l.h)
+    if kind == "bar" {
+        let m = p.get("barm")
+        let x = l.w
+        while x < w && m.w > 0 {
+            put_pic(g, m, x, 0, 0, 0, std.num.min(m.w, w - x), m.h)
+            x += m.w
+        }
+    }
+    let b = std.num.min(r.w, w - (if w < l.w + r.w { w / 3 } else { 0 }))
+    put_pic(g, r, w - b, 0, r.w - b, 0, b, r.h)
+}
+
+pub fn fill_box(g: u64, c: u32, x: i32, y: i32, w: i32, h: i32) needs { Gdi } {
+    let b: u64 = 0
+    if Gdi.brush(c, mut b) != 0 { return }
+    Gdi.fill_whole(g, b, x, y, w, h)
+    Gdi.drop_brush(b)
+}
+
+pub fn draw_text(g: u64, s: str, font: u64, c: u32, at: RectF, format: u64) needs { Gdi } {
+    if s == "" { return }
+    let b: u64 = 0
+    if Gdi.brush(c, mut b) != 0 { return }
+    let u = std.utf16.utf8_to_utf16(s)
+    Gdi.text(g, u, u.len().to_i32(), font, at, format, b)
+    Gdi.drop_brush(b)
+}
+
+/// Letters that look cut into the metal: dark edge above, light edge below.
+pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF) needs { Gdi } {
+    let d = if p.k > 1.0 { p.k } else { 1.0 }
+    Gdi.text_hint(g, 3)
+    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, p.mid)
+    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, p.mid)
+    draw_text(g, s, font, c, r, p.mid)
+    Gdi.text_hint(g, 5)
+}
+
+/// Measuring text is slow, and every card is measured before it's drawn, so sizes are remembered.
+pub fn Paint.text_size(mut p: Paint, g: u64, s: str, font: u64, room: f32) -> RectF needs { Gdi } {
+    if s == "" { return RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 } }
+    let across = room.to_i32()
+    let key = "$font $across $s"
+    if p.sizes.get_cloned(key) is .Some(z) { return z }
+    let out = RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+    let u = std.utf16.utf8_to_utf16(s)
+    let _ = Gdi.measure(g, u, u.len().to_i32(), font, RectF { x: 0.0, y: 0.0, w: across.to_f32(), h: 999999.0 }, p.tight, mut out, 0, 0)
+    if p.sizes.len() > 400 { p.sizes = Map.new() }
+    p.sizes.insert(key, out)
+    out
+}
+
+/// A picture shared directly with Windows. The card is drawn into it once; Windows does the fading and the see-through edges on its own.
+@derive(Copy)
+pub struct Sheet {
+    pub w: i32 = 0
+    pub h: i32 = 0
+    pub dc: u64 = 0
+    pub image: u64 = 0
+    priv bits: u64 = 0
+    priv bmp: u64 = 0
+    priv old: u64 = 0
+}
+
+/// `image` is 0 if there's no memory for it.
+pub fn Sheet.new(w: i32, h: i32) -> Sheet needs { Gdi } {
+    let s = Sheet { w, h }
+    s.dc = Gdi.memory_dc(0)
+    let info = BitmapInfo { size: 40, w, h: 0 - h, planes: 1, bits: 32, compression: 0, bytes: 0, per_meter_x: 0, per_meter_y: 0, used: 0, important: 0, colour: 0 }
+    s.bmp = Gdi.picture(s.dc, info, 0, mut s.bits, 0, 0)
+    if s.dc == 0 || s.bmp == 0 || s.bits == 0 { return s }
+    s.old = Gdi.choose(s.dc, s.bmp)
+    let _ = Gdi.bitmap(w, h, w * 4, PARGB, s.bits, mut s.image)
+    s
+}
+
+pub fn Sheet.drop(mut s: Sheet) needs { Gdi } {
+    if s.image != 0 { Gdi.drop_image(s.image) }
+    if s.old != 0 { let _ = Gdi.choose(s.dc, s.old) }
+    if s.bmp != 0 { let _ = Gdi.drop_object(s.bmp) }
+    if s.dc != 0 { let _ = Gdi.drop_dc(s.dc) }
+    s = Sheet {}
+}
+
+pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {
+    let n = (s.w * s.h).to_u64()
+    let v: Vec<u32> = Vec.filled(n, 0)
+    if s.bits != 0 { Gdi.get_pixels(mut v, s.bits, n * 4) }
+    v
+}
+
+/// A quick smooth resize of a picture's pixels into this one's top left corner.
+pub fn Sheet.shrink(s: Sheet, from: Vec<u32>, fw: i32, fh: i32, want_w: i32, want_h: i32) needs { Gdi } {
+    let w = std.num.max(1, std.num.min(want_w, s.w))
+    let h = std.num.max(1, std.num.min(want_h, s.h))
+    if s.bits == 0 || from.len() != (fw * fh).to_u64() || from.is_empty() { return }
+    let sx = ((fw << 16) / w).to_u64()
+    let sy = ((fh << 16) / h).to_u64()
+    let row: Vec<u32> = Vec.filled(w.to_u64(), 0)
+    let line = fw.to_u64()
+    let fy: u64 = 0
+    for y in 0..h.to_u64() {
+        let y0 = fy >> 16
+        let v = (fy >> 11 & 31).to_u32()
+        let v1 = 32 - v
+        let a = y0 * line
+        let b = if y0 + 1 < fh.to_u64() { a + line } else { a }
+        let fx: u64 = 0
+        for x in 0..w.to_u64() {
+            let i = fx >> 16
+            let j = if i + 1 < line { i + 1 } else { i }
+            let u = (fx >> 13 & 7).to_u32()
+            row[x] = blend(from[a + i], from[a + j], from[b + i], from[b + j], (8 - u) * v1, u * v1, (8 - u) * v, u * v)
+            fx += sx
+        }
+        Gdi.put_pixels(s.bits + y * s.w.to_u64() * 4, row, row.len() * 4)
+        fy += sy
+    }
+}
+
+/// The four shares add up to 256, so no colour can spill into the next.
+priv fn blend(p: u32, q: u32, m: u32, n: u32, c0: u32, c1: u32, c2: u32, c3: u32) -> u32 {
+    if p == q && p == m && p == n { return p }
+    let low: u32 = 0xFF00FF
+    let rb = (p & low) * c0 + (q & low) * c1 + (m & low) * c2 + (n & low) * c3
+    let ag = (p >> 8 & low) * c0 + (q >> 8 & low) * c1 + (m >> 8 & low) * c2 + (n >> 8 & low) * c3
+    (rb >> 8 & low) | (ag & 0xFF00FF00)
+}

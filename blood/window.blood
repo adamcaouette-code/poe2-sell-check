@@ -1,0 +1,390 @@
+/// The card's window: where it goes, when it closes, and how it moves. Card.cs. What is on it is in card.blood.
+/// Everything it needs to hear is read from the app's own message loop, so Windows never calls into this code.
+namespace sellcheck
+
+@repr(C) @derive(Copy)
+pub struct Msg {
+    pub window: u64
+    pub what: u32
+    pad: u32
+    pub w: u64
+    pub l: u64
+    pub time: u32
+    pub x: i32
+    pub y: i32
+    pad2: u32
+}
+pub fn Msg.none() -> Msg { Msg { window: 0, what: 0, pad: 0, w: 0, l: 0, time: 0, x: 0, y: 0, pad2: 0 } }
+/// The mouse's place in the window.
+pub fn Msg.at(m: Msg) -> (i32, i32) { (signed16(m.l), signed16(m.l >> 16)) }
+priv fn signed16(v: u64) -> i32 {
+    let n = (v & 65535).to_i32()
+    if n > 32767 { n - 65536 } else { n }
+}
+
+@repr(C) @derive(Copy)
+pub struct PointL {
+    x: i32
+    y: i32
+}
+@repr(C) @derive(Copy)
+pub struct RectL {
+    left: i32
+    top: i32
+    right: i32
+    bottom: i32
+}
+@repr(C) @derive(Copy)
+pub struct Monitor {
+    size: u32
+    whole: RectL
+    work: RectL
+    flags: u32
+}
+/// How see-through: `alpha` for the whole window, on top of the picture's own edges.
+@repr(C) @derive(Copy)
+pub struct Blend {
+    op: u8
+    flags: u8
+    alpha: u8
+    format: u8
+}
+@repr(C) @derive(Copy)
+pub struct WindowKind {
+    size: u32
+    style: u32
+    answer: u64
+    extra: i32
+    extra2: i32
+    module: u64
+    icon: u64
+    cursor: u64
+    back: u64
+    menu: u64
+    name: u64
+    small_icon: u64
+}
+
+pub extern service WinCard {
+    fn module(name: u64) -> u64 = "GetModuleHandleW"
+    fn library(@ptr name: [u16]) -> u64 = "LoadLibraryW"
+    fn address(module: u64, name: std.ffi.CStr) -> u64 = "GetProcAddress"
+    fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
+    fn copy(to: u64, @ptr from: [u16], size: u64) = "RtlMoveMemory"
+    fn kind(k: WindowKind) -> u16 = "RegisterClassExW"
+    fn create(ex: u32, kind: u64, title: u64, style: u32, x: i32, y: i32, w: i32, h: i32, parent: u64, menu: u64, module: u64, extra: u64) -> u64 = "CreateWindowExW"
+    fn destroy(h: u64) -> i32 = "DestroyWindow"
+    fn show(h: u64, how: i32) -> i32 = "ShowWindow"
+    fn place(h: u64, after: u64, x: i32, y: i32, w: i32, hh: i32, flags: u32) -> i32 = "SetWindowPos"
+    fn picture(h: u64, screen: u64, at: PointL, size: PointL, from: u64, start: PointL, key: u32, how: Blend, flags: u32) -> i32 = "UpdateLayeredWindow"
+    fn timer(h: u64, id: u64, ms: u32, call: u64) -> u64 = "SetTimer"
+    fn stop_timer(h: u64, id: u64) -> i32 = "KillTimer"
+    fn cursor(mut at: PointL) -> i32 = "GetCursorPos"
+    fn button(vk: i32) -> i16 = "GetAsyncKeyState"
+    fn load_cursor(module: u64, id: u64) -> u64 = "LoadCursorW"
+    fn use_cursor(c: u64) -> u64 = "SetCursor"
+    fn monitor(at: u64, how: u32) -> u64 = "MonitorFromPoint"
+    fn monitor_info(m: u64, mut info: Monitor) -> i32 = "GetMonitorInfoW"
+}
+
+const ENTRY_MS: f64 = 120.0
+const ANIM: u64 = 1
+const DRIFT: u64 = 2
+const AWAY: u64 = 3
+/// Timers of the app itself start here.
+pub const APP_TIMERS: u64 = 100
+
+/// What a click on the card asks for. The card has already closed by then.
+@derive(Copy, Eq, Show)
+pub enum CardClick { None, Listings, Link }
+
+pub struct CardWindow {
+    pub look: CardLook
+    pub p: Paint
+    pub window: u64 = 0
+    pub open: bool = false
+    /// The chosen card text size.
+    pub text_scale: f64 = 1.0
+    /// Goes up with every new card, so a late answer can tell whether its card is still the one on screen.
+    pub number: u64 = 0
+    priv full: Box = Box {}
+    priv anchor: PointL
+    priv home: i32 = 0
+    priv work: RectL
+    priv moving: bool = false
+    priv began: u64 = 0
+    /// Nanoseconds, like every time here. 0 means not set.
+    priv left_at: u64 = 0
+    priv hold_until: u64 = 0
+    priv pressed: bool = false
+    priv sheet: Sheet = Sheet {}
+    priv small: Sheet = Sheet {}
+    priv pixels: Vec<u32> = []
+    priv arrow: u64 = 0
+    priv hand: u64 = 0
+}
+
+pub fn CardWindow.new(move p: Paint) -> CardWindow needs { Gdi, WinCard } {
+    let look = CardLook.new(p)
+    let me = WinCard.module(0)
+    // The window has nothing of its own to say, so Windows' own answers are used for it.
+    let answer = WinCard.address(WinCard.library(wide("user32.dll")), c"DefWindowProcW")
+    let name = kept_name("PoE2SellCheck.Card")
+    let kind = WinCard.kind(WindowKind { size: 80, style: 0, answer, extra: 0, extra2: 0, module: me, icon: 0, cursor: 0, back: 0, menu: 0, name, small_icon: 0 })
+    // never takes the focus, see-through edges, not in Alt+Tab, always on top
+    let window = WinCard.create(0x08000000 | 0x80000 | 0x80 | 0x8, kind.to_u64(), 0, 0x80000000, 0, 0, 1, 1, 0, 0, me, 0)
+    CardWindow { look, p, window, anchor: PointL { x: 0, y: 0 }, work: RectL { left: 0, top: 0, right: 0, bottom: 0 },
+        arrow: WinCard.load_cursor(0, 32512), hand: WinCard.load_cursor(0, 32649) }
+}
+
+/// Windows looks at a class's name through its address, so it has to stay in one place. Kept as long as the app runs.
+pub fn kept_name(s: str) -> u64 needs { WinCard } {
+    let name = wide(s)
+    let at = WinCard.alloc(0x40, name.len() * 2)
+    if at != 0 { WinCard.copy(at, name, name.len() * 2) }
+    at
+}
+
+priv fn work_area(at: PointL) -> RectL needs { WinCard } {
+    let zero = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let info = Monitor { size: 40, whole: zero, work: zero, flags: 0 }
+    let packed = (at.x.to_i64() & 0xFFFFFFFF).to_u64() | (at.y.to_i64() & 0xFFFFFFFF).to_u64() << 32
+    let _ = WinCard.monitor_info(WinCard.monitor(packed, 2), mut info)
+    info.work
+}
+
+/// Also true for a quick click since the last look.
+priv fn clicked() -> bool needs { WinCard } {
+    let l = WinCard.button(1) != 0
+    let r = WinCard.button(2) != 0
+    l || r
+}
+
+priv fn mouse_at() -> PointL needs { WinCard } {
+    let p = PointL { x: 0, y: 0 }
+    let _ = WinCard.cursor(mut p)
+    p
+}
+
+priv fn CardWindow.put(c: CardWindow, s: Sheet, x: i32, y: i32, w: i32, h: i32, alpha: u8) needs { WinCard } {
+    let _ = WinCard.picture(c.window, 0, PointL { x, y }, PointL { x: w, y: h }, s.dc, PointL { x: 0, y: 0 }, 0, Blend { op: 0, flags: 0, alpha, format: 1 }, 2)
+}
+
+priv fn CardWindow.paint(mut c: CardWindow) needs { Gdi } {
+    if c.sheet.w != c.full.w || c.sheet.h != c.full.h {
+        c.sheet.drop()
+        c.sheet = Sheet.new(c.full.w, c.full.h)
+    }
+    c.look.paint(mut c.p, c.sheet)
+}
+
+priv fn CardWindow.redraw(mut c: CardWindow) needs { Gdi, WinCard } {
+    if c.moving { return }
+    c.paint()
+    c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
+}
+
+pub fn CardWindow.show(mut c: CardWindow, move r: Answer, x: i32, y: i32) needs { Gdi, WinCard, std.sys.Clock } {
+    let at = PointL { x, y }
+    c.stop_moving()
+    c.hold_until = if std.slice.any(r.lines, { l => l.kind == 'w' }) { std.sys.Clock.now() + 10000000000 } else { 0 }
+    c.number += 1
+    c.left_at = 0
+    c.pressed = false
+    c.anchor = at
+    c.work = work_area(at)
+    c.look.r = move r
+    c.look.over_listings = false
+    c.look.over_recent = false
+    c.look.scale = 1.0
+    if c.text_scale > 1.0 {
+        // the size is settled now, so the card doesn't change width when its details open
+        c.look.more = true
+        c.look.measure(mut c.p)
+        let most = (c.work.bottom - c.work.top).to_f64() / c.look.tall.to_f64()
+        c.look.scale = std.num.max(1.0, std.num.min(c.text_scale, most)).to_f32()
+    }
+    c.look.more = false
+    c.look.measure(mut c.p)
+    let (w, h) = c.look.size(c.p)
+    c.full = card_place(at, w, h, c.p.zoom(14.0), c.work)
+    c.home = c.full.y
+    c.paint()
+    c.pixels = c.sheet.pixels()
+    c.began = std.sys.Clock.now()
+    c.moving = true
+    c.step()
+    if !c.open { let _ = WinCard.show(c.window, 4) }
+    c.open = true
+    let _ = WinCard.place(c.window, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
+    let _ = WinCard.timer(c.window, ANIM, 10, 0)
+    let _ = WinCard.timer(c.window, DRIFT, 150, 0)
+    let _ = clicked()
+    let _ = WinCard.timer(c.window, AWAY, 25, 0)
+}
+
+/// Beside the mouse, on its right if there's room, and always on the screen.
+priv fn card_place(at: PointL, w: i32, h: i32, gap: i32, a: RectL) -> Box {
+    let x = if at.x + gap + w > a.right { at.x - gap - w } else { at.x + gap }
+    Box { x: std.num.max(a.left, x), y: std.num.max(a.top, std.num.min(at.y - h / 2, a.bottom - h)), w, h }
+}
+
+pub fn CardWindow.dismiss(mut c: CardWindow) needs { WinCard } {
+    if !c.open { return }
+    for id in [ANIM, DRIFT, AWAY] { let _ = WinCard.stop_timer(c.window, id) }
+    c.moving = false
+    c.open = false
+    let _ = WinCard.show(c.window, 0)
+}
+
+priv fn CardWindow.stop_moving(mut c: CardWindow) needs { WinCard } {
+    c.moving = false
+    let _ = WinCard.stop_timer(c.window, ANIM)
+}
+
+/// Entry: a 0.12 second fade while the card grows from 96% to full size. The picture is drawn once and only stretched, so it stays smooth.
+priv fn CardWindow.step(mut c: CardWindow) needs { Gdi, WinCard, std.sys.Clock } {
+    if !c.moving { return }
+    let k = (std.sys.Clock.now() - c.began).to_f64() / 1000000.0 / ENTRY_MS
+    if k >= 1.0 {
+        c.stop_moving()
+        c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
+        return
+    }
+    let ease = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)
+    let z = 0.96 + 0.04 * ease
+    let w = round_even(c.full.w.to_f64() * z).to_i32()
+    let h = round_even(c.full.h.to_f64() * z).to_i32()
+    if c.small.w != c.full.w || c.small.h != c.full.h {
+        c.small.drop()
+        c.small = Sheet.new(c.full.w, c.full.h)
+    }
+    c.small.shrink(c.pixels, c.full.w, c.full.h, w, h)
+    let x = if c.anchor.x <= c.full.x { c.full.x } else { c.full.x + c.full.w - w }
+    c.put(c.small, x, c.full.y + (c.full.h - h) / 2, w, h, (ease * 255.0).to_u8())
+}
+
+/// Opens or closes the details. The card keeps its place and only grows downwards, unless the screen ends first.
+priv fn CardWindow.details(mut c: CardWindow, on: bool) needs { Gdi, WinCard } {
+    c.look.more = on
+    c.left_at = 0
+    c.fit(if on { c.full.y } else { c.home })
+}
+
+priv fn CardWindow.fit(mut c: CardWindow, y: i32) needs { Gdi, WinCard } {
+    c.look.measure(mut c.p)
+    let (_, h) = c.look.size(c.p)
+    c.full.h = h
+    c.full.y = std.num.max(c.work.top, std.num.min(y, c.work.bottom - h))
+    c.redraw()
+}
+
+/// The price came in for the card with this number. Too late if another card is up, or none.
+pub fn CardWindow.answer(mut c: CardWindow, number: u64, move r: Answer) needs { Gdi, WinCard, std.sys.Clock } {
+    if !c.open || c.number != number { return }
+    c.stop_moving()
+    c.hold_until = std.sys.Clock.now() + 5000000000
+    c.look.r = move r
+    c.fit(c.full.y)
+}
+
+/// A place in the picture before it was scaled up.
+priv fn CardWindow.unscaled(c: CardWindow, x: i32, y: i32) -> (i32, i32) { ((x.to_f32() / c.look.scale).to_i32(), (y.to_f32() / c.look.scale).to_i32()) }
+
+priv fn CardWindow.on_card(c: CardWindow, at: PointL) -> bool {
+    let (x, y) = c.unscaled(at.x - c.full.x, at.y - c.full.y)
+    c.look.inside(c.p, x, y)
+}
+
+/// Far from both the card and the place it was asked for.
+priv fn CardWindow.drifted(c: CardWindow, at: PointL) -> bool {
+    let near = c.p.zoom(50.0)
+    let far = c.p.zoom(140.0)
+    let b = Box { x: c.full.x - near, y: c.full.y - near, w: c.full.w + near * 2, h: c.full.h + near * 2 }
+    !b.has(at.x, at.y) && ((at.x - c.anchor.x).abs() > far || (at.y - c.anchor.y).abs() > far)
+}
+
+/// Takes a message meant for the card's window. Call it for each one from the message loop.
+pub fn CardWindow.hear(mut c: CardWindow, m: Msg) -> CardClick needs { Gdi, WinCard, std.sys.Clock } {
+    if m.window != c.window || !c.open { return .None }
+    match m.what {
+        0x113 => c.tick(m.w),
+        0x200 => {
+            let (x, y) = m.at()
+            c.over(x, y)
+        }
+        0x201 | 0x204 | 0x207 | 0x20B => { c.pressed = true }
+        0x202 | 0x205 | 0x208 | 0x20C => {
+            if !c.pressed { return .None }
+            c.pressed = false
+            let (x, y) = m.at()
+            return c.click(x, y)
+        }
+        _ => {}
+    }
+    .None
+}
+
+priv fn CardWindow.tick(mut c: CardWindow, id: u64) needs { Gdi, WinCard, std.sys.Clock } {
+    if id == ANIM { c.step() }
+    if id == DRIFT && std.sys.Clock.now() >= c.hold_until && c.drifted(mouse_at()) { c.dismiss() }
+    if id == AWAY { c.look_around(mouse_at(), clicked()) }
+}
+
+/// A left or right click anywhere else closes the card. This only looks at the buttons, so the click still reaches the game or the browser.
+priv fn CardWindow.look_around(mut c: CardWindow, at: PointL, click: bool) needs { Gdi, WinCard, std.sys.Clock } {
+    let on = c.on_card(at)
+    if click && !on {
+        c.dismiss()
+        return
+    }
+    if c.moving || c.look.r.act == "" { return }
+    // details while the mouse is on the card
+    if on {
+        c.left_at = 0
+        if !c.look.more { c.details(true) }
+    } else if c.look.more {
+        let now = std.sys.Clock.now()
+        if c.left_at == 0 { c.left_at = now } else if now - c.left_at > 250000000 { c.details(false) }
+    }
+}
+
+priv fn CardWindow.over(mut c: CardWindow, x0: i32, y0: i32) needs { Gdi, WinCard } {
+    let (x, y) = c.unscaled(x0, y0)
+    let a = c.look.listings_row.has(x, y)
+    let b = c.look.recent_link.has(x, y)
+    let _ = WinCard.use_cursor(if a || b { c.hand } else { c.arrow })
+    if a == c.look.over_listings && b == c.look.over_recent { return }
+    c.look.over_listings = a
+    c.look.over_recent = b
+    c.redraw()
+}
+
+priv fn CardWindow.click(mut c: CardWindow, x0: i32, y0: i32) -> CardClick needs { WinCard } {
+    let (x, y) = c.unscaled(x0, y0)
+    if c.look.listings_row.has(x, y) {
+        if c.look.r.url != "" { c.dismiss() }
+        return if c.look.r.url != "" { .Listings } else { .None }
+    }
+    c.dismiss()
+    if c.look.recent_link.has(x, y) { .Link } else { .None }
+}
+
+/// Draws one card out of sight when the app starts, so the first real check is as quick as the rest.
+pub fn CardWindow.warm(mut c: CardWindow) needs { Gdi } {
+    c.look.r = Answer { title: "Warm up", base: "Ready", rarity: "Rare", verdict: "VALUABLE", act: "Sell", big: "2 divine", why: "Warm", sure: "Rough guess",
+        craft: "Craft", craft_sub: "Sub", url: "x", lines: [Line { kind: '+', text: "Life" }, Line { kind: '-', text: "Speed" }, Line { kind: 'i', text: "Info" }] }
+    c.look.more = true
+    c.look.measure(mut c.p)
+    let (w, h) = c.look.size(c.p)
+    c.full = Box { x: 0, y: 0, w, h }
+    c.paint()
+}
+
+test "the card stays on the screen and beside the mouse" {
+    let a = RectL { left: 0, top: 0, right: 1920, bottom: 1040 }
+    assert card_place(PointL { x: 500, y: 500 }, 312, 400, 14, a) == Box { x: 514, y: 300, w: 312, h: 400 }
+    assert card_place(PointL { x: 1900, y: 10 }, 312, 400, 14, a) == Box { x: 1574, y: 0, w: 312, h: 400 }
+    assert card_place(PointL { x: 100, y: 1035 }, 312, 1200, 14, a) == Box { x: 114, y: 0, w: 312, h: 1200 }
+    assert signed16(0xFFFF) == 0 - 1 && signed16(0x10005) == 5
+}

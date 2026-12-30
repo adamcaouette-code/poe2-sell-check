@@ -1,0 +1,308 @@
+/// The settings window. SettingsWindow.cs.
+namespace sellcheck
+
+@repr(C) @derive(Copy)
+pub struct OpenFiles {
+    size: u32
+    pad: u32
+    owner: u64
+    module: u64
+    filter: u64
+    custom: u64
+    custom_room: u32
+    filter_at: u32
+    file: u64
+    room: u32
+    pad2: u32
+    name: u64
+    name_room: u32
+    pad3: u32
+    folder: u64
+    title: u64
+    flags: u32
+    at: u16
+    ending_at: u16
+    ending: u64
+    data: u64
+    hook: u64
+    template: u64
+    pad4: u64
+    pad5: u32
+    more: u32
+}
+pub extern service WinFiles {
+    fn open(o: OpenFiles) -> i32 = "GetOpenFileNameW"
+    fn folder(owner: u64, which: i32, token: u64, flags: u32, @ptr mut to: [u16]) -> i32 = "SHGetFolderPathW"
+}
+
+const KEY_BUTTON: i32 = 100
+const IMPORT: i32 = 101
+const SAVE: i32 = 102
+const BOOT: i32 = 200
+const GET_KEY: i32 = 250
+const LEAGUE: i32 = 300
+const FLOOR: i32 = 301
+const BUILD: i32 = 302
+const FOCUS: i32 = 303
+const SIZE: i32 = 304
+const SAGE: i32 = 350
+const LOOKS_FOR: i32 = 710
+const PROBLEM: i32 = 800
+const FLOORS: [f64; 7] = [1.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0]
+/// Keys that can't check an item: the ones that go with others, Esc, Enter, C, Space and Tab.
+const BAD_KEYS: [u64; 11] = [17, 16, 18, 91, 92, 27, 13, 67, 32, 20, 9]
+
+@derive(Eq, Show)
+pub enum SettingsAsk {
+    None
+    /// This message is dealt with. Don't pass it on.
+    Used
+    Open(str)
+    Saved
+    Closed
+}
+
+pub struct Settings {
+    pub f: Frame
+    /// What is chosen. Filled in by `Saved`; `locked` is left as it was.
+    pub c: Config
+    /// The StashSage key as typed.
+    pub key: str
+    pub boot: bool
+    priv names: Vec<str> = []
+    priv wait: bool = false
+}
+
+pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, "Sell Check $VERSION", 840.0, 510.0, false, 840.0, 510.0, icon)
+    let (l, w) = (24.0f64, 382.0f64)
+    let r = l + w + 28.0
+    f.words("Button that checks an item (click it to change)", l, 62.0, w, false)
+    let _ = f.button("", KEY_BUTTON, p.at(l, 88.0, w, 36.0))
+    f.words("Pick one the game doesn't use, like a mouse side button.", l, 129.0, w, true)
+    f.words("League", l, 162.0, w, false)
+    let league = f.combo(LEAGUE, p.at(l, 186.0, w, 34.0), true)
+    let _ = WinUi.set_text(league, wide(c.league))
+    f.words("Lowest price worth selling", l, 232.0, w, false)
+    let floor = f.combo(FLOOR, p.at(l, 256.0, w, 34.0), false)
+    let near: u64 = 0
+    for i in 0..FLOORS.len() {
+        combo_add(floor, "${FLOORS[i].to_i64()} exalted")
+        if (FLOORS[i] - c.min).abs() < (FLOORS[near] - c.min).abs() { near = i }
+    }
+    combo_choose(floor, near)
+    f.words("StashSage key (optional)", l, 302.0, w, false)
+    let _ = f.edit(key, SAGE, p.at(l, 326.0, w, 34.0), true)
+    f.words("Adds prices for rares. Sends the item's text to StashSage.", l, 364.0, w, true)
+    let _ = f.link("How to get a free key", GET_KEY, Box { x: p.px(l) - 3, y: p.px(384.0), w: p.px(140.0), h: p.px(18.0) })
+    // the right side: comparing gear
+    f.words("Build to compare your gear with", r, 62.0, w, false)
+    let _ = f.combo(BUILD, p.at(r, 88.0, w - 122.0, 34.0), false)
+    let _ = f.button("Import", IMPORT, p.at(r + w - 112.0, 87.0, 112.0, 36.0))
+    f.words("Import a guide's .build file, or a zip with several.", r, 129.0, w, true)
+    f.words("Stats it looks for, most important first", r, 162.0, w, false)
+    let _ = f.say("", LOOKS_FOR, p.at(r - 3.0, 188.0, w, 104.0), true)
+    f.words("What matters most to you", r, 302.0, w, false)
+    let focus = f.combo(FOCUS, p.at(r, 326.0, w, 34.0), false)
+    for x in ["What my build asks for", "More damage", "Staying alive"] { combo_add(focus, x) }
+    combo_choose(focus, match c.focus { .Build => 0, .Damage => 1, .Defence => 2 })
+    f.words("In the game, hold Ctrl and press your button to compare.", r, 364.0, w, true)
+    f.words("Your first of each is saved. For jewels, save your weakest.", r, 384.0, w, true)
+    // a row for the app itself, under both sides
+    f.words("Card text size", l, 423.0, 140.0, false)
+    let size = f.combo(SIZE, p.at(l + 150.0, 416.0, w - 150.0, 34.0), false)
+    for x in ["Normal", "Large", "Larger"] { combo_add(size, x) }
+    combo_choose(size, std.num.min(2, c.text_size))
+    let _ = f.check("Start with Windows", BOOT, p.at(r, 416.0, w, 34.0), boot)
+    let _ = f.say("", PROBLEM, p.at(l - 3.0, 458.0, w, 44.0), true)
+    let _ = f.button("Save", SAVE, p.at(r + w - 120.0, 462.0, 120.0, 36.0))
+    let s = Settings { f, c: c.clone(), key: key.clone(), boot }
+    s.list_builds(builds, c.build)
+    s.name_key()
+    let _ = WinUi.focus(s.child(KEY_BUTTON))
+    s
+}
+
+priv fn Paint.at(p: Paint, x: f64, y: f64, w: f64, h: f64) -> Box { Box { x: p.px(x), y: p.px(y), w: p.px(w), h: p.px(h) } }
+/// Dim words are small print.
+priv fn Frame.words(f: Frame, text: str, x: f64, y: f64, w: f64, small: bool) needs { WinUi, WinCard, Gdi } {
+    let _ = f.say(text, if small { ID_DIM } else { ID_WORDS }, Box { x: f.p.px(x) - 3, y: f.p.px(y), w: f.p.px(w) + 3, h: f.p.px(if small { 19.0 } else { 23.0 }) }, small)
+}
+priv fn Settings.child(s: Settings, id: i32) -> u64 needs { WinUi } { WinUi.child(s.f.h, id) }
+priv fn Settings.write(s: Settings, id: i32, text: str) needs { WinUi } {
+    let _ = WinUi.set_text(s.child(id), wide(text))
+    let _ = WinUi.redraw(s.child(id), 0, 1)
+}
+
+priv fn Settings.name_key(s: Settings) needs { WinUi } {
+    s.write(KEY_BUTTON, if s.wait { "Press a key or mouse button now..." } else if s.c.trigger == "" { "Click here, then press your button" } else { nice_trigger(s.c.trigger) })
+    s.write(PROBLEM, "")
+}
+
+priv fn Settings.list_builds(s: Settings, b: Builds, pick: str) needs { WinUi, WinCard } {
+    let h = s.child(BUILD)
+    combo_clear(h)
+    combo_add(h, "None")
+    let at: u64 = 0
+    for i in 0..b.all.len() {
+        combo_add(h, b.all[i].name)
+        if at == 0 && b.all[i].name == pick { at = i + 1 }
+    }
+    combo_choose(h, at)
+    s.show_stats(b)
+}
+
+priv fn Settings.show_stats(s: Settings, b: Builds) needs { WinUi } {
+    let i = combo_at(s.child(BUILD))
+    if i <= 0 { return s.write(LOOKS_FOR, "Pick or import a build to see its stats here. Without one, all useful stats count the same.") }
+    let top = b.all[i.to_u64() - 1].top()
+    s.write(LOOKS_FOR, std.text.join(top[..std.num.min(16, top.len())].to_vec(), ", "))
+}
+
+/// The list of leagues came in, or it didn't and `names` is empty.
+pub fn Settings.leagues(mut s: Settings, names: Vec<str>) needs { WinUi, WinCard } {
+    let h = s.child(LEAGUE)
+    let now = window_words(h)
+    if names.is_empty() {
+        if now == "" { let _ = WinUi.set_text(h, wide("Conquerors of Wraeclast")) }
+        return s.write(PROBLEM, "Couldn't load the league list from poe.ninja. Check your internet.")
+    }
+    s.names = names.clone()
+    for x in names { combo_add(h, x) }
+    let _ = WinUi.set_text(h, wide(if now != "" { now } else { names[0].clone() }))
+}
+
+/// What still has to be fixed before saving, or "".
+priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
+    let league = trim_blanks(window_words(s.child(LEAGUE)))
+    let key = trim_blanks(window_words(s.child(SAGE)))
+    if s.c.trigger == "" { return "Choose a button first." }
+    if league == "" || !league_ok(league) { return "Choose your league." }
+    if key != "" && !key_ok(key) { return "That StashSage key doesn't look right. Paste it again." }
+    // if the list couldn't be loaded, there's nothing to compare with
+    if !s.names.is_empty() {
+        let .Some(hit) = s.names.find({ x => std.text.lower(x) == std.text.lower(league) }) else { return "That league isn't on poe.ninja. Pick yours from the list." }
+        league = hit.clone()
+    }
+    s.c.league = league
+    s.key = key
+    s.c.min = FLOORS[std.num.max(0, combo_at(s.child(FLOOR))).to_u64()]
+    s.c.build = if combo_at(s.child(BUILD)) > 0 { window_words(s.child(BUILD)) } else { "" }
+    s.c.focus = match combo_at(s.child(FOCUS)) { 1 => Focus.Damage, 2 => Focus.Defence, _ => Focus.Build }
+    s.c.text_size = std.num.max(0, combo_at(s.child(SIZE))).to_u64()
+    s.boot = WinUi.send(s.child(BOOT), 0xF0, 0, 0) == 1
+    ""
+}
+
+priv fn Settings.caught(mut s: Settings, trigger: str) needs { WinUi } {
+    s.c.trigger = trigger.clone()
+    s.wait = false
+    s.name_key()
+}
+
+/// Waiting for the button that will check items. True if this message was about that.
+priv fn Settings.catch_button(mut s: Settings, m: Msg) -> bool needs { WinUi, WinCard } {
+    if m.what == 0x207 || m.what == 0x20B {
+        s.caught(if m.what == 0x207 { "Mouse:M" } else if m.w >> 16 == 1 { "Mouse:1" } else { "Mouse:2" })
+        return true
+    }
+    if m.what != 0x100 && m.what != 0x104 { return false }
+    if m.w == 27 {
+        s.wait = false
+        s.name_key()
+        return true
+    }
+    let held = [16i32, 17, 18].any({ k => WinCard.button(k) < 0 })
+    let name = key_name(m.w.to_i64())
+    if held || std.slice.any(BAD_KEYS, { k => k == m.w }) || name == "" { s.write(PROBLEM, "Use a single key, without Ctrl, Shift or Alt.") } else { s.caught("Key:$name") }
+    true
+}
+
+/// Takes a message meant for this window.
+pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> SettingsAsk needs { Gdi, WinUi, WinCard, WinFiles, std.sys.Fs } {
+    if WinUi.root(m.window, 2) != s.f.h { return .None }
+    if s.wait && s.catch_button(m) { return .Used }
+    if m.window != s.f.h { return .None }
+    if m.what == UI_CLOSE {
+        s.f.close()
+        return .Closed
+    }
+    if m.what != UI_COMMAND { return .None }
+    let what = (m.w & 65535).to_i32()
+    if what == BUILD && m.w >> 16 == 1 { s.show_stats(builds) }
+    if what >= ID_COMBO || m.w >> 16 != 0 { return .None }
+    match what {
+        100 => {
+            s.wait = true
+            s.name_key()
+        }
+        101 => s.import(mut builds, t),
+        250 => return .Open(SAGE_HELP),
+        // Enter saves too: Windows calls that button 1
+        102 | 1 => {
+            let p = s.problem()
+            s.write(PROBLEM, p)
+            if p == "" {
+                s.f.close()
+                return .Saved
+            }
+        }
+        _ => {}
+    }
+    .None
+}
+
+priv fn Settings.import(s: Settings, mut b: Builds, t: Tables) needs { WinUi, WinCard, WinFiles, std.sys.Fs } {
+    let files = pick_files(s.f.h)
+    if files.is_empty() { return }
+    let (got, problem) = b.import_files(t, files)
+    s.write(PROBLEM, problem)
+    if got.is_empty() { return }
+    s.list_builds(b, got[0].name)
+    if problem == "" && got.len() > 1 { s.write(PROBLEM, "${got.len()} builds imported. Pick the one you're on from the list.") }
+}
+
+/// Asks for build files. Empty if none were picked.
+priv fn pick_files(owner: u64) -> Vec<str> needs { WinUi, WinCard, WinFiles, std.sys.Fs } {
+    let docs: Vec<u16> = Vec.filled(260, 0)
+    let _ = WinFiles.folder(0, 5, 0, 0, mut docs)
+    let end: u64 = 0
+    while end < docs.len() && docs[end] != 0 { end += 1 }
+    // where the game keeps its own
+    let games = std.path.join(std.utf16.utf16_to_utf8_lossy(docs[..end]), r"My Games\Path of Exile 2\BuildPlanner")
+    let any = std.slice.any(std.sys.Fs.list(games) ?? [], { x => x.name.ends_with(".build") })
+    let room: u64 = 65536
+    let file = WinCard.alloc(0x40, room * 2)
+    let (filter, title, folder) = (kept_name("Builds (*.build, *.zip)\0*.build;*.zip\0"), kept_name("Pick a build"), kept_name(if any { games } else { "" }))
+    let ask = OpenFiles { size: 152, pad: 0, owner, module: 0, filter, custom: 0, custom_room: 0, filter_at: 1, file, room: room.to_u32(), pad2: 0, name: 0, name_room: 0, pad3: 0,
+        folder: if any { folder } else { 0 }, title, flags: 0x80000 | 0x200 | 0x1000 | 0x800 | 0x8 | 0x4, at: 0, ending_at: 0, ending: 0, data: 0, hook: 0, template: 0, pad4: 0, pad5: 0, more: 0 }
+    let v: Vec<u16> = Vec.filled(room, 0)
+    let ok = file != 0 && WinFiles.open(ask) != 0
+    if ok { WinUi.read_text(mut v, file, room * 2) }
+    for x in [file, filter, title, folder] { let _ = WinUi.free(x) }
+    if ok { split_files(v) } else { [] }
+}
+
+/// One file comes as a whole path. Several come as their folder and then each name.
+priv fn split_files(v: Vec<u16>) -> Vec<str> {
+    let parts: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..v.len() {
+        if v[i] != 0 { continue }
+        if i == from { break }
+        parts.push(std.utf16.utf16_to_utf8_lossy(v[from..i]))
+        from = i + 1
+    }
+    if parts.len() < 2 { return parts }
+    let out: Vec<str> = []
+    for x in parts[1..] { out.push(std.path.join(parts[0], x)) }
+    out
+}
+
+test "picked files are split into whole paths" {
+    let one = std.utf16.utf8_to_utf16("C:\\a\\x.build\0\0\0")
+    assert split_files(one) == ["C:\\a\\x.build"]
+    let two = split_files(std.utf16.utf8_to_utf16("C:\\a\0x.build\0y.zip\0\0"))
+    assert two.len() == 2 && two[1].ends_with("y.zip") && two[1].starts_with("C:\\a")
+    assert split_files(std.utf16.utf8_to_utf16("\0\0")).is_empty()
+}

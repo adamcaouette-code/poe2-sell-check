@@ -32,6 +32,15 @@ pub fn key_code(trigger: str) -> i64 {
     0
 }
 
+/// The name settings files use for a key with this number, or "".
+pub fn key_name(code: i64) -> str {
+    for x in KEYS.split(";") {
+        let i = x.rfind("=") ?? { continue }
+        if num(x[i + 1..]).to_i64() == code { return x[..i].clone() }
+    }
+    ""
+}
+
 /// Settings come from a file anyone can edit, so only values this program could have written itself are used.
 pub fn trigger_ok(s: str) -> bool { s == "Mouse:1" || s == "Mouse:2" || s == "Mouse:M" || (s.len() < 40 && key_code(s) > 0) }
 
@@ -87,7 +96,7 @@ pub fn nice_trigger(s: str) -> str {
 test "only settings this program could have written are used" {
     for good in ["Mouse:1", "Mouse:2", "Mouse:M", "Key:F5", "Key:Insert", "Key:NumPad0", "Key:OemMinus", "Key:D5"] { assert trigger_ok(good) }
     for bad in ["", "Mouse:3", "Key:", "Key:C", "Key:ControlKey", "Key:Escape", "Key:65", "Key:F5, Shift", "Key:nope", "x"] { assert !trigger_ok(bad) }
-    assert key_code("Key:F5") == 116
+    assert key_code("Key:F5") == 116 && key_name(116) == "F5" && key_name(9999) == ""
     let old = Config.read(["trigger=Key:F5", "league=Conquerors of Wraeclast", "stashsage=abc", "min=25"])
     assert old.trigger == "Key:F5" && old.league == "Conquerors of Wraeclast" && old.locked == "abc" && old.min == 25.0
     let junk = Config.read(["trigger=Mouse:9", "league=a\u{1}b", "min=-4", "min=1e9", "textsize=7", "no equals sign", "=x"])
