@@ -13,6 +13,9 @@ public class Price {
     public double Value, Change, Recent;
     public int Listings = -1;
     public double Volume;
+    // Value is in this coin, and these are the exchange rates that came in the same list. poe.ninja's lists don't all have the same rates.
+    public string Primary = "divine";
+    public Dictionary<string, double> Rates;
     public bool Corrupted;
     public string Variant = "";
     // how many mods every copy has, how many only some have, and the text of the first kind
@@ -100,11 +103,21 @@ public class PriceBook {
     }
 
     // One poe.ninja list: its prices, when they were fetched, and the exchange rates that came with it.
-    class Part {
+    internal class Part {
         public List<Price> L = new List<Price>();
         public Dictionary<string, double> Rates;
         public string Primary = "divine";
         public DateTime At;
+    }
+    // Why a new list must not replace the one already held, or null to take it. The 24 hours let a list that really shrank in.
+    internal static string Refusal(Part had, Part part, DateTime now) {
+        if (had == null) return null;
+        if (part.L.Count == 0 && had.L.Count > 0) return "poe.ninja sent an empty list";
+        if ((now - had.At).TotalHours >= 24) return null;
+        if (part.L.Count * 2 < had.L.Count) return "poe.ninja sent a cut-short list";
+        if (had.Rates != null && had.Rates.Count > 0 && (part.Rates == null || part.Rates.Count == 0))
+            return "poe.ninja sent no exchange rates";
+        return null;
     }
     readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
     readonly Dictionary<string, DateTime> failed = new Dictionary<string, DateTime>();
@@ -123,11 +136,12 @@ public class PriceBook {
             part.Rates = new Dictionary<string, double>();
             var r = Child(core, "rates");
             if (r != null)
-                foreach (var k in r.Keys) part.Rates[k] = Number(r, k);
+                foreach (var k in r.Keys)
+                    if (Number(r, k) > 0) part.Rates[k] = Number(r, k);
         }
         foreach (IDictionary<string, object> i in List(root, "items")) names[Text(i, "id")] = Text(i, "name");
         foreach (IDictionary<string, object> l in List(root, "lines")) {
-            var p = new Price { Type = type, Value = Number(l, "primaryValue"), At = at };
+            var p = new Price { Type = type, Value = Number(l, "primaryValue"), At = at, Primary = part.Primary, Rates = part.Rates };
             var sp = Child(l, ex ? "sparkline" : "sparkLine");
             if (sp != null) {
                 p.Change = Number(sp, "totalChange");
@@ -190,7 +204,8 @@ public class PriceBook {
             foreach (var type in ExchangeLists.Concat(ItemLists)) {
                 Part p;
                 if (!parts.TryGetValue(type, out p)) continue;
-                if (rt == null && p.Rates != null && p.Rates.Count > 0) {
+                // the Currency list's rates come first. A list with no rates still says which coin it counts in (Hardcore: exalted).
+                if (p.Rates != null && (rt == null || rt.Count == 0 && p.Rates.Count > 0)) {
                     rt = p.Rates;
                     prim = p.Primary;
                     ra = p.At;
@@ -243,8 +258,9 @@ public class PriceBook {
                         var part = Read(t, body, DateTime.Now);
                         Part had;
                         lock (gate) parts.TryGetValue(t, out had);
-                        // never swap good prices for nothing
-                        if (part.L.Count == 0 && had != null && had.L.Count > 0) throw new NetProblem("poe.ninja sent an empty list");
+                        // never swap good prices for nothing, or for a fraction of them
+                        var no = Refusal(had, part, DateTime.Now);
+                        if (no != null) throw new NetProblem(no);
                         string f = FileFor(league, t);
                         Files.Save(f, tmp => File.WriteAllText(tmp, body));
                         lock (gate) {
@@ -288,13 +304,13 @@ public class PriceBook {
         return e.Count > 0 ? e : l;
     }
     // Runeforged and Runemastered copies are separate entries, often worth far more, so the exact base always wins.
+    // A version without a price of its own gets none here, because another version's says nothing about it.
     public List<Price> Uniques(string name, string bas) {
-        string nb = Plain(bas);
+        string nb = Regex.Replace(Plain(bas), "^(superior|exceptional) ", "");
         lock (gate) {
             List<Price> l;
             if (!uniques.TryGetValue(Plain(name), out l)) return new List<Price>();
-            var b = l.Where(p => bas == "" || p.Base == "" || nb.EndsWith(p.LowBase, StringComparison.Ordinal)).ToList();
-            return Exact(b.Count > 0 ? b : l, bas);
+            return bas == "" ? l.ToList() : l.Where(p => p.Base == "" || p.LowBase == nb).ToList();
         }
     }
     public List<Price> UniquesOnBase(string bas) {
@@ -314,39 +330,68 @@ public class PriceBook {
     public double DivEx {
         get {
             double d = In(1, "divine");
-            return d > 0? In(1, "exalted") / d : 0;
+            return d > 0 ? In(1, "exalted") / d : 0;
         }
     }
     public double ChaosEx {
         get {
             double c = In(1, "chaos");
-            return c > 0? In(1, "exalted") / c : 0;
+            return c > 0 ? In(1, "exalted") / c : 0;
         }
     }
-    public string Ask(double v) { return Coins.Ask(In(v, "exalted"), DivEx, ChaosEx, ' '); }
-    public Money Quote(double v) { return Coins.Quote(In(v, "exalted"), DivEx, ChaosEx, ' '); }
+    // An amount in the book's own coin, in another coin. 0 means there's no rate for it, never that it's worth nothing.
     public double In(double v, string cur) {
+        lock (gate) return Turn(v, cur, primary, null);
+    }
+    // n of something poe.ninja lists, in another coin, at the rates of the list it came from. That's the number its own page shows.
+    public double In(Price p, string cur, double n = 1) {
+        if (p.LowName == cur + " orb") return n; // one Exalted Orb is exactly 1 exalted, whatever the rounded figures multiply to
+        lock (gate) return Turn(p.Value * n, cur, p.Primary, p.Rates);
+    }
+    double Turn(double v, string cur, string from, Dictionary<string, double> own) {
+        if (cur == from) return v;
+        double r;
+        if (own != null && own.TryGetValue(cur, out r)) return v * r;
+        if (from != primary) return 0;
+        if (rates.TryGetValue(cur, out r)) return v * r;
+        // no rate given: use the orb's own price
+        Price p;
+        return byName.TryGetValue(cur + " orb", out p) && p.Value > 0 && p.Primary == from ? v / p.Value : 0;
+    }
+    // Exalted per divine and per chaos in the list this price came from.
+    public double DivExOf(Price p) { return Per(p, "divine"); }
+    public double ChaosExOf(Price p) { return Per(p, "chaos"); }
+    double Per(Price p, string cur) {
         lock (gate) {
-            if (cur == primary) return v;
-            double r;
-            if (rates.TryGetValue(cur, out r)) return v * r;
-            // no rate given: use the orb's own price
-            Price p;
-            return byName.TryGetValue(cur + " orb", out p) && p.Value > 0 ? v / p.Value : 0;
+            double c = Turn(1, cur, p.Primary, p.Rates);
+            return c > 0 ? Turn(1, "exalted", p.Primary, p.Rates) / c : 0;
         }
     }
-    public static string Short(double v) {
-        return v >= 100 ? v.ToString("#,0", CultureInfo.InvariantCulture)
-            : v >= 10   ? v.ToString("0", CultureInfo.InvariantCulture)
-            : v >= 1    ? v.ToString("0.#", CultureInfo.InvariantCulture)
-                        : v.ToString("0.##", CultureInfo.InvariantCulture);
+    // What to type into the shop for this market price: the nearest whole orbs.
+    public Money Quote(Price p) {
+        double ex = In(p, "exalted");
+        if (ex > 0 && ex < 0.75) return new Money(0.5, "exalted", ex);
+        return Coins.Quote(ex, DivExOf(p), ChaosExOf(p), ' ', true);
     }
-    public string Fmt(double v) {
-        double d = In(v, "divine"), c = In(v, "chaos"), e = In(v, "exalted");
+    public string Ask(Price p) {
+        var m = Quote(p);
+        return m == null ? Fmt(p) : m.Count < 1 ? "under 1 exalted" : m.Text;
+    }
+    // Three meaningful digits, so what's shown is never more than half a percent off.
+    public static string Short(double v) {
+        if (v >= 100) return v.ToString("#,0", CultureInfo.InvariantCulture);
+        if (v <= 0) return "0";
+        int d = Math.Max(1, Math.Min(8, 2 - (int)Math.Floor(Math.Log10(v))));
+        return v.ToString("0." + new string('#', d), CultureInfo.InvariantCulture);
+    }
+    // n of a listed thing as a value, in the biggest coin it's at least one of.
+    public string Fmt(Price p, double n = 1) {
+        double d = In(p, "divine", n), c = In(p, "chaos", n), e = In(p, "exalted", n);
         if (d >= 1) return Short(d) + " divine";
         if (c >= 1) return Short(c) + " chaos";
         if (e >= 0.01) return Short(e) + " exalted";
-        return "almost nothing";
+        if (e > 0) return "almost nothing";
+        return c > 0 ? Short(c) + " chaos" : d > 0 ? Short(d) + " divine" : "no exchange rate";
     }
 }
 }

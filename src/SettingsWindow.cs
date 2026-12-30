@@ -30,16 +30,33 @@ class SettingsWindow : BronzeWindow {
     public double Min {
         get { return Floors[Math.Max(0, floor.SelectedIndex)]; }
     }
-    public SettingsWindow(string t, string lg, string sk, double min, Icon ic) {
+    readonly ComboBox build, focus;
+    readonly Label looksFor;
+    const string NoBuild = "None";
+    public string BuildName {
+        get { return build.SelectedIndex > 0? build.Text : ""; }
+    }
+    public Compare.Focus Focus {
+        get { return (Compare.Focus)Math.Max(0, focus.SelectedIndex); }
+    }
+    readonly ComboBox size;
+    public int TextSize {
+        get { return Math.Max(0, size.SelectedIndex); }
+    }
+    readonly CheckBox boot;
+    public bool StartWithWindows {
+        get { return boot.Checked; }
+    }
+    public SettingsWindow(string t, string lg, string sk, double min, Icon ic, string bn, Compare.Focus fo, int textSize = 0) {
         trig = t;
         Text = "Sell Check " + Program.Ver;
         Icon = ic;
         Font = Fonts.Body(15 * Art.K);
-        ClientSize = new Size(Art.Px(430), Art.Px(502));
+        ClientSize = new Size(Art.Px(840), Art.Px(510));
         KeyPreview = true;
         var f13 = Fonts.Body(13 * Art.K);
         var fb = Fonts.Title(17 * Art.K);
-        int L = 24, W = 382;
+        int L = 24, W = 382, R = L + W + 28;
         Say("Button that checks an item (click it to change)", L, 62, Art.Fg, Font);
         key = new BronzeButton { Bounds = At(L, 88, W, 36), Font = fb };
         key.Click += (s, e) => {
@@ -63,17 +80,48 @@ class SettingsWindow : BronzeWindow {
         sage = new TextBox { BorderStyle = BorderStyle.None, UseSystemPasswordChar = true, Text = sk, Font = Font };
         Box(sage, L, 326, W);
         Say("Adds prices for rares. Sends the item's text to StashSage.", L, 364, Art.Dim, f13);
-        var get = Say("How to get a free key", L, 384, Art.Link, f13);
-        get.Cursor = Cursors.Hand;
-        get.Click += (s, e) => { Links.Open(Links.SageHelp); };
-        msg = new Label { Bounds = At(L - 3, 410, W, 40), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
+        // a LinkLabel, so it can be reached and opened from the keyboard
+        var get = new LinkLabel { Text = "How to get a free key", Location = new Point(Art.Px(L) - 3, Art.Px(384)), AutoSize = true,
+            Font = f13, BackColor = Art.Bg, LinkColor = Art.Link, ActiveLinkColor = Art.Fg, LinkBehavior = LinkBehavior.HoverUnderline };
+        get.LinkClicked += (s, e) => { Links.Open(Links.SageHelp); };
+        Controls.Add(get);
+        // the right side: comparing gear
+        Say("Build to compare your gear with", R, 62, Art.Fg, Font);
+        build = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        Box(build, R, 88, W - 122);
+        var import = new BronzeButton { Text = "Import", Bounds = At(R + W - 112, 87, 112, 36), Font = fb };
+        import.Click += (s, e) => ImportBuild();
+        Controls.Add(import);
+        Say("Import a guide's .build file, or a zip with several.", R, 129, Art.Dim, f13);
+        Say("Stats it looks for, most important first", R, 162, Art.Fg, Font);
+        looksFor = new Label { Bounds = At(R - 3, 188, W, 104), ForeColor = Art.Dim, Font = f13, BackColor = Art.Bg, UseMnemonic = false };
+        Controls.Add(looksFor);
+        build.SelectedIndexChanged += (s, e) => ShowStats();
+        ListBuilds(bn);
+        Say("What matters most to you", R, 302, Art.Fg, Font);
+        focus = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        focus.Items.AddRange(Compare.FocusNames);
+        focus.SelectedIndex = (int)fo;
+        Box(focus, R, 326, W);
+        Say("In the game, hold Ctrl and press your button to compare.", R, 364, Art.Dim, f13);
+        Say("Your first of each is saved. For jewels, save your weakest.", R, 384, Art.Dim, f13);
+        // a row for the app itself, under both sides
+        Say("Card text size", L, 423, Art.Fg, Font);
+        size = new DarkCombo { Font = Font, DropDownStyle = ComboBoxStyle.DropDownList };
+        size.Items.AddRange(new object[] { "Normal", "Large", "Larger" });
+        size.SelectedIndex = Math.Max(0, Math.Min(2, textSize));
+        Box(size, L + 150, 416, W - 150);
+        boot = new BronzeCheck { Text = "Start with Windows", Checked = Startup.On, Bounds = At(R, 416, W, 34), Font = Font };
+        Controls.Add(boot);
+        msg = new Label { Bounds = At(L - 3, 458, W, 44), ForeColor = Art.Bad, Font = f13, BackColor = Art.Bg };
         Controls.Add(msg);
-        var ok = new BronzeButton { Text = "Save", Bounds = At(L + W - 120, 450, 120, 36), Font = fb };
+        var ok = new BronzeButton { Text = "Save", Bounds = At(R + W - 120, 462, 120, 36), Font = fb };
         ok.Click += (s, e) => {
             msg.Text = Problem();
             if (msg.Text == "") DialogResult = DialogResult.OK;
         };
         Controls.Add(ok);
+        AcceptButton = ok; // Enter saves
         MouseEventHandler mh = (s, e) => {
             if (!wait) return;
             string m = e.Button == MouseButtons.XButton1 ? "Mouse:1"
@@ -110,6 +158,34 @@ class SettingsWindow : BronzeWindow {
             }
         }) { IsBackground = true }
                                .Start();
+    }
+    void ListBuilds(string pick) {
+        build.Items.Clear();
+        build.Items.Add(NoBuild);
+        foreach (var b in Builds.All) build.Items.Add(b.Name);
+        build.SelectedIndex = Math.Max(0, Builds.All.FindIndex(b => b.Name == pick) + 1);
+        ShowStats();
+    }
+    void ShowStats() {
+        var b = build.SelectedIndex > 0 ? Builds.All[build.SelectedIndex - 1] : null;
+        looksFor.Text = b == null ? "Pick or import a build to see its stats here. Without one, all useful stats count the same."
+                                  : string.Join(", ", b.Top().Take(16).ToArray());
+    }
+    void ImportBuild() {
+        using (var d = new OpenFileDialog { Title = "Pick a build", Filter = "Builds (*.build, *.zip)|*.build;*.zip", Multiselect = true,
+            RestoreDirectory = true }) {
+            // where the game keeps its own
+            string games = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"My Games\Path of Exile 2\BuildPlanner");
+            if (System.IO.Directory.Exists(games) && System.IO.Directory.GetFiles(games, "*.build").Length > 0) d.InitialDirectory = games;
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            string problem;
+            var got = Builds.Import(d.FileNames, out problem);
+            msg.Text = problem;
+            if (got.Count == 0) return;
+            ListBuilds(got[0].Name);
+            if (problem == "" && got.Count > 1) msg.Text = got.Count + " builds imported. Pick the one you're on from the list.";
+        }
     }
     // What still has to be fixed before saving, or "".
     string Problem() {

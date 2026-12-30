@@ -57,8 +57,9 @@ static class Fonts {
     public static Font Body(float px) { return Make(body, FontStyle.Regular, "Segoe UI", px); }
     public static Font Semi(float px) { return Make(semi, FontStyle.Regular, "Segoe UI Semibold", px); }
     public static Font Title(float px) { return Make(title, FontStyle.Bold, "Segoe UI Semibold", title != null ? px : px * 0.86f); }
+    internal static float Force = 0; // lets the pictures be made at another screen scale
     public static float Scale {
-        get { using (var g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f; }
+        get { if (Force > 0) return Force; using (var g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f; }
     }
 }
 }

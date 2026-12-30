@@ -16,6 +16,16 @@ public class Mod {
 public class Item {
     public string Class = "", Rarity = "", Name = "", Base = "", AskCur = "";
     public int ILvl, Stack = 1, Prefixes, Suffixes, Hidden;
+    public int Uses; // left on a tablet
+    // The level a character needs to use it. 0 if it doesn't say.
+    public int Level {
+        get {
+            string s;
+            var m = Regex.Match(Props.TryGetValue("Requires", out s) ? s : "", @"Level (\d+)");
+            return m.Success ? Int(m.Groups[1].Value, 1000) : 0;
+        }
+    }
+    public bool Plain; // copied without the lines that tell which mod is which
     public double AskN;
     public bool Unid, Corrupted, Twice, Mirrored, Sanctified, Exceptional;
     public int SkillLv;
@@ -77,8 +87,12 @@ public class Item {
         if (it.Rarity == "Magic") {
             string b = Brain.FindBase(it.Name);
             if (b != "") it.Base = b;
+            // a premium version of a base the tables don't list isn't the plain one
+            foreach (var p in new[] { "Runemastered ", "Runeforged " })
+                if (b != "" && it.Name.Contains(p + b)) it.Base = p + b;
         }
         bool advanced = text.Contains("Modifier \"") || text.Contains("{ ");
+        it.Plain = !advanced && (it.Rarity == "Rare" || it.Rarity == "Magic");
         bool afterIlvl = false;
         foreach (var s in secs.Skip(1)) {
             Mod head = null;
@@ -107,8 +121,8 @@ public class Item {
                     afterIlvl = true;
                     continue;
                 }
-                if ((m = Regex.Match(raw, @"^Stack Size:\s*([\d,\.]+)\s*/")).Success) {
-                    it.Stack = Math.Max(1, Int(Regex.Replace(m.Groups[1].Value, @"[,\.]", ""), 10000000));
+                if ((m = Regex.Match(raw, @"^Stack Size:\s*(\d[\d,\.\s]*)/")).Success) {
+                    it.Stack = Math.Max(1, Int(Regex.Replace(m.Groups[1].Value, @"\D", ""), 10000000));
                     continue;
                 }
                 if (raw.StartsWith("{")) {
@@ -124,17 +138,20 @@ public class Item {
                     continue;
                 }
                 if (!afterIlvl) {
-                    if ((m = Regex.Match(raw, @"^([A-Za-z ]+):\s*(.+)$")).Success) it.Props[m.Groups[1].Value] = m.Groups[2].Value;
+                    if ((m = Regex.Match(raw, @"^([A-Za-z ]+):\s*(.+)$")).Success ||
+                        (m = Regex.Match(raw, @"^(Recovers|Lasts|Consumes) (\d.*)$")).Success)
+                        it.Props[m.Groups[1].Value] = m.Groups[2].Value;
                     continue;
                 }
                 if (raw.StartsWith("(")) continue;
+                if ((m = Regex.Match(raw, @"^(\d+) uses? remaining$")).Success) it.Uses = Int(m.Groups[1].Value, 1000);
                 string kind = head != null ? head.Kind : "";
                 if ((m = Regex.Match(raw, @"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated)\)$")).Success &&
                     (m.Groups[1].Value == "rune" || m.Groups[1].Value == "enchant" || m.Groups[1].Value == "implicit"))
                     kind = m.Groups[1].Value;
                 bool frac = raw.Contains("(fractured)");
                 if (kind == "") {
-                    if (advanced || !Regex.IsMatch(raw, @"\d")) continue;
+                    if (advanced || !Regex.IsMatch(raw, @"\d") && !raw.StartsWith("Allocates ")) continue;
                     kind = "explicit";
                 }
                 it.Mods.Add(MakeMod(raw, kind, head == null ? 0 : head.Tier, frac));
@@ -142,6 +159,8 @@ public class Item {
         }
         return it;
     }
+    // One mod on its own, the way a build file writes it.
+    public static Mod ReadMod(string line) { return MakeMod(line, "explicit", 0, false); }
     static Mod MakeMod(string raw, string kind, int tier, bool frac) {
         string t = raw;
         double sum = 0;
@@ -156,10 +175,17 @@ public class Item {
                 n++;
             }
         }
-        t = Regex.Replace(t, @"(\d)\(-?[\d\.]+--?[\d\.]+\)", "$1");
+        t = Regex.Replace(t, @"(\d)\(-?[\d\.]+(?:--?[\d\.]+)?\)", "$1"); // "+4(3-5)" and "+4(4)" are both +4
         var vals = Regex.Matches(t, @"\d+(?:\.\d+)?").Cast<Match>().Select(x => Num(x.Value)).ToArray();
         string key = Regex.Replace(t, @"[+]?\d+(?:\.\d+)?", "#").ToLowerInvariant();
         return new Mod { Kind = kind, Text = t, Key = key, Tier = tier, V = vals, Roll = n > 0 ? sum / n : -1, Fractured = frac };
+    }
+    // The average hit of one damage type on a weapon, like "Physical Damage".
+    public double Hit(string kind) {
+        string v;
+        if (!Props.TryGetValue(kind, out v)) return 0;
+        var r = Range(v);
+        return (r[0] + r[1]) / 2;
     }
     static double[] Range(string s) {
         double lo = 0, hi = 0;

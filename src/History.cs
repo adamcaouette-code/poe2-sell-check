@@ -38,7 +38,7 @@ static class History {
                 DateTime t;
                 double ex;
                 int tone;
-                if (p.Length < 8 ||
+                if (p.Length < 8 || p[6].Length > 100 || // real prices are short, and a huge one would stall sorting
                     !DateTime.TryParseExact(p[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t) ||
                     !double.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out ex) || !int.TryParse(p[3], out tone))
                     continue;
@@ -81,8 +81,9 @@ static class History {
         var m = System.Text.RegularExpressions.Regex.Match(s.Price, @"([\d.,]+) (divine|chaos|exalted)");
         if (!m.Success) return -1;
         var b = Book == null ? null : Book();
-        double d = b != null && b.DivEx > 0 ? b.DivEx : 291, c = b != null && b.ChaosEx > 0 ? b.ChaosEx : 12;
-        return Item.Num(m.Groups[1].Value) * (m.Groups[2].Value == "divine" ? d : m.Groups[2].Value == "chaos" ? c : 1);
+        string cur = m.Groups[2].Value;
+        double rate = cur == "exalted" ? 1 : b == null ? 0 : cur == "divine" ? b.DivEx : b.ChaosEx;
+        return rate > 0 ? Item.Num(m.Groups[1].Value) * rate : -1; // without a rate the price is unknown, never guessed
     }
     static string Short(string p) {
         return p.Replace("List for about ", "").Replace("Start at ", "").Replace("Average: ", "").Replace("Maybe ", "");

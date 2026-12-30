@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -19,6 +20,8 @@ class App : Form {
                                         after = new System.Windows.Forms.Timer { Interval = 200 };
     bool hotkeyOn, front, paused, setup;
     readonly MouseWatch mouse;
+    readonly Gear gear;
+    bool comparing, compareKeyOn;
     ClipKeep before;
     int tries;
     bool carried, late, keyTakenShown;
@@ -38,9 +41,11 @@ class App : Form {
         card.Book = () => prices;
         icon = MakeIcon();
         History.Load(Path.Combine(dir, "history.tsv"));
-        mouse = new MouseWatch(() => {
+        Builds.Load(Path.Combine(dir, "builds.txt"));
+        gear = new Gear(Path.Combine(dir, "gear.txt"));
+        mouse = new MouseWatch(ctrl => {
             try {
-                BeginInvoke((Action)Press);
+                BeginInvoke((Action)(() => Press(ctrl)));
             } catch {}
         });
         var menu = new ContextMenuStrip();
@@ -52,6 +57,7 @@ class App : Form {
             at = Cursor.Position;
             Finish(t, Item.Parse(t), true);
         });
+        menu.Items.Add(GearMenu());
         var pa = new ToolStripMenuItem("Pause") { CheckOnClick = true };
         pa.Click += (s, e) => { paused = pa.Checked; };
         menu.Items.Add(pa);
@@ -62,6 +68,7 @@ class App : Form {
         menu.Items.Add("Exit", null, (s, e) => Quit());
         tray = new NotifyIcon { Icon = icon, Text = "PoE2 Sell Check " + Program.Ver, Visible = true, ContextMenuStrip = menu };
         tray.DoubleClick += (s, e) => ShowRecent();
+        card.TextScale = Config.TextScales[cfg.TextSize];
         card.Warm();
         card.Browse = Browse;
         History.Book = () => prices;
@@ -124,6 +131,9 @@ class App : Form {
     internal bool HotkeyOn {
         get { return hotkeyOn; }
     }
+    internal bool CompareKeyOn {
+        get { return compareKeyOn; }
+    }
     internal bool Waiting {
         get { return poll.Enabled; }
     }
@@ -147,12 +157,18 @@ class App : Form {
         setup = true;
         Unhook();
         try {
-            using (var f = new SettingsWindow(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon)) {
+            using (var f = new SettingsWindow(cfg.Trigger, cfg.League, cfg.Key, cfg.Min, icon, cfg.Build, cfg.Focus, cfg.TextSize)) {
                 if (f.ShowDialog() != DialogResult.OK) return false;
+                cfg.TextSize = f.TextSize;
+                card.TextScale = Config.TextScales[cfg.TextSize];
+                if (f.StartWithWindows != Startup.On && !Startup.Set(f.StartWithWindows, Assembly.GetExecutingAssembly().Location))
+                    MessageBox.Show("Couldn't change Start with Windows. Your antivirus may have blocked it.", "PoE2 Sell Check");
                 cfg.Trigger = f.Trigger;
                 cfg.League = f.League.Trim();
                 cfg.Key = f.SageKey;
                 cfg.Min = f.Min;
+                cfg.Build = f.BuildName;
+                cfg.Focus = f.Focus;
                 if (!cfg.Save())
                     MessageBox.Show(
                         "Your settings work for now, but they couldn't be saved. Check that your disk isn't full.", "PoE2 Sell Check");
@@ -164,8 +180,9 @@ class App : Form {
         Start();
         keyTakenShown = false;
         TestKey(true);
-        tray.ShowBalloonTip(
-            5000, "PoE2 Sell Check is running", "In the game, hover an item and press: " + Config.Nice(cfg.Trigger), ToolTipIcon.None);
+        tray.ShowBalloonTip(5000, "PoE2 Sell Check is running",
+            "In the game, hover an item and press: " + Config.Nice(cfg.Trigger) + ". Hold Ctrl too to compare it with your gear.",
+            ToolTipIcon.None);
         return true;
     }
     static Icon MakeIcon() {
@@ -204,6 +221,8 @@ class App : Form {
         Keys k;
         if (hotkeyOn || !Enum.TryParse(cfg.Trigger.Substring(4), out k)) return;
         hotkeyOn = Native.RegisterHotKey(Handle, 1, 0x4000, (uint)k); // 0x4000: holding the key down counts once
+        // no message if only this one is taken: checking prices still works
+        if (hotkeyOn) compareKeyOn = Native.RegisterHotKey(Handle, 2, 0x4000 | 2, (uint)k);
         if (hotkeyOn) {
             keyTakenShown = false;
         } else if (!keyTakenShown) {
@@ -249,6 +268,10 @@ class App : Form {
             Native.UnregisterHotKey(Handle, 1);
             hotkeyOn = false;
         }
+        if (compareKeyOn) {
+            Native.UnregisterHotKey(Handle, 2);
+            compareKeyOn = false;
+        }
         mouse.Stop();
     }
     void ShowRecent() {
@@ -262,7 +285,7 @@ class App : Form {
     }
     protected override void WndProc(ref Message m) {
         if (m.Msg == 0x312)
-            Press();
+            Press((int)m.WParam == 2);
         else if (m.Msg == 0x31D && poll.Enabled)
             Poll();
         base.WndProc(ref m);
@@ -297,13 +320,14 @@ class App : Form {
         itemText = "";
         tries = 0;
     }
-    void Press() {
+    void Press(bool ctrl) {
         if ((poll.Enabled && !late) || !Native.GameInFront()) return;
         if (late) {
             Poll();
             if (!poll.Enabled) return;
             GiveUp();
         }
+        comparing = ctrl;
         at = Cursor.Position;
         if (after.Enabled) After();
         carried = before != null;
@@ -350,11 +374,16 @@ class App : Form {
         late = false;
         itemSeq = got;
         itemText = t;
+        after.Start(); // first, so the clipboard is given back even if showing the card fails
         Finish(t, it, false);
-        after.Start();
     }
     // Shows the card for what was copied. manual: picked from the menu, so the same item twice doesn't mean "open the listings".
     void Finish(string text, Item it, bool manual) {
+        if (comparing && it != null && !manual) {
+            lastText = ""; // a plain press on the same item still checks its price
+            card.ShowResult(CompareWithGear(text, it), at, false);
+            return;
+        }
         if (it != null && card.Open && text == lastText && !manual) {
             card.OpenListings();
             return;
@@ -371,6 +400,72 @@ class App : Form {
             History.Add(text, r);
             after.Start();
         }
+    }
+    // Ctrl and the button: saves the item if you're wearing nothing in its place yet, and compares it with your gear otherwise.
+    internal Result CompareWithGear(string text, Item it) {
+        var b = Builds.Find(cfg.Build);
+        try {
+            var slots = gear.SlotsFor(it);
+            if (slots.Length == 0)
+                return new Result { Gear = true, Verdict = "CAN'T COMPARE THIS",
+                    Lines = { new Line('i', "Comparing works for gear, jewels, charms and life and mana flasks.") } };
+            if (it.Unid)
+                return new Result { Gear = true, Title = it.Name, Rarity = it.Rarity, Base = it.Class, Act = "Identify", Big = "first",
+                    Why = "Its mods are still hidden" };
+            string same = gear.Wearing(it, text);
+            if (same != "")
+                return Wear(same, text, it, Gear.Same(gear.TextAt(same)) == Gear.Same(text) ? "You're wearing this" : "Updated in your gear");
+            string free = slots.FirstOrDefault(s => gear.At(s) == null);
+            if (free != null) return Wear(free, text, it, "Added to your gear");
+            var a = Compare.Best(it, slots, gear, b, cfg.Focus);
+            a.Card.Gear = true;
+            if (a.Slot != "") {
+                a.Card.Link = "I'm wearing this now";
+                a.Card.OnLink = () => { card.ShowResult(Wear(a.Slot, text, it, "Swapped in your gear"), at, false); };
+            }
+            return a.Card;
+        } catch (Exception e) {
+            return new Result { Gear = true, Verdict = "COULDN'T READ THIS ITEM",
+                Lines = { new Line('i', "Something in its text wasn't what I expected (" + e.GetType().Name + ").") } };
+        }
+    }
+    // Saves a piece as worn, with a way back.
+    Result Wear(string slot, string text, Item it, string said) {
+        string was = gear.TextAt(slot);
+        bool changed = Gear.Same(was) != Gear.Same(text), ok = !changed || gear.Set(slot, text);
+        var r = new Result { Gear = true, Title = it.Name, Rarity = it.Rarity, Base = it.Base != it.Name ? it.Base : it.Class,
+            Act = "Saved", Big = Gear.Name(slot), Good = { said }, Why = gear.Count + (gear.Count == 1 ? " item saved" : " items saved") };
+        if (!ok) r.Lines.Add(new Line('-', "It couldn't be saved to disk. Check that your disk isn't full."));
+        r.Lines.Add(new Line('i',
+            "Ctrl and your button on another " + (slot.StartsWith("Ring") ? "ring" : Gear.Name(slot)) + " compares it with this one."));
+        if (slot.StartsWith("Jewel")) r.Lines.Add(new Line('i', "Save your weakest jewel: new ones are compared with it."));
+        r.Link = changed ? "Undo" : "Take it out";
+        r.OnLink = () => {
+            gear.Set(slot, changed ? was : null);
+            tray.ShowBalloonTip(3000, "PoE2 Sell Check",
+                gear.At(slot) == null ? "Your " + Gear.Name(slot) + " slot is empty again." : "Back to " + gear.At(slot).Name + ".",
+                ToolTipIcon.None);
+        };
+        return r;
+    }
+    // "My gear" in the menu by the clock lists what's saved. Clicking a piece takes it out.
+    ToolStripMenuItem GearMenu() {
+        var m = new ToolStripMenuItem("My gear");
+        m.DropDownItems.Add("..."); // so the arrow shows
+        m.DropDownOpening += (s, e) => {
+            m.DropDownItems.Clear();
+            foreach (var x in Gear.Slots) {
+                string slot = x;
+                var it = gear.At(slot);
+                if (it == null && slot.StartsWith("Charm") && slot != "Charm1") continue; // one empty line is enough
+                var row = new ToolStripMenuItem(
+                    Card.Sentence(Gear.Name(slot)) + ": " + (it == null ? "empty" : it.Name.Replace("&", "&&"))) { Enabled = it != null };
+                row.ToolTipText = "Click to take it out";
+                row.Click += (a, b) => gear.Set(slot, null);
+                m.DropDownItems.Add(row);
+            }
+        };
+        return m;
     }
     static Result NoItem() {
         return new Result { Tone = Tone.Info, Verdict = "NO ITEM FOUND",
@@ -399,7 +494,7 @@ class App : Form {
             Sage.Apply(r, known, it, prices);
             return;
         }
-        if (!Sage.Can(it.Class)) {
+        if (!Sage.Can(it.Class, it.Base)) {
             if (it.Class == "Waystones") return;
             r.NoPrice = "StashSage can't price this type yet";
             r.Lines.Add(new Line('i', "StashSage doesn't price this type of item yet."));
@@ -413,7 +508,7 @@ class App : Form {
         var book = prices;
         bool noMs = it.Class == "Boots" && !it.Mods.Any(m => m.Key == "#% increased movement speed");
         var ask = new Thread(() => {
-            var e = Sage.Ask(text, league, key, noMs, it.Class);
+            var e = Sage.Ask(text, league, key, noMs, it.Class, it.Base);
             try {
                 BeginInvoke((Action)(() => {
                     Sage.Apply(r, e, it, book);

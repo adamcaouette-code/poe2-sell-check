@@ -10,8 +10,8 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly:AssemblyTitle("PoE2 Sell Check")]
-[assembly:AssemblyVersion("2.0.1.0")]
-[assembly:AssemblyFileVersion("2.0.1.0")]
+[assembly:AssemblyVersion("2.2.4.0")]
+[assembly:AssemblyFileVersion("2.2.4.0")]
 // Windows libraries only ever come from Windows itself, never from the folder this was downloaded to.
 [assembly:DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
@@ -25,12 +25,8 @@ static class Program {
     }
     static void Shortcut(string exe) {
         try {
-            var t = Type.GetTypeFromProgID("WScript.Shell");
-            var sh = Activator.CreateInstance(t);
             string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PoE2 Sell Check.lnk");
-            var s = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { lnk });
-            s.GetType().InvokeMember("TargetPath", BindingFlags.SetProperty, null, s, new object[] { exe });
-            s.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, s, null);
+            Installer.Shortcut(lnk, exe);
             if (File.Exists(lnk)) return;
         } catch {}
         try {
@@ -235,6 +231,7 @@ static class Program {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoE2SellCheck");
             Directory.CreateDirectory(dir);
             Installer.Tidy(Path.Combine(dir, "PoE2SellCheck.exe"));
+            if (Startup.On) Startup.Set(true, Assembly.GetExecutingAssembly().Location);
             var m = new App(dir, a.Length > 0 && a[0] == "--updated" ? "Updated to version " + Ver + ". Your settings were kept." : "");
             Application.Run();
             GC.KeepAlive(m);

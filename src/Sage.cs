@@ -17,6 +17,19 @@ public class Estimate {
     public char Cur = ' ';
     public DateTime AsOf = DateTime.MinValue;
     public List<string> Near = new List<string>();
+    // Each similar item: the currency its seller uses, and its price in exalted at StashSage's own rates.
+    public List<KeyValuePair<char, double>> Each = new List<KeyValuePair<char, double>>();
+    // The middle price of the similar items at today's rates. One posted in divine stays the same number of divine, whatever the rate was then.
+    public double Similar(double divEx, double chaosEx) {
+        if (Each.Count == 0) return B;
+        return Sage.Median(Today(divEx, chaosEx));
+    }
+    public List<double> Today(double divEx, double chaosEx) {
+        return Each.Select(x => x.Key == 'd' && DivEx > 0 && divEx > 0  ? x.Value / DivEx * divEx
+                              : x.Key == 'c' && ChaosEx > 0 && chaosEx > 0 ? x.Value / ChaosEx * chaosEx
+                                                                           : x.Value)
+            .ToList();
+    }
     public string Error = "", Code = "";
 }
 
@@ -159,7 +172,7 @@ public static class Sage {
         }
         return false;
     }
-    static double Median(List<double> v) {
+    public static double Median(List<double> v) {
         v.Sort();
         int n = v.Count;
         return n == 0 ? 0 : n % 2 == 1 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
@@ -191,12 +204,14 @@ public static class Sage {
         e.Dropped = all.Count - use.Count;
         e.Count = use.Count;
         e.B = Median(use.Select(n => Num(Get(n, "price_exalts"))).ToList());
-        // Sellers' own currency: list yours the same way, because StashSage's exchange rates can be days old.
+        // Sellers' own currency: list yours the same way. It only decides how the price is written, not what it is.
         var cur = new List<char>();
         foreach (var n in use) {
             double v;
             char c;
-            if (!Posted(Get(n, "price_simple"), out v, out c)) continue;
+            bool posted = Posted(Get(n, "price_simple"), out v, out c);
+            e.Each.Add(new KeyValuePair<char, double>(posted ? c : 'e', Num(Get(n, "price_exalts"))));
+            if (!posted) continue;
             cur.Add(c);
             e.Near.Add(v.ToString("#,0.##", CultureInfo.InvariantCulture) + " " + (c == 'd' ? "divine" : c == 'c' ? "chaos" : "exalted"));
         }
@@ -206,9 +221,12 @@ public static class Sage {
     }
     // The same item is only sent once every half hour.
     static readonly Dictionary<string, KeyValuePair<DateTime, Estimate>> saved = new Dictionary<string, KeyValuePair<DateTime, Estimate>>();
-    // Item types StashSage has said it can't price. They aren't sent again until the program restarts.
-    static readonly HashSet<string> cant = new HashSet<string> { "Waystones" };
-    public static bool Can(string cls) { lock (saved) return !cant.Contains(cls); }
+    // Bases StashSage has said it can't price. They aren't sent again for half an hour. Its models for waystones do no better than guessing.
+    static readonly Dictionary<string, DateTime> cant = new Dictionary<string, DateTime>();
+    public static bool Can(string cls, string bas = "") {
+        DateTime t;
+        lock (saved) return cls != "Waystones" && !(cant.TryGetValue(cls + "|" + bas, out t) && (DateTime.Now - t).TotalMinutes < 30);
+    }
     static string Id(string item, string league) { return league + "\n" + Item.WithoutNote(item); }
     public static Estimate Known(string item, string league) {
         lock (saved) {
@@ -216,7 +234,7 @@ public static class Sage {
             return saved.TryGetValue(Id(item, league), out v) && (DateTime.Now - v.Key).TotalMinutes < 30 ? v.Value : null;
         }
     }
-    public static Estimate Ask(string item, string league, string key, bool noMs, string cls) {
+    public static Estimate Ask(string item, string league, string key, bool noMs, string cls, string bas = "") {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Estimate e = Known(item, league);
         if (e != null) return e;
@@ -233,13 +251,15 @@ public static class Sage {
                         (e.Dropped > 0 ? " (left out " + e.Dropped + ")" : "") + (e.Cur != ' ' ? ", listed in " + e.Cur : "") +
                         (e.AsOf != DateTime.MinValue ? ", data from " + e.AsOf.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "")) +
             ", " + sw.ElapsedMilliseconds + " ms" + (item.Contains("Modifier \"") ? "" : ", no tiers in the item text"));
-        if (e.Code.EndsWith("no_model")) lock (saved) cant.Add(cls);
+        if (e.Code.EndsWith("no_model")) lock (saved) cant[cls + "|" + bas] = DateTime.Now;
         if (e.Error == "") lock (saved) {
                 if (saved.Count > 500) saved.Clear();
                 saved[Id(item, league)] = new KeyValuePair<DateTime, Estimate>(DateTime.Now, e);
             }
         return e;
     }
+    // The game splits shields into three types. StashSage prices them all, but only knows them as "Shields". Bucklers are separate in both.
+    static string SageClass(string c) { return c == "Targes" || c == "Tower Shields" || c == "Crest Shields" ? "Shields" : c; }
     // Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything pasted after the item. "" if it isn't an item.
     public static string Outgoing(string item) {
         var it = Item.Parse(item);
@@ -258,6 +278,8 @@ public static class Sage {
             if (!l.StartsWith("Note:")) keep.Add(l);
         }
         while (keep.Count > 0 && keep[keep.Count - 1].Trim('-') == "") keep.RemoveAt(keep.Count - 1);
+        int at = keep.FindIndex(l => l.StartsWith("Item Class:"));
+        if (at >= 0) keep[at] = "Item Class: " + SageClass(it.Class);
         return string.Join("\n", keep.ToArray());
     }
     static Estimate Once(string item, string league, string key, bool noMs) {
@@ -283,10 +305,26 @@ public static class Sage {
         if (u.Count == 1) l = l.Select((x, i) => i < l.Count - 1 ? x.Substring(0, x.IndexOf(' ')) : x).ToList();
         return l.Count == 1 ? l[0] : string.Join(", ", l.Take(l.Count - 1).ToArray()) + " and " + l[l.Count - 1];
     }
+    public const string OneEstimate = "Only one estimate. Check the listings first.",
+                        StrongButLow = "The mods look strong, but the estimate is low. Look at the listings first.";
+    // Kinds of items StashSage's own scores say it's weak at: under 0.25 on a scale where 1 is perfect and 0 is no better than guessing the average. From its public model list, December 27, 2026.
+    static readonly HashSet<string> Weak = new HashSet<string> { "Shields", "Tower Shields", "Crest Shields", "Targes", "Bucklers", "Traps",
+        "Tablet", "One Hand Swords", "Two Hand Swords", "Talismans", "Daggers", "Spears" };
+    public static bool Shaky(Item it) {
+        bool ar = it.Prop("Armour") > 0, ev = it.Prop("Evasion Rating") > 0, es = it.Prop("Energy Shield") > 0;
+        return Weak.Contains(it.Class) || (it.Class == "Jewels" && it.Base != "Sapphire" && it.Base != "Time-Lost Sapphire") ||
+            (it.Class == "Helmets" && (ar && ev || ar && es || ev && !es)) || (it.Class == "Body Armours" && ar && ev);
+    }
+    static string ShakyName(Item it) {
+        return it.Class == "Tablet"      ? "tablets"
+            : it.Class == "Helmets"      ? "this kind of helmet"
+            : it.Class == "Body Armours" ? "this kind of body armour"
+            : it.Class == "Jewels"       ? "this kind of jewel"
+                                         : it.Class.ToLowerInvariant();
+    }
     // Turns StashSage's two estimates into one price you can actually list, and says so plainly when they disagree.
     public static void Apply(Result r, Estimate e, Item it, PriceBook pb) {
         r.Wait = false;
-        r.High = null;
         r.NoPrice = "";
         r.Lines.RemoveAll(l => l.Kind == 'w' || (e.Error == "" && l.Text.StartsWith("No scoring for ")));
         if (e.Error != "") {
@@ -294,67 +332,69 @@ public static class Sage {
             r.Lines.Add(new Line('i', e.Error));
             return;
         }
-        bool two = e.A > 0 && e.B > 0;
-        double lo = two ? Math.Min(e.A, e.B) : Math.Max(e.A, e.B), hi = Math.Max(e.A, e.B);
-        bool close = two && hi <= lo * 2;
-        double list = close ? Math.Sqrt(lo * hi) : hi;
-        // Everything is turned into today's exalted first. A price sellers set in divine stays the same number of divine, whatever StashSage's older rate was.
-        double divEx = pb.DivEx > 0 ? pb.DivEx : e.DivEx, chaosEx = pb.ChaosEx > 0 ? pb.ChaosEx : e.ChaosEx;
-        Func<double, double> live = x => e.Cur == 'd' && e.DivEx > 0 ? x / e.DivEx * divEx
-            : e.Cur == 'c' && e.ChaosEx > 0                          ? x / e.ChaosEx * chaosEx
-                                                                     : x;
-        lo = live(lo);
-        hi = live(hi);
-        list = live(list);
-        char cur = e.Cur == 'e' && divEx > 0 && list >= divEx * 0.95 ? ' ' : e.Cur;
+        // poe.ninja's rates, unless they're old enough for the card to say so and StashSage sent its own
+        bool old = (DateTime.Now - pb.RatesAt).TotalHours > 3;
+        double divEx = pb.DivEx > 0 && !(old && e.DivEx > 0) ? pb.DivEx : e.DivEx,
+               chaosEx = pb.ChaosEx > 0 && !(old && e.ChaosEx > 0) ? pb.ChaosEx : e.ChaosEx;
+        double a = e.A, b = e.Similar(divEx, chaosEx);
+        bool two = a > 0 && b > 0;
+        double lo = two ? Math.Min(a, b) : Math.Max(a, b), hi = Math.Max(a, b);
+        r.One = !two;
+        r.Lo = two ? lo : 0;
+        r.Hi = two ? hi : 0;
+        r.Listed = e.Each.Count >= 3 ? e.Today(divEx, chaosEx).Max() : 0;
         var was = r.Tone;
-        // The two estimates often disagree, and the high one can be three sellers asking too much. Only an item with strong mods gets to use it.
-        bool weak = r.Scored && (r.Miss != "" || (was == Tone.Low && r.GoodMods < 2)), mid = !weak && was != Tone.High,
-             split = two && !close && (weak || mid);
-        if (split) {
-            list = weak ? lo : Math.Min(Math.Sqrt(lo * hi), lo * 2);
-            cur = cur == 'd' && list < divEx * 0.95 ? ' ' : cur == 'c' && list < chaosEx ? ' ' : cur;
-        }
-        Money top;
+        // Close together: the middle. Further apart, the mods decide which one the price stays near. Each rule starts where the last one ended, so a tiny change in an estimate is a tiny change in the price.
+        bool close = two && hi <= lo * 2, split = two && !close, weak = r.Scored && (r.Miss != "" || (was == Tone.Low && r.GoodMods < 2)),
+             strong = !weak && was == Tone.High;
+        double middle = Math.Sqrt(lo * hi),
+               list = !split ? middle
+            : weak           ? lo * Math.Sqrt(2)
+            : strong         ? hi / Math.Sqrt(2)
+                             : Math.Min(middle, lo * 2);
+        char cur =
+            e.Cur == 'd' && list >= divEx * 0.95 || e.Cur == 'c' && list >= chaosEx || e.Cur == 'e' && !(divEx > 0 && list >= divEx * 0.95)
+            ? e.Cur
+            : ' ';
         r.Ask = Coins.Quote(list, divEx, chaosEx, cur);
-        string ask = r.Ask.Text, span = Coins.Span(lo, hi, divEx, chaosEx, cur, out top), dropLine = Coins.DropLine(ask, divEx, chaosEx);
-        Brain.Worth(r, pb, two && !split ? Math.Sqrt(lo * hi) : list);
-        r.Drop = dropLine;
-        bool even = hi <= lo * 1.4 || !span.Contains(" to ");
+        string ask = r.Ask.Text, span = Coins.Span(lo, hi, divEx, chaosEx, cur);
+        Brain.Worth(r, pb, list, divEx, chaosEx);
+        r.Drop = Coins.DropLine(ask, divEx, chaosEx);
+        r.Price = "List for about " + ask;
         if (hi < 0.75) {
             r.Ask = new Money(0.5, "exalted", 0.5);
             r.Price = "Under 1 exalted";
             r.Drop = "Not worth a slot in your shop";
-            r.Sure = "Estimates agree";
+            r.Sure = two ? "Estimates agree" : "Rough guess";
         } else if (close) {
-            r.Price = "List for about " + ask;
+            bool even = hi <= lo * 1.4 || !span.Contains(" to ");
             r.Sure = even ? "Estimates agree" : "Fairly sure";
             if (!even) r.Lines.Add(new Line('i', "Middle of two estimates (" + span + ")."));
         } else if (split) {
-            r.Price = "List for about " + ask;
             r.Sure = "Rough guess";
-            r.High = Coins.Quote(hi, divEx, chaosEx, ' ');
-            string high = r.High.Text;
-            r.Lines.Add(new Line('i',
-                (weak ? "One estimate said " + high + ", but this " +
-                            (r.Miss != ""             ? "is missing " + r.Miss
-                                    : r.GoodMods == 1 ? "only has one strong mod"
-                                                      : "has no strong mods") +
-                            ", so I used the lower one."
-                      : "Estimates disagree, up to " + high + ". This price stays near the lower one.") +
-                    (hi >= divEx * 0.5 && divEx > 0 ? " Check the listings first." : "")));
-        } else if (two && span.Contains(" to ")) {
-            string start = Brain.Start(r, span, top), next = Coins.Drop(start, divEx, chaosEx);
-            r.Lines.Add(new Line('i', "Two estimates disagree. No sale in a day? Try " + next + ", then keep coming down."));
+            string why = strong   ? "Its mods are strong, so this price is near the higher one."
+                : !weak           ? "This price stays near the lower one."
+                : r.Miss != ""    ? "It's missing " + r.Miss + ", so this price is near the lower one."
+                : r.GoodMods == 1 ? "It only has one strong mod, so this price is near the lower one."
+                                  : "It has no strong mods, so this price is near the lower one.";
+            r.Lines.Add(new Line('i', "Two estimates disagree (" + span + "). " + why));
         } else {
-            r.Price = "List for about " + ask;
             r.Sure = "Rough guess";
-            r.Lines.Add(
-                new Line('i', two ? "Two estimates disagree. Check the listings first." : "Only one estimate. Check the listings first."));
+            r.Lines.Add(new Line('i', OneEstimate));
+        }
+        if (Shaky(it)) {
+            r.Shaky = true;
+            if (r.Sure == "Estimates agree" || r.Sure == "Fairly sure") r.Sure = "Rough guess";
+            r.Lines.Add(new Line('i', "StashSage is weak at pricing " + ShakyName(it) + "."));
+        }
+        // the middle of one or two listings is just what those sellers typed
+        if (e.Each.Count == 1 || e.Each.Count == 2) {
+            if (r.Sure == "Estimates agree" || r.Sure == "Fairly sure") r.Sure = "Rough guess";
+            r.Lines.Add(new Line('i', "Only " + (e.Each.Count == 1 ? "one similar item" : "two similar items") + " to compare with."));
         }
         if (was == Tone.High && r.Tone == Tone.Low) {
             r.Sure = "Check first";
-            r.Lines.Add(new Line('i', "The mods look strong, but the estimate is low. Look at the listings first."));
+            r.Lines.Add(new Line('i', StrongButLow));
         }
         if (e.Near.Count > 0)
             r.Lines.Add(new Line(
@@ -366,7 +406,7 @@ public static class Sage {
                     ? ""
                     : ", " + e.AsOf.ToLocalTime().ToString("MMM d", CultureInfo.InvariantCulture) + (days >= 4 ? " (old)" : ""));
         Brain.CapVerdict(r);
-        Brain.CheckAsk(r, it, pb, lo, split ? list : hi);
+        Brain.CheckAsk(r, it, pb, lo, split && !strong ? list : hi);
         Brain.Craft(r, it, pb);
     }
 }

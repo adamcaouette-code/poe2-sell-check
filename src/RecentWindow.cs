@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace SellCheck {
@@ -10,12 +11,21 @@ class RecentWindow : BronzeWindow {
     // Double buffered, so the list doesn't flicker when it's redrawn.
     class SmoothList : ListView {
         public SmoothList() { SetStyle(ControlStyles.OptimizedDoubleBuffer, true); }
+        [DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+        static IntPtr plain;
+        // Windows Forms can't read the app's own font back from the title row, and then quietly leaves it Windows white.
+        // A Windows font on that row lets the app paint it; the titles are still written in the app's own.
+        public void DarkTitles() {
+            if (plain == IntPtr.Zero) plain = new Font("Segoe UI", 15 * Art.K, GraphicsUnit.Pixel).ToHfont();
+            SendMessage(SendMessage(Handle, 0x101F, IntPtr.Zero, IntPtr.Zero), 0x30, plain, (IntPtr)1);
+        }
     }
     static readonly Color Bg = Art.Bg, Fg = Art.Fg, Dim = Art.Dim;
     readonly Font fb = Fonts.Title(17 * Art.K), fh = Fonts.Semi(14 * Art.K);
     static readonly string[] Heads = { "Item", "Price", "What to do", "How sure", "Checked", "In shop" };
-    static readonly int[] Share = { 34, 14, 18, 13, 10, 11 };
-    readonly ListView lv;
+    static readonly int[] Share = { 28, 18, 16, 17, 10, 11 };
+    readonly SmoothList lv;
     readonly Label none;
     readonly Button mark;
     int by = 2;
@@ -39,7 +49,20 @@ class RecentWindow : BronzeWindow {
         lv.DoubleClick += (s, e) => OpenSel();
         lv.SelectedIndexChanged += (s, e) => UpdateMarkButton();
         Controls.Add(lv);
-        Load += (s, e) => Fit();
+        Load += (s, e) => {
+            lv.DarkTitles();
+            Fit();
+        };
+        // Enter opens the listings and Delete removes, so the list works without a mouse
+        lv.KeyDown += (s, e) => {
+            if (e.KeyCode == Keys.Enter)
+                OpenSel();
+            else if (e.KeyCode == Keys.Delete && lv.SelectedItems.Count > 0)
+                History.Remove(Sel());
+            else
+                return;
+            e.Handled = true;
+        };
         lv.Resize += (s, e) => Fit();
         lv.ColumnClick += (s, e) => {
             if (e.Column == by)
@@ -99,7 +122,9 @@ class RecentWindow : BronzeWindow {
         }
         fitting = false;
     }
+    internal bool TitlesPainted; // for the tests
     void Head(DrawListViewColumnHeaderEventArgs e) {
+        TitlesPainted = true;
         var g = e.Graphics;
         var r = e.Bounds;
         using (var b = new SolidBrush(Art.Strip)) g.FillRectangle(b, r);
