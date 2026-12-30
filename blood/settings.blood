@@ -168,7 +168,7 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     f.words("Your caps", third, 150.0, 360.0, true)
     for i in 0..4 { let _ = f.edit("75", RES + 4 + i.to_i32(), p.at(third + i.to_f64() * 92.0, 170.0, 84.0, 34.0), false) }
     let _ = f.say(RES_HOW, RES_SAID, p.at(third - 3.0, 210.0, 360.0, 57.0), true)
-    f.words("Waystone mods that kill your build. Click to tick.", third, 276.0, 420.0, false)
+    f.words("Waystone mods that kill your build. Click to tick.", third, 273.0, 420.0, false)
     f.words("Search", third, 304.0, 56.0, true)
     let _ = f.edit("", MOD_SEARCH, p.at(third + 60.0, 298.0, 360.0, 34.0), false)
     let mod_list = f.list(p.at(third, 338.0, 420.0, 202.0), ["Kills me", "Waystone mod"], [21, 79], 99, false)

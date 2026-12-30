@@ -206,6 +206,7 @@ pub struct Paint {
     pub tight: u64 = 0
     pub right: u64 = 0
     priv mid: u64 = 0
+    priv line: u64 = 0
     priv own: u64 = 0
     priv art: Map<str, Pic> = Map.new()
     priv sizes: Map<str, RectF> = Map.new()
@@ -237,6 +238,8 @@ pub fn Paint.new(dir: str, k: f32) -> Paint needs { Gdi, std.sys.Fs } {
     Gdi.format_across(p.mid, 1)
     Gdi.format_down(p.mid, 1)
     Gdi.format_cut(p.mid, 3) // ends in ...
+    let _ = Gdi.copy_format(p.mid, mut p.line)
+    Gdi.format_flags(p.line, 0x1000) // never wraps
     for name in PICTURES { p.art.insert(name.clone(), load_pic(dir, name, k)) }
     p
 }
@@ -357,12 +360,13 @@ pub fn draw_text(g: u64, s: str, font: u64, c: u32, at: RectF, format: u64) need
 }
 
 /// Letters that look cut into the metal: dark edge above, light edge below.
-pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF) needs { Gdi } {
+pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF, wrap: bool) needs { Gdi } {
+    let how = if wrap { p.mid } else { p.line }
     let d = if p.k > 1.0 { p.k } else { 1.0 }
     Gdi.text_hint(g, 3)
-    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, p.mid)
-    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, p.mid)
-    draw_text(g, s, font, c, r, p.mid)
+    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, c, r, how)
     Gdi.text_hint(g, 5)
 }
 

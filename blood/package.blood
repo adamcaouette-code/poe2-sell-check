@@ -21,7 +21,7 @@ Package {
             "WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory",
             "Gdip*", "GdiplusStartup", "SHCreateMemStream", "CreateCompatibleDC", "DeleteDC", "CreateDIBSection", "SelectObject", "DeleteObject",
             "AddFontMemResourceEx", "FindResourceW", "LoadResource", "LockResource", "SizeofResource",
-            "GetModuleHandleW", "LoadLibraryW", "GetProcAddress", "RegisterClassExW", "CreateWindowExW", "DestroyWindow", "ShowWindow",
+            "GetModuleHandleW", "LoadLibraryW", "GetProcAddress", "RegisterClassExW", "CreateWindowExW", "DestroyWindow", "EnableWindow", "ShowWindow",
             "SetWindowPos", "UpdateLayeredWindow", "SetTimer", "KillTimer", "GetCursorPos", "GetAsyncKeyState", "LoadCursorW", "SetCursor",
             "MonitorFromPoint", "GetMonitorInfoW", "LCMapStringEx", "GetAncestor", "GetDC", "ReleaseDC", "FillRect", "GetOpenFileNameW", "SHGetFolderPathW", "BeginUpdateResourceW", "UpdateResourceW", "EndUpdateResourceW",
             "BeginPaint", "BitBlt", "CallWindowProcW", "CreateFontW", "DefWindowProcW", "DrawTextExW", "EndPaint", "GdiFlush", "GetClassLongPtrW",

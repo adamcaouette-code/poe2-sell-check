@@ -193,7 +193,7 @@ priv fn currency_table(mut r: Answer, p: Price, stack: i64, pb: PriceBook) {
     r.table.push(if stack > 1 { ["", "1 is worth", "Your ${commas(stack.to_f64())}", "Cost of 1"] } else { ["", "1 is worth", "Cost of 1"] })
     for x in move rows { r.table.push(move x) }
 }
-priv fn small(v: f64) -> str { if v < 0.0001 { "under 0.0001" } else { short(v) } }
+priv fn small(v: f64) -> str { if v < 0.0001 { "<0.0001" } else { short(v) } }
 
 pub fn trend(p: Price) -> str {
     let c = p.change

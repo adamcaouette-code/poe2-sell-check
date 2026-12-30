@@ -190,7 +190,7 @@ priv fn CardLook.name_plate(mut c: CardLook, mut p: Paint) needs { Gdi } {
             break
         }
     }
-    p.carved(c.g, name, font, if c.r.title != "" { rarity_color(c.r.rarity) } else { GOLD }, plate)
+    p.carved(c.g, name, font, if c.r.title != "" { rarity_color(c.r.rarity) } else { GOLD }, plate, true)
 }
 
 /// A weapon's DPS, one number a line, right under its name.

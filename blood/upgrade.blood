@@ -461,7 +461,7 @@ priv fn UpgradeWindow.show_slot(mut w: UpgradeWindow, slot: str, off: Vec<str>) 
     }
     w.visible(UP_OPEN, u.is_some())
     let unique = if u is .Some(x) { x.uniques.get(0) ?? "" } else { "" }
-    if unique != "" { w.write(UP_UNIQUE, "Search for ${unique.replace("&", "&&")}") }
+    if unique != "" { w.write(UP_UNIQUE, "Search for $unique") }
     w.visible(UP_UNIQUE, unique != "")
     w.write(UP_SAID, "")
 }
