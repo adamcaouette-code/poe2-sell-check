@@ -1,0 +1,613 @@
+/// "Find an upgrade": which saved piece fits the build worst, and one trade search for something better.
+namespace sellcheck
+
+/// One stat a search asks for.
+pub struct UpStat {
+    pub id: str
+    /// "Life at least 90"
+    pub label: str
+    pub have: f64 = 0.0
+    pub min: f64 = 0.0
+    /// How much the build misses it.
+    priv gap: f64 = 0.0
+    /// The site's ids for it, or "" when it's one of the item filters below.
+    priv ids: str = ""
+    priv eq: Vec<(str, f64)> = []
+}
+
+pub struct Upgrade {
+    pub slot: str
+    pub name: str
+    /// "no life, low fire res"
+    pub why: str
+    pub weak: f64 = 0.0
+    pub stats: Vec<UpStat> = []
+    /// Uniques the build names for this slot.
+    pub uniques: Vec<str> = []
+    priv cat: str = ""
+}
+
+/// The slots a build says something about.
+priv const UPGRADE_SLOTS: [str; 10] = ["Weapon1", "Offhand1", "Helm1", "BodyArmour1", "Gloves1", "Boots1", "Amulet1", "Belt1", "Ring1", "Ring2"]
+
+priv fn stat_name(id: str) -> str {
+    match id {
+        "life" => "Life"
+        "lifepct" => "Increased maximum life"
+        "mana" => "Mana"
+        "fire" => "Fire resistance"
+        "cold" => "Cold resistance"
+        "lightning" => "Lightning resistance"
+        "chaos" => "Chaos resistance"
+        "res" => "Elemental resistance, all three added up"
+        "ms" => "Movement speed"
+        "spirit" => "Spirit"
+        "rarity" => "Rarity of items found"
+        "as" => "Attack speed"
+        "cs" => "Cast speed"
+        "crit" => "Critical hit chance"
+        "critd" => "Critical damage bonus"
+        "accuracy" => "Accuracy"
+        "block" => "Block chance"
+        "strength" => "Strength"
+        "dexterity" => "Dexterity"
+        "intelligence" => "Intelligence"
+        "eleatk" => "Elemental damage with attacks"
+        "dps" => "DPS"
+        "def" => "Defences"
+        _ => cap_first(trait_say(trait_info(id).short, 0.0).replace("0 ", "").replace("0% ", ""))
+    }
+}
+
+/// The name in a slot's reason: "no life, low fire res".
+priv fn gap_name(id: str) -> str {
+    match id {
+        "fire" | "cold" | "lightning" | "chaos" => "$id res"
+        "res" => "elemental res"
+        "dps" => "DPS"
+        _ => std.text.lower(stat_name(id))
+    }
+}
+
+/// The mod whose trade ids stand for this stat, when there's no total for it.
+priv fn usual_key(id: str) -> str {
+    match id {
+        "lifepct" => "#% increased maximum life"
+        "ms" => "#% increased movement speed"
+        "spirit" => "# to spirit"
+        "rarity" => "#% increased rarity of items found"
+        "as" => "#% increased attack speed"
+        "cs" => "#% increased cast speed"
+        "crit" => "#% increased critical hit chance"
+        "critd" => "#% increased critical damage bonus"
+        "accuracy" => "# to accuracy rating"
+        "block" => "#% increased block chance"
+        "eleatk" => "#% increased elemental damage with attacks"
+        _ => if id.starts_with("lvl:") { "# to level of all ${id[4..]} skills" }
+            else if id.starts_with("dmg:") { "#% increased ${id[4..]} damage" }
+            else if id.starts_with("add:") { "adds # to # ${id[4..]} damage to attacks" }
+            else { "" }
+    }
+}
+
+priv fn pseudo(id: str) -> str {
+    match id {
+        "life" => "pseudo.pseudo_total_life"
+        "mana" => "pseudo.pseudo_total_mana"
+        "res" => "pseudo.pseudo_total_elemental_resistance"
+        "fire" | "cold" | "lightning" | "chaos" => "pseudo.pseudo_total_${id}_resistance"
+        "strength" | "dexterity" | "intelligence" => "pseudo.pseudo_total_$id"
+        _ => ""
+    }
+}
+
+/// The site's ids for a stat: a total where it has one, else the mod as the build or your piece words it.
+priv fn trade_ids_for(t: Tables, b: Build, it: Item, slot: str, id: str) -> str {
+    let total = pseudo(id)
+    if total != "" { return total }
+    let mods: Vec<Mod> = [read_mod(t, a.text) for a in b.asks if a.kind == "M" && family(a.slot) == family(slot)]
+    for m in it.mods { mods.push(m.clone()) }
+    for m in mods {
+        let gives = traits_of(t, m, .Other)
+        if gives.len() == 1 && gives[0].0 == id && t.trade_ids.get_cloned(m.key) is .Some(ids) { return ids }
+    }
+    t.trade_ids.get_cloned(usual_key(id)) ?? ""
+}
+
+/// Enough to beat what you have, without asking for a perfect roll. With none of it, half a strong one.
+priv fn minimum(have: f64, strong: f64) -> f64 {
+    if have <= 0.0 { return std.num.max(1.0, std.f64.ceil(strong * 0.5)) }
+    let above = std.f64.ceil(have + 0.5)
+    if have < strong { std.num.max(above, std.f64.ceil(have * 1.1 - 0.001)) } else { above }
+}
+
+priv struct Candidate {
+    priv stat: UpStat
+    priv weight: f64 = 0.0
+    /// 0 when the piece has all a strong one would, 1 when it has nothing.
+    priv short: f64 = 0.0
+}
+
+priv fn candidate(id: str, label: str, have: f64, min: f64, weight: f64, short: f64, ids: str, move eq: Vec<(str, f64)>) -> Candidate {
+    let short = std.num.max(0.0, std.num.min(1.0, short))
+    Candidate { weight, short, stat: UpStat { id: id.clone(), label: label.clone(), have, min, gap: weight * short, ids: ids.clone(), eq } }
+}
+
+priv fn resistance(id: str) -> bool { id == "res" || std.slice.any(ELEMENTS, { e => e == id }) }
+
+/// Every stat a search for this slot could ask for, with how much the build wants it and how far the piece falls short.
+priv fn candidates(t: Tables, gear: Gear, b: Build, f: Focus, slot: str, it: Item) -> Vec<Candidate> {
+    let side = read_side(t, it)
+    let out: Vec<Candidate> = []
+    let weapon = family(slot) == "Weapon1" && side.at != .Armour
+    if side.at == .Weapon && it.dps(true) > 0.0 {
+        let dps = std.f64.floor(it.dps(true))
+        let best = best_dps_at_level(t, it.base, 100)
+        let min = std.f64.ceil(dps * 1.1)
+        out.push(candidate("dps", "DPS at least ${whole(min)}", dps, min, 1.5 * emphasis(f, 'D'), if best > 0.0 { 1.0 - dps / best } else { 0.5 }, "", [("dps", min)]))
+    }
+    // what the build asks of this slot, and what nearly every piece is better for having
+    let ids: Vec<str> = []
+    let armour_like = false
+    if b.by_slot.get_view(family(slot)) is .Some(asked) {
+        for id in asked.items_view() {
+            if id.starts_with("def:") || id.starts_with("flat:") || id.starts_with("inc:") { armour_like = true }
+            else if !id.starts_with("g:") && !id.starts_with("wep:") && !resistance(id) { ids.push(id.clone()) }
+        }
+    }
+    if !weapon {
+        if !ids.contains("life") && !ids.contains("lifepct") { ids.push("life") }
+        if slot == "Boots1" && !ids.contains("ms") { ids.push("ms") }
+    }
+    ids.sort()
+    for id in ids {
+        let strong = b.asked.get(id) ?? trait_info(id).strong
+        let got = side.values.get(id) ?? 0.0
+        let trade = trade_ids_for(t, b, it, slot, id)
+        if trade == "" || strong <= 0.0 { continue }
+        let min = minimum(got, strong)
+        out.push(candidate(id, "${stat_name(id)} at least ${whole(min)}", got, min, trait_info(id).weight * wanted(id, slot, .Some(b.clone()), f), 1.0 - got / strong, trade, []))
+    }
+    if side.at == .Armour || armour_like {
+        let kinds = [("es", "Energy Shield", "Energy shield"), ("ar", "Armour", "Armour"), ("ev", "Evasion Rating", "Evasion"), ("ward", "Runic Ward", "Runic ward")]
+        let eq: Vec<(str, f64)> = []
+        let parts: Vec<str> = []
+        let want = 0.0
+        let now = 0.0
+        let next = 0.0
+        for k in kinds {
+            let v = std.f64.floor(it.prop(k.1) * (if k.0 == "ward" { 1.0 } else { it.q_scale() }))
+            if v <= 0.0 { continue }
+            let min = std.f64.ceil(v * 1.1)
+            eq.push((k.0.clone(), min))
+            parts.push("${k.2} at least ${whole(min)}")
+            now += v
+            next += min
+            want = std.num.max(want, wanted("def:${k.0}", slot, .Some(b.clone()), f))
+        }
+        if !eq.is_empty() { out.push(candidate("def", std.text.join(parts, ", "), now, next, 0.7 * want, 1.0 - def_pct(it) / 100.0, "", move eq)) }
+    }
+    if weapon { return out }
+    if gear.totals(t) is .Some(total) && gear.res is .Some(r) {
+        // only what you're short of, and more the further under the cap
+        for i in 0..4 {
+            let id = ELEMENTS[i]
+            let under = r.cap[i] - total[i]
+            if under <= 0.0 { continue }
+            let got = side.values.get(id) ?? 0.0
+            let strong = trait_info(id).strong
+            let min = std.f64.ceil(got + std.num.max(1.0, std.num.min(15.0, under)))
+            let short = std.num.min(1.0, under / 30.0) * (1.0 - std.num.min(1.0, got / strong))
+            // chaos is rarely capped, so it waits behind the other three
+            let weight = trait_info(id).weight * wanted(id, slot, .Some(b.clone()), f) * (if id == "chaos" { 0.5 } else { 1.0 })
+            out.push(candidate(id, "${stat_name(id)} at least ${whole(min)}%", got, min, weight, short, pseudo(id), []))
+        }
+    } else {
+        let got = (side.values.get("fire") ?? 0.0) + (side.values.get("cold") ?? 0.0) + (side.values.get("lightning") ?? 0.0)
+        let strong = 2.0 * trait_info("fire").strong
+        let want = 0.0
+        for id in ["fire", "cold", "lightning"] { want = std.num.max(want, wanted(id, slot, .Some(b.clone()), f)) }
+        let min = minimum(got, strong)
+        out.push(candidate("res", "${stat_name("res")}, at least ${whole(min)}%", got, min, trait_info("fire").weight * want, 1.0 - got / strong, pseudo("res"), []))
+        if b.wants_in(slot, "chaos") {
+            let got = side.values.get("chaos") ?? 0.0
+            let min = minimum(got, trait_info("chaos").strong)
+            out.push(candidate("chaos", "Chaos resistance at least ${whole(min)}%", got, min, trait_info("chaos").weight * wanted("chaos", slot, .Some(b.clone()), f), 1.0 - got / trait_info("chaos").strong, pseudo("chaos"), []))
+        }
+    }
+    out
+}
+
+/// At most three: DPS first on a weapon, then whatever is missed most, with one place at most for a resistance.
+priv fn choose_stats(move all: Vec<Candidate>) -> Vec<UpStat> {
+    all.sort_by { a, z => first_true(a.stat.id == "dps", z.stat.id == "dps").then(descending(a.stat.gap, z.stat.gap)) }
+    let out: Vec<UpStat> = []
+    let res = false
+    for c in all {
+        if out.len() == 3 { break }
+        if c.stat.id != "dps" && c.stat.gap <= 0.0 { continue }
+        if resistance(c.stat.id) {
+            if res { continue }
+            res = true
+        }
+        out.push(c.stat.clone())
+    }
+    // nothing short of strong: ask to beat what's there
+    if out.is_empty() {
+        all.sort_by { a, z => descending(a.weight, z.weight) }
+        for c in all {
+            if out.len() < 3 && c.weight > 0.0 && c.stat.have > 0.0 && !resistance(c.stat.id) { out.push(c.stat.clone()) }
+        }
+    }
+    out
+}
+
+priv fn reason_for(all: Vec<Candidate>) -> str {
+    let gaps: Vec<(str, f64, f64)> = [(c.stat.id.clone(), c.stat.have, c.stat.gap) for c in all if c.stat.gap > 0.0]
+    gaps.sort_by { a, z => descending(a.2, z.2) }
+    let words: Vec<str> = []
+    for g in gaps {
+        if words.len() == 2 { break }
+        words.push("${if g.1 <= 0.0 { "no" } else { "low" }} ${gap_name(g.0)}")
+    }
+    if words.is_empty() { "nothing much missing" } else { std.text.join(words, ", ") }
+}
+
+/// The saved pieces, the worst fit for the build first.
+pub fn plan_upgrades(t: Tables, gear: Gear, b: Build, f: Focus) -> Vec<Upgrade> {
+    let out: Vec<Upgrade> = []
+    for slot in UPGRADE_SLOTS {
+        let it = gear.at(slot) ?? { continue }
+        let all = candidates(t, gear, b, f, slot, it)
+        let total = 0.0
+        let missed = 0.0
+        for c in all {
+            total += c.weight
+            missed += c.stat.gap
+        }
+        let why = reason_for(all)
+        let cat = if slot_for(it.class) is .Some(s) { s.cat.clone() } else { "" }
+        let uniques = b.uniques(slot).filter({ u => !(it.rarity == "Unique" && it.name == u) })
+        out.push(Upgrade { slot: slot.clone(), name: it.name.clone(), why, weak: if total > 0.0 { missed / total } else { 0.0 }, stats: choose_stats(move all), uniques, cat })
+    }
+    out.sort_by { a, z => descending(a.weak, z.weak) }
+    out
+}
+
+priv fn budget_filter(mut f: std.json.ObjectBuilder, budget: f64, unit: str) {
+    if budget <= 0.0 { return }
+    let price = std.json.object()
+    price.push("max", std.json.Value.Number(std.json.Number { text: fmt(budget, 2, false) }))
+    price.push("option", .Str(unit.clone()))
+    f.push("trade_filters", filters(field("price", price.finish())))
+}
+
+/// One search for this slot. Unticked stats stay off, and `budget` 0 means any price.
+pub fn upgrade_url(u: Upgrade, ticked: Vec<bool>, league: str, budget: f64, unit: str) -> str {
+    let q = new_query()
+    let search = SearchMods {}
+    let eq = std.json.object()
+    for i in 0..u.stats.len() {
+        let s = u.stats[i].clone()
+        let on = ticked.get(i) ?? true
+        for e in s.eq { if on { eq.push(e.0, at_least(e.1)) } }
+        if s.ids == "" { continue }
+        let ids = s.ids.split(",")
+        if on { add_stat(mut search, s.ids, s.min, false) }
+        else { search.required.push(stat_filter(ids[0], s.min, false, true)) }
+    }
+    let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
+    groups.append_cloned(search.groups)
+    q.push("stats", json_list(move groups))
+    let tf = std.json.object()
+    tf.push("rarity", option_filter("nonunique"))
+    if u.cat != "" { tf.push("category", option_filter(u.cat)) }
+    let f = std.json.object()
+    f.push("type_filters", filters(tf.finish()))
+    if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
+    budget_filter(mut f, budget, unit)
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+pub fn unique_search(name: str, league: str, budget: f64, unit: str) -> str {
+    let q = new_query()
+    q.push("name", .Str(name.clone()))
+    let f = std.json.object()
+    budget_filter(mut f, budget, unit)
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+/// What has to be done before there's anything to show, or "".
+pub fn upgrade_first(has_build: bool, saved: u64) -> str {
+    let build = "pick or import your build in Settings"
+    let gear = "save your gear: in the game, hover each piece, hold Ctrl and press your button"
+    if !has_build && saved == 0 { "First $build. Then $gear." }
+    else if !has_build { "First $build." }
+    else if saved == 0 { "First $gear." }
+    else { "" }
+}
+
+// ---- The window ----
+
+const UP_OPEN: i32 = 103
+const UP_UNIQUE: i32 = 104
+/// Three tick boxes, one for each stat.
+const UP_TICK: i32 = 201
+const UP_UNIT: i32 = 310
+const UP_BUDGET: i32 = 360
+const UP_WHICH: i32 = 712
+const UP_SAID: i32 = 801
+const UP_NOTE: str = "Flasks, charms and jewels aren't listed: a build says nothing to measure them by."
+
+pub enum UpgradeAsk { None, Closed, Search(str) }
+
+/// Built like the Price lookup window.
+pub struct UpgradeWindow {
+    pub f: Frame
+    priv list: u64
+    priv none: u64
+    priv rows: Vec<Upgrade> = []
+    /// The row whose stats are shown, by its slot.
+    priv slot: str = ""
+    pub budget: f64 = 0.0
+    pub unit: str = "exalted"
+    priv league: str = ""
+}
+
+pub fn UpgradeWindow.open(p: Paint, budget: f64, unit: str, icon: u64) -> UpgradeWindow needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, "Find an upgrade", 620.0, 500.0, false, 620.0, 500.0, icon)
+    let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(620.0), p.px(500.0))
+    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: p.px(190.0) }, ["Slot", "Your item", "Why"], [18, 34, 48], 99, false)
+    let none = f.add("STATIC", "", ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(48.0), w: p.px(560.0), h: p.px(80.0) }, f.font())
+    let _ = f.say("Click a slot to see what to search for.", UP_WHICH, Box { x: p.px(16.0), y: top + p.px(206.0), w: p.px(588.0), h: p.px(23.0) }, false)
+    for i in 0..3 {
+        let _ = f.check("", UP_TICK + i.to_i32(), Box { x: p.px(16.0), y: top + p.px(234.0 + i.to_f64() * 28.0), w: p.px(588.0), h: p.px(26.0) }, true)
+    }
+    let _ = f.say("Most you'd pay", ID_WORDS, Box { x: p.px(16.0), y: top + p.px(326.0), w: p.px(110.0), h: p.px(23.0) }, false)
+    let _ = f.edit(if budget > 0.0 { fmt(budget, 2, false) } else { "" }, UP_BUDGET, Box { x: p.px(134.0), y: top + p.px(320.0), w: p.px(90.0), h: p.px(34.0) }, false)
+    let units = f.combo(UP_UNIT, Box { x: p.px(232.0), y: top + p.px(320.0), w: p.px(120.0), h: p.px(34.0) }, false)
+    combo_add(units, "exalted")
+    combo_add(units, "divine")
+    combo_choose(units, if unit == "divine" { 1 } else { 0 })
+    let _ = f.say("Empty: any price.", ID_DIM, Box { x: p.px(364.0), y: top + p.px(327.0), w: p.px(230.0), h: p.px(19.0) }, true)
+    let _ = f.button("Open search", UP_OPEN, Box { x: pad, y: top + p.px(364.0), w: p.px(170.0), h: p.px(36.0) })
+    let _ = f.button("", UP_UNIQUE, Box { x: p.px(196.0), y: top + p.px(364.0), w: p.px(382.0), h: p.px(36.0) })
+    let _ = f.say("", UP_SAID, Box { x: p.px(16.0), y: top + p.px(404.0), w: p.px(588.0), h: p.px(19.0) }, true)
+    let _ = f.add("STATIC", UP_NOTE, ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(26.0), w: p.px(590.0), h: p.px(20.0) }, std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0)
+    let w = UpgradeWindow { f, list, none, budget, unit: unit.clone() }
+    w.show_slot("")
+    w
+}
+
+pub fn UpgradeWindow.show(w: UpgradeWindow) needs { WinUi, WinCard } { w.f.show() }
+
+priv fn UpgradeWindow.child(w: UpgradeWindow, id: i32) -> u64 needs { WinUi } { WinUi.child(w.f.h, id) }
+priv fn UpgradeWindow.write(w: UpgradeWindow, id: i32, text: str) needs { WinUi } {
+    let _ = WinUi.set_text(w.child(id), wide(text))
+    let _ = WinUi.redraw(w.child(id), 0, 1)
+}
+priv fn UpgradeWindow.visible(w: UpgradeWindow, id: i32, on: bool) needs { WinUi, WinCard } { let _ = WinCard.show(w.child(id), if on { 5 } else { 0 }) }
+
+/// The slots as they stand. `first` is what has to be done before there's anything to list.
+pub fn UpgradeWindow.fill(mut w: UpgradeWindow, move rows: Vec<Upgrade>, first: str, league: str) needs { WinUi, WinCard } {
+    w.league = league.clone()
+    let cells: Vec<Vec<Cell>> = []
+    let at: Vec<u64> = []
+    for i in 0..rows.len() {
+        let u = rows[i].clone()
+        cells.push([Cell { text: cap_first(gear_name(u.slot)), color: FG }, Cell { text: u.name.clone(), color: FG }, Cell { text: cap_first(u.why), color: DIM }])
+        if u.slot == w.slot { at.push(i) }
+    }
+    let empty = cells.is_empty()
+    w.rows = rows.clone()
+    w.f.fill(w.list, move cells, at, 99, false)
+    w.write_none(first, empty)
+    w.show_slot(w.slot.clone())
+}
+
+priv fn UpgradeWindow.write_none(w: UpgradeWindow, first: str, empty: bool) needs { WinUi, WinCard } {
+    let _ = WinUi.set_text(w.none, wide(first))
+    let _ = WinCard.show(w.none, if empty { 5 } else { 0 })
+    // on top of the empty list
+    let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+}
+
+priv fn UpgradeWindow.picked_row(w: UpgradeWindow) -> Option<Upgrade> { w.rows.find({ u => u.slot == w.slot }) }
+
+priv fn UpgradeWindow.show_slot(mut w: UpgradeWindow, slot: str) needs { WinUi, WinCard } {
+    w.slot = slot.clone()
+    let u = w.picked_row()
+    let stats: Vec<UpStat> = if u is .Some(x) { x.stats.clone() } else { [] }
+    w.write(UP_WHICH, if u is .Some(x) { "New ${if x.slot.starts_with("Ring") { "ring" } else { gear_name(x.slot) }} should have (untick any to loosen):" } else { "Click a slot to see what to search for." })
+    for i in 0..3 {
+        let id = UP_TICK + i.to_i32()
+        if i < stats.len() {
+            w.write(id, stats[i].label)
+            let _ = WinUi.send(w.child(id), 0xF1, 1, 0)
+        }
+        w.visible(id, i < stats.len())
+    }
+    w.visible(UP_OPEN, u.is_some())
+    let unique = if u is .Some(x) { x.uniques.get(0) ?? "" } else { "" }
+    if unique != "" { w.write(UP_UNIQUE, "Search for ${unique.replace("&", "&&")}") }
+    w.visible(UP_UNIQUE, unique != "")
+    w.write(UP_SAID, "")
+}
+
+/// Reads the budget boxes. False, with a word about it, if that isn't a price.
+priv fn UpgradeWindow.read_budget(mut w: UpgradeWindow) -> bool needs { WinUi } {
+    let text = trim_blanks(window_words(w.child(UP_BUDGET)))
+    let n = if text == "" { 0.0 } else { float(text) ?? -1.0 }
+    if n < 0.0 || n > 1000000.0 {
+        w.write(UP_SAID, "The most you'd pay is a number, such as 5.")
+        return false
+    }
+    w.budget = n
+    w.unit = if combo_at(w.child(UP_UNIT)) == 1 { "divine" } else { "exalted" }
+    true
+}
+
+pub fn UpgradeWindow.hear(mut w: UpgradeWindow, m: Msg) -> UpgradeAsk needs { Gdi, WinUi, WinCard } {
+    if m.window != w.f.h { return .None }
+    if m.what == UI_CLOSE {
+        // a budget typed and not searched with is remembered too
+        let _ = w.read_budget()
+        w.f.close()
+        return .Closed
+    }
+    if m.what == UI_LIST && (m.w == LIST_PICKED || m.w == LIST_OPEN) {
+        let rows = picked(w.list)
+        if rows.len() > 0 && rows[0] < w.rows.len() {
+            let slot = w.rows[rows[0]].slot.clone()
+            // picking it again keeps what was unticked
+            if slot != w.slot { w.show_slot(slot) }
+        }
+    }
+    if m.what != UI_COMMAND || m.w >> 16 != 0 { return .None }
+    let what = (m.w & 65535).to_i32()
+    if what != UP_OPEN && what != UP_UNIQUE { return .None }
+    let u = w.picked_row() ?? { return .None }
+    if !w.read_budget() { return .None }
+    w.write(UP_SAID, "")
+    if what == UP_UNIQUE {
+        let name = u.uniques.get(0) ?? { return .None }
+        return .Search(unique_search(name, w.league, w.budget, w.unit))
+    }
+    let ticked: Vec<bool> = [WinUi.send(w.child(UP_TICK + i), 0xF0, 0, 0) == 1 for i in 0..3i32]
+    .Search(upgrade_url(u, ticked, w.league, w.budget, w.unit))
+}
+
+// ---- Tests ----
+
+priv fn up_tables() -> Tables fails { regex.Refused, std.Malformed } {
+    let t = Tables.load("", "", "", "", "Ritual Dagger\t1\tDagger")?
+    for pair in [("#% increased movement speed", "explicit.ms"), ("# to spirit", "explicit.spirit"), ("# to maximum life", "explicit.life"), ("#% increased rarity of items found", "explicit.rar")] {
+        t.trade_ids.insert(pair.0.clone(), pair.1.clone())
+    }
+    t
+}
+priv fn guide(t: Tables, asks: Vec<Ask>) -> Build {
+    let b = Build { name: "Test", asks: asks.clone() }
+    b.learn(t)
+    b
+}
+priv fn m(slot: str, text: str) -> Ask { Ask { slot: slot.clone(), kind: "M", text: text.clone() } }
+priv fn piece(class: str, name: str, mods: str) -> str { "Item Class: $class\nRarity: Rare\n$name\nSome Base\n--------\nItem Level: 80\n--------\n$mods" }
+priv fn two_slots(t: Tables) -> Gear needs { std.sys.Fs } {
+    let g = Gear.load(t, "gear.txt")
+    let _ = g.set(t, "Boots1", piece("Boots", "Good Boots", "30% increased Movement Speed\n+90 to maximum Life\n+30% to Fire Resistance"))
+    let _ = g.set(t, "Gloves1", piece("Gloves", "Bare Gloves", "+12 to Dexterity"))
+    g
+}
+priv fn labels(u: Upgrade) -> str { std.text.join([s.label.clone() for s in u.stats], " / ") }
+priv fn asking(t: Tables) -> Build {
+    guide(t, [m("Boots1", "30% increased Movement Speed"), m("Boots1", "+100 to maximum Life"), m("Gloves1", "+100 to maximum Life"), m("Gloves1", "+30% to Fire Resistance")])
+}
+
+test "the weakest fit comes first, with a short reason" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build)
+        assert plan.len() == 2 && plan[0].slot == "Gloves1" && plan[0].name == "Bare Gloves"
+        assert plan[0].why == "no life, no elemental res"
+    }
+}
+
+test "at most three stats, one of them a resistance, each beating the piece" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build)
+        for u in plan { assert u.stats.len() <= 3 && u.stats.len() > 0 }
+        let res: u64 = 0
+        for s in plan[0].stats { if s.id == "res" || s.id == "chaos" || s.id == "fire" { res += 1 } }
+        assert res == 1 && plan[0].stats[0].id == "life"
+        for u in plan { for s in u.stats { assert s.min > s.have } }
+        // half a strong roll when the piece has none: not a perfect one
+        assert plan[0].stats[0].min == 50.0
+    }
+}
+
+test "a resistance under its cap takes one place, and a capped one none" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let g = two_slots(t)
+        assert g.type_totals(t, [75.0, 41.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let under = plan_upgrades(t, g, asking(t), .Build)[0]
+        assert under.stats.any({ s => s.id == "cold" && s.min > 0.0 && s.min <= 15.0 })
+        assert !under.stats.any({ s => s.id == "res" || s.id == "fire" })
+        assert g.type_totals(t, [75.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let capped = plan_upgrades(t, g, asking(t), .Build)[0]
+        assert !capped.stats.any({ s => s.id == "res" || s.id == "fire" || s.id == "cold" || s.id == "lightning" || s.id == "chaos" })
+    }
+}
+
+test "what matters most changes which stats are asked for" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        let _ = g.set(t, "Amulet1", piece("Amulets", "Charm Bit", "+12 to Dexterity"))
+        let b = guide(t, [m("Amulet1", "+100 to maximum Life"), m("Amulet1", "+50 to Spirit"), m("Amulet1", "+30% to Chaos Resistance"), m("Amulet1", "+30% increased Critical Damage Bonus"), m("Amulet1", "+20% increased Rarity of Items found")])
+        let attack = labels(plan_upgrades(t, g, b, .Damage)[0])
+        let stay = labels(plan_upgrades(t, g, b, .Defence)[0])
+        assert attack != stay
+    }
+}
+
+test "a weapon asks for DPS first" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        let _ = g.set(t, "Weapon1", "Item Class: Daggers\nRarity: Rare\nOld Fang\nRitual Dagger\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.50\n--------\nItem Level: 80")
+        let u = plan_upgrades(t, g, guide(t, [m("Weapon1", "100% increased Physical Damage")]), .Build)[0]
+        assert u.stats[0].id == "dps" && u.stats[0].min == 297.0 && u.why.contains("DPS")
+        let url = decoded(upgrade_url(u, [true], "Test", 0.0, "exalted"))
+        assert url.contains(r#""equipment_filters":{"filters":{"dps":{"min":297}}}"#)
+    }
+}
+
+test "the search has the ticked stats, the slot's type, the budget and no uniques" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let u = plan_upgrades(t, two_slots(t), asking(t), .Build)[0]
+        let all = decoded(upgrade_url(u, [true, true, true], "Test", 5.0, "divine"))
+        assert all.contains(r#""category":{"option":"armour.gloves"}"#) && all.contains(r#""rarity":{"option":"nonunique"}"#)
+        assert all.contains(r#""price":{"max":5,"option":"divine"}"#)
+        assert all.contains(r#"{"id":"pseudo.pseudo_total_life","value":{"min":50},"disabled":false}"#)
+        // unticked stays on the page, switched off
+        let loose = decoded(upgrade_url(u, [false, true, true], "Test", 0.0, "exalted"))
+        assert loose.contains(r#"{"id":"pseudo.pseudo_total_life","value":{"min":50},"disabled":true}"#) && !loose.contains("trade_filters")
+    }
+}
+
+test "a unique the build names gets its own search, unless it's already worn" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let b = guide(t, [Ask { slot: "Gloves1", kind: "U", text: "Grip of Testing" }, m("Gloves1", "+100 to maximum Life")])
+        assert plan_upgrades(t, two_slots(t), b, .Build)[0].uniques == ["Grip of Testing"]
+        let g = two_slots(t)
+        let _ = g.set(t, "Gloves1", "Item Class: Gloves\nRarity: Unique\nGrip of Testing\nSome Base\n--------\nItem Level: 80")
+        assert plan_upgrades(t, g, b, .Build).find({ u => u.slot == "Gloves1" }).get()?.uniques.is_empty()
+        let url = decoded(unique_search("Grip of Testing", "Test", 3.0, "exalted"))
+        assert url.contains(r#""name":"Grip of Testing""#) && url.contains(r#""price":{"max":3,"option":"exalted"}"#)
+    }
+}
+
+test "without a build or gear it says what to do first" {
+    assert upgrade_first(true, 3) == ""
+    assert upgrade_first(false, 3).contains("build") && !upgrade_first(false, 3).contains("Ctrl")
+    assert upgrade_first(true, 0).contains("Ctrl") && !upgrade_first(true, 0).contains("build")
+    assert upgrade_first(false, 0).contains("build") && upgrade_first(false, 0).contains("Ctrl")
+}
+
+test "the budget is remembered, and old settings files have none" {
+    let old = Config.read(["trigger=Key:F5", "min=25"])
+    assert old.budget == 0.0 && old.budget_unit == "exalted"
+    old.budget = 4.5
+    old.budget_unit = "divine"
+    let again = Config.read(old.lines_out())
+    assert again.budget == 4.5 && again.budget_unit == "divine"
+    let junk = Config.read(["budget=-1", "budget=lots", "budgetunit=gold"])
+    assert junk.budget == 0.0 && junk.budget_unit == "exalted"
+}
