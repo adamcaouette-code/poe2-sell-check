@@ -165,6 +165,10 @@ priv fn drops(t: Tables, nu: Item, old: Item, gear: Gear) -> (str, bool) {
     let now = gear.totals(t) ?? { return ("", false) }
     let cap = (gear.res ?? { return ("", false) }).cap
     let (gains, gone) = (res_of(t, nu), res_of(t, old))
+    if gear.off_hand_lost(nu) is .Some(off) {
+        let more = res_of(t, off)
+        for i in 0..4 { gone[i] += more[i] }
+    }
     let text = ""
     let serious = false
     for i in 0..4 {
@@ -243,6 +247,8 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
             if c.by > 0.0 && c.points < 0.0 { dps_text = "wrong damage" }
         }
     }
+    // the DPS line already covers what a weapon's own damage mods do
+    if dps { ch.retain { c => !c.id.starts_with("wep:") } }
     let uniques: Vec<str> = if build is .Some(b) { b.uniques(slot) } else { [] }
     let new_star = nu.rarity == "Unique" && uniques.contains(nu.name)
     let old_star = old.rarity == "Unique" && uniques.contains(old.name)
@@ -538,3 +544,14 @@ test "guide prefers useful dagger damage and the weaker hand" {
     assert bad.card.act == "Keep"
 }
 
+test "a bow that loses an added damage line doesn't say it loses nothing" {
+    let t = Tables.load("", "", "", "", "")?
+    let old = "Item Class: Bows\nRarity: Rare\nDoom Song\nRider Bow\n--------\nPhysical Damage: 80-162\nAttacks per Second: 1.20\n--------\nItem Level: 80\n--------\nAdds 10 to 20 Physical Damage\n+20 to Dexterity"
+    let nu = Item.parse(t, old.replace("80-162", "150-300").replace("Adds 10 to 20 Physical Damage\n", "").replace("Doom", "Grim")).get()?
+    provide { std.sys.MemFs } {
+        let g = Gear { file: "g.txt" }
+        assert g.set(t, "Weapon1", old)
+        let c = compare_best(t, nu, ["Weapon1"], g, .None, .Build).get()?.card
+        assert c.why == "Loses nothing that matters" && !c.lines.any({ l => l.kind == '-' })
+    }
+}

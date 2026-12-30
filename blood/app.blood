@@ -559,8 +559,8 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
                 a.refill_upgrades()
             }
         }
-        .Undo(slot, was) => {
-            let said = undo_wear(a.t, mut a.gear, slot, was)
+        .Undo(slot, was, off) => {
+            let said = undo_wear(a.t, mut a.gear, slot, was, off)
             a.refill_upgrades()
             a.say("PoE2 Sell Check", said, 0)
         }

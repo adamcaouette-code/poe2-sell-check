@@ -45,6 +45,8 @@ pub fn Resists.read(row: str) -> Option<Resists> {
     let base = read_four(p[1]) ?? { return .None }
     let cap = read_four(p[2]) ?? { return .None }
     let at = std.num.parse_i64(p[3]) ?? { return .None }
+    // past what a date can be: a damaged file
+    if at < 0 || at > 4102444800 { return .None }
     .Some(Resists { base, cap, at })
 }
 
@@ -95,6 +97,8 @@ test "a gear file from before totals loads, and a mangled totals row is ignored"
         assert g.count() == 1 && g.res.is_none() && g.totals(t).is_none()
         assert save("bad.txt", "res\t1,2\t3\tx\r\nRing1\t$encoded\r\n")
         assert Gear.load(t, "bad.txt").res.is_none() && Gear.load(t, "bad.txt").count() == 1
+        for at in ["-1", "4102444801", "9223372036854775807"] { assert Resists.read("res\t0,0,0,0\t75,75,75,75\t$at").is_none() }
+        assert Resists.read("res\t0,0,0,0\t75,75,75,75\t4102444800").is_some()
     }
 }
 

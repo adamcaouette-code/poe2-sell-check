@@ -7,12 +7,18 @@ const RELIC: str = r" Relic( |$)"
 
 priv fn brain_patterns() -> Vec<str> { [WAYSTONE, SPAN_TEXT, RELIC] }
 
+/// Exalted per divine and per chaos for this card: the ones its price was made with, or the book's.
+pub fn Answer.rates(r: Answer, pb: PriceBook) -> (f64, f64) {
+    (if r.div_ex > 0.0 { r.div_ex } else { pb.div_ex() }, if r.chaos_ex > 0.0 { r.chaos_ex } else { pb.chaos_ex() })
+}
+
 /// One scale for everything, so the headline always matches the price.
 /// div_ex, chaos_ex: rates to use when the book has none. With no rates at all, nothing is made up.
 pub fn worth(mut r: Answer, pb: PriceBook, ex: f64, div_ex: f64, chaos_ex: f64) {
     r.ex = ex
-    let d = if pb.div_ex() > 0.0 { pb.div_ex() } else { div_ex }
-    let c = if pb.chaos_ex() > 0.0 { pb.chaos_ex() } else { chaos_ex }
+    let now = r.rates(pb)
+    let d = if now.0 > 0.0 { now.0 } else { div_ex }
+    let c = if now.1 > 0.0 { now.1 } else { chaos_ex }
     if ex <= 0.0 || d <= 0.0 || c <= 0.0 {
         r.tone = Tone.Info
         r.verdict = "CHECK THE LISTINGS"
@@ -53,8 +59,8 @@ pub fn check_ask(mut r: Answer, it: Item, pb: PriceBook, lo: f64, hi: f64) {
     r.lines.retain({ l => !l.text.starts_with("You're asking ") })
     if it.ask_n <= 0.0 || lo <= 0.0 { return }
     let rate = match it.ask_cur {
-        "divine" => pb.div_ex()
-        "chaos" => pb.chaos_ex()
+        "divine" => r.rates(pb).0
+        "chaos" => r.rates(pb).1
         "exalted" => 1.0
         _ => 0.0
     }

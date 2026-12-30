@@ -66,8 +66,8 @@ priv fn header_text(h: u64, what: u32) -> str needs { WinHttp } {
 }
 
 /// One request and its answer. `key` and `post` are left out when empty. Redirects are reported, never followed.
-priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64, wait_ms: i32) -> Reply needs { WinHttp, std.tasks.Tasks } {
-    let until = WinHttp.ticks() + LIMIT_MS
+priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64, wait_ms: i32, limit_ms: u64) -> Reply needs { WinHttp, std.tasks.Tasks } {
+    let until = WinHttp.ticks() + limit_ms
     // 4: the proxy Windows is set to use
     let session = WinHttp.open(wide(agent), 4, 0, 0, 0)
     if session == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
@@ -91,22 +91,34 @@ priv fn exchange(at: Goal, agent: str, path: str, key: str, post: str, max: u64,
     // all the headers, however slowly they trickle in
     let headers_ms = wait_ms.to_u32()
     let _ = WinHttp.option(req, 7, mut headers_ms, 4)
-    talk(req, key, post, max, until)
+    talk(req, key, post, max, wait_ms, until)
 }
 
 /// `until` is checked between calls; each call is also limited by Windows. Only this thread touches the request.
 /// ponytail: one call that keeps being fed a byte at a time can outlast `until`. Ending it safely needs WinHTTP's
 /// asynchronous mode, with its own callbacks and handle lifetime.
-priv fn talk(req: u64, key: str, post: str, max: u64, until: u64) -> Reply needs { WinHttp } {
+/// No single wait goes past `until`. Never 0: Windows reads that as forever.
+priv fn hurry(req: u64, wait_ms: i32, until: u64) needs { WinHttp } {
+    let now = WinHttp.ticks()
+    let left = std.num.max(1, std.num.min(wait_ms.to_u64(), if until > now { until - now } else { 0 }))
+    let ms = left.to_u32()
+    let _ = WinHttp.option(req, 7, mut ms, 4)
+    let each = left.to_i64().to_i32()
+    let _ = WinHttp.timeouts(req, each, each, each, each)
+}
+
+priv fn talk(req: u64, key: str, post: str, max: u64, wait_ms: i32, until: u64) -> Reply needs { WinHttp } {
     let extra = ""
     if key != "" { extra.push("X-API-Key: $key\r\n") }
     if post != "" { extra.push("Content-Type: application/json\r\n") }
     let extra16 = wide(extra)
     let n = post.len().to_u32()
+    hurry(req, wait_ms, until)
     let sent = WinHttp.send(req, if extra == "" { .None } else { .Some(extra16) }, if extra == "" { 0 } else { std.u32.MAX },
         if post == "" { .None } else { .Some(std.bytes.of_str(post)) }, n, n, 0)
     if sent == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
     if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
+    hurry(req, wait_ms, until)
     if WinHttp.receive(req, 0) == 0 { return Reply { why: net_trouble(WinHttp.problem()) } }
     if WinHttp.ticks() >= until { return Reply { why: "Timeout" } }
     let r = Reply { status: int(header_text(req, 19), 999) }
@@ -123,6 +135,7 @@ priv fn talk(req: u64, key: str, post: str, max: u64, until: u64) -> Reply needs
     let all: Vec<u8> = []
     let buf: Vec<u8> = Vec.filled(32768, 0)
     let problem = ""
+    hurry(req, wait_ms, until)
     loop {
         if WinHttp.ticks() >= until {
             problem = "Timeout"
@@ -173,7 +186,7 @@ pub fn ask_ninja(path: str) -> Reply needs { WinHttp, std.tasks.Tasks } { get_pu
 priv fn get_public(at: Goal, agent: str, path: str) -> Reply needs { WinHttp, std.tasks.Tasks } {
     let next = path.clone()
     for _ in 0..3 {
-        let r = exchange(at, agent, next, "", "", NINJA_MAX, 15000)
+        let r = exchange(at, agent, next, "", "", NINJA_MAX, 15000, LIMIT_MS)
         if r.status < 300 || r.status >= 400 { return r }
         next = same_host(at.host, r.to)
         if next == "" { break }
@@ -182,9 +195,9 @@ priv fn get_public(at: Goal, agent: str, path: str) -> Reply needs { WinHttp, st
 }
 
 /// Carries the StashSage key, so a redirect is never followed. An empty `post` asks, anything else sends it.
-pub fn ask_stashsage(path: str, key: str, post: str) -> Reply needs { WinHttp, std.tasks.Tasks } {
+pub fn ask_stashsage(path: str, key: str, post: str, limit_ms: u64) -> Reply needs { WinHttp, std.tasks.Tasks } {
     if !key_ok(key) { return Reply { why: "key not usable", ours: true } }
-    exchange(Goal { host: "stashsage-serve.fly.dev" }, AGENT, path, key, post, SAGE_MAX, 20000)
+    exchange(Goal { host: "stashsage-serve.fly.dev" }, AGENT, path, key, post, SAGE_MAX, 20000, limit_ms)
 }
 
 /// Plain characters only, so a bad paste can't add anything to the request.

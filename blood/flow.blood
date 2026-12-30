@@ -8,7 +8,8 @@ pub enum GearLink {
     /// "I'm wearing this now": save it in this slot.
     Swap(str)
     /// Put back what was there. Empty text takes the piece off.
-    Undo(str, str)
+    /// The last is an off hand a two-hander took off, or empty.
+    Undo(str, str, str)
 }
 
 pub struct Judged {
@@ -33,7 +34,8 @@ pub fn judge_item(t: Tables, it: Item, text: str, pb: PriceBook, c: Config, key:
 
 priv fn price_rare(t: Tables, mut r: Answer, it: Item, text: str, pb: PriceBook, league: str, key: str, asked: Asked, now: i64) -> bool {
     if key == "" {
-        if it.class == "Waystones" { return false }
+        // poe.ninja may already have priced it
+        if it.class == "Waystones" || r.ask.is_some() { return false }
         r.no_price = "Needs a StashSage key for a price"
         r.lines.push(Line { kind: 'i', text: "Want a price here? Add a free StashSage key in Settings." })
         return false
@@ -92,19 +94,26 @@ pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str
         .Some(w) => same_gear(t, w) != same_gear(t, text)
         .None => true
     }
+    // only a swap changes what you wear: not saving or updating what's already on
+    let swap = slot == "Weapon1" && was.is_some() && gear.wearing(t, it, text) == ""
+    let lost: Option<Item> = if swap { gear.off_hand_lost(it) } else { .None }
+    let off = if lost.is_some() { gear.text_at("Offhand1") ?? "" } else { "" }
     let ok = !changed || gear.set(t, slot, text)
+    if off != "" && !gear.force_off_hand(t, "") { ok = false }
     let r = Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
         dps: it.dps_lines(), act: "Saved", big: gear_name(slot), good: [said.clone()], why: "${gear.count()}${if gear.count() == 1 { " item saved" } else { " items saved" }}" }
     if !ok { r.lines.push(Line { kind: '-', text: "It couldn't be saved to disk. Check that your disk isn't full." }) }
+    if lost is .Some(x) { r.note('i', "Your off hand (${x.name}) came off too.") }
     r.lines.push(Line { kind: 'i', text: "Ctrl and your button on another ${if slot.starts_with("Ring") { "ring" } else { gear_name(slot) }} compares it with this one." })
     if slot.starts_with("Jewel") { r.lines.push(Line { kind: 'i', text: "Save your weakest jewel: new ones are compared with it." }) }
     r.link = if changed { "Undo" } else { "Take it out" }
-    (move r, .Undo(slot.clone(), if changed { was ?? "" } else { "" }))
+    (move r, .Undo(slot.clone(), if changed { was ?? "" } else { "" }, move off))
 }
 
 /// Takes back what `wear` did, and says what is there now.
-pub fn undo_wear(t: Tables, mut gear: Gear, slot: str, was: str) -> str needs { std.sys.Fs } {
+pub fn undo_wear(t: Tables, mut gear: Gear, slot: str, was: str, off: str) -> str needs { std.sys.Fs } {
     let _ = gear.set(t, slot, was)
+    if off != "" { let _ = gear.force_off_hand(t, off) }
     match gear.at(slot) {
         .Some(it) => "Back to ${it.name}."
         .None => "Your ${gear_name(slot)} slot is empty again."
@@ -149,9 +158,9 @@ test "the first of a kind is saved and can be taken back" {
         assert r.act == "Saved"
         assert r.big == "ring 1"
         assert r.why == "1 item saved"
-        assert link == GearLink.Undo("Ring1", "")
+        assert link == GearLink.Undo("Ring1", "", "")
         assert gear_rows(g).any({ row => row.1 == "ring 1: Doom Loop" && row.2 })
-        assert undo_wear(t, mut g, "Ring1", "") == "Your ring 1 slot is empty again."
+        assert undo_wear(t, mut g, "Ring1", "", "") == "Your ring 1 slot is empty again."
     }
 }
 
@@ -176,5 +185,41 @@ test "a weapon keeps its DPS on the gear cards: saved, compared, swapped in and 
         let hidden = Item.parse(t, "$worn\n--------\nUnidentified") ?? Item {}
         let (unknown, _) = compare_with_gear(t, mut gear, builds, Config {}, "$worn\n--------\nUnidentified", hidden)
         assert hidden.unid && unknown.dps == hidden.dps_lines()
+    }
+}
+
+test "a rare tablet poe.ninja prices doesn't ask for a key to get a price" {
+    let t = Tables.load("", "", "", "", "")?
+    let j = r#"{"core":{"primary":"divine","rates":{"exalted":300,"chaos":20}},"lines":[{"name":"Breach Tablet","baseType":"Breach Tablet","variant":"Rare","primaryValue":1,"listingCount":50}]}"#
+    let pb = PriceBook {}
+    pb.put("PrecursorTablets", Part.read(t, "PrecursorTablets", j, 0)?)
+    pb.build()
+    let text = "Item Class: Tablet\nRarity: Rare\nDoom Slate\nBreach Tablet\n--------\nItem Level: 80"
+    let got = judge_item(t, Item.parse(t, text).get()?, text, pb, Config { league: "L", min: 10.0 }, "", Asked {}, 0)
+    assert got.r.price != "" && got.r.no_price == "" && !got.r.lines.any({ l => l.text.starts_with("Want a price here?") })
+}
+
+test "a two-hander takes the shield off, counts it, and undo puts both back" {
+    let t = Tables.load("", "", "", "", "")?
+    let mace = "Item Class: One Hand Maces\nRarity: Rare\nOld Mace\nClub\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.20\n--------\nItem Level: 80"
+    let shield = "Item Class: Shields\nRarity: Rare\nWard\nBoard\n--------\nItem Level: 80\n--------\n+40% to Fire Resistance"
+    let maul = "Item Class: Two Hand Maces\nRarity: Rare\nBig Maul\nMaul\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.20\n--------\nItem Level: 80"
+    let nu = Item.parse(t, maul).get()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Weapon1", mace) && g.set(t, "Offhand1", shield)
+        assert g.type_totals(t, [75.0, 75.0, 75.0, 0.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let card = compare_best(t, nu, g.slots_for(t, nu), g, .None, .Build).get()?.card
+        assert card.act != "Swap"
+        let (_, link) = wear(t, mut g, "Weapon1", maul, nu, "Swapped in your gear")
+        assert g.at("Offhand1").is_none() && g.totals(t).get()?[0] == 35.0
+        let .Undo(slot, was, off) = link else { assert false
+            return }
+        let _ = undo_wear(t, mut g, slot, was, off)
+        assert g.at("Offhand1").is_some() && g.totals(t).get()?[0] == 75.0
+        // a bow keeps its quiver
+        assert g.set(t, "Offhand1", "Item Class: Quivers\nRarity: Rare\nA\nBroadhead Quiver\n--------\nItem Level: 80")
+        let bow = Item { class: "Bows" }
+        assert g.off_hand_lost(bow).is_none() && g.off_hand_lost(Item { class: "Crossbows" }).is_some() && g.off_hand_lost(Item { class: "Spears" }).is_none()
     }
 }

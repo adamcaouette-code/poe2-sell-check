@@ -149,6 +149,28 @@ priv fn paired(class: str) -> bool {
     }
 }
 
+priv fn two_handed(class: str) -> bool {
+    match class {
+        "Bows" | "Crossbows" | "Quarterstaves" | "Staves" | "Talismans" | "Traps" | "Two Hand Swords" | "Two Hand Axes" | "Two Hand Maces" => true
+        _ => false
+    }
+}
+
+/// What wielding `it` takes out of the off hand. A bow keeps its quiver.
+/// ponytail: Giant's Blood isn't known about, so it loses the off hand there too.
+pub fn Gear.off_hand_lost(gear: Gear, it: Item) -> Option<Item> {
+    if !two_handed(it.class) { return .None }
+    let off = gear.at("Offhand1") ?? { return .None }
+    if it.class == "Bows" && off.class == "Quivers" { .None } else { .Some(move off) }
+}
+
+/// Takes the off hand off, or puts it back (empty text takes off), when a two-hander forces it.
+/// Unlike `set`, the character really changes, so the totals move with it.
+pub fn Gear.force_off_hand(mut gear: Gear, t: Tables, text: str) -> bool needs { std.sys.Fs } {
+    gear.put(t, "Offhand1", text)
+    gear.save()
+}
+
 pub fn Gear.slots_for(gear: Gear, t: Tables, it: Item) -> Vec<str> {
     if paired(it.class) {
         for s in ["Offhand1", "Weapon1"] {
