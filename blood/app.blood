@@ -441,6 +441,7 @@ pub fn App.show_upgrades(mut a: App) needs { Gdi, WinUi, WinCard } {
 
 /// After the gear or the build changes, so the open window doesn't rank what you no longer wear.
 priv fn App.refill_upgrades(mut a: App) needs { WinUi, WinCard } {
+    if !a.settings.is_empty() { a.settings[0].show_totals(a.gear.totals(a.t), a.gear.res) }
     if a.upgrades.is_empty() { return }
     let build = a.builds.find(a.cfg.build)
     let first = upgrade_first(build.is_some(), a.gear.count())

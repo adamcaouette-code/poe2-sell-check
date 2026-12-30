@@ -13,6 +13,8 @@ pub struct Build {
     pub weapon_types: Set<str> = Set.new()
     pub levels: Set<str> = Set.new()
     priv by_slot: Map<str, Set<str>> = Map.new()
+    /// The same, but Offhand1 and Weapon1 (and the two rings) kept apart.
+    priv by_hand: Map<str, Set<str>> = Map.new()
     priv counts: Map<str, i64> = Map.new()
     priv named: Map<str, Vec<str>> = Map.new()
 }
@@ -74,6 +76,7 @@ pub fn Build.learn(mut b: Build, t: Tables) {
             if id.starts_with("lvl:") { let _ = b.levels.insert(id[4..].clone()) }
         }
         b.by_slot.insert(move fam, move wanted)
+        b.by_hand.insert(slot.clone(), move here)
     }
 }
 

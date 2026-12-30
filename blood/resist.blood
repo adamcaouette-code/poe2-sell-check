@@ -81,6 +81,23 @@ test "saving what you already wear keeps the totals, replacing it moves them, an
     }
 }
 
+test "maximum resistance on gear moves the cap with a swap" {
+    let t = Tables.load("", "", "", "", "")?
+    let raised = "${ring("Worn", 30)}\n+3% to maximum Fire Resistance"
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Ring1", raised)
+        assert g.type_totals(t, [78.0, 75.0, 75.0, 0.0], [78.0, 75.0, 75.0, 75.0], 100)
+        let nu = Item.parse(t, ring("Next", 30)).get()?
+        let c = compare_best(t, nu, ["Ring1"], g, .None, .Build).get()?.card
+        assert c.why == "Fire res drops to 78%" || c.lines.any({ l => l.text == "Fire res drops to 78%" })
+        assert g.set(t, "Ring1", ring("Next", 30))
+        assert g.res.get()?.cap[0] == 75.0
+        assert g.set(t, "Ring1", raised)
+        assert g.res.get()?.cap[0] == 78.0
+    }
+}
+
 test "runes, all-resistance mods and lowered resistances all count" {
     let t = Tables.load("", "", "", "", "")?
     let it = Item.parse(t, "Item Class: Rings\nRarity: Rare\nA\nGold Ring\n--------\nItem Level: 80\n--------\n+10% to Fire Resistance (rune)\n--------\n+5% to all Elemental Resistances\n+20% to Fire and Cold Resistances\n+7% to Chaos Resistance\n-12% to Lightning Resistance").get()?

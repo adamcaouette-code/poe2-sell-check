@@ -115,6 +115,14 @@ priv struct Change {
     priv short: str
 }
 
+priv fn with_runes(t: Tables, it: Item, mut s: Side) {
+    let gives = res_of(t, it)
+    for i in 0..4 {
+        if gives[i] != 0.0 { s.values.insert(ELEMENTS[i].clone(), gives[i]) }
+        else { let _ = s.values.shift_remove(ELEMENTS[i]) }
+    }
+}
+
 /// With typed totals, each resistance as it stands and its cap. Only what moves you under the cap is worth anything.
 priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kinds: Set<str>, room: Option<([f64; 4], [f64; 4])>) -> Vec<Change> {
     let out: Vec<Change> = []
@@ -165,15 +173,20 @@ priv fn drops(t: Tables, nu: Item, old: Item, gear: Gear) -> (str, bool) {
     let now = gear.totals(t) ?? { return ("", false) }
     let cap = (gear.res ?? { return ("", false) }).cap
     let (gains, gone) = (res_of(t, nu), res_of(t, old))
+    let (up, down) = (caps_of(t, .Some(nu.clone())), caps_of(t, .Some(old.clone())))
     if gear.off_hand_lost(nu) is .Some(off) {
         let more = res_of(t, off)
-        for i in 0..4 { gone[i] += more[i] }
+        let less = caps_of(t, .Some(off.clone()))
+        for i in 0..4 {
+            gone[i] += more[i]
+            down[i] += less[i]
+        }
     }
     let text = ""
     let serious = false
     for i in 0..4 {
         let after = now[i] - gone[i] + gains[i]
-        let lost = -under_cap(now[i], after - now[i], cap[i])
+        let lost = now[i].min(cap[i]) - after.min(cap[i] + up[i] - down[i])
         if lost < 0.5 { continue }
         let n = whole(round_even(after))
         text.push(if text == "" { "${ELEMENTS[i]} res drops to $n%" } else { " and ${ELEMENTS[i]} res to $n%" })
@@ -223,6 +236,11 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     let kinds = damage_kinds(build)
     let room: Option<([f64; 4], [f64; 4])> = .None
     if gear.totals(t) is .Some(now) && gear.res is .Some(r) { room = .Some((now, r.cap)) }
+    // your totals include runes, so the change to them has to as well
+    if room.is_some() {
+        with_runes(t, nu, mut n)
+        with_runes(t, old, mut o)
+    }
     let ch = changes(n, o, slot, build, f, kinds, room)
     let (short_of, too_short) = drops(t, nu, old, gear)
     let points: f64 = 0.0
@@ -347,7 +365,8 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     if nu.level(t) > top { r.note('i', "Needs level ${nu.level(t)}.") }
     if nu.hidden > 0 { r.note('i', "It still has a hidden mod.") }
     let quality = nu.q_scale() > 1.0 || old.q_scale() > 1.0
-    if n.runes || o.runes { r.note('i', if quality { "Runes not counted, both at 20% quality." } else { "Runes not counted." }) }
+    if (n.runes || o.runes) && room.is_some() { r.note('i', if quality { "Runes counted for resistances only, both at 20% quality." } else { "Runes counted for resistances only." }) }
+    else if n.runes || o.runes { r.note('i', if quality { "Runes not counted, both at 20% quality." } else { "Runes not counted." }) }
     else if quality && (dps || n.at == .Armour) { r.note('i', "Both counted at 20% quality.") }
     Comparison { card: move r, slot: slot.clone(), points }
 }
@@ -471,7 +490,7 @@ priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, bui
     } else {
         r.act = "Keep"
         r.big = if losses { "worse" } else { "the same" }
-        r.good.push(if losses { "nothing is better than yours" } else { "same stats as yours" })
+        r.good.push(if losses { "nothing is better than yours" } else if r.lines.is_empty() { "same stats as yours" } else { "nothing that matters differs" })
         if losses { points = -1.0 }
     }
     if r.lines.is_empty() { r.note('i', "They have the same stats.") }
@@ -542,6 +561,31 @@ test "guide prefers useful dagger damage and the weaker hand" {
     let lightning = Item.parse(t, old.replace("Physical Damage: 100-200", "Lightning Damage: 10-400").replace("+2 to Level of all Melee Skills", "Adds 10 to 400 Lightning Damage")).get()?
     let bad = compare_best(t, lightning, slots, gear, b, .Build).get()?
     assert bad.card.act == "Keep"
+}
+
+test "with totals, losing a resistance rune isn't called a gain" {
+    let t = Tables.load("", "", "", "", "")?
+    let ring = "Item Class: Rings\nRarity: Rare\nOld\nGold Ring\n--------\nItem Level: 80\n--------\n+19% to Fire Resistance (rune)\n--------\n+20% to Fire Resistance"
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Ring1", ring)
+        assert g.type_totals(t, [40.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let nu = Item.parse(t, ring.replace("+19% to Fire Resistance (rune)\n--------\n", "").replace("+20%", "+35%").replace("Old", "New")).get()?
+        let c = compare_best(t, nu, ["Ring1"], g, .None, .Build).get()?.card
+        assert !std.text.join(c.good, " ").contains("gains") && c.lines.any({ l => l.kind == '-' && l.text.contains("4%") })
+    }
+}
+
+test "a jewel with more resistance over the cap isn't called the same" {
+    let t = Tables.load("", "", "", "", "")?
+    let old = "Item Class: Jewels\nRarity: Rare\nOld\nRuby\n--------\nItem Level: 80\n--------\n+10% to Fire Resistance"
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Jewel1", old)
+        assert g.type_totals(t, [110.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let nu = Item.parse(t, old.replace("Old", "New").replace("+10%", "+25%")).get()?
+        assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.good[0] == "nothing that matters differs"
+    }
 }
 
 test "a bow that loses an added damage line doesn't say it loses nothing" {

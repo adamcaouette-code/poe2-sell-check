@@ -40,6 +40,26 @@ priv fn Gear.put(mut gear: Gear, t: Tables, slot: str, text: str) {
     }
 }
 
+/// What a piece adds to your resistance caps.
+priv fn caps_of(t: Tables, it: Option<Item>) -> [f64; 4] {
+    let c: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    let .Some(x) = it else { return c }
+    for m in x.mods {
+        for i in 0..4 {
+            if m.key == "#% to maximum ${ELEMENTS[i]} resistance" || m.key == "#% to all maximum resistances" || (i < 3 && m.key == "#% to all maximum elemental resistances") { c[i] += m.v.get(0) ?? 0.0 }
+        }
+    }
+    c
+}
+
+/// A real change of what's worn takes its maximum resistance with it.
+priv fn Gear.move_caps(mut gear: Gear, t: Tables, was: Option<Item>, now: Option<Item>) {
+    let r = gear.res ?? { return }
+    let (old, new) = (caps_of(t, was), caps_of(t, now))
+    for i in 0..4 { r.cap[i] += new[i] - old[i] }
+    gear.res = .Some(r)
+}
+
 /// Empty text takes off the piece. The memory state changes even if saving fails.
 pub fn Gear.set(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
     if !std.slice.any(GEAR_SLOTS, { x => x == slot }) { return false }
@@ -54,6 +74,8 @@ pub fn Gear.set(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs {
             let r = kept
             for i in 0..4 { r.base[i] += if filled { -gives[i] } else { gives[i] } }
             gear.res = .Some(r)
+        } else if was.is_some() {
+            gear.move_caps(t, was, now)
         }
     }
     gear.save()
@@ -167,7 +189,9 @@ pub fn Gear.off_hand_lost(gear: Gear, it: Item) -> Option<Item> {
 /// Takes the off hand off, or puts it back (empty text takes off), when a two-hander forces it.
 /// Unlike `set`, the character really changes, so the totals move with it.
 pub fn Gear.force_off_hand(mut gear: Gear, t: Tables, text: str) -> bool needs { std.sys.Fs } {
+    let was = gear.at("Offhand1")
     gear.put(t, "Offhand1", text)
+    gear.move_caps(t, was, gear.at("Offhand1"))
     gear.save()
 }
 
