@@ -6,6 +6,9 @@ const POLL: u64 = 101
 const AFTER: u64 = 102
 const BROWSE: u64 = 103
 const JOBS: u64 = 104
+const HOLD: u64 = 105
+/// Ctrl and the button kept down this long saves the item over what you had. In nanoseconds.
+const HOLD_TO_WEAR: u64 = 2000000000
 /// The game answers by copying the item. After 0.7 seconds the card says none was found, but a slow answer is still
 /// welcome for 3 seconds. In nanoseconds.
 const NO_ITEM: u64 = 700000000
@@ -266,7 +269,23 @@ priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi
     a.began = std.sys.Clock.now()
     a.waiting = true
     a.timer(POLL, 15)
+    if ctrl { a.timer(HOLD, 100) } else { a.stop_timer(HOLD) }
     let _ = ctrl_c()
+}
+
+/// What a look at the button says while a hold is timed: None to keep looking, or whether to put the item on.
+priv fn held_long(down: bool, ns: u64) -> Option<bool> { if down && ns < HOLD_TO_WEAR { .None } else { .Some(down) } }
+
+priv fn App.hold(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative } {
+    // the app swallows its mouse button, so only its own hook knows when that one is let go
+    let down = a.front && if a.cfg.trigger.starts_with("Key:") { WinNative.key_state(key_code(a.cfg.trigger).to_i32()) < 0 } else { a.mouse.held() }
+    let .Some(wear_it) = held_long(down, std.sys.Clock.now() - a.began) else { return }
+    a.stop_timer(HOLD)
+    // the card's own "I'm wearing this now", without the click
+    if wear_it && a.link is .Swap(_) {
+        a.at = mouse_at()
+        a.card_click(.Link)
+    }
 }
 
 priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip } {
@@ -540,6 +559,7 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
                 if m.w == POLL { a.poll() }
                 if m.w == AFTER { a.after() }
                 if m.w == BROWSE { a.open_url() }
+                if m.w == HOLD { a.hold() }
             }
             0x312 => a.press(m.w == 2),
             0x31D => a.poll(),
@@ -686,6 +706,13 @@ pub fn App.run(mut a: App) needs { WinInstall, std.sys.Process, std.sys.Fs, std.
         // don't wait for a download that no one needs any more
         std.sys.Process.exit(0)
     }
+}
+
+test "a hold puts the item on only if the button stays down for two seconds" {
+    assert held_long(true, 100000000) == .None
+    assert held_long(false, 100000000) == .Some(false)
+    assert held_long(false, HOLD_TO_WEAR) == .Some(false)
+    assert held_long(true, HOLD_TO_WEAR) == .Some(true)
 }
 
 test "a background job can open a parcel made on the main thread" {

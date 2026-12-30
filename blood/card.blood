@@ -163,6 +163,7 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
     c.recent_link = Box {}
     let acts = c.r.act != ""
     if draw { c.name_plate(mut p) }
+    if !c.r.dps.is_empty() { c.damage(mut p) }
     if acts { c.action_line(mut p) }
     if !c.r.table.is_empty() { c.currency_table(mut p) }
     if acts && !c.more {
@@ -190,6 +191,19 @@ priv fn CardLook.name_plate(mut c: CardLook, mut p: Paint) needs { Gdi } {
         }
     }
     p.carved(c.g, name, font, if c.r.title != "" { rarity_color(c.r.rarity) } else { GOLD }, plate)
+}
+
+/// A weapon's DPS, one number a line, right under its name.
+priv fn CardLook.damage(mut c: CardLook, mut p: Paint) needs { Gdi } {
+    for i in 0..c.r.dps.len() {
+        let number = "${c.r.dps[i].1}"
+        c.words(c.r.dps[i].0, c.fonts.text, DIM, c.left.to_f32(), c.y.to_f32())
+        c.words_right(p, number, c.fonts.text, FG, c.y.to_f32())
+        c.y += round_up(p.text_size(c.g, number, c.fonts.text, 9999.0).h)
+    }
+    c.y += p.zoom(6.0)
+    c.divider()
+    c.y += p.zoom(6.0)
 }
 
 /// "Sell   2 divine", with the reason under it.
@@ -417,6 +431,26 @@ priv fn CardLook.sign(c: CardLook, p: Paint, plus: bool) needs { Gdi } {
     fill_box(c.g, color, c.left, top, arm * 2 + thick % 2, thick)
     if plus { fill_box(c.g, color, c.left + arm - thick / 2, top + thick / 2 - arm, thick, arm * 2) }
     Gdi.smoothing(c.g, 4)
+}
+
+test "a weapon's DPS is on the small card, a line for each number" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("", 1.0)
+                let c = CardLook.new(p)
+                c.r = Answer { title: "Doom Fang", rarity: "Rare", act: "Check" }
+                c.measure(mut p)
+                let plain = c.tall
+                c.r.dps = [("Physical DPS", 218), ("Total DPS", 315)]
+                c.measure(mut p)
+                let two = c.tall
+                c.r.dps.push(("Chaos DPS", 27))
+                c.measure(mut p)
+                assert two > plain && c.tall > two
+            }
+        }
+    }
 }
 
 test "the small card says when an item is worth crafting, and only then" {

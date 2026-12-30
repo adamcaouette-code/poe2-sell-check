@@ -63,7 +63,8 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
         return (Answer { gear: true, verdict: "CAN'T COMPARE THIS", lines: [Line { kind: 'i', text: "Comparing works for gear, jewels, charms and life and mana flasks." }] }, .None)
     }
     if it.unid {
-        return (Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: it.class.clone(), act: "Identify", big: "first", why: "Its mods are still hidden" }, .None)
+        return (Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: it.class.clone(), act: "Identify", big: "first", why: "Its mods are still hidden",
+            dps: it.dps_lines() }, .None)
     }
     let same = gear.wearing(t, it, text)
     if same != "" {
@@ -78,6 +79,7 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
     }
     let card = best.card.clone()
     card.gear = true
+    card.dps = it.dps_lines()
     if best.slot == "" { return (move card, .None) }
     card.link = "I'm wearing this now"
     (move card, .Swap(best.slot.clone()))
@@ -92,7 +94,7 @@ pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str
     }
     let ok = !changed || gear.set(t, slot, text)
     let r = Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
-        act: "Saved", big: gear_name(slot), good: [said.clone()], why: "${gear.count()}${if gear.count() == 1 { " item saved" } else { " items saved" }}" }
+        dps: it.dps_lines(), act: "Saved", big: gear_name(slot), good: [said.clone()], why: "${gear.count()}${if gear.count() == 1 { " item saved" } else { " items saved" }}" }
     if !ok { r.lines.push(Line { kind: '-', text: "It couldn't be saved to disk. Check that your disk isn't full." }) }
     r.lines.push(Line { kind: 'i', text: "Ctrl and your button on another ${if slot.starts_with("Ring") { "ring" } else { gear_name(slot) }} compares it with this one." })
     if slot.starts_with("Jewel") { r.lines.push(Line { kind: 'i', text: "Save your weakest jewel: new ones are compared with it." }) }
@@ -150,5 +152,29 @@ test "the first of a kind is saved and can be taken back" {
         assert link == GearLink.Undo("Ring1", "")
         assert gear_rows(g).any({ row => row.1 == "ring 1: Doom Loop" && row.2 })
         assert undo_wear(t, mut g, "Ring1", "") == "Your ring 1 slot is empty again."
+    }
+}
+
+test "a weapon keeps its DPS on the gear cards: saved, compared, swapped in and unidentified" {
+    let t = Tables.load("", "", "", "", "")?
+    let worn = "Item Class: Bows\nRarity: Rare\nDoom Song\nRider Bow\n--------\nPhysical Damage: 80-162\nAttacks per Second: 1.20\n--------\nItem Level: 80"
+    let next = worn.replace("Doom Song", "Grim Song").replace("80-162", "100-186")
+    provide { std.sys.MemFs } {
+        let gear = Gear.load(t, "gear.txt")
+        let builds = Builds { file: "builds.txt" }
+        let old = Item.parse(t, worn) ?? Item {}
+        let (saved, _) = compare_with_gear(t, mut gear, builds, Config {}, worn, old)
+        assert !old.dps_lines().is_empty() && saved.dps == old.dps_lines()
+        let nu = Item.parse(t, next) ?? Item {}
+        let (compared, link) = compare_with_gear(t, mut gear, builds, Config {}, next, nu)
+        assert compared.dps == nu.dps_lines()
+        // "I'm wearing this now"
+        let .Swap(slot) = link else { assert false
+            return }
+        let (swapped, _) = wear(t, mut gear, slot, next, nu, "Swapped in your gear")
+        assert swapped.dps == nu.dps_lines()
+        let hidden = Item.parse(t, "$worn\n--------\nUnidentified") ?? Item {}
+        let (unknown, _) = compare_with_gear(t, mut gear, builds, Config {}, "$worn\n--------\nUnidentified", hidden)
+        assert hidden.unid && unknown.dps == hidden.dps_lines()
     }
 }

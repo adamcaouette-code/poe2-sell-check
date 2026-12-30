@@ -218,8 +218,50 @@ pub fn Item.dps(it: Item, at_max_quality: bool) -> f64 {
     for k in it.props.keys_view() {
         if k.ends_with("Damage") { tot += it.hit(k) * (if at_max_quality && k == "Physical Damage" { it.q_scale() } else { 1.0 }) }
     }
-    // a comma ends this number, unlike the others
-    tot * first_number(it.prop_text("Attacks per Second").replace(",", " "))
+    tot * it.speed()
+}
+
+/// Attacks per second. A comma ends this number, unlike the others.
+priv fn Item.speed(it: Item) -> f64 { first_number(it.prop_text("Attacks per Second").replace(",", " ")) }
+
+/// Physical, elemental, chaos and total DPS, rounded, from the damage as the item shows it: quality and local mods
+/// are in it already. Empty for anything that doesn't hit.
+pub fn Item.dps_lines(it: Item) -> Vec<(str, i64)> {
+    if !it.props.contains("Attacks per Second") { return [] }
+    let speed = it.speed()
+    let phys = it.hit("Physical Damage") * speed
+    // usually a line for each element, but the game can also put them all on one "Elemental Damage" line
+    let elem = 0.0
+    for e in ["Fire", "Cold", "Lightning", "Elemental"] { elem += it.hit("$e Damage") * speed }
+    let chaos = it.hit("Chaos Damage") * speed
+    let total = phys + elem + chaos
+    if total <= 0.0 { return [] }
+    let out: Vec<(str, i64)> = [("Physical DPS", round_away(phys).to_i64()), ("Elemental DPS", round_away(elem).to_i64())]
+    if chaos > 0.0 { out.push(("Chaos DPS", round_away(chaos).to_i64())) }
+    out.push(("Total DPS", round_away(total).to_i64()))
+    out
+}
+
+priv fn dagger(t: Tables, damage: str) -> Item {
+    Item.parse(t, "Item Class: Daggers\nRarity: Rare\nDoom Fang\nGlass Shank\n--------\nQuality: +10% (augmented)\n$damage\nAttacks per Second: 1.80 (augmented)\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"Cruel\" (Tier: 3) }\n90% increased Physical Damage") ?? Item {}
+}
+
+test "a weapon's physical, elemental and total DPS, from the damage as it's shown" {
+    let t = Tables.load("", "", "", "", "")?
+    let cold = dagger(t, "Physical Damage: 80-162 (augmented)\nCold Damage: 45-63 (cold)")
+    assert cold.dps_lines() == [("Physical DPS", 218), ("Elemental DPS", 97), ("Total DPS", 315)]
+    let storm = dagger(t, "Physical Damage: 100-186 (augmented)\nLightning Damage: 5-170 (lightning)")
+    assert storm.dps_lines() == [("Physical DPS", 257), ("Elemental DPS", 158), ("Total DPS", 415)]
+    // the card gets them with the rest of the check
+    assert check(t, cold, PriceBook {}, "Test").dps == cold.dps_lines()
+}
+
+test "several elements on one line add up, chaos has its own line, and only weapons have DPS" {
+    let t = Tables.load("", "", "", "", "")?
+    let all = dagger(t, "Physical Damage: 80-162\nElemental Damage: 45-63 (cold), 5-170 (lightning)\nChaos Damage: 10-22 (chaos)")
+    assert all.dps_lines() == [("Physical DPS", 218), ("Elemental DPS", 255), ("Chaos DPS", 29), ("Total DPS", 501)]
+    let coat = Item.parse(t, "Item Class: Body Armours\nRarity: Rare\nDoom Coat\nPlate\n--------\nArmour: 500\n--------\nItem Level: 80") ?? Item {}
+    assert coat.dps_lines().is_empty() && check(t, coat, PriceBook {}, "Test").dps.is_empty()
 }
 
 test "odd spacing in a stack size, and numbers no int can hold" {

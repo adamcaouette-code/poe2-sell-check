@@ -24,6 +24,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 - Prices uniques, currency and other market items with poe.ninja, and rares with StashSage.
 - Judges mods, DPS and defences against what's possible **at that item level**.
+- Shows a weapon's **Physical, Elemental and Total DPS** (and Chaos, if it has any) under its name, from the damage as the item shows it now. The advice and listing searches count physical damage at 20% quality, so their total can be higher.
 - Says **Craft** instead of scrapping when there's room for more on a strong item. A hammer on the card, with the advice beside it, marks any item worth crafting on.
 - Compares selling with the salvage or disenchant value, and skips sales below a minimum you choose.
 - Converts currency to divine, chaos and exalted.
@@ -36,7 +37,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 Hold Ctrl and press your button on an item.
 
-- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping.
+- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. Click "I'm wearing this now" after swapping, or keep Ctrl and your button held for 2 seconds on the new item: it is saved over the piece it was compared with (for rings and one-hand weapons, the one the card picked), and the card offers **Undo**.
 - In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
 - A clear upgrade still says Keep if it would lose 20 or more points of one resistance, because the app can't see your totals.
 - DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.

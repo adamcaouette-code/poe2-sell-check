@@ -98,6 +98,8 @@ pub struct Answer {
     pub craft_yes: bool = false
     /// A weapon with a damage stat buyers look for, so a blue one is worth finishing.
     pub damage_roll: bool = false
+    /// A weapon's DPS, one line each. Empty for anything else.
+    pub dps: Vec<(str, i64)> = []
     pub fits: bool = false
     pub scored: bool = false
     pub wait: bool = false
