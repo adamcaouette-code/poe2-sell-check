@@ -169,12 +169,13 @@ priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kin
 priv fn under_cap(now: f64, by: f64, cap: f64) -> f64 { (now + by).min(cap) - now.min(cap) }
 
 /// What a swap would leave short: "fire res drops to 61% and cold res to 40%", and whether that's too much to give up.
-priv fn drops(t: Tables, nu: Item, old: Item, gear: Gear) -> (str, bool) {
+priv fn drops(t: Tables, nu: Item, old: Item, slot: str, gear: Gear) -> (str, bool) {
     let now = gear.totals(t) ?? { return ("", false) }
     let cap = (gear.res ?? { return ("", false) }).cap
     let (gains, gone) = (res_of(t, nu), res_of(t, old))
     let (up, down) = (caps_of(t, .Some(nu.clone())), caps_of(t, .Some(old.clone())))
-    if gear.off_hand_lost(nu) is .Some(off) {
+    // with nothing in this slot, what comes off the other hand is `old` itself
+    if gear.at(slot).is_some() && gear.other_hand_lost(nu) is .Some(off) {
         let more = res_of(t, off)
         let less = caps_of(t, .Some(off.clone()))
         for i in 0..4 {
@@ -242,7 +243,7 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
         with_runes(t, old, mut o)
     }
     let ch = changes(n, o, slot, build, f, kinds, room)
-    let (short_of, too_short) = drops(t, nu, old, gear)
+    let (short_of, too_short) = drops(t, nu, old, slot, gear)
     let points: f64 = 0.0
     let r = comparison_card(nu, old, build)
     let weapon = family(slot) == "Weapon1"
@@ -331,6 +332,12 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     if short_of != "" {
         // the "for now" card names the drop already, but only while it's closed
         if r.big == "for now" { r.note('-', cap_first(short_of)) } else { r.why = cap_first(short_of) }
+    }
+    if gear.other_hand_lost(nu) is .Some(x) {
+        // a shield in place of a two-hander leaves no weapon, so that's never advised outright
+        if slot == "Offhand1" && r.act == "Swap" { r.act = "Check" }
+        let said = "Your ${gear_name(other_hand(slot))} (${x.name}) comes off too"
+        if short_of == "" { r.why = said } else { r.note('i', "$said.") }
     }
     for i in 0..std.num.min(9, ch.len()) { r.note(if ch[i].by > 0.0 { '+' } else { '-' }, ch[i].line) }
     if ch.len() > 9 {
@@ -506,7 +513,8 @@ priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, bui
 pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Option<Build>, f: Focus) -> Option<Comparison> {
     let best: Option<Comparison> = .None
     for slot in slots {
-        let .Some(old) = gear.at(slot) else { continue }
+        // an empty off hand beside a two-hander is compared with the weapon it would take off
+        let old = gear.at(slot) ?? (gear.other_hand_lost(nu) ?? { continue })
         if nu.class == "Life Flasks" || nu.class == "Mana Flasks" || nu.class == "Charms" || nu.class == "Jewels" {
             return .Some(compare_plain(t, nu, old, slot, gear, build))
         }
