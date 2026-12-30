@@ -141,7 +141,7 @@ pub fn rarity_color(rarity: str) -> u32 {
 }
 
 /// The files the exe carries, in the order the packing step numbers them, from 1.
-pub const PACKED: [str; 65] = [
+pub const PACKED: [str; 66] = [
     "stats.txt", "weapons.txt", "gear.txt", "coins.txt", "bases.txt", "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf",
     "AlegreyaSC_700Bold.ttf", "barl_100.png", "barl_125.png", "barl_150.png", "barl_200.png", "barm_100.png", "barm_125.png",
     "barm_150.png", "barm_200.png", "barr_100.png", "barr_125.png", "barr_150.png", "barr_200.png", "btnl_100.png",
@@ -151,7 +151,7 @@ pub const PACKED: [str; 65] = [
     "head3_150.png", "head3_200.png", "head4_100.png", "head4_125.png", "head4_150.png", "head4_200.png", "head5_100.png",
     "head5_125.png", "head5_150.png", "head5_200.png", "head6_100.png", "head6_125.png", "head6_150.png", "head6_200.png",
     "railh_100.png", "railh_125.png", "railh_150.png", "railh_200.png", "railv_100.png", "railv_125.png", "railv_150.png",
-    "railv_200.png", "affixes.txt"]
+    "railv_200.png", "affixes.txt", "waystone.txt"]
 
 /// Where one of them is in the project folder.
 pub fn packed_path(dir: str, name: str) -> str {

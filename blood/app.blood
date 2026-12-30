@@ -58,6 +58,8 @@ pub struct App {
     pub gear: Gear
     /// Which mods can roll where, for the "craft for me" line.
     pub affixes: Affixes = Affixes {}
+    /// The waystone mods that can be ticked as too dangerous.
+    pub way: Vec<WayMod> = []
     pub asked: Asked = Asked {}
     pub card: CardWindow
     pub paint: Paint
@@ -330,7 +332,7 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
-        a.add_craft_line(mut r, it, text)
+        a.add_own_lines(mut r, it, text)
         a.link_text = text.clone()
         a.show(move r, move link)
         a.refill_upgrades()
@@ -356,7 +358,7 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     }
     let j = judge_item(a.t, it, text, a.pb, a.cfg, a.key, a.asked, utc_now())
     let r = j.r.clone()
-    a.add_craft_line(mut r, it, text)
+    a.add_own_lines(mut r, it, text)
     a.show(r.clone(), .None)
     if j.ask {
         a.next_id += 1
@@ -366,7 +368,9 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     if r.tone != Tone.Info || r.url != "" { a.remember(text, r) }
 }
 
-priv fn App.add_craft_line(a: App, mut r: Answer, it: Item, text: str) {
+/// What depends on you more than on the item: your waystone warnings, and crafting it for yourself.
+priv fn App.add_own_lines(a: App, mut r: Answer, it: Item, text: str) {
+    waystone_danger(a.t, a.way, a.cfg.danger, it, text, mut r)
     let line = craft_for_me(a.t, a.affixes, a.gear, a.builds.find(a.cfg.build), a.cfg.focus, it, text)
     if line != "" { r.note('i', line) }
 }
@@ -477,6 +481,7 @@ pub fn App.setup(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative 
     a.unhook()
     let s = Settings.open(a.paint, a.cfg, a.key, a.builds, startup_on(), a.icon)
     s.show_totals(a.gear.totals(a.t), a.gear.res)
+    s.show_mods(a.way.clone())
     s.f.show()
     a.settings = [s]
     a.want.push(Want.Leagues)

@@ -51,6 +51,7 @@ const PROBLEM: i32 = 800
 /// Four totals, then four caps.
 const RES: i32 = 351
 const RES_SAID: i32 = 711
+const MOD_SEARCH: i32 = 359
 const RES_HOW: str = "Type all four and Compare warns when a swap drops one under its cap. Empty boxes leave it off."
 const FLOORS: [f64; 7] = [1.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0]
 /// Keys that can't check an item: the ones that go with others, Esc, Enter, C, Space and Tab.
@@ -111,10 +112,14 @@ pub struct Settings {
     priv shown: [str; 8] = ["", "", "", "", "75", "75", "75", "75"]
     priv names: Vec<str> = []
     priv wait: bool = false
+    priv mod_list: u64 = 0
+    priv mods: Vec<WayMod> = []
+    /// The mod on each row of the list.
+    priv listed: Vec<str> = []
 }
 
 pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Sell Check $VERSION", 1228.0, 510.0, false, 1228.0, 510.0, icon)
+    let f = Frame.open(p, "Sell Check $VERSION", 1288.0, 560.0, false, 1288.0, 560.0, icon)
     let (l, w) = (24.0f64, 382.0f64)
     let r = l + w + 28.0
     f.words("Button that checks an item (click it to change)", l, 62.0, w, false)
@@ -159,6 +164,10 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     f.words("Your caps", third, 150.0, 360.0, true)
     for i in 0..4 { let _ = f.edit("75", RES + 4 + i.to_i32(), p.at(third + i.to_f64() * 92.0, 170.0, 84.0, 34.0), false) }
     let _ = f.say(RES_HOW, RES_SAID, p.at(third - 3.0, 210.0, 360.0, 57.0), true)
+    f.words("Waystone mods that kill your build. Click to tick.", third, 276.0, 420.0, false)
+    f.words("Search", third, 304.0, 56.0, true)
+    let _ = f.edit("", MOD_SEARCH, p.at(third + 60.0, 298.0, 360.0, 34.0), false)
+    let mod_list = f.list(p.at(third, 338.0, 420.0, 202.0), ["Kills me", "Waystone mod"], [21, 79], 99, false)
     // a row for the app itself, under both sides
     f.words("Card text size", l, 423.0, 140.0, false)
     let size = f.combo(SIZE, p.at(l + 150.0, 416.0, w - 150.0, 34.0), false)
@@ -167,7 +176,7 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     let _ = f.check("Start with Windows", BOOT, p.at(r, 416.0, w, 34.0), boot)
     let _ = f.say("", PROBLEM, p.at(l - 3.0, 458.0, w, 44.0), true)
     let _ = f.button("Save", SAVE, p.at(r + w - 120.0, 462.0, 120.0, 36.0))
-    let s = Settings { f, c: c.clone(), key: key.clone(), boot }
+    let s = Settings { f, c: c.clone(), key: key.clone(), boot, mod_list }
     s.list_builds(builds, c.build)
     s.name_key()
     let _ = WinUi.focus(s.child(KEY_BUTTON))
@@ -287,6 +296,34 @@ priv fn Settings.catch_button(mut s: Settings, m: Msg) -> bool needs { WinUi, Wi
 }
 
 /// Takes a message meant for this window.
+/// The waystone mods there are to tick.
+pub fn Settings.show_mods(mut s: Settings, move mods: Vec<WayMod>) needs { WinUi } {
+    s.mods = mods
+    s.find_mods()
+}
+
+/// The mods that match what's typed, ticked ones first.
+priv fn Settings.find_mods(mut s: Settings) needs { WinUi } {
+    let want = std.text.lower(trim_blanks(window_words(s.child(MOD_SEARCH))))
+    let on = ticked_ids(s.c.danger)
+    let ids: Vec<str> = []
+    for first in [true, false] {
+        for m in s.mods { if on.contains(m.id) == first && std.text.lower(m.label).contains(want) { ids.push(m.id.clone()) } }
+    }
+    s.listed = ids
+    s.draw_mods([])
+}
+
+priv fn Settings.draw_mods(s: Settings, keep: Vec<u64>) needs { WinUi } {
+    let on = ticked_ids(s.c.danger)
+    let rows: Vec<Vec<Cell>> = []
+    for id in s.listed {
+        let label = s.mods.find({ m => m.id == id })
+        rows.push([Cell { text: if on.contains(id) { "✓ yes" } else { "" }, color: FG }, Cell { text: if label is .Some(m) { m.label.clone() } else { "" }, color: FG }])
+    }
+    s.f.fill(s.mod_list, move rows, keep, 99, false)
+}
+
 pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> SettingsAsk needs { Gdi, WinUi, WinCard, WinFiles, std.sys.Fs } {
     if WinUi.root(m.window, 2) != s.f.h { return .None }
     if s.wait && s.catch_button(m) { return .Used }
@@ -295,8 +332,14 @@ pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> 
         s.f.close()
         return .Closed
     }
+    if m.what == UI_LIST && m.w == LIST_CLICKED && m.l < s.listed.len() {
+        // the rows stay where they are, so the next click lands where it looks
+        s.c.danger = toggle_mod(s.c.danger, s.listed[m.l], s.mods)
+        s.draw_mods([m.l])
+    }
     if m.what != UI_COMMAND { return .None }
     let what = (m.w & 65535).to_i32()
+    if what == MOD_SEARCH && m.w >> 16 == 0x300 { s.find_mods() }
     if what == BUILD && m.w >> 16 == 1 { s.show_stats(builds) }
     if what >= ID_COMBO || m.w >> 16 != 0 { return .None }
     match what {
