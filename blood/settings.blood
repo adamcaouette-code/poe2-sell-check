@@ -48,6 +48,10 @@ const SIZE: i32 = 304
 const SAGE: i32 = 350
 const LOOKS_FOR: i32 = 710
 const PROBLEM: i32 = 800
+/// Four totals, then four caps.
+const RES: i32 = 351
+const RES_SAID: i32 = 711
+const RES_HOW: str = "Type all four and Compare warns when a swap drops one under its cap. Empty boxes leave it off."
 const FLOORS: [f64; 7] = [1.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0]
 /// Keys that can't check an item: the ones that go with others, Esc, Enter, C, Space and Tab.
 const BAD_KEYS: [u64; 11] = [17, 16, 18, 91, 92, 27, 13, 67, 32, 20, 9]
@@ -62,6 +66,39 @@ pub enum SettingsAsk {
     Closed
 }
 
+/// What Save should do about the typed resistances.
+@derive(Eq, Show)
+pub enum ResEdit {
+    None
+    Clear
+    /// Only the caps changed: the totals in the boxes may be older than a swap made while the window was open.
+    Caps([f64; 4])
+    Totals([f64; 4], [f64; 4])
+}
+
+/// The eight boxes as typed, against what they held when the window opened. A problem, or what to save.
+priv fn read_res(shown: [str; 8], now: [str; 8]) -> (str, ResEdit) {
+    if now == shown { return ("", .None) }
+    let v: [f64; 8] = [0.0, 0.0, 0.0, 0.0, 75.0, 75.0, 75.0, 75.0]
+    let typed: u64 = 0
+    for i in 0..8 {
+        let s = trim_blanks(now[i]).replace("%", "")
+        if s == "" { continue }
+        let n = whole_number(s) ?? { return ("Resistances are whole numbers, such as 75 or -30.", .None) }
+        if i >= 4 && (n < 1 || n > 90) { return ("A resistance cap is between 1 and 90.", .None) }
+        if i < 4 {
+            if n < -200 || n > 1000 { return ("That resistance total doesn't look right.", .None) }
+            typed += 1
+        }
+        v[i] = n.to_f64()
+    }
+    if typed != 0 && typed != 4 { return ("Type all four resistances, or leave all four empty.", .None) }
+    if typed == 0 { return ("", if shown[0] == "" { .None } else { .Clear }) }
+    let cap = [v[4], v[5], v[6], v[7]]
+    if now[0] == shown[0] && now[1] == shown[1] && now[2] == shown[2] && now[3] == shown[3] { return ("", .Caps(cap)) }
+    ("", .Totals([v[0], v[1], v[2], v[3]], cap))
+}
+
 pub struct Settings {
     pub f: Frame
     /// What is chosen. Filled in by `Saved`; `locked` is left as it was.
@@ -69,12 +106,15 @@ pub struct Settings {
     /// The StashSage key as typed.
     pub key: str
     pub boot: bool
+    pub res: ResEdit = ResEdit.None
+    /// What the resistance boxes held when the window opened.
+    priv shown: [str; 8] = ["", "", "", "", "75", "75", "75", "75"]
     priv names: Vec<str> = []
     priv wait: bool = false
 }
 
 pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Sell Check $VERSION", 840.0, 510.0, false, 840.0, 510.0, icon)
+    let f = Frame.open(p, "Sell Check $VERSION", 1228.0, 510.0, false, 1228.0, 510.0, icon)
     let (l, w) = (24.0f64, 382.0f64)
     let r = l + w + 28.0
     f.words("Button that checks an item (click it to change)", l, 62.0, w, false)
@@ -108,6 +148,17 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     combo_choose(focus, match c.focus { .Build => 0, .Damage => 1, .Defence => 2 })
     f.words("In the game, hold Ctrl and press your button to compare.", r, 364.0, w, true)
     f.words("Your first of each is saved. For jewels, save your weakest.", r, 384.0, w, true)
+    // a third column: the character's resistances
+    let third = r + w + 28.0
+    f.words("Resistances on your sheet, before the cap", third, 62.0, 360.0, false)
+    for i in 0..4 {
+        let x = third + i.to_f64() * 92.0
+        f.words(["Fire", "Cold", "Lightning", "Chaos"][i], x, 88.0, 84.0, true)
+        let _ = f.edit("", RES + i.to_i32(), p.at(x, 108.0, 84.0, 34.0), false)
+    }
+    f.words("Your caps", third, 150.0, 360.0, true)
+    for i in 0..4 { let _ = f.edit("75", RES + 4 + i.to_i32(), p.at(third + i.to_f64() * 92.0, 170.0, 84.0, 34.0), false) }
+    let _ = f.say(RES_HOW, RES_SAID, p.at(third - 3.0, 210.0, 360.0, 57.0), true)
     // a row for the app itself, under both sides
     f.words("Card text size", l, 423.0, 140.0, false)
     let size = f.combo(SIZE, p.at(l + 150.0, 416.0, w - 150.0, 34.0), false)
@@ -121,6 +172,19 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     s.name_key()
     let _ = WinUi.focus(s.child(KEY_BUTTON))
     s
+}
+
+/// Fills the resistance boxes with what you have now, and says when they were typed.
+pub fn Settings.show_totals(mut s: Settings, now: Option<[f64; 4]>, kept: Option<Resists>) needs { WinUi } {
+    let .Some(total) = now else { return }
+    let .Some(r) = kept else { return }
+    for i in 0..4 {
+        s.shown[i] = fmt(total[i], 0, false)
+        s.shown[i + 4] = fmt(r.cap[i], 0, false)
+    }
+    for i in 0..8 { s.write(RES + i.to_i32(), s.shown[i]) }
+    let d = std.time.civil_from_days(std.i64.div_floor(r.at, 86400))
+    s.write(RES_SAID, "Entered ${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}. Enter them again if your passives change. Gear you save or swap is worked in.")
 }
 
 priv fn Paint.at(p: Paint, x: f64, y: f64, w: f64, h: f64) -> Box { Box { x: p.px(x), y: p.px(y), w: p.px(w), h: p.px(h) } }
@@ -191,7 +255,11 @@ priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
     s.c.focus = match combo_at(s.child(FOCUS)) { 1 => Focus.Damage, 2 => Focus.Defence, _ => Focus.Build }
     s.c.text_size = std.num.max(0, combo_at(s.child(SIZE))).to_u64()
     s.boot = WinUi.send(s.child(BOOT), 0xF0, 0, 0) == 1
-    ""
+    let typed: [str; 8] = ["", "", "", "", "", "", "", ""]
+    for i in 0..8 { typed[i] = window_words(s.child(RES + i.to_i32())) }
+    let (wrong, edit) = read_res(s.shown, typed)
+    s.res = edit
+    wrong
 }
 
 priv fn Settings.caught(mut s: Settings, trigger: str) needs { WinUi } {
@@ -305,4 +373,16 @@ test "picked files are split into whole paths" {
     let two = split_files(std.utf16.utf8_to_utf16("C:\\a\0x.build\0y.zip\0\0"))
     assert two.len() == 2 && two[1].ends_with("y.zip") && two[1].starts_with("C:\\a")
     assert split_files(std.utf16.utf8_to_utf16("\0\0")).is_empty()
+}
+
+test "typed resistances are read, and only what changed is saved" {
+    let shown = ["", "", "", "", "75", "75", "75", "75"]
+    assert read_res(shown, shown) == ("", ResEdit.None)
+    assert read_res(shown, ["75%", " +61", "40", "-30", "80", "", "75", "75"]) == ("", ResEdit.Totals([75.0, 61.0, 40.0, -30.0], [80.0, 75.0, 75.0, 75.0]))
+    let had = ["75", "61", "40", "-30", "75", "75", "75", "75"]
+    assert read_res(had, ["75", "61", "40", "-30", "76", "75", "75", "75"]) == ("", ResEdit.Caps([76.0, 75.0, 75.0, 75.0]))
+    assert read_res(had, ["", "", "", "", "75", "75", "75", "75"]) == ("", ResEdit.Clear)
+    for bad in [["75", "", "", "", "75", "75", "75", "75"], ["75", "x", "40", "0", "75", "75", "75", "75"], ["75", "7.5", "40", "0", "75", "75", "75", "75"], ["75", "70", "40", "0", "95", "75", "75", "75"]] {
+        assert read_res(shown, bad).0 != ""
+    }
 }

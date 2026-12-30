@@ -11,11 +11,17 @@ pub struct Gear {
     pub file: str = ""
     priv text: Map<str, str> = Map.new()
     priv items: Map<str, Item> = Map.new()
+    /// Typed resistance totals, if any.
+    pub res: Option<Resists> = .None
 }
 
 pub fn Gear.load(t: Tables, file: str) -> Gear needs { std.sys.Fs } {
     let gear = Gear { file: file.clone() }
     for l in lines(file, 1 << 20) {
+        if Resists.read(l) is .Some(r) {
+            gear.res = .Some(r)
+            continue
+        }
         let p = l.split("\t")
         if p.len() != 2 || !std.slice.any(GEAR_SLOTS, { x => x == p[0] }) { continue }
         let raw = std.enc.base64_decode_vec(p[1].replace(" ", ""), .Standard) ?? { continue }
@@ -37,13 +43,70 @@ priv fn Gear.put(mut gear: Gear, t: Tables, slot: str, text: str) {
 /// Empty text takes off the piece. The memory state changes even if saving fails.
 pub fn Gear.set(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
     if !std.slice.any(GEAR_SLOTS, { x => x == slot }) { return false }
+    let was = gear.at(slot)
     gear.put(t, slot, text)
+    // Filling or emptying a slot doesn't change what you're wearing, so it can't change your totals: only a swap does.
+    if gear.res is .Some(kept) {
+        let now = gear.at(slot)
+        if was.is_none() != now.is_none() {
+            let filled = now.is_some()
+            let gives = res_of(t, now ?? (was ?? Item {}))
+            let r = kept
+            for i in 0..4 { r.base[i] += if filled { -gives[i] } else { gives[i] } }
+            gear.res = .Some(r)
+        }
+    }
+    gear.save()
+}
+
+/// What the saved pieces give between them.
+priv fn Gear.saved_res(gear: Gear, t: Tables) -> [f64; 4] {
+    let sum: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    for slot in GEAR_SLOTS {
+        let it = gear.at(slot) ?? { continue }
+        let r = res_of(t, it)
+        for i in 0..4 { sum[i] += r[i] }
+    }
+    sum
+}
+
+/// The resistances on the character sheet as they stand now, or None if they were never typed in.
+pub fn Gear.totals(gear: Gear, t: Tables) -> Option<[f64; 4]> {
+    let r = gear.res ?? { return .None }
+    let out = gear.saved_res(t)
+    for i in 0..4 { out[i] += r.base[i] }
+    .Some(out)
+}
+
+/// Totals just read off the character sheet, with everything saved being worn.
+pub fn Gear.type_totals(mut gear: Gear, t: Tables, total: [f64; 4], cap: [f64; 4], at: i64) -> bool needs { std.sys.Fs } {
+    let base = gear.saved_res(t)
+    for i in 0..4 { base[i] = total[i] - base[i] }
+    gear.res = .Some(Resists { base, cap, at })
+    gear.save()
+}
+
+/// New caps for totals already typed.
+pub fn Gear.set_caps(mut gear: Gear, cap: [f64; 4]) -> bool needs { std.sys.Fs } {
+    let r = gear.res ?? { return true }
+    r.cap = cap
+    gear.res = .Some(r)
+    gear.save()
+}
+
+pub fn Gear.clear_totals(mut gear: Gear) -> bool needs { std.sys.Fs } {
+    gear.res = .None
+    gear.save()
+}
+
+priv fn Gear.save(gear: Gear) -> bool needs { std.sys.Fs } {
     let rows: Vec<str> = []
     for key in gear.text.keys_view() {
         let raw = gear.text.get_cloned(key) ?? ""
         let encoded = std.enc.base64_str(raw, .Standard)
         rows.push("$key\t$encoded")
     }
+    if gear.res is .Some(r) { rows.push(r.row()) }
     save_lines(gear.file, rows)
 }
 

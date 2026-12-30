@@ -442,6 +442,7 @@ pub fn App.setup(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative 
     }
     a.unhook()
     let s = Settings.open(a.paint, a.cfg, a.key, a.builds, startup_on(), a.icon)
+    s.show_totals(a.gear.totals(a.t), a.gear.res)
     s.f.show()
     a.settings = [s]
     a.want.push(Want.Leagues)
@@ -451,6 +452,7 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     let c = a.settings[0].c.clone()
     let key = a.settings[0].key.clone()
     let boot = a.settings[0].boot
+    let res = a.settings[0].res
     a.settings = []
     a.first_run = false
     a.card.text_scale = TEXT_SCALES[c.text_size]
@@ -462,6 +464,15 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     a.cfg = move c
     if !a.cfg.save(a.file("settings.txt")) {
         let _ = WinUi.ask(a.window, wide("Your settings work for now, but they couldn't be saved. Check that your disk isn't full."), wide("PoE2 Sell Check"), 0)
+    }
+    let typed_ok = match res {
+        .None => true
+        .Clear => a.gear.clear_totals()
+        .Caps(cap) => a.gear.set_caps(cap)
+        .Totals(total, cap) => a.gear.type_totals(a.t, total, cap, local_now())
+    }
+    if !typed_ok {
+        let _ = WinUi.ask(a.window, wide("Your resistances couldn't be saved. Check that your disk isn't full."), wide("PoE2 Sell Check"), 0)
     }
     a.key_taken_shown = false
     a.start()
