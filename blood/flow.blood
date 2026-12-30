@@ -74,8 +74,8 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
         return wear(t, mut gear, same, text, it, if unchanged { "You're wearing this" } else { "Updated in your gear" })
     }
     for s in slots {
-        // a shield next to a two-hander isn't a first save: it takes the weapon off, so it's compared
-        if gear.at(s) is .None && !(s == "Offhand1" && gear.other_hand_lost(it).is_some()) { return wear(t, mut gear, s, text, it, "Added to your gear") }
+        // an empty slot isn't a first save when filling it takes off the other hand (shield, two-hander): that's compared
+        if gear.at(s) is .None && gear.other_hand_lost(it).is_none() { return wear(t, mut gear, s, text, it, "Added to your gear") }
     }
     let .Some(best) = compare_best(t, it, slots, gear, builds.find(c.build), c.focus) else {
         return (Answer { gear: true, verdict: "CAN'T COMPARE THIS" }, .None)
@@ -92,6 +92,8 @@ pub fn other_hand(slot: str) -> str { if slot == "Offhand1" { "Weapon1" } else {
 
 /// Says on a card that the saved league is gone from poe.ninja, so its prices are old ones. An empty list says nothing.
 pub fn league_ended(mut r: Answer, leagues: Vec<str>, league: str) {
+    // gear cards show no prices, and their reason must stay in view
+    if r.gear { return }
     let mine = std.text.lower(league)
     if leagues.is_empty() || league == "" || leagues.any({ x => std.text.lower(x) == mine }) { return }
     let said = "Your league has ended. Pick the new one in Settings."
@@ -110,7 +112,7 @@ pub fn wear(t: Tables, mut gear: Gear, slot: str, text: str, it: Item, said: str
         .None => true
     }
     // only a swap changes what you wear: not saving or updating what's already on
-    let swap = gear.wearing(t, it, text) == "" && (was.is_some() || slot == "Offhand1")
+    let swap = gear.wearing(t, it, text) == ""
     let lost: Option<Item> = if swap { gear.other_hand_lost(it) } else { .None }
     let other = other_hand(slot)
     let off = if lost.is_some() { gear.text_at(other) ?? "" } else { "" }
@@ -270,6 +272,10 @@ test "a shield takes the two-hander off, counts it, and undo puts it back" {
         // a quiver goes with a bow
         assert g.set(t, "Weapon1", maul.replace("Two Hand Maces", "Bows"))
         assert g.other_hand_lost(Item { class: "Quivers" }).is_none() && g.other_hand_lost(nu).is_some()
+        // and the other way round: with the shield on, the old two-hander is compared, not saved beside it
+        assert g.set(t, "Weapon1", "") && g.set(t, "Offhand1", shield)
+        let (back, again) = compare_with_gear(t, mut g, builds, Config {}, maul, Item.parse(t, maul).get()?)
+        assert again == GearLink.Swap("Weapon1") && back.act != "Saved" && g.at("Weapon1").is_none()
     }
 }
 
@@ -280,6 +286,9 @@ test "a card for an ended league says so under its headline" {
     assert r.why == "Sure" && r.lines.is_empty()
     league_ended(mut r, ["New"], "Old")
     assert r.why.contains("has ended") && r.low && r.lines[0].text == "Sure"
+    let compared = Answer { gear: true, act: "Keep", why: "Fire res drops to 61%" }
+    league_ended(mut compared, ["New"], "Old")
+    assert compared.why == "Fire res drops to 61%" && compared.lines.is_empty()
     let none = no_item()
     league_ended(mut none, ["New"], "Old")
     assert none.lines[0].text.contains("has ended")
