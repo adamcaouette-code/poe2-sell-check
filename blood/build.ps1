@@ -1,8 +1,11 @@
 # Windows PowerShell 5.1 or PowerShell 7. Never launch the installer during a build.
 [CmdletBinding()]
-param([switch]$TestOnly)
+param([switch]$TestOnly, [string]$OutputDirectory)
 
 $ErrorActionPreference = 'Stop'
+if ($OutputDirectory) {
+    $OutputDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+}
 $project = Split-Path -Parent $PSScriptRoot
 $work = Join-Path ([IO.Path]::GetTempPath()) ("PoE2SellCheck-build-" + [guid]::NewGuid().ToString('N'))
 $package = Join-Path $work 'blood'
@@ -102,6 +105,12 @@ try {
         }
         $outputFile = Join-Path $work 'PoE2SellCheck.exe'
         [IO.File]::Move($stage, $outputFile)
+        if ($OutputDirectory) {
+            $null = [IO.Directory]::CreateDirectory($OutputDirectory)
+            $destination = Join-Path $OutputDirectory 'PoE2SellCheck.exe'
+            [IO.File]::Copy($outputFile, $destination, $false)
+            $outputFile = $destination
+        }
         Write-Host "Built $outputFile (version $($version.FileVersion))"
     } finally {
         Pop-Location

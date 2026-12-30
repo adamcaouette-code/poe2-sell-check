@@ -17,58 +17,56 @@ concurrency:
 # Every action is made by GitHub and pinned to an exact commit, so it can't change underneath us.
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      BLOOD_CPU: x86-64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the compiler
+      - name: Install verified Blood and LLVM toolchains
+        run: ./tools/ci/toolchain.ps1
+      - name: Fetch locked packages
+        working-directory: blood
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mono-mcs mono-devel binutils
-          mcs --version
-      - name: Build
-        run: |
-          ./build.sh
-          ./build.sh tests
-      - name: Check the release build
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          # Test-only code must not be in the program people download.
-          for word in SELLCHECK_TEST_API 127.0.0.1 --audit; do
-            if strings -el PoE2SellCheck.exe | grep -qF -- "$word" || strings PoE2SellCheck.exe | grep -qF -- "$word"; then echo "::error::found $word in the release build"; exit 1; fi
-          done
-          version=$(sed -n 's/^\[assembly: AssemblyFileVersion("\([0-9.]*\)\.0")\].*/\1/p' src/Program.cs)
-          echo "version $version"
-          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then echo "::error::tag $REF_NAME doesn't match version $version"; exit 1; fi
-      - name: Package
-        run: |
-          mkdir out
-          zip -j out/PoE2SellCheck.zip PoE2SellCheck.exe LICENSE
-          zip -r out/PoE2SellCheck.zip licenses
-          (cd out && sha256sum PoE2SellCheck.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          sha256sum PoE2SellCheck.exe
+          blood pkg fetch
+          if ($LASTEXITCODE) { throw 'Package fetch failed' }
+          git diff --exit-code -- package.lock
+      - name: Check, test, compare golden results and build
+        run: ./blood/build.ps1 -OutputDirectory "$env:RUNNER_TEMP/release-bin"
+      - name: Verify version and package release
+        run: ./tools/ci/package.ps1 -Exe "$env:RUNNER_TEMP/release-bin/PoE2SellCheck.exe" -BloodRoot $env:BLOOD_HOME_CI -Out "$env:GITHUB_WORKSPACE/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: out/
           if-no-files-found: error
+
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: legacy-csharp
+          persist-credentials: false
+      - name: Build the C# app for migration tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mono-mcs mono-devel binutils
+          bash build.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tests
-          path: |
-            tests/Regression.exe
-            tests/PathOfExileFake.exe
+          name: legacy
+          path: PoE2SellCheck.exe
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
   test:
-    needs: build
+    needs: [build, legacy]
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,17 +77,16 @@ jobs:
           path: out
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tests
-          path: tests
-      - name: Run the tests on Windows
-        shell: pwsh
+          name: legacy
+          path: legacy
+      - name: Verify ZIP and test install, upgrade, recovery and rollback
+        env:
+          INSTALL_RUNNER: ${{ runner.environment }}
         run: |
           $want = (Get-Content out/SHA256SUMS.txt).Split(' ')[0]
           if ((Get-FileHash out/PoE2SellCheck.zip -Algorithm SHA256).Hash -ne $want) { throw 'checksum does not match' }
           Expand-Archive out/PoE2SellCheck.zip unpacked
-          Copy-Item unpacked/PoE2SellCheck.exe .
-          & tests/Regression.exe
-          exit $LASTEXITCODE
+          ./tools/ci/install-test.ps1 -BloodExe ./unpacked/PoE2SellCheck.exe -LegacyExe ./legacy/PoE2SellCheck.exe
 
   # Only for version tags. Makes a draft: nothing is public until the owner presses Publish.
   release:
