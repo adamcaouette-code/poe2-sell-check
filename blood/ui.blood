@@ -16,6 +16,8 @@ const FIT: u32 = 0x8000 + 44
 pub const LIST_PICKED: u64 = 1
 pub const LIST_OPEN: u64 = 2
 pub const LIST_TITLE: u64 = 3
+/// A row was clicked, or Space pressed on it. l: the row.
+pub const LIST_CLICKED: u64 = 4
 
 // A control's number says what it is.
 pub const ID_BUTTON: i32 = 100
@@ -511,6 +513,11 @@ pub fn Frame.keys(f: Frame, m: Msg) -> bool needs { WinUi } {
             let _ = WinUi.post(on, 0xF5, 0, 0)
             return true
         }
+        if id == ID_LIST && m.w == 32 {
+            let on_rows = picked(on)
+            if on_rows.len() > 0 { let _ = WinUi.post(f.h, UI_LIST, LIST_CLICKED, on_rows[0]) }
+            return true
+        }
         if id == ID_LIST && m.w == 13 {
             let _ = WinUi.post(f.h, UI_LIST, LIST_OPEN, 0)
             return true
@@ -985,6 +992,12 @@ priv fn listen(h: u64, raw: u64, l: u64) -> i64 needs { WinUi, Gdi } {
             WinUi.read_text(mut v, at, long * 2)
             let want = std.text.lower(std.utf16.utf16_to_utf8_lossy(v))
             return std.hot.try_with_box(raw, { u: Looks => find_name(u.rows, want, n.a) }) ?? (-1)
+        }
+        -2 => {
+            let row: u64 = 0
+            WinUi.read_u64(mut row, l + 24, 4)
+            // a click below the rows says -1
+            if row < 0x80000000 { let _ = WinUi.post(h, UI_LIST, LIST_CLICKED, row) }
         }
         -3 => { let _ = WinUi.post(h, UI_LIST, LIST_OPEN, 0) }
         -101 | -115 => { let _ = WinUi.post(h, UI_LIST, LIST_PICKED, 0) }

@@ -1,0 +1,189 @@
+/// Waystone danger check: the mods you ticked in Settings as the ones that kill your build.
+namespace sellcheck
+
+/// One mod a waystone can have. See tools/mkwaystone.py.
+pub struct WayMod {
+    pub id: str
+    pub label: str
+    priv wordings: Vec<str> = []
+}
+
+const WAY_ROLL: str = r" ?\([+\-]?[\d\.]+(?:--?[\d\.]+)?\)"
+const WAY_TAG: str = r" \((?:implicit|rune|enchant|crafted|fractured|desecrated)\)$"
+const WAY_NUMBER: str = r"[+\-]?\d+(?:\.\d+)?"
+priv fn danger_patterns() -> Vec<str> { [WAY_ROLL, WAY_TAG, WAY_NUMBER] }
+
+pub fn way_mods(text: str) -> Vec<WayMod> {
+    let out: Vec<WayMod> = []
+    for line in split_lines(text) {
+        let p = line.split("\t")
+        if p.len() < 3 { continue }
+        out.push(WayMod { id: p[0].clone(), label: p[1].clone(), wordings: [p[i].clone() for i in 2..p.len()] })
+    }
+    out
+}
+
+pub fn ticked_ids(ticked: str) -> Vec<str> { [x.clone() for x in ticked.split(",") if x != ""] }
+
+/// The ticked ids with this one switched.
+pub fn toggle_mod(ticked: str, id: str, mods: Vec<WayMod>) -> str {
+    let on = ticked_ids(ticked)
+    let had = on.contains(id)
+    std.text.join([m.id.clone() for m in mods if if m.id == id { !had } else { on.contains(m.id) }], ",")
+}
+
+/// A line as it reads on the item, without the game's notes about the roll.
+priv fn shown_line(t: Tables, line: str) -> str {
+    let s = line.split(" — ")[0].clone()
+    let bare = t.rx.replace(WAY_ROLL, s, { _ => "" })
+    trim_blanks(t.rx.replace(WAY_TAG, bare, { _ => "" }))
+}
+
+/// The same line or wording with its numbers taken out.
+priv fn shape(t: Tables, s: str) -> str { std.text.lower(t.rx.replace(WAY_NUMBER, s, { _ => "#" })) }
+
+/// The item's own words for this mod, or "" if it doesn't have it.
+priv fn found_on(t: Tables, m: WayMod, lines: Vec<str>, shapes: Vec<str>) -> str {
+    for w in m.wordings {
+        let parts: Vec<str> = [shape(t, x) for x in w.split("|")]
+        let n = parts.len()
+        for at in 0..lines.len() {
+            if at + n > lines.len() { break }
+            let same: u64 = 0
+            while same < n && shapes[at + same] == parts[same] { same += 1 }
+            if same == n { return std.text.join([lines[at + k].clone() for k in 0..n], " ") }
+        }
+    }
+    ""
+}
+
+/// The card can't both warn about a waystone and tell you to run it.
+priv fn take_back_run_it(mut r: Answer) {
+    if r.act == "Run it" {
+        r.act = "Skip"
+        r.big = ""
+    }
+    r.lines.retain { l => !l.text.starts_with("Run it") }
+    for i in 0..r.lines.len() {
+        let l = r.lines[i].clone()
+        l.text = l.text.replace(" Better to run it than sell it.", "")
+        r.lines[i] = move l
+    }
+}
+
+/// Says so on the card when the waystone has a mod that's ticked. `ticked`: ids, separated by commas.
+pub fn waystone_danger(t: Tables, mods: Vec<WayMod>, ticked: str, it: Item, text: str, mut r: Answer) {
+    let on = ticked_ids(ticked)
+    if it.class != "Waystones" || on.is_empty() { return }
+    let lines: Vec<str> = [shown_line(t, x) for x in split_lines(text)]
+    let shapes: Vec<str> = [shape(t, x) for x in lines]
+    let found: Vec<str> = []
+    for m in mods {
+        if !on.contains(m.id) { continue }
+        let words = found_on(t, m, lines, shapes)
+        if words != "" { found.push(move words) }
+    }
+    if found.is_empty() {
+        if it.unid || it.hidden > 0 {
+            take_back_run_it(mut r)
+            r.why = "Can't check its mods for danger yet: ${if it.unid { "unidentified" } else { "some are hidden" }}"
+        }
+        return
+    }
+    take_back_run_it(mut r)
+    let more = if found.len() > 1 { " (+${found.len() - 1} more)" } else { "" }
+    r.why = "Don't run this: ${found[0]}$more"
+    r.low = true
+    for i in 1..found.len() { r.note('-', "Don't run this: ${found[i]}") }
+}
+
+// ---- Tests ----
+
+const WAYS: str = "1\tMonsters are Evasive\tMonsters are Evasive\n2\tPlayers have #% less Cooldown Recovery Rate\tPlayers have #% more Cooldown Recovery Rate\tPlayers have #% less Cooldown Recovery Rate\n3\tPlayers are Marked for Death for # seconds after killing a Rare or Unique monster\tPlayers are Marked for Death for # seconds|after killing a Rare or Unique monster\n4\tMonsters have #% Critical Damage Bonus\tMonsters have #% Critical Damage Bonus\n"
+
+priv fn way(tier: i64, mods: str) -> str {
+    "Item Class: Waystones\nRarity: Rare\nTranquil Progression\nWaystone (Tier $tier)\n--------\nItem Level: 80\n--------\n$mods\n--------\nCan be used in a Map Device."
+}
+const EVASIVE: str = "{ Suffix Modifier \"of Evasion\" (Tier: 1) }\nMonsters are Evasive"
+
+priv fn card_of(t: Tables, ticked: str, text: str) -> Answer {
+    let it = Item.parse(t, text) ?? Item {}
+    let pb = PriceBook {}
+    let r = check(t, it, pb, "Test League")
+    decide(mut r, it, pb, 10.0)
+    waystone_danger(t, way_mods(WAYS), ticked, it, text, mut r)
+    r
+}
+priv fn says(r: Answer, words: str) -> bool { r.why.contains(words) || r.lines.any({ l => l.text.contains(words) }) }
+
+test "a ticked mod says not to run it and names it" {
+    let t = Tables.load("", "", "", "", "")?
+    // one worth selling: its action has nothing to do with the warning
+    let text = way(15, EVASIVE).replace("Item Level", "Item Rarity: +70% (augmented)\nPack Size: +40% (augmented)\n--------\nItem Level")
+    let before = card_of(t, "", text)
+    assert before.act != "Run it"
+    let r = card_of(t, "1", text)
+    assert r.why == "Don't run this: Monsters are Evasive"
+    assert r.low
+    assert r.price == before.price && r.verdict == before.verdict && r.act == before.act
+}
+
+test "numbers don't matter, and a mod of two lines matches" {
+    let t = Tables.load("", "", "", "", "")?
+    let cooldown = way(15, "{ Suffix Modifier \"of Fatigue\" (Tier: 1) }\nPlayers have 27(30-25)% less Cooldown Recovery Rate")
+    assert card_of(t, "2", cooldown).why == "Don't run this: Players have 27% less Cooldown Recovery Rate"
+    assert card_of(t, "2", cooldown.replace("27(30-25)", "12")).why == "Don't run this: Players have 12% less Cooldown Recovery Rate"
+    let crit = way(15, "Monsters have +24(21-25)% Critical Damage Bonus")
+    assert card_of(t, "4", crit).why == "Don't run this: Monsters have +24% Critical Damage Bonus"
+    let death = way(15, "Players are Marked for Death for 10 seconds\nafter killing a Rare or Unique monster")
+    assert card_of(t, "3", death).why == "Don't run this: Players are Marked for Death for 10 seconds after killing a Rare or Unique monster"
+}
+
+test "two ticked mods are both named" {
+    let t = Tables.load("", "", "", "", "")?
+    let r = card_of(t, "1,4", way(15, "$EVASIVE\nMonsters have +24% Critical Damage Bonus"))
+    assert r.why == "Don't run this: Monsters are Evasive (+1 more)"
+    assert says(r, "Monsters have +24% Critical Damage Bonus")
+}
+
+test "nothing ticked, or nothing that matches, leaves the card alone" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(15, EVASIVE)
+    let plain = card_of(t, "", text)
+    assert plain.why.contains("Don't") == false
+    assert card_of(t, "2,3", text).why == plain.why
+}
+
+test "an unidentified waystone can't be checked, and doesn't read as safe" {
+    let t = Tables.load("", "", "", "", "")?
+    for tier in [11i64, 15] {
+        let r = card_of(t, "1", "Item Class: Waystones\nRarity: Rare\nWaystone (Tier $tier)\n--------\nItem Level: 80\n--------\nUnidentified")
+        assert r.why == "Can't check its mods for danger yet: unidentified"
+        assert r.act != "Run it" && !says(r, "Run it") && !says(r, "to run it")
+    }
+}
+
+test "a low waystone that would kill you no longer says to run it" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(11, EVASIVE)
+    assert card_of(t, "", text).act == "Run it"
+    let r = card_of(t, "1", text)
+    assert r.act == "Skip" && !says(r, "Run it") && !says(r, "to run it")
+}
+
+test "the ticked mods are remembered, and old settings files have none" {
+    provide { std.sys.MemFs } {
+        let c = Config.read(["trigger=4", "league=Test"])
+        assert c.danger == ""
+        c.danger = "1,4"
+        assert c.save("new.txt")
+        assert Config.load("new.txt").danger == "1,4"
+    }
+}
+
+test "ticking and unticking keeps only mods the list knows" {
+    let mods = way_mods(WAYS)
+    assert toggle_mod("", "1", mods) == "1"
+    assert toggle_mod("1,999", "4", mods) == "1,4"
+    assert toggle_mod("1,4", "1", mods) == "4"
+}
