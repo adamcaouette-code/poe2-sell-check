@@ -1,0 +1,196 @@
+/// Asks StashSage for a price: what is sent, what its refusals mean, and the short log. The rest of Sage.cs.
+/// One request per button press, and only when the user has added a key.
+namespace sellcheck
+
+/// The game splits shields into three types. StashSage only knows them as "Shields". Bucklers are separate in both.
+priv fn sage_class(c: str) -> str { if c == "Targes" || c == "Tower Shields" || c == "Crest Shields" { "Shields" } else { c.clone() } }
+
+/// Exactly what is sent about an item: the game's own text, without the seller's note, control characters, or anything
+/// pasted after the item. "" if it isn't an item.
+pub fn outgoing(t: Tables, item: str) -> str {
+    let .Some(it) = Item.parse(t, item) else { return "" }
+    if it.class == "" || it.ilvl <= 0 { return "" }
+    let keep: Vec<str> = []
+    let gap = false
+    for raw in trim_blanks(item.replace("\r", "")).split("\n") {
+        let l = trim_blanks(plain_line(raw))
+        // the game only leaves blank lines between modifiers
+        if l == "" {
+            gap = true
+            continue
+        }
+        if gap && !l.starts_with("{") && !l.starts_with("-") { break }
+        gap = false
+        if !l.starts_with("Note:") { keep.push(l) }
+    }
+    while !keep.is_empty() && keep[keep.len() - 1].replace("-", "") == "" { keep.truncate(keep.len() - 1) }
+    let out = ""
+    let named = false
+    for i in 0..keep.len() {
+        if i > 0 { out.push("\n") }
+        if !named && keep[i].starts_with("Item Class:") {
+            named = true
+            out.push("Item Class: ${sage_class(it.class)}")
+        } else { out.push(keep[i]) }
+    }
+    out
+}
+
+/// Control characters become spaces.
+priv fn plain_line(s: str) -> str {
+    let o = s.clone()
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < ' ' || b == 127 { o = o.replace(s[i..i + 1], " ") }
+    }
+    o
+}
+
+/// Only a short plain word is taken from the server's answer.
+priv fn refusal_code(body: str) -> str {
+    let o = std.json.decode_value_bytes(std.bytes.of_str(body), 40) ?? { return "" }
+    let code = text_at(o, "error.code") ?? ""
+    if code.is_empty() || code.len() > 40 { return "" }
+    for i in 0..code.len() { if code.byte(i) != '_' && (code.byte(i) < 'a' || code.byte(i) > 'z') { return "" } }
+    code
+}
+
+priv fn sage_trouble(why: str) -> str {
+    if why == "key not usable" { "That StashSage key doesn't look right. Paste it again in Settings." } else { "Couldn't use StashSage's answer ($why)." }
+}
+
+priv fn refused(r: Reply) -> Estimate {
+    if r.ours { return Estimate { code: "NetProblem", error: sage_trouble(r.why) } }
+    let c = r.status
+    let code = if c == 0 { "" } else { refusal_code(r.body) }
+    Estimate {
+        code: "$c $code${if c == 0 { r.why.clone() } else { "" }}"
+        error: if c == 401 || c == 403 { "StashSage didn't accept your key. Check it in Settings." }
+            else if code == "no_model" { "StashSage doesn't price this type of item yet." }
+            else if code == "invalid_league" { "StashSage doesn't cover your league." }
+            else if c == 429 { "Too many StashSage checks in a minute. Wait a moment and try again." }
+            else if c == 0 { "Couldn't reach StashSage (${r.why})." }
+            else { "StashSage had a problem ($c $code)." }
+    }
+}
+
+priv fn predict(t: Tables, body: str, key: str, no_ms: bool) -> Estimate needs { WinHttp, std.tasks.Tasks } {
+    let r = ask_stashsage("/predict", key, body)
+    if !r.ok() { return refused(r) }
+    if r.body == "" { return Estimate { code: "NetProblem", error: sage_trouble("empty answer") } }
+    Estimate.parse(t, r.body, no_ms) ?? Estimate { code: "NetProblem", error: sage_trouble("answer not readable") }
+}
+
+/// Runs in the background. The second value is the line for the log: no key, no item text.
+pub fn ask(t: Tables, item: str, league: str, key: str, no_ms: bool, class: str) -> (Estimate, str) needs { WinHttp, std.tasks.Tasks, std.sys.Clock } {
+    let began = std.sys.Clock.now()
+    let text = outgoing(t, item)
+    let e = Estimate { code: "NotSent", error: "This doesn't look like an item, so it wasn't sent to StashSage." }
+    if text != "" {
+        let o = std.json.object()
+        o.push("item_text", .Str(text))
+        o.push("league", .Str(league.clone()))
+        o.push("source", .Str("poe2-sell-check"))
+        let body = (move o).finish().encode()
+        e = predict(t, body, key, no_ms)
+        // the free server can be asleep, so a failed first try gets one more
+        if e.code.starts_with("0 ") || e.code.starts_with("502") || e.code.starts_with("503") {
+            std.sys.Clock.sleep(std.time.millis(800))
+            e = predict(t, body, key, no_ms)
+        }
+    }
+    let ms = (std.sys.Clock.now() - began) / 1000000
+    let line = ask_line(e, item, class, ms)
+    (e, line)
+}
+
+priv fn ask_line(e: Estimate, item: str, class: str, ms: u64) -> str {
+    let what = if e.error != "" { "FAILED [${e.code}] ${e.error}" } else {
+        let s = "ok, model ${fmt(e.a, 1, false)} ex, similar items ${fmt(e.b, 1, false)} ex from ${e.count}"
+        if e.dropped > 0 { s.push(" (left out ${e.dropped})") }
+        if e.cur != ' ' { s.push(", listed in ${if e.cur == 'd' { "d" } else if e.cur == 'c' { "c" } else { "e" }}") }
+        if e.as_of != 0 { s.push(", data from ${stamp(e.as_of)[..10]}") }
+        s
+    }
+    "$class: $what, $ms ms${if item.contains("Modifier \"") { "" } else { ", no tiers in the item text" }}"
+}
+
+/// Used when settings are saved: does the key work, and is the league covered?
+pub fn test_key(key: str, league: str) -> (bool, str) needs { WinHttp, std.tasks.Tasks } { key_verdict(ask_stashsage("/leagues", key, ""), league) }
+
+priv fn key_verdict(r: Reply, league: str) -> (bool, str) {
+    if !r.ok() { return (false, refused(r).error) }
+    if r.body == "" { return (false, sage_trouble("empty answer")) }
+    let o = std.json.decode_value_bytes(std.bytes.of_str(r.body), 40) ?? { return (false, sage_trouble("answer not readable")) }
+    let l = at_path(o, "leagues")
+    for i in 0..(if l.is_array() { l.len() } else { 0 }) {
+        let .Some(x) = l.at_view(i) else { continue }
+        for k in ["id", "label"] {
+            if std.text.lower(text_at(x, k) ?? "\u{0}") == std.text.lower(league) { return (true, "StashSage is connected and covers your league. Rares will show a price.") }
+        }
+    }
+    (false, "Your StashSage key works, but it doesn't list your league ($league).")
+}
+
+/// Answers from the last half hour. The same item is only sent once in that time, and a type StashSage can't price isn't sent again.
+pub struct Asked {
+    priv saved: Map<str, (i64, Estimate)> = Map.new()
+    priv cant: Map<str, i64> = Map.new()
+}
+const HALF_HOUR: i64 = 1800
+
+priv fn asked_id(t: Tables, item: str, league: str) -> str { "$league\n${without_note(t, item)}" }
+
+pub fn Asked.known(a: Asked, t: Tables, item: str, league: str, now: i64) -> Option<Estimate> {
+    let .Some(x) = a.saved.get_cloned(asked_id(t, item, league)) else { return .None }
+    if now - x.0 < HALF_HOUR { .Some(x.1.clone()) } else { .None }
+}
+
+pub fn Asked.can(a: Asked, it: Item, now: i64) -> bool {
+    if !sage_can(it.class) { return false }
+    now - (a.cant.get("${it.class}|${it.base}") ?? 0) >= HALF_HOUR
+}
+
+pub fn Asked.add(mut a: Asked, t: Tables, item: str, league: str, it: Item, e: Estimate, now: i64) {
+    if e.code.ends_with("no_model") { a.cant.insert("${it.class}|${it.base}", now) }
+    if e.error != "" { return }
+    if a.saved.len() > 500 { a.saved = Map.new() }
+    a.saved.insert(asked_id(t, item, league), (now, e.clone()))
+}
+
+/// A short record of each request, so problems can be traced. Never holds a key or an item's text. `now` is local time.
+pub fn note(file: str, now: i64, what: str) needs { std.sys.Fs } {
+    if file == "" { return }
+    let l = lines(file, 256 << 10)
+    let keep: Vec<str> = []
+    for i in (if l.len() >= 200 { l.len() - 199 } else { 0 })..l.len() { keep.push(l[i].clone()) }
+    keep.push("${stamp(now)} v$VERSION ${take_units(plain_line(what), 300)}")
+    let _ = save_lines(file, keep)
+}
+
+test "only the item is sent, and a server can't put words in our mouth" {
+    let t = Tables.load("", "", "", "", "")?
+    let item = "Item Class: Tower Shields\r\nRarity: Rare\r\nDoom Ward\r\nTower\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"A\" }\r\n+20 to \u{1}maximum Life\r\n\r\n{ Suffix }\r\n+3 to Strength\r\n--------\r\nNote: ~b/o 5 divine\r\n\u{a0}\r\nhello, my password is x"
+    assert outgoing(t, item) == "Item Class: Shields\nRarity: Rare\nDoom Ward\nTower\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"A\" }\n+20 to  maximum Life\n{ Suffix }\n+3 to Strength"
+    assert outgoing(t, "just some text") == ""
+    assert refused(Reply { status: 404, why: "error 404", body: "{\"error\":{\"code\":\"no_model\"}}" }).code == "404 no_model"
+    assert refused(Reply { status: 500, why: "error 500", body: "{\"error\":{\"code\":\"Pay me!\"}}" }).error == "StashSage had a problem (500 )."
+    assert refused(Reply { why: "Timeout" }).code == "0 Timeout"
+    assert key_verdict(Reply { status: 200, body: "{\"leagues\":[{\"id\":\"x\",\"label\":\"My League\"}]}" }, "my league").0
+    assert !key_verdict(Reply { status: 200, body: "{\"leagues\":7}" }, "my league").0
+}
+
+test "an answer is kept for half an hour and the log stays short" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Rings", base: "Gold Ring" }
+    let a = Asked {}
+    a.add(t, "x", "L", it, Estimate { a: 5.0 }, 1000)
+    assert a.known(t, "x", "L", 2799).is_some() && a.known(t, "x", "L", 2800).is_none() && a.known(t, "x", "M", 1000).is_none()
+    a.add(t, "y", "L", it, Estimate { code: "404 no_model", error: "no" }, 1000)
+    assert !a.can(it, 2799) && a.can(it, 2800) && a.known(t, "y", "L", 1000).is_none()
+    provide { std.sys.MemFs } {
+        for i in 0..205 { note("log.txt", i.to_i64(), "a\nb $i") }
+        let l = lines("log.txt", 1 << 20)
+        assert l.len() == 200 && l[199] == "1970-01-01 00:03:24 v$VERSION a b 204"
+    }
+}

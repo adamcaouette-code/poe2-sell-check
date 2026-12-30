@@ -1,0 +1,233 @@
+/// Text and number helpers that give the same answers as the .NET ones the C# uses.
+namespace sellcheck
+
+/// `Item.Num`: commas dropped, 0 if it isn't a number or is too big to be one.
+pub fn num(s: str) -> f64 {
+    let v = float(s.replace(",", "")) ?? 0.0
+    if v.is_nan() || v.is_infinite() { 0.0 } else { v }
+}
+
+/// `(int)x`: cuts off the decimals. A number no int can hold gives the lowest one, as in C#.
+pub fn to_int(x: f64) -> i64 { if x > -2147483649.0 && x < 2147483648.0 { x.to_i64() } else { -2147483648 } }
+
+/// A whole decimal number, or nothing: `double.TryParse` with NumberStyles.Float.
+pub fn float(text: str) -> Option<f64> {
+    let s = trim_ascii(text)
+    if s == "NaN" { return .Some(std.f64.NAN) }
+    if s == "Infinity" || s == "-Infinity" { return .Some(if s == "Infinity" { std.f64.INFINITY } else { std.f64.NEG_INFINITY }) }
+    let i: u64 = 0
+    let n = s.len()
+    if i < n && (s.byte(i) == '+' || s.byte(i) == '-') { i += 1 }
+    let from = i
+    let digits: u64 = 0
+    while i < n && s.byte(i) >= '0' && s.byte(i) <= '9' {
+        i += 1
+        digits += 1
+    }
+    if i < n && s.byte(i) == '.' {
+        i += 1
+        while i < n && s.byte(i) >= '0' && s.byte(i) <= '9' {
+            i += 1
+            digits += 1
+        }
+    }
+    if digits == 0 { return .None }
+    let mantissa = i
+    let e = ""
+    if i < n {
+        if s.byte(i) != 'e' && s.byte(i) != 'E' { return .None }
+        let z = i + 1
+        if z < n && (s.byte(z) == '+' || s.byte(z) == '-') { z += 1 }
+        if z == n { return .None }
+        for k in z..n { if s.byte(k) < '0' || s.byte(k) > '9' { return .None } }
+        e = s[i..].clone().replace("+", "")
+    }
+    // ".5" and "5." are fine too
+    let m = "0${s[from..mantissa]}"
+    if m.contains(".") { m.push("0") }
+    let v = std.num.parse_f64("$m$e") ?? std.f64.INFINITY
+    // too big for a number is no number
+    if v.is_infinite() { return .None }
+    .Some(if s.starts_with("-") { -v } else { v })
+}
+
+priv fn trim_ascii(s: str) -> str {
+    let a: u64 = 0
+    let z = s.len()
+    while a < z && blank(s.byte(a)) { a += 1 }
+    while z > a && blank(s.byte(z - 1)) { z -= 1 }
+    s[a..z].clone()
+}
+priv fn blank(b: u8) -> bool { b == ' ' || (b >= 9 && b <= 13) }
+
+/// `Item.Int`: a whole number from the item's text, kept within sensible bounds.
+pub fn int(s: str, max: i64) -> i64 {
+    let d = num(s)
+    if d > max.to_f64() { max } else if d < 0.0 { 0 } else { d.to_i64() }
+}
+
+/// .NET Framework custom formats: 15 digits first, then halves away from zero. "0.##" is `(x, 2, false)`, "#,0" is `(x, 0, true)`.
+pub fn fmt(x: f64, decimals: i64, group: bool) -> str {
+    if x.is_nan() { return "NaN" }
+    if x.is_infinite() { return if x > 0.0 { "Infinity" } else { "-Infinity" } }
+    let sci = std.text.fmt_f64_sci(x.abs(), 14)
+    let e = sci.find("e") ?? sci.len()
+    let tail = sci[e + 1..].clone()
+    let exp = std.num.parse_i64(tail.replace("+", "")) ?? 0
+    let d: Vec<u8> = []
+    for i in 0..e {
+        if sci.byte(i) != '.' { d.push(sci.byte(i) - '0') }
+    }
+    // d[0] is the 10^exp place. Put zeros in front so there's always a whole digit, plus one to carry into.
+    let point = exp + 1
+    let all: Vec<u8> = [0]
+    while point < 1 {
+        all.push(0)
+        point += 1
+    }
+    for v in d { all.push(v) }
+    let keep = (1 + point + decimals).to_u64()
+    while all.len() < keep + 1 { all.push(0) }
+    if all[keep] >= 5 {
+        let i = keep
+        while i > 0 {
+            i -= 1
+            if all[i] < 9 {
+                all[i] += 1
+                break
+            }
+            all[i] = 0
+        }
+    }
+    let whole = (1 + point).to_u64()
+    let first: u64 = 0
+    while first + 1 < whole && all[first] == 0 { first += 1 }
+    let last = keep
+    while last > whole && all[last - 1] == 0 { last -= 1 }
+    let out = ""
+    let zero = true
+    for i in first..last {
+        if i == whole { out.push(".") }
+        if group && i > first && i < whole && (whole - i) % 3 == 0 { out.push(",") }
+        if all[i] != 0 { zero = false }
+        out.push_byte('0' + all[i])
+    }
+    if x < 0.0 && !zero { "-$out" } else { out }
+}
+
+/// "#,0"
+pub fn commas(x: f64) -> str { fmt(x, 0, true) }
+
+/// Math.Round(x): halves to even.
+pub fn round_even(x: f64) -> f64 { std.f64.round_ties_even(x) }
+/// Math.Round(x, MidpointRounding.AwayFromZero)
+pub fn round_away(x: f64) -> f64 { std.f64.round(x) }
+
+/// How a C# string counts its length.
+pub fn utf16_len(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < 128 || b >= 192 { n += if b >= 240 { 2 } else { 1 } }
+    }
+    n
+}
+
+pub fn cap_first(s: str) -> str {
+    if s.is_empty() { return "" }
+    let n = std.text.scalar_len(s.byte(0))
+    let out = std.text.upper(s[..n])
+    out.push(s[n..])
+    out
+}
+
+/// "1 mod", "3 mods"
+/// Without the blanks around it, counting every blank .NET does. `trim` alone leaves a non-breaking space.
+pub fn trim_blanks(s: str) -> str {
+    let a: u64 = 0
+    let b = s.len()
+    while a < b {
+        let n = std.text.scalar_len(s.byte(a))
+        if !is_blank(s[a..a + n]) { break }
+        a += n
+    }
+    while b > a {
+        let n: u64 = 1
+        while s.byte(b - n) >= 128 && s.byte(b - n) < 192 { n += 1 }
+        if !is_blank(s[b - n..b]) { break }
+        b -= n
+    }
+    s[a..b].clone()
+}
+const BLANKS: str = " \t\n\r\u{b}\u{c}\u{85}\u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}"
+priv fn is_blank(c: str) -> bool { BLANKS.contains(c) }
+
+pub fn many(n: i64, what: str) -> str { if n == 1 { "$n $what" } else { "$n ${what}s" } }
+
+priv fn num_byte(b: u8) -> bool { is_digit(b) || b == ',' || b == '.' }
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+/// The first run of digits, commas and points, as a number.
+pub fn first_number(s: str) -> f64 {
+    let a: u64 = 0
+    while a < s.len() && !num_byte(s.byte(a)) { a += 1 }
+    let z = a
+    while z < s.len() && num_byte(s.byte(z)) { z += 1 }
+    num(s[a..z])
+}
+
+/// Adds up every "10-20" in the text.
+pub fn range(s: str) -> (f64, f64) {
+    let lo = 0.0
+    let hi = 0.0
+    let floor: u64 = 0
+    for i in 1..s.len() {
+        if s.byte(i) != '-' || i + 1 >= s.len() || !is_digit(s.byte(i + 1)) { continue }
+        let a = i
+        while a > floor && (is_digit(s.byte(a - 1)) || s.byte(a - 1) == ',') { a -= 1 }
+        while a < i && !is_digit(s.byte(a)) { a += 1 }
+        if a == i { continue }
+        let z = i + 1
+        while z < s.len() && (is_digit(s.byte(z)) || s.byte(z) == ',') { z += 1 }
+        lo += num(s[a..i])
+        hi += num(s[i + 1..z])
+        floor = z
+    }
+    (lo, hi)
+}
+
+test "numbers print the way .NET Framework prints them" {
+    assert fmt(2.5, 0, false) == "3" && fmt(0.5, 0, false) == "1" && fmt(0.4, 0, false) == "0"
+    assert fmt(-0.4, 0, false) == "0" && fmt(-2.5, 0, false) == "-3"
+    assert commas(1234567.0) == "1,234,567" && commas(999.5) == "1,000" && commas(0.0) == "0" && commas(100.0) == "100"
+    assert fmt(0.125, 2, false) == "0.13" && fmt(1.1, 2, false) == "1.1" && fmt(12.0, 2, false) == "12"
+    assert fmt(0.00012345, 6, false) == "0.000123" && fmt(9.999, 2, false) == "10"
+    assert fmt(1.005, 2, false) == "1.01"
+}
+
+test "math rounding keeps both kinds" {
+    assert round_even(2.5) == 2.0 && round_even(3.5) == 4.0 && round_away(2.5) == 3.0 && round_away(-2.5) == -3.0
+}
+
+test "numbers are read from item text" {
+    assert num("1,234.5") == 1234.5 && num("x") == 0.0 && num("") == 0.0 && num("inf") == 0.0
+    assert int("5000", 1000) == 1000 && int("-4", 10) == 0 && int("7.9", 10) == 7
+    assert first_number("+20% (augmented)") == 20.0 && first_number("none") == 0.0
+    assert range("10-20, 1,005-2,000 (augmented)") == (1015.0, 2020.0) && range("12") == (0.0, 0.0)
+}
+
+test "text helpers" {
+    assert utf16_len("a\u{2019}b") == 3 && utf16_len("\u{1F600}") == 2
+    assert cap_first("t1 life") == "T1 life" && cap_first("") == "" && many(1, "mod") == "1 mod" && many(2, "mod") == "2 mods"
+}
+
+test "numbers too big to hold are 0, and nothing traps" {
+    let long = std.text.repeat("9", 331)
+    assert num(long) == 0.0 && num("1e400") == 0.0 && num("1,234.5") == 1234.5 && num("x") == 0.0
+    assert to_int(-3.9) == -3 && to_int(1e300) == -2147483648 && to_int(std.f64.NAN) == -2147483648
+    assert fmt(std.f64.INFINITY, 2, true) == "Infinity" && fmt(1e300, 0, false).len() == 301
+}
+
+test "every kind of blank is trimmed" {
+    assert trim_blanks("\u{a0}\t\u{2003}é x\u{85}\u{3000}") == "é x" && trim_blanks("\u{a0} \u{2003}") == "" && trim_blanks("") == "" && trim_blanks("é") == "é"
+}

@@ -1,0 +1,38 @@
+/// For now this only prints the answers for the sample items, in the format of ../tests/golden.tsv.
+/// `sellcheck <project folder>`. `One` and `Golden` in tests/Regression.cs.
+namespace sellcheck
+
+priv fn golden_one(t: Tables, pb: PriceBook, text: str) -> str {
+    let .Some(it) = Item.parse(t, text) else { return "not an item" }
+    let is_rare = it.rarity == "Rare" && !it.unid && sage_can(it.class)
+    let all: Vec<str> = []
+    let bs: Vec<f64> = if is_rare { [300.0, 90.0] } else { [0.0] }
+    for b in bs {
+        let r = check(t, it, pb, "Test League")
+        if is_rare { apply(t, mut r, Estimate { a: 400.0, b, div_ex: 240.0, chaos_ex: 11.0, count: 3, cur: 'd' }, it, pb) }
+        decide(mut r, it, pb, 10.0)
+        let lines: Vec<str> = r.lines.map({ l => "${std.text.from_scalar(l.kind.to_u32())}${l.text}" })
+        all.push(std.text.join([r.verdict, r.price, r.act, r.big, r.why, r.craft, std.text.join(lines, " / "), r.url], " | "))
+    }
+    std.text.join(all, " || ").replace("\n", " ").replace("\t", " ")
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed, regex.Refused } {
+    let args = std.os.args()
+    let root = if args.is_empty() { ".." } else { args[0].clone() }
+    let t = Tables.read(std.path.join(root, "data"))?
+    let pb = PriceBook.load(t, std.path.join(root, "tests/prices"), "Test League", 0)
+    // the sample lists count as fresh
+    pb.now = pb.updated
+    let names: Vec<str> = []
+    for e in std.sys.Fs.list(std.path.join(root, "tests/items"))? {
+        if e.name.ends_with(".txt") { names.push(e.name.clone()) }
+    }
+    names.sort()
+    let out = std.bytes.Bytes.new()
+    for n in names {
+        let text = std.sys.Fs.read_text(std.path.join(root, "tests/items/$n"))?
+        out.push_str("$n\t${golden_one(t, pb, text)}\n")
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+}

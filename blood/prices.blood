@@ -1,0 +1,373 @@
+/// Market prices from poe.ninja. PriceBook.cs, without the downloading.
+namespace sellcheck
+
+pub const EXCHANGE_LISTS: [str; 15] = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"]
+pub const ITEM_LISTS: [str; 9] = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"]
+
+const LINK: str = r"\[([^\]\|]*\|)?([^\]]*)\]"
+const SPREAD: str = r"[+]?\(-?[\d\.]+--?[\d\.]+\)"
+
+priv fn price_patterns() -> Vec<str> { [LINK, SPREAD, SIGNED] }
+
+/// One poe.ninja list: its prices, when they were fetched, and the exchange rates that came with it.
+pub struct Part {
+    pub list: Vec<Price> = []
+    /// `.None` when the list said nothing about rates.
+    pub rates: Option<Map<str, f64>> = .None
+    pub primary: str = "divine"
+    pub at: i64 = 0
+}
+
+pub struct PriceBook {
+    /// Unix seconds, set before each check. Kept here so the pricing itself never reads the clock.
+    pub now: i64 = 0
+    /// Seconds to add for local time.
+    pub zone: i64 = 0
+    pub error: str = ""
+    pub busy: bool = false
+    pub updated: i64 = 0
+    /// How old the currency rates are, which can differ from the other lists.
+    pub rates_at: i64 = 0
+    /// When the last round of fetching began, and when each list last failed.
+    priv tried: i64 = 0
+    priv failed: Map<str, i64> = Map.new()
+    priv parts: Map<str, Part> = Map.new()
+    priv all: Vec<Price> = []
+    priv by_name: Map<str, u64> = Map.new()
+    priv by_unique: Map<str, Vec<u64>> = Map.new()
+    priv rates: Map<str, f64> = Map.new()
+    priv primary: str = "divine"
+}
+
+pub fn low(s: str) -> str { std.text.lower(s.replace("\u{2019}", "'").trim()) }
+
+/// "[Resistances|Fire Resistance]" -> "Fire Resistance", numbers and ranges -> "#", so it can be compared with the item's own text.
+pub fn mod_key(t: Tables, s: str) -> str {
+    let a = t.rx.replace(LINK, s, { m => m[2].clone() })
+    let b = t.rx.replace(SPREAD, a, { _ => "#" })
+    std.text.lower(t.rx.replace(SIGNED, b, { _ => "#" }).trim())
+}
+
+// Values as the C# reads them: a missing one is "" or 0, and numbers may come as text.
+priv fn j_text(o: std.json.Value, k: str) -> str {
+    let .Some(v) = o.get_view(k) else { return "" }
+    match v {
+        .Str { value } => value.clone()
+        .Number { value } => value.text.clone()
+        .Bool { value } => if value { "True" } else { "False" }
+        _ => ""
+    }
+}
+
+priv fn j_f64(v: std.json.Value) -> f64 {
+    let n = match v {
+        .Str { value } => num(value)
+        .Number { value } => num(value.text)
+        .Bool { value } => if value { 1.0 } else { 0.0 }
+        _ => 0.0
+    }
+    if n.abs() > 1e15 { 0.0 } else { n }
+}
+
+priv fn j_num(o: std.json.Value, k: str) -> f64 { if o.get_view(k) is .Some(v) { j_f64(v) } else { 0.0 } }
+
+priv fn unreadable() fails { std.json.Bad } { let _ = std.json.Value.parse("")? }
+
+/// More rates than this and the rest are ignored: every price keeps a copy. poe.ninja sends two.
+const MOST_RATES: u64 = 32
+
+/// Reads one list the way poe.ninja sends it. `at`: when it was fetched. The whole answer has to be sound, or none of it is used.
+pub fn Part.read(t: Tables, list: str, json: str, at: i64) -> Part fails { std.json.Bad } {
+    if json.len() > 16777216 { unreadable()? }
+    let root = std.json.decode_value_bytes(std.bytes.of_str(json), 40)?
+    if !root.is_object() { unreadable()? }
+    let part = Part { at }
+    let ex = std.slice.any(EXCHANGE_LISTS, { x => x == list })
+    let own: Map<str, f64> = Map.new()
+    if root.get_view("core") is .Some(core) {
+        if core.is_object() {
+            part.primary = j_text(core, "primary")
+            if core.get_view("rates") is .Some(rates) {
+                if rates is .Object { keys, values } {
+                    for i in 0..keys.len() {
+                        let v = j_f64(values[i])
+                        if v > 0.0 && own.len() < MOST_RATES { own.insert(keys[i].clone(), v) }
+                    }
+                }
+            }
+            part.rates = .Some(own.clone())
+        }
+    }
+    let names: Map<str, str> = Map.new()
+    if root.get_view("items") is .Some(items) {
+        if items is .List { items: all } {
+            for i in 0..all.len() {
+                if !all[i].is_object() { unreadable()? }
+                names.insert(j_text(all[i], "id"), j_text(all[i], "name"))
+            }
+        }
+    }
+    let .Some(found) = root.get_view("lines") else { return part }
+    if found is .List { items: lines } {
+        for i in 0..lines.len() {
+            if !lines[i].is_object() { unreadable()? }
+            if read_price(t, list, ex, lines[i], names) is .Some(x) {
+                let p = x.clone()
+                p.at = at
+                p.primary = part.primary.clone()
+                p.rates = own.clone()
+                part.list.push(move p)
+            }
+        }
+    }
+    part
+}
+
+priv fn read_price(t: Tables, list: str, ex: bool, l: std.json.Value, names: Map<str, str>) -> Option<Price> {
+    let p = Price { list: list.clone(), value: j_num(l, "primaryValue") }
+    if l.get_view(if ex { "sparkline" } else { "sparkLine" }) is .Some(sp) {
+        p.change = j_num(sp, "totalChange")
+        if sp.get_view("data") is .Some(data) {
+            if data is .List { items: pts } {
+                if pts.len() >= 7 && !pts[4].is_null() && !pts[6].is_null() {
+                    let a = 100.0 + j_f64(pts[4])
+                    if a > 0.0 { p.recent = ((100.0 + j_f64(pts[6])) / a - 1.0) * 100.0 }
+                }
+            }
+        }
+    }
+    if ex {
+        let .Some(name) = names.get_cloned(j_text(l, "id")) else { return .None }
+        p.name = name
+        p.volume = j_num(l, "volumePrimaryValue")
+    } else {
+        p.name = j_text(l, "name")
+        p.base = j_text(l, "baseType")
+        p.listings = to_int(j_num(l, "listingCount"))
+        p.variant = j_text(l, "variant")
+        p.corrupted = j_text(l, "corrupted") == "True"
+        if l.get_view("explicitModifiers") is .Some(found) {
+            if found is .List { items: mods } {
+                for i in 0..mods.len() {
+                    let m = mods[i]
+                    if !m.is_object() { continue }
+                    if j_text(m, "optional") == "True" {
+                        p.random += 1
+                        continue
+                    }
+                    p.always += 1
+                    for x in j_text(m, "text").split("\n") { p.fixed.insert(mod_key(t, x)) }
+                }
+            }
+        }
+    }
+    p.low_name = low(p.name)
+    p.low_base = low(p.base)
+    if p.value > 0.0 { .Some(p) } else { .None }
+}
+
+/// Why a new list must not replace the one already held, or "" to take it. The 24 hours let a list that really shrank in.
+pub fn refusal(had: Part, part: Part, now: i64) -> str {
+    if part.list.is_empty() && !had.list.is_empty() { return "poe.ninja sent an empty list" }
+    if now - had.at >= 24 * 3600 { return "" }
+    if part.list.len() * 2 < had.list.len() { return "poe.ninja sent a cut-short list" }
+    if part_rates(had).len() > 0 && part_rates(part).is_empty() { return "poe.ninja sent no exchange rates" }
+    ""
+}
+priv fn part_rates(p: Part) -> Map<str, f64> { if p.rates is .Some(r) { r.clone() } else { Map.new() } }
+
+pub fn PriceBook.put(mut pb: PriceBook, list: str, move part: Part) { pb.parts.insert(list.clone(), move part) }
+
+/// Puts the lists together, with an index by name so a lookup doesn't walk through every price.
+pub fn PriceBook.build(mut pb: PriceBook) {
+    pb.all = []
+    pb.by_name = Map.new()
+    pb.by_unique = Map.new()
+    pb.updated = 0
+    pb.rates_at = 0
+    pb.primary = "divine"
+    let rates: Option<Map<str, f64>> = .None
+    let order: Vec<str> = []
+    for x in EXCHANGE_LISTS { order.push(x.clone()) }
+    for x in ITEM_LISTS { order.push(x.clone()) }
+    for list in order {
+        let .Some(p) = pb.parts.get_cloned(list) else { continue }
+        // the Currency list's rates come first. A list with no rates still says which coin it counts in (Hardcore: exalted).
+        if p.rates is .Some(r) {
+            let take = if rates is .Some(old) { old.is_empty() && !r.is_empty() } else { true }
+            if take {
+                rates = .Some(r.clone())
+                pb.primary = p.primary.clone()
+                pb.rates_at = p.at
+            }
+        }
+        if p.at > pb.updated { pb.updated = p.at }
+        for x in p.list {
+            let i = pb.all.len()
+            if x.listings < 0 {
+                if !pb.by_name.contains(x.low_name) { pb.by_name.insert(x.low_name.clone(), i) }
+            } else if x.list != "PrecursorTablets" {
+                pb.by_unique.push_entry(x.low_name.clone(), i)
+            }
+            pb.all.push(x.clone())
+        }
+    }
+    pb.rates = rates ?? Map.new()
+}
+
+pub fn price_file(league: str, list: str) -> str {
+    let safe = ""
+    for i in 0..league.len() {
+        let b = league.byte(i)
+        // one _ for each UTF-16 unit, as the C# writes it
+        if std.text.is_ascii_alnum(b) { safe.push_byte(b) } else if b < 128 || b >= 192 { safe.push(if b >= 240 { "__" } else { "_" }) }
+    }
+    "$safe.$list.json"
+}
+
+/// Loads every saved list for a league. A missing one is skipped, and an unreadable one leaves a note in `error`.
+pub fn PriceBook.load(t: Tables, dir: str, league: str, now: i64) -> PriceBook needs { std.sys.Fs } {
+    let pb = PriceBook { now }
+    // the first refresh saves here
+    let _ = try std.sys.Fs.make_dir_all(dir)
+    let order: Vec<str> = []
+    for x in EXCHANGE_LISTS { order.push(x.clone()) }
+    for x in ITEM_LISTS { order.push(x.clone()) }
+    for list in order {
+        let f = std.path.join(dir, price_file(league, list))
+        if !(std.sys.Fs.exists(f) ?? false) { continue }
+        let ok = try {
+            let st = std.sys.Fs.lstat(f)?
+            if st.len <= 16777216 { pb.put(list, Part.read(t, list, std.sys.Fs.read_text(f)?, st.modified.ns / 1000000000)?) }
+            true
+        } catch { _ => false }
+        if !ok { pb.error = "Could not read some saved prices." }
+    }
+    pb.build()
+    pb
+}
+
+pub fn PriceBook.is_empty(pb: PriceBook) -> bool { pb.all.is_empty() }
+
+pub fn PriceBook.exchange(pb: PriceBook, name: str) -> Option<Price> {
+    let .Some(i) = pb.by_name.get_cloned(low(name)) else { return .None }
+    .Some(pb.all[i].clone())
+}
+
+/// Runeforged and Runemastered copies are separate entries, often worth far more, so the exact base always wins.
+/// A version without a price of its own gets none here, because another version's says nothing about it.
+pub fn PriceBook.uniques(pb: PriceBook, name: str, base: str) -> Vec<Price> {
+    let nb = low(base)
+    if nb.starts_with("superior ") { nb = nb[9..].clone() } else if nb.starts_with("exceptional ") { nb = nb[12..].clone() }
+    let out: Vec<Price> = []
+    for i in pb.by_unique.get_cloned(low(name)) ?? [] {
+        if base.is_empty() || pb.all[i].base.is_empty() || pb.all[i].low_base == nb { out.push(pb.all[i].clone()) }
+    }
+    out
+}
+
+pub fn PriceBook.uniques_on_base(pb: PriceBook, base: str) -> Vec<Price> {
+    let nb = low(base)
+    let l = pb.all.filter({ p => p.listings >= 0 && p.list != "PrecursorTablets" && !p.base.is_empty() && nb.ends_with(p.low_base) })
+    let exact = l.filter({ p => p.low_base == nb })
+    let out = if exact.is_empty() { l } else { exact }
+    out.sort_by { a, b => if a.value > b.value { Ordering.Less } else if a.value < b.value { Ordering.Greater } else { Ordering.Equal } }
+    out
+}
+
+pub fn PriceBook.same_base(_pb: PriceBook, p: Price, base: str) -> bool { p.low_base == low(base) }
+
+pub fn PriceBook.tablet(pb: PriceBook, it: Item) -> Option<Price> {
+    let t = "${low(it.base)} ${low(it.name)}".replace("precursor ", "")
+    pb.all.find({ p => p.list == "PrecursorTablets" && p.variant == it.rarity && t.contains(p.low_base) })
+}
+
+pub fn PriceBook.div_ex(pb: PriceBook) -> f64 { per(pb.own(1.0, "divine"), pb.own(1.0, "exalted")) }
+pub fn PriceBook.chaos_ex(pb: PriceBook) -> f64 { per(pb.own(1.0, "chaos"), pb.own(1.0, "exalted")) }
+priv fn per(c: f64, ex: f64) -> f64 { if c > 0.0 { ex / c } else { 0.0 } }
+
+/// An amount in the book's own coin, in another coin. 0 means there's no rate for it, never that it's worth nothing.
+pub fn PriceBook.own(pb: PriceBook, v: f64, cur: str) -> f64 { pb.turn(v, cur, pb.primary, .None) }
+
+/// n of something poe.ninja lists, in another coin, at the rates of the list it came from.
+pub fn PriceBook.worth_in(pb: PriceBook, p: Price, cur: str, n: f64) -> f64 {
+    // one Exalted Orb is exactly 1 exalted, whatever the rounded figures multiply to
+    if p.low_name == "$cur orb" { return n }
+    pb.turn(p.value * n, cur, p.primary, p.rates.get_cloned(cur))
+}
+
+priv fn PriceBook.turn(pb: PriceBook, v: f64, cur: str, from: str, rate: Option<f64>) -> f64 {
+    if cur == from { return v }
+    if rate is .Some(r) { return v * r }
+    if from != pb.primary { return 0.0 }
+    if pb.rates.get_cloned(cur) is .Some(r) { return v * r }
+    // no rate given: use the orb's own price
+    let .Some(i) = pb.by_name.get_cloned("$cur orb") else { return 0.0 }
+    if pb.all[i].value > 0.0 && pb.all[i].primary == from { v / pb.all[i].value } else { 0.0 }
+}
+
+/// Exalted per divine and per chaos in the list this price came from.
+pub fn PriceBook.div_ex_of(pb: PriceBook, p: Price) -> f64 { pb.per_of(p, "divine") }
+pub fn PriceBook.chaos_ex_of(pb: PriceBook, p: Price) -> f64 { pb.per_of(p, "chaos") }
+priv fn PriceBook.per_of(pb: PriceBook, p: Price, cur: str) -> f64 {
+    per(pb.turn(1.0, cur, p.primary, p.rates.get_cloned(cur)), pb.turn(1.0, "exalted", p.primary, p.rates.get_cloned("exalted")))
+}
+
+/// What to type into the shop for this market price: the nearest whole orbs.
+pub fn PriceBook.quote_of(pb: PriceBook, p: Price) -> Option<Money> {
+    let ex = pb.worth_in(p, "exalted", 1.0)
+    if ex > 0.0 && ex < 0.75 { return .Some(Money { count: 0.5, coin: "exalted", ex }) }
+    quote(ex, pb.div_ex_of(p), pb.chaos_ex_of(p), ' ', true)
+}
+pub fn PriceBook.ask_of(pb: PriceBook, p: Price) -> str {
+    let .Some(m) = pb.quote_of(p) else { return pb.fmt_price(p, 1.0) }
+    if m.count < 1.0 { "under 1 exalted" } else { m.show_text() }
+}
+
+/// Three meaningful digits, so what's shown is never more than half a percent off.
+pub fn short(v: f64) -> str {
+    if v >= 100.0 { return commas(v) }
+    if v <= 0.0 { return "0" }
+    fmt(v, std.num.max(1, std.num.min(8, 2 - std.f64.floor(std.f64.log10(v)).to_i64())), false)
+}
+
+/// n of a listed thing as a value, in the biggest coin it's at least one of.
+pub fn PriceBook.fmt_price(pb: PriceBook, p: Price, n: f64) -> str {
+    let d = pb.worth_in(p, "divine", n)
+    let c = pb.worth_in(p, "chaos", n)
+    let e = pb.worth_in(p, "exalted", n)
+    if d >= 1.0 { return "${short(d)} divine" }
+    if c >= 1.0 { return "${short(c)} chaos" }
+    if e >= 0.01 { return "${short(e)} exalted" }
+    if e > 0.0 { return "almost nothing" }
+    if c > 0.0 { "${short(c)} chaos" } else if d > 0.0 { "${short(d)} divine" } else { "no exchange rate" }
+}
+
+test "short numbers keep three digits" {
+    assert short(1234.4) == "1,234" && short(12.345) == "12.3" && short(1.2345) == "1.23" && short(0.012345) == "0.0123" && short(0.0) == "0"
+}
+
+test "a list is read, and a bad one doesn't replace a good one" {
+    let t = Tables.load("", "", "", "", "")?
+    let j = r#"{"core":{"primary":"divine","rates":{"exalted":300,"chaos":20}},"items":[{"id":"e","name":"Exalted Orb"},{"id":"x","name":"Fine Orb"}],"lines":[{"id":"e","primaryValue":0.0033},{"id":"x","primaryValue":0.5,"volumePrimaryValue":7,"sparkline":{"totalChange":5,"data":[0,0,0,0,0,0,10]}},{"id":"gone","primaryValue":1}]}"#
+    let part = Part.read(t, "Currency", j, 1000)?
+    assert part.list.len() == 2 && part.list[1].volume == 7.0 && (part.list[1].recent - 10.0).abs() < 1e-9
+    let empty = Part.read(t, "Currency", r#"{"lines":[]}"#, 1000)?
+    assert refusal(part, empty, 1000) == "poe.ninja sent an empty list"
+    let u = Part.read(t, "UniqueRings", r#"{"lines":[{"name":"A","baseType":"Ring","primaryValue":2,"listingCount":3,"explicitModifiers":[{"text":"+(10-20)% to [Res|Fire Resistance]"},{"text":"x","optional":true}]}]}"#, 1)?
+    assert u.list[0].fixed.contains("#% to fire resistance") && u.list[0].random == 1 && u.list[0].always == 1
+    let pb = PriceBook {}
+    pb.put("Currency", move part)
+    pb.build()
+    assert pb.div_ex() == 300.0 && pb.chaos_ex() == 15.0 && pb.worth_in(pb.exchange("exalted orb").get()?, "exalted", 2.0) == 2.0
+    assert pb.fmt_price(pb.exchange("Fine Orb").get()?, 1.0) == "10 chaos" && pb.exchange("nope").is_none()
+}
+
+test "a broken or cut-short price list is refused whole" {
+    let t = Tables.load("", "", "", "", "")?
+    let good = r#"{"core":{"primary":"divine","rates":{"exalted":291}},"items":[{"id":"a","name":"A Orb"}],"lines":[{"id":"a","primaryValue":"2"},{"id":"b","primaryValue":1}]}"#
+    let part = Part.read(t, "Currency", good, 5)?
+    assert part.list.len() == 1 && part.list[0].value == 2.0 && part.list[0].at == 5
+    let deep = "{\"lines\":${std.text.repeat("[", 45)}${std.text.repeat("]", 45)}}"
+    for bad in ["", "null", "[]", good[..good.len() - 1].clone(), "$good}", "{\"lines\":[3]}", deep] { assert (try Part.read(t, "Currency", bad, 5)).is_err() }
+}
