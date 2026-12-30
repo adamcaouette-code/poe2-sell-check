@@ -18,6 +18,8 @@ Keep the mouse over the card to see why:
 2. In the game, hover an item and press your check button (the mouse's back button, unless you change it).
 3. Press it a second time to open matching listings on the trade site.
 
+The app needs the Microsoft Visual C++ 2015-2022 x64 runtime. Most PCs have it; if Windows says `VCRUNTIME140.dll` is missing, install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
 Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access) key, added in Settings. Without one, the app still scores the mods, but it can't show a price for rares.
 
 ## What it does
@@ -98,9 +100,9 @@ Tab moves around the Settings, Recent checks, Price lookup and Find an upgrade w
 
 | Where | What is sent | When |
 |---|---|---|
-| `poe.ninja` | The league name and which price list is wanted | About once an hour while you play, and when Settings opens |
+| `poe.ninja` | The league name and which price list is wanted | About once an hour while you play, and when Settings or Price lookup opens |
 | `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings, to test it (no item), then for each rare you check |
-| `www.pathofexile.com` | A trade search for the item, or for an upgrade, opened in your own browser | Only when you press a second time, click a listing or click a search button |
+| `www.pathofexile.com` | A trade search for the item, or for an upgrade, opened in your own browser. An upgrade search has numbers worked out from your saved gear and typed resistances, or the name of a unique your build uses | Only when you press a second time, click a listing or click a search button |
 | `rheinze08.github.io` | Nothing but the page visit, in your own browser | Only when you click "How to get a free key" |
 
 Like any website, these can also see your IP address and the app's name and version. Your seller's note is removed before an item is sent. Nothing else from your clipboard is ever sent. StashSage and poe.ninja are run by other people, with their own policies.
@@ -117,7 +119,7 @@ Like any website, these can also see your IP address and the app's name and vers
 
 - `settings.txt`: your button, league, minimum price, card text size, chosen build and what matters most to you, your upgrade budget, the waystone mods you ticked, and your StashSage key encrypted by Windows for your account
 - `history.tsv`: items you checked (name, price, trade link), up to 500 and two weeks
-- `gear.txt`: the text of the gear, flasks, charms and jewel you saved for comparing, and if you typed them, the part of your resistances that doesn't come from that gear, your caps and the date. It's never sent anywhere
+- `gear.txt`: the text of the gear, flasks, charms and jewel you saved for comparing, and if you typed them, the part of your resistances that doesn't come from that gear, your caps and the date. The file itself is never sent anywhere; Find an upgrade puts numbers worked out from it into the trade link it opens in your browser
 - `builds.txt`: the stats from builds you imported
 - `stashsage.log`: the last 200 requests (item type, estimate, time taken), without your key or the item's text
 - `prices`: saved price lists

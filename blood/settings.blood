@@ -94,7 +94,11 @@ priv fn read_res(shown: [str; 8], now: [str; 8]) -> (str, ResEdit) {
         v[i] = n.to_f64()
     }
     if typed != 0 && typed != 4 { return ("Type all four resistances, or leave all four empty.", .None) }
-    if typed == 0 { return ("", if shown[0] == "" { .None } else { .Clear }) }
+    if typed == 0 {
+        if shown[0] != "" { return ("", .Clear) }
+        if v[4] != 75.0 || v[5] != 75.0 || v[6] != 75.0 || v[7] != 75.0 { return ("Type your four resistances too: caps are only kept with them.", .None) }
+        return ("", .None)
+    }
     let cap = [v[4], v[5], v[6], v[7]]
     if now[0] == shown[0] && now[1] == shown[1] && now[2] == shown[2] && now[3] == shown[3] { return ("", .Caps(cap)) }
     ("", .Totals([v[0], v[1], v[2], v[3]], cap))
@@ -183,15 +187,33 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     s
 }
 
-/// Fills the resistance boxes with what you have now, and says when they were typed.
+/// A swap made while the window is open: the boxes you haven't touched follow it, so Save doesn't put old numbers back.
+priv fn keep_typed(shown: [str; 8], typed: [str; 8], fresh: [str; 8]) -> [str; 8] {
+    let out: [str; 8] = ["", "", "", "", "", "", "", ""]
+    for i in 0..8 { out[i] = if typed[i] == shown[i] { fresh[i].clone() } else { typed[i].clone() } }
+    out
+}
+
+priv fn Settings.typed(s: Settings) -> [str; 8] needs { WinUi } {
+    let typed: [str; 8] = ["", "", "", "", "", "", "", ""]
+    for i in 0..8 { typed[i] = window_words(s.child(RES + i.to_i32())) }
+    typed
+}
+
+/// Fills the resistance boxes with what you have now, and says when they were typed. Called again after a swap.
 pub fn Settings.show_totals(mut s: Settings, now: Option<[f64; 4]>, kept: Option<Resists>) needs { WinUi } {
     let .Some(total) = now else { return }
     let .Some(r) = kept else { return }
+    let fresh: [str; 8] = ["", "", "", "", "", "", "", ""]
     for i in 0..4 {
-        s.shown[i] = fmt(total[i], 0, false)
-        s.shown[i + 4] = fmt(r.cap[i], 0, false)
+        fresh[i] = fmt(total[i], 0, false)
+        fresh[i + 4] = fmt(r.cap[i], 0, false)
     }
-    for i in 0..8 { s.write(RES + i.to_i32(), s.shown[i]) }
+    let boxes = keep_typed(s.shown, s.typed(), fresh)
+    for i in 0..8 {
+        s.write(RES + i.to_i32(), boxes[i])
+        s.shown[i] = fresh[i].clone()
+    }
     let d = std.time.civil_from_days(std.i64.div_floor(r.at, 86400))
     s.write(RES_SAID, "Entered ${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}. Enter them again if your passives change. Gear you save or swap is worked in.")
 }
@@ -264,9 +286,7 @@ priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
     s.c.focus = match combo_at(s.child(FOCUS)) { 1 => Focus.Damage, 2 => Focus.Defence, _ => Focus.Build }
     s.c.text_size = std.num.max(0, combo_at(s.child(SIZE))).to_u64()
     s.boot = WinUi.send(s.child(BOOT), 0xF0, 0, 0) == 1
-    let typed: [str; 8] = ["", "", "", "", "", "", "", ""]
-    for i in 0..8 { typed[i] = window_words(s.child(RES + i.to_i32())) }
-    let (wrong, edit) = read_res(s.shown, typed)
+    let (wrong, edit) = read_res(s.shown, s.typed())
     s.res = edit
     wrong
 }
@@ -416,6 +436,20 @@ test "picked files are split into whole paths" {
     let two = split_files(std.utf16.utf8_to_utf16("C:\\a\0x.build\0y.zip\0\0"))
     assert two.len() == 2 && two[1].ends_with("y.zip") && two[1].starts_with("C:\\a")
     assert split_files(std.utf16.utf8_to_utf16("\0\0")).is_empty()
+}
+
+test "caps typed without totals are said, not dropped" {
+    let shown = ["", "", "", "", "75", "75", "75", "75"]
+    assert read_res(shown, ["", "", "", "", "80", "75", "75", "75"]).0 != ""
+    assert read_res(shown, ["", "", "", "", "75%", "", "75", "75"]) == ("", ResEdit.None)
+}
+
+test "after a swap the boxes you haven't touched follow it" {
+    let shown = ["75", "61", "40", "0", "75", "75", "75", "75"]
+    let fresh = ["55", "61", "40", "0", "78", "75", "75", "75"]
+    let boxes = keep_typed(shown, ["75", "70", "40", "0", "75", "75", "75", "75"], fresh)
+    assert boxes == ["55", "70", "40", "0", "78", "75", "75", "75"]
+    assert read_res(fresh, boxes) == ("", ResEdit.Totals([55.0, 70.0, 40.0, 0.0], [78.0, 75.0, 75.0, 75.0]))
 }
 
 test "typed resistances are read, and only what changed is saved" {
