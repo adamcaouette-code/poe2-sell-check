@@ -1,0 +1,163 @@
+namespace sellcheck
+
+pub const GEAR_SLOTS: [str; 19] = ["Weapon1", "Offhand1", "Helm1", "BodyArmour1", "Gloves1", "Boots1", "Amulet1",
+    "Belt1", "Ring1", "Ring2", "Flask1", "Flask2", "Charm1", "Charm2", "Charm3", "Charm4", "Charm5", "Charm6", "Jewel1"]
+const CHARM_KIND: str = r"[A-Za-z']+ Charm\b"
+const CURRENT_CHARGES: str = r"\r?\nCurrently has [^\r\n]*"
+
+priv fn gear_patterns() -> Vec<str> { [CHARM_KIND, CURRENT_CHARGES] }
+
+pub struct Gear {
+    pub file: str = ""
+    priv text: Map<str, str> = Map.new()
+    priv items: Map<str, Item> = Map.new()
+}
+
+pub fn Gear.load(t: Tables, file: str) -> Gear needs { std.sys.Fs } {
+    let gear = Gear { file: file.clone() }
+    for l in lines(file, 1 << 20) {
+        let p = l.split("\t")
+        if p.len() != 2 || !std.slice.any(GEAR_SLOTS, { x => x == p[0] }) { continue }
+        let raw = std.enc.base64_decode_vec(p[1].replace(" ", ""), .Standard) ?? { continue }
+        gear.put(t, p[0], std.text.from_utf8_lossy(raw))
+    }
+    gear
+}
+
+priv fn Gear.put(mut gear: Gear, t: Tables, slot: str, text: str) {
+    if Item.parse(t, text) is .Some(it) {
+        gear.text.insert(slot.clone(), without_note(t, text))
+        gear.items.insert(slot.clone(), move it)
+    } else {
+        let _ = gear.text.remove(slot)
+        let _ = gear.items.remove(slot)
+    }
+}
+
+/// Empty text takes off the piece. The memory state changes even if saving fails.
+pub fn Gear.set(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
+    if !std.slice.any(GEAR_SLOTS, { x => x == slot }) { return false }
+    gear.put(t, slot, text)
+    let rows: Vec<str> = []
+    for key in gear.text.keys_view() {
+        let raw = gear.text.get_cloned(key) ?? ""
+        let encoded = std.enc.base64_str(raw, .Standard)
+        rows.push("$key\t$encoded")
+    }
+    save_lines(gear.file, rows)
+}
+
+pub fn Gear.at(gear: Gear, slot: str) -> Option<Item> { gear.items.get_cloned(slot) }
+pub fn Gear.text_at(gear: Gear, slot: str) -> Option<str> { gear.text.get_cloned(slot) }
+pub fn Gear.count(gear: Gear) -> u64 { gear.items.len() }
+
+pub fn gear_name(slot: str) -> str {
+    match slot {
+        "Weapon1" => "weapon"
+        "Offhand1" => "off hand"
+        "Helm1" => "helmet"
+        "BodyArmour1" => "body armour"
+        "Gloves1" => "gloves"
+        "Boots1" => "boots"
+        "Amulet1" => "amulet"
+        "Belt1" => "belt"
+        "Ring1" => "ring 1"
+        "Ring2" => "ring 2"
+        "Flask1" => "life flask"
+        "Flask2" => "mana flask"
+        "Jewel1" => "jewel"
+        _ => "charm"
+    }
+}
+
+pub fn charm_kind(t: Tables, it: Item) -> str {
+    let name = if it.rarity == "Magic" { it.name.clone() } else { it.base.clone() }
+    if t.rx.groups(CHARM_KIND, name) is .Some(g) { g[0].clone() } else { it.base.clone() }
+}
+
+pub fn same_gear(t: Tables, text: str) -> str {
+    t.rx.replace(CURRENT_CHARGES, without_note(t, text), { _ => "" }).replace("\r", "")
+}
+
+priv fn paired(class: str) -> bool {
+    match class {
+        "Daggers" | "Claws" | "One Hand Swords" | "One Hand Axes" | "One Hand Maces" => true
+        _ => false
+    }
+}
+
+pub fn Gear.slots_for(gear: Gear, t: Tables, it: Item) -> Vec<str> {
+    if paired(it.class) {
+        for s in ["Offhand1", "Weapon1"] {
+            if gear.items.get_view(s) is .Some(w) {
+                if !paired(w.class) { return ["Weapon1"] }
+            }
+        }
+        return ["Weapon1", "Offhand1"]
+    }
+    match it.class {
+        "Rings" => ["Ring1", "Ring2"]
+        "Helmets" => ["Helm1"]
+        "Body Armours" => ["BodyArmour1"]
+        "Gloves" => ["Gloves1"]
+        "Boots" => ["Boots1"]
+        "Amulets" => ["Amulet1"]
+        "Belts" => ["Belt1"]
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Foci" | "Quivers" => ["Offhand1"]
+        "Life Flasks" => ["Flask1"]
+        "Mana Flasks" => ["Flask2"]
+        "Jewels" => ["Jewel1"]
+        "Charms" => {
+            let kind = charm_kind(t, it)
+            let free = ""
+            let charms: Vec<str> = []
+            for s in GEAR_SLOTS {
+                if !s.starts_with("Charm") { continue }
+                charms.push(s.clone())
+                if gear.at(s) is .Some(w) {
+                    if charm_kind(t, w) == kind { return [s.clone()] }
+                } else if free == "" { free = s.clone() }
+            }
+            if free == "" { charms } else { [move free] }
+        }
+        "Bows" | "Crossbows" | "Quarterstaves" | "Staves" | "Talismans" | "Traps" | "Spears" | "Flails" |
+        "Wands" | "Sceptres" | "Two Hand Swords" | "Two Hand Axes" | "Two Hand Maces" => ["Weapon1"]
+        _ => []
+    }
+}
+
+pub fn Gear.wearing(gear: Gear, t: Tables, it: Item, text: str) -> str {
+    let slots = gear.slots_for(t, it)
+    let key = same_gear(t, text)
+    for slot in slots {
+        if gear.text_at(slot) is .Some(saved) {
+            if same_gear(t, saved) == key { return slot.clone() }
+        }
+    }
+    if it.rarity == "Rare" {
+        for slot in slots {
+            if gear.items.get_view(slot) is .Some(w) {
+                if w.rarity == "Rare" && w.name == it.name && w.base == it.base && w.ilvl == it.ilvl { return slot.clone() }
+            }
+        }
+    }
+    ""
+}
+
+test "gear round trip ignores notes, changed charges and corrupt rows" {
+    let t = Tables.load("", "", "", "", "")?
+    let item = "Item Class: Charms\nRarity: Magic\nRich Silver Charm\n--------\nCurrently has 1 Charges"
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Charm2", "$item\n--------\nNote: ~price 1 divine")
+        let saved = std.sys.Fs.read_text("gear.txt")?
+        assert !g.text_at("Charm2").get()?.contains("Note:")
+        assert save("gear.txt", "${saved}Ring1\t!!!\r\nEvil\tAAAA\r\n")
+        let restored = Gear.load(t, "gear.txt")
+        assert restored.count() == 1
+        let it = restored.at("Charm2").get()?
+        assert restored.wearing(t, it, item.replace("1 Charges", "0 Charges")) == "Charm2"
+        assert restored.set(t, "Charm2", "") && restored.count() == 0
+    }
+}
+

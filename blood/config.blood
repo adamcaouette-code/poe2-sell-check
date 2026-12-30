@@ -1,0 +1,97 @@
+/// The settings file. Config.cs.
+namespace sellcheck
+
+/// Every key Settings can save, with Windows' number for it. The names are .NET's, because existing settings files use them.
+const KEYS: str = "None=0;LButton=1;RButton=2;Cancel=3;MButton=4;XButton1=5;XButton2=6;LButton, XButton2=7;Back=8;LineFeed=10;LButton, LineFeed=11;Clear=12;RButton, Clear=14;RButton, Return=15;Pause=19;KanaMode=21;RButton, Capital=22;JunjaMode=23;FinalMode=24;HanjaMode=25;RButton, FinalMode=26;IMEConvert=28;IMENonconvert=29;IMEAceept=30;IMEModeChange=31;PageUp=33;Next=34;End=35;Home=36;Left=37;Up=38;Right=39;Down=40;Select=41;Print=42;Execute=43;PrintScreen=44;Insert=45;Delete=46;Help=47;D0=48;D1=49;D2=50;D3=51;D4=52;D5=53;D6=54;D7=55;D8=56;D9=57;RButton, D8=58;RButton, D9=59;MButton, D8=60;MButton, D9=61;XButton2, D8=62;XButton2, D9=63;64=64;A=65;B=66;D=68;E=69;F=70;G=71;H=72;I=73;J=74;K=75;L=76;M=77;N=78;O=79;P=80;Q=81;R=82;S=83;T=84;U=85;V=86;W=87;X=88;Y=89;Z=90;Apps=93;RButton, RWin=94;Sleep=95;NumPad0=96;NumPad1=97;NumPad2=98;NumPad3=99;NumPad4=100;NumPad5=101;NumPad6=102;NumPad7=103;NumPad8=104;NumPad9=105;Multiply=106;Add=107;Separator=108;Subtract=109;Decimal=110;Divide=111;F1=112;F2=113;F3=114;F4=115;F5=116;F6=117;F7=118;F8=119;F9=120;F10=121;F11=122;F12=123;F13=124;F14=125;F15=126;F16=127;F17=128;F18=129;F19=130;F20=131;F21=132;F22=133;F23=134;F24=135;Back, F17=136;Back, F18=137;Back, F19=138;Back, F20=139;Back, F21=140;Back, F22=141;Back, F23=142;Back, F24=143;NumLock=144;Scroll=145;RButton, NumLock=146;RButton, Scroll=147;MButton, NumLock=148;MButton, Scroll=149;XButton2, NumLock=150;XButton2, Scroll=151;Back, NumLock=152;Back, Scroll=153;LineFeed, NumLock=154;LineFeed, Scroll=155;Clear, NumLock=156;Clear, Scroll=157;RButton, Clear, NumLock=158;RButton, Clear, Scroll=159;LShiftKey=160;RShiftKey=161;LControlKey=162;RControlKey=163;LMenu=164;RMenu=165;BrowserBack=166;BrowserForward=167;BrowserRefresh=168;BrowserStop=169;BrowserSearch=170;BrowserFavorites=171;BrowserHome=172;VolumeMute=173;VolumeDown=174;VolumeUp=175;MediaNextTrack=176;MediaPreviousTrack=177;MediaStop=178;MediaPlayPause=179;LaunchMail=180;SelectMedia=181;LaunchApplication1=182;LaunchApplication2=183;Back, MediaNextTrack=184;Back, MediaPreviousTrack=185;Oem1=186;Oemplus=187;Oemcomma=188;OemMinus=189;OemPeriod=190;OemQuestion=191;Oemtilde=192;LButton, Oemtilde=193;RButton, Oemtilde=194;Cancel, Oemtilde=195;MButton, Oemtilde=196;XButton1, Oemtilde=197;XButton2, Oemtilde=198;LButton, XButton2, Oemtilde=199;Back, Oemtilde=200;Tab, Oemtilde=201;LineFeed, Oemtilde=202;LButton, LineFeed, Oemtilde=203;Clear, Oemtilde=204;Return, Oemtilde=205;RButton, Clear, Oemtilde=206;RButton, Return, Oemtilde=207;ShiftKey, Oemtilde=208;ControlKey, Oemtilde=209;Menu, Oemtilde=210;Pause, Oemtilde=211;Capital, Oemtilde=212;KanaMode, Oemtilde=213;RButton, Capital, Oemtilde=214;JunjaMode, Oemtilde=215;FinalMode, Oemtilde=216;HanjaMode, Oemtilde=217;RButton, FinalMode, Oemtilde=218;OemOpenBrackets=219;Oem5=220;Oem6=221;Oem7=222;Oem8=223;Space, Oemtilde=224;PageUp, Oemtilde=225;OemBackslash=226;LButton, OemBackslash=227;Home, Oemtilde=228;ProcessKey=229;MButton, OemBackslash=230;Packet=231;Down, Oemtilde=232;Select, Oemtilde=233;Back, OemBackslash=234;Tab, OemBackslash=235;PrintScreen, Oemtilde=236;Back, ProcessKey=237;Clear, OemBackslash=238;Back, Packet=239;D0, Oemtilde=240;D1, Oemtilde=241;ShiftKey, OemBackslash=242;ControlKey, OemBackslash=243;D4, Oemtilde=244;ShiftKey, ProcessKey=245;Attn=246;Crsel=247;Exsel=248;EraseEof=249;Play=250;Zoom=251;NoName=252;Pa1=253;OemClear=254;LButton, OemClear=255;"
+
+pub const TEXT_SCALES: [f64; 3] = [1.0, 1.15, 1.3]
+
+/// What matters most when gear is compared.
+@derive(Copy, Eq, Show)
+pub enum Focus { Build, Damage, Defence }
+
+pub struct Config {
+    pub trigger: str = ""
+    pub league: str = ""
+    /// The StashSage key as the file holds it, encrypted for this Windows user. Whoever loads or saves does the encrypting.
+    pub locked: str = ""
+    pub build: str = ""
+    pub focus: Focus = Focus.Build
+    pub min: f64 = 10.0
+    /// 0 normal, 1 large, 2 larger
+    pub text_size: u64 = 0
+}
+
+/// Windows' number for a key a setting names, or 0.
+pub fn key_code(trigger: str) -> i64 {
+    if !trigger.starts_with("Key:") { return 0 }
+    for x in KEYS.split(";") {
+        let i = x.rfind("=") ?? { continue }
+        if x[..i] == trigger[4..] { return num(x[i + 1..]).to_i64() }
+    }
+    0
+}
+
+/// Settings come from a file anyone can edit, so only values this program could have written itself are used.
+pub fn trigger_ok(s: str) -> bool { s == "Mouse:1" || s == "Mouse:2" || s == "Mouse:M" || (s.len() < 40 && key_code(s) > 0) }
+
+pub fn league_ok(s: str) -> bool { utf16_len(s) <= 100 && !has_control(s) }
+
+priv fn has_control(s: str) -> bool {
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        // U+0080 to U+009F are control characters too: C2 80 to C2 9F
+        if b < 32 || b == 127 || (b == 0xC2 && s.byte(i + 1) < 0xA0) { return true }
+    }
+    false
+}
+
+pub fn Config.read(l: Vec<str>) -> Config {
+    let c = Config {}
+    for x in l {
+        let i = x.find("=") ?? { continue }
+        let v = x[i + 1..].clone()
+        match x[..i] {
+            "trigger" => if trigger_ok(v) { c.trigger = v }
+            "league" => if league_ok(v) { c.league = v }
+            "stashsage" => if v.len() < 8192 { c.locked = v }
+            "build" => if league_ok(v) { c.build = v }
+            "textsize" => if v == "1" { c.text_size = 1 } else if v == "2" { c.text_size = 2 }
+            "focus" => if v == "Damage" { c.focus = Focus.Damage } else if v == "Defence" { c.focus = Focus.Defence }
+            "min" => if float(v) is .Some(n) { if n >= 0.0 && n <= 1000000.0 { c.min = n } }
+            _ => {}
+        }
+    }
+    c
+}
+
+pub fn Config.load(path: str) -> Config needs { std.sys.Fs } { Config.read(lines(path, 65536)) }
+
+pub fn Config.lines_out(c: Config) -> Vec<str> {
+    let focus = match c.focus { .Build => "Build", .Damage => "Damage", .Defence => "Defence" }
+    ["trigger=${c.trigger}", "league=${c.league}", "stashsage=${c.locked}", "min=${fmt(c.min, 15, false)}", "build=${c.build}", "focus=$focus", "textsize=${c.text_size}"]
+}
+
+pub fn Config.save(c: Config, path: str) -> bool needs { std.sys.Fs } { save_lines(path, c.lines_out()) }
+
+/// The button's name for people.
+pub fn nice_trigger(s: str) -> str {
+    match s {
+        "Mouse:1" => "Mouse side button (back)"
+        "Mouse:2" => "Mouse side button (forward)"
+        "Mouse:M" => "Middle mouse button"
+        _ => if s.starts_with("Key:") { s[4..].clone() } else { "none" }
+    }
+}
+
+test "only settings this program could have written are used" {
+    for good in ["Mouse:1", "Mouse:2", "Mouse:M", "Key:F5", "Key:Insert", "Key:NumPad0", "Key:OemMinus", "Key:D5"] { assert trigger_ok(good) }
+    for bad in ["", "Mouse:3", "Key:", "Key:C", "Key:ControlKey", "Key:Escape", "Key:65", "Key:F5, Shift", "Key:nope", "x"] { assert !trigger_ok(bad) }
+    assert key_code("Key:F5") == 116
+    let old = Config.read(["trigger=Key:F5", "league=Conquerors of Wraeclast", "stashsage=abc", "min=25"])
+    assert old.trigger == "Key:F5" && old.league == "Conquerors of Wraeclast" && old.locked == "abc" && old.min == 25.0
+    let junk = Config.read(["trigger=Mouse:9", "league=a\u{1}b", "min=-4", "min=1e9", "textsize=7", "no equals sign", "=x"])
+    assert junk.trigger == "" && junk.league == "" && junk.min == 10.0 && junk.text_size == 0
+    let again = Config.read(old.lines_out())
+    assert again.lines_out() == old.lines_out()
+}

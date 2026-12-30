@@ -1,0 +1,119 @@
+/// Prices you can actually set in the shop: one currency, whole orbs. Money.cs.
+namespace sellcheck
+
+const COINS: [str; 3] = ["divine", "chaos", "exalted"]
+
+pub fn Money.show_text(m: Money) -> str { "${commas(m.count)} ${m.coin}" }
+
+/// exact: a market price, to the nearest whole orb. Otherwise a guess, so a round number.
+priv fn nice(x: f64, exact: bool) -> f64 {
+    let step = if exact || x < 20.0 { 1.0 } else if x < 100.0 { 5.0 } else if x < 500.0 { 10.0 } else if x < 2000.0 { 50.0 } else { 100.0 }
+    round_away(x / step) * step
+}
+
+priv fn known(prefer: u8) -> bool { prefer == 'd' || prefer == 'c' || prefer == 'e' }
+priv fn coin_index(prefer: u8) -> u64 { if prefer == 'd' { 0 } else if prefer == 'c' { 1 } else { 2 } }
+
+pub fn ask_text(ex: f64, div_ex: f64, chaos_ex: f64, prefer: u8) -> str {
+    if quote(ex, div_ex, chaos_ex, prefer, false) is .Some(m) { m.show_text() } else { "" }
+}
+
+/// prefer: the currency sellers of similar items use ('d', 'c', 'e'), or ' ' to choose by size.
+pub fn quote(ex: f64, div_ex: f64, chaos_ex: f64, prefer: u8, exact: bool) -> Option<Money> {
+    if ex <= 0.0 { return .None }
+    let d = div_ex
+    let c = chaos_ex
+    let want = prefer
+    if d <= 0.0 || c <= 0.0 {
+        d = 1e12
+        c = 1e11
+        want = 'e'
+    }
+    if !known(want) { want = if ex >= d * 0.95 { 'd' } else if ex >= c * 5.0 { 'c' } else { 'e' } }
+    let rate: [f64; 3] = [d, c, 1.0]
+    for i in coin_index(want)..3 {
+        let x = ex / rate[i]
+        let n = nice(x, exact)
+        if n >= 1.0 && (i == 2 || (n - x).abs() / x <= (if exact { 0.05 } else { 0.1 })) {
+            return .Some(Money { count: n, coin: COINS[i].clone(), ex: n * rate[i] })
+        }
+    }
+    .Some(Money { count: 1.0, coin: "exalted", ex: 1.0 })
+}
+
+/// One price to type in, 10-15% under the first one, in whole orbs: "35 exalted" -> "30 exalted", "2 divine" -> "42 chaos".
+pub fn drop_to(ask: str, div_ex: f64, chaos_ex: f64) -> str {
+    let p = ask.split(" ")
+    if p.len() != 2 { return "" }
+    let n = num(p[0])
+    let i: u64 = 0
+    while i < 3 && COINS[i] != p[1] { i += 1 }
+    if i == 3 || n <= 0.0 { return "" }
+    let lo = std.f64.ceil(n * 0.85 - 1e-9)
+    let hi = std.f64.floor(n * 0.9 + 1e-9)
+    if lo > hi {
+        // one whole orb less, when that's close to 10-15%
+        let near = round_away(n * 0.875 + 0.001)
+        let cut = 1.0 - near / n
+        if near >= 1.0 && cut >= 0.07 && cut <= 0.18 {
+            lo = near
+            hi = near
+        } else if i == 2 {
+            if n <= 1.0 { return "" }
+            lo = n - 1.0
+            hi = lo
+        } else {
+            let r = if i != 0 { chaos_ex } else if chaos_ex > 0.0 { div_ex / chaos_ex } else { 0.0 }
+            if r <= 0.0 { return "" }
+            i += 1
+            lo = round_even(n * r * 0.85).max(1.0)
+            hi = round_even(n * r * 0.9).max(lo)
+        }
+    }
+    let one = std.f64.floor((lo + hi) / 2.0)
+    // the nearest multiple of 5, when that fits
+    let near5 = round_even((lo + hi) / 10.0) * 5.0
+    if near5 >= lo && near5 <= hi { one = near5 }
+    "${commas(one)} ${COINS[i]}"
+}
+
+pub fn drop_line(ask: str, div_ex: f64, chaos_ex: f64) -> str {
+    let d = drop_to(ask, div_ex, chaos_ex)
+    if d.is_empty() { "" } else { "No sale in a day? Drop to $d" }
+}
+
+/// Two prices in the same currency, like "10 to 35 exalted", and the higher of the two.
+pub fn span(lo: f64, hi: f64, div_ex: f64, chaos_ex: f64, prefer: u8, exact: bool) -> (str, Option<Money>) {
+    let d = div_ex
+    let c = chaos_ex
+    let want = prefer
+    if d <= 0.0 || c <= 0.0 {
+        d = 1e12
+        c = 1e11
+        want = 'e'
+    }
+    if !known(want) { want = if lo >= d * 0.95 { 'd' } else if hi >= c * 5.0 { 'c' } else { 'e' } }
+    let rate: [f64; 3] = [d, c, 1.0]
+    for i in coin_index(want)..3 {
+        let x = lo / rate[i]
+        let y = hi / rate[i]
+        let a = nice(x, exact)
+        let b = nice(y, exact)
+        if i < 2 {
+            if a < 1.0 || b - a < 1.0 || (a - x).abs() / x > (if exact { 0.05 } else { 0.25 }) { continue }
+            if exact && (b - y).abs() / y > 0.05 { continue }
+        }
+        a = a.max(1.0)
+        b = b.max(1.0)
+        let from = if a == b { "" } else { "${commas(a)} to " }
+        return ("$from${commas(b)} ${COINS[i]}", .Some(Money { count: b, coin: COINS[i].clone(), ex: b * rate[i] }))
+    }
+    ("", .None)
+}
+
+test "asking prices are whole orbs in one currency" {
+    assert ask_text(400.0, 240.0, 11.0, ' ') == "35 chaos" && ask_text(0.0, 240.0, 11.0, ' ') == ""
+    assert ask_text(30.0, 0.0, 0.0, 'd') == "30 exalted" && ask_text(0.2, 240.0, 11.0, ' ') == "1 exalted"
+    assert drop_to("35 exalted", 240.0, 11.0) == "30 exalted" && drop_to("1 exalted", 240.0, 11.0) == "" && drop_to("x", 1.0, 1.0) == ""
+    assert span(10.0, 35.0, 240.0, 11.0, 'e', false).0 == "10 to 35 exalted"
+}

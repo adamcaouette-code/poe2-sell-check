@@ -1,0 +1,10 @@
+Package {
+    name: "sellcheck"
+    version: "0.1.0"
+    entry: "sellcheck.main"
+    deps: [Dep { name: "regex", source: .Blood }, Dep { name: "zip", source: .Blood }]
+    ffi: Ffi {
+        symbols: ["WinHttp*", "GetLastError", "CryptProtectData", "CryptUnprotectData", "LocalAlloc", "LocalFree", "RtlMoveMemory"]
+        windows: Link { libs: ["winhttp", "crypt32"] }
+    }
+}

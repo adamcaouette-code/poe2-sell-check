@@ -1,0 +1,266 @@
+/// StashSage's price estimates for rares: which items it's weak at, and turning two estimates into one price. Sage.cs.
+/// The request itself is not here yet.
+namespace sellcheck
+
+pub const ONE_ESTIMATE: str = "Only one estimate. Check the listings first."
+pub const STRONG_BUT_LOW: str = "The mods look strong, but the estimate is low. Look at the listings first."
+
+/// Kinds of items StashSage's own scores say it's weak at: under 0.25 on a scale where 1 is perfect and 0 is no better than
+/// guessing the average. From its public model list, December 27, 2026.
+priv fn weak_class(c: str) -> bool {
+    match c {
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Traps" | "Tablet" | "One Hand Swords" | "Two Hand Swords" | "Talismans" | "Daggers" | "Spears" => true
+        _ => false
+    }
+}
+
+pub fn shaky(it: Item) -> bool {
+    let ar = it.prop("Armour") > 0.0
+    let ev = it.prop("Evasion Rating") > 0.0
+    let es = it.prop("Energy Shield") > 0.0
+    if weak_class(it.class) { return true }
+    if it.class == "Jewels" { return it.base != "Sapphire" && it.base != "Time-Lost Sapphire" }
+    if it.class == "Helmets" { return (ar && ev) || (ar && es) || (ev && !es) }
+    it.class == "Body Armours" && ar && ev
+}
+
+priv fn shaky_name(it: Item) -> str {
+    match it.class {
+        "Tablet" => "tablets"
+        "Helmets" => "this kind of helmet"
+        "Body Armours" => "this kind of body armour"
+        "Jewels" => "this kind of jewel"
+        _ => std.text.lower(it.class)
+    }
+}
+
+/// Its models for waystones do no better than guessing.
+pub fn sage_can(class: str) -> bool { class != "Waystones" }
+
+pub fn median(v: Vec<f64>) -> f64 {
+    let s = v.clone()
+    s.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let n = s.len()
+    if n == 0 { 0.0 } else if n % 2 == 1 { s[n / 2] } else { (s[n / 2 - 1] + s[n / 2]) / 2.0 }
+}
+
+/// Each similar item at today's rates. One posted in divine stays the same number of divine, whatever the rate was then.
+pub fn Estimate.today(e: Estimate, div_ex: f64, chaos_ex: f64) -> Vec<f64> {
+    e.each.map({ x =>
+        if x.cur == 'd' && e.div_ex > 0.0 && div_ex > 0.0 { x.ex / e.div_ex * div_ex }
+        else if x.cur == 'c' && e.chaos_ex > 0.0 && chaos_ex > 0.0 { x.ex / e.chaos_ex * chaos_ex }
+        else { x.ex }
+    })
+}
+
+/// The middle price of the similar items at today's rates.
+pub fn Estimate.similar(e: Estimate, div_ex: f64, chaos_ex: f64) -> f64 {
+    if e.each.is_empty() { e.b } else { median(e.today(div_ex, chaos_ex)) }
+}
+
+/// "3 exalted", "4 exalted" -> "3 and 4 exalted"
+priv fn join_near(l: Vec<str>) -> str {
+    let same = l.all({ x => near_unit(x) == near_unit(l[0]) })
+    let out = ""
+    for i in 0..l.len() {
+        if i > 0 { out.push(if i + 1 == l.len() { " and " } else { ", " }) }
+        out.push(if same && i + 1 < l.len() { l[i][..l[i].find(" ") ?? 0].clone() } else { l[i].clone() })
+    }
+    out
+}
+priv fn near_unit(x: str) -> str { x[x.find(" ") ?? 0..].clone() }
+
+/// Turns StashSage's two estimates into one price you can actually list, and says so plainly when they disagree.
+pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
+    r.wait = false
+    r.no_price = ""
+    r.lines.retain({ l => !(l.kind == 'w' || (e.error.is_empty() && l.text.starts_with("No scoring for "))) })
+    if !e.error.is_empty() {
+        r.no_price = e.error.clone()
+        r.note('i', e.error)
+        return
+    }
+    // poe.ninja's rates, unless they're old enough for the card to say so and StashSage sent its own
+    let old = pb.now - pb.rates_at > 3 * 3600
+    let div_ex = if pb.div_ex() > 0.0 && !(old && e.div_ex > 0.0) { pb.div_ex() } else { e.div_ex }
+    let chaos_ex = if pb.chaos_ex() > 0.0 && !(old && e.chaos_ex > 0.0) { pb.chaos_ex() } else { e.chaos_ex }
+    let a = e.a
+    let b = e.similar(div_ex, chaos_ex)
+    let two = a > 0.0 && b > 0.0
+    let hi = a.max(b)
+    let lo = if two { a.min(b) } else { hi }
+    r.one = !two
+    r.lo = if two { lo } else { 0.0 }
+    r.hi = if two { hi } else { 0.0 }
+    r.listed = 0.0
+    if e.each.len() >= 3 {
+        for x in e.today(div_ex, chaos_ex) { r.listed = r.listed.max(x) }
+    }
+    let was = r.tone
+    // Close together: the middle. Further apart, the mods decide which one the price stays near. Each rule starts where the
+    // last one ended, so a tiny change in an estimate is a tiny change in the price.
+    let close = two && hi <= lo * 2.0
+    let split = two && !close
+    let weak = r.scored && (!r.miss.is_empty() || (was == Tone.Low && r.good_mods < 2))
+    let strong = !weak && was == Tone.High
+    let middle = std.f64.sqrt(lo * hi)
+    let root2 = std.f64.sqrt(2.0)
+    let price = if !split { middle } else if weak { lo * root2 } else if strong { hi / root2 } else { middle.min(lo * 2.0) }
+    let own = (e.cur == 'd' && price >= div_ex * 0.95) || (e.cur == 'c' && price >= chaos_ex) || (e.cur == 'e' && !(div_ex > 0.0 && price >= div_ex * 0.95))
+    let cur: u8 = if own { e.cur } else { ' ' }
+    r.ask = quote(price, div_ex, chaos_ex, cur, false)
+    let ask = if r.ask is .Some(m) { m.show_text() } else { "" }
+    let both = span(lo, hi, div_ex, chaos_ex, cur, false).0
+    worth(mut r, pb, price, div_ex, chaos_ex)
+    r.drop = drop_line(ask, div_ex, chaos_ex)
+    r.price = "List for about $ask"
+    if hi < 0.75 {
+        r.ask = .Some(Money { count: 0.5, coin: "exalted", ex: 0.5 })
+        r.price = "Under 1 exalted"
+        r.drop = "Not worth a slot in your shop"
+        r.sure = if two { "Estimates agree" } else { "Rough guess" }
+    } else if close {
+        let even = hi <= lo * 1.4 || !both.contains(" to ")
+        r.sure = if even { "Estimates agree" } else { "Fairly sure" }
+        if !even { r.note('i', "Middle of two estimates ($both).") }
+    } else if split {
+        r.sure = "Rough guess"
+        let why = if strong { "Its mods are strong, so this price is near the higher one." }
+            else if !weak { "This price stays near the lower one." }
+            else if !r.miss.is_empty() { "It's missing ${r.miss}, so this price is near the lower one." }
+            else if r.good_mods == 1 { "It only has one strong mod, so this price is near the lower one." }
+            else { "It has no strong mods, so this price is near the lower one." }
+        r.note('i', "Two estimates disagree ($both). $why")
+    } else {
+        r.sure = "Rough guess"
+        r.note('i', ONE_ESTIMATE)
+    }
+    if shaky(it) {
+        r.shaky = true
+        less_sure(mut r)
+        r.note('i', "StashSage is weak at pricing ${shaky_name(it)}.")
+    }
+    // the middle of one or two listings is just what those sellers typed
+    if e.each.len() == 1 || e.each.len() == 2 {
+        less_sure(mut r)
+        r.note('i', "Only ${if e.each.len() == 1 { "one similar item" } else { "two similar items" }} to compare with.")
+    }
+    if was == Tone.High && r.tone == Tone.Low {
+        r.sure = "Check first"
+        r.note('i', STRONG_BUT_LOW)
+    }
+    if !e.near.is_empty() {
+        r.note('i', "${if e.near.len() == 1 { "A similar item is listed for " } else { "Similar items are listed for " }}${join_near(e.near)}.")
+    }
+    if e.dropped > 0 { r.note('i', "Left out ${e.dropped} similar boots that have movement speed.") }
+    r.source = "StashSage"
+    if e.as_of != 0 {
+        let d = std.time.civil_from_days(std.i64.div_floor(e.as_of + pb.zone, 86400))
+        r.source.push(", ${std.time.month_short(d.month)} ${d.day.to_u64()}")
+        if pb.now - e.as_of >= 4 * 86400 { r.source.push(" (old)") }
+    }
+    cap_verdict(mut r)
+    check_ask(mut r, it, pb, lo, if split && !strong { price } else { hi })
+    craft(t, mut r, it, pb)
+}
+
+priv fn less_sure(mut r: Answer) {
+    if r.sure == "Estimates agree" || r.sure == "Fairly sure" { r.sure = "Rough guess" }
+}
+
+/// The most of an answer that's read.
+pub const SAGE_MAX: u64 = 4 << 20
+const POSTED: str = r"(?i)^\s*([\d\.,]+)\s*([dec])[a-z]*\s*$"
+priv fn sage_patterns() -> Vec<str> { [POSTED] }
+
+/// The value at "a.b.c", or null when any part of the way is missing.
+priv fn at_path(o: std.json.Value, path: str) -> std.json.Value {
+    let i = path.find(".") ?? path.len()
+    if i == path.len() { return o.get(path) ?? .Null }
+    let .Some(next) = o.get_view(path[..i]) else { return .Null }
+    at_path(next, path[i + 1..])
+}
+priv fn text_at(o: std.json.Value, path: str) -> Option<str> { at_path(o, path).as_str() }
+/// 0 for anything that isn't a sensible number.
+priv fn num_at(o: std.json.Value, path: str) -> f64 {
+    let v = at_path(o, path)
+    let n = if v.as_str() is .Some(s) { num(s) } else { v.as_f64() ?? 0.0 }
+    if n.is_nan() || n.abs() > 1000000000.0 { 0.0 } else { n }
+}
+
+priv fn has_ms(n: std.json.Value) -> bool {
+    let mods = at_path(n, "mods")
+    if !mods.is_array() { return false }
+    for i in 0..mods.len() {
+        let .Some(m) = mods.at_view(i) else { continue }
+        if m.as_str() is .Some(s) {
+            if std.text.lower(s).contains("movement speed") && std.slice.any(std.bytes.of_str(s), { c => c >= '1' && c <= '9' }) { return true }
+            continue
+        }
+        let t = text_at(m, "pattern") ?? text_at(m, "display") ?? ""
+        if std.text.lower(t).contains("movement speed") && (at_path(m, "value").is_null() || num_at(m, "value") > 0.0) { return true }
+    }
+    false
+}
+
+priv fn as_of(s: str) -> i64 {
+    if (try std.time.parse_rfc3339(s)) is .Ok(t) { return std.i64.div_floor(t.ns, 1000000000) }
+    if (try std.time.parse_date(s)) is .Ok(d) { return std.time.days_from_civil(d) * 86400 }
+    0
+}
+
+/// Reads StashSage's answer. no_ms: the item has no movement speed, so similar boots that do are left out.
+pub fn Estimate.parse(t: Tables, json: str, no_ms: bool) -> Estimate fails { std.json.Bad } {
+    // too long is as unreadable as empty
+    let o = std.json.decode_value_bytes(std.bytes.of_str(if json.len() > SAGE_MAX { "" } else { json }), 40)?
+    let e = Estimate {
+        div_ex: num_at(o, "currency_conversions.divine_to_exalt")
+        chaos_ex: num_at(o, "currency_conversions.chaos_to_exalt")
+        a: num_at(o, "xgb.predictions.xgb")
+        as_of: as_of(text_at(o, "release.training_data_as_of") ?? text_at(o, "release.build_date") ?? "")
+    }
+    let all = at_path(o, "knn.neighbors")
+    let prices: Vec<f64> = []
+    // how many sellers use each coin, in the order they first appear
+    let seen: Vec<(u8, u64)> = []
+    if all.is_array() {
+        for i in 0..std.num.min(all.len(), 200) {
+            let .Some(n) = all.at_view(i) else { continue }
+            let ex = num_at(n, "price_exalts")
+            if ex <= 0.0 { continue }
+            if no_ms && has_ms(n) {
+                e.dropped += 1
+                continue
+            }
+            e.count += 1
+            prices.push(ex)
+            let cur: u8 = ' '
+            if t.rx.groups(POSTED, text_at(n, "price_simple") ?? "") is .Some(g) {
+                let v = num(g[1])
+                if v > 0.0 {
+                    cur = std.text.lower(g[2]).byte(0)
+                    e.near.push("${fmt(v, 2, true)} ${if cur == 'd' { "divine" } else if cur == 'c' { "chaos" } else { "exalted" }}")
+                    if seen.find_index({ s => s.0 == cur }) is .Some(k) { seen[k].1 += 1 } else { seen.push((cur, 1)) }
+                }
+            }
+            e.each.push(Similar { cur: if cur == ' ' { 'e' } else { cur }, ex })
+        }
+    }
+    e.b = median(prices)
+    let most: u64 = 0
+    for s in seen { if s.1 > most {
+        most = s.1
+        e.cur = s.0
+    } }
+    if e.a <= 0.0 && e.b <= 0.0 { e.error = "StashSage had no price for this item." }
+    e
+}
+
+test "StashSage's answer: sellers' coins, boots with movement speed left out, junk refused" {
+    let t = Tables.load("", "", "", "", "")?
+    let j = r#"{"release":{"training_data_as_of":"2026-12-22T14:06:02+00:00"},"currency_conversions":{"divine_to_exalt":240,"chaos_to_exalt":11},"xgb":{"predictions":{"xgb":500}},"knn":{"neighbors":[{"price_exalts":480,"price_simple":"2d","mods":["35% increased Movement Speed"]},{"price_exalts":240,"price_simple":"1 divine","mods":[]},{"price_exalts":300},null,3]}}"#
+    let e = Estimate.parse(t, j, true)?
+    assert e.a == 500.0 && e.b == 270.0 && e.count == 2 && e.dropped == 1 && e.cur == 'd' && e.near.len() == 1 && e.as_of == 1797948362
+    assert Estimate.parse(t, r#"{"xgb":[],"knn":5}"#, false)?.error != ""
+    for bad in ["", "{", "<html>"] { assert (try Estimate.parse(t, bad, false)).is_err() }
+}

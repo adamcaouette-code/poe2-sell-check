@@ -1,0 +1,76 @@
+/// Small text files the app keeps. Files.cs.
+namespace sellcheck
+
+/// A missing, locked or oversized file gives no lines instead of an error.
+pub fn lines(path: str, max: u64) -> Vec<str> needs { std.sys.Fs } {
+    try {
+        if std.sys.Fs.stat(path)?.len > max { [] } else { split_lines(std.text.from_utf8_lossy(std.sys.Fs.read(path)?)) }
+    } catch { _ => [] }
+}
+
+/// Lines end at \n, \r\n or \r, as .NET reads them.
+pub fn split_lines(text: str) -> Vec<str> {
+    let s = if text.starts_with("\u{feff}") { text[3..].clone() } else { text.clone() }
+    let l: Vec<str> = []
+    for x in s.replace("\r\n", "\n").replace("\r", "\n").split("\n") { l.push(x.clone()) }
+    if l[l.len() - 1].is_empty() { l.truncate(l.len() - 1) }
+    l
+}
+
+/// Swapped in with one step, so an interrupted save never leaves half a file.
+pub fn save(path: str, text: str) -> bool needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.write_atomic(path, std.bytes.of_str(text))?
+        true
+    } catch { _ => false }
+}
+
+pub fn save_lines(path: str, l: Vec<str>) -> bool needs { std.sys.Fs } {
+    let s = ""
+    for x in l { s.push("$x\r\n") }
+    save(path, s)
+}
+
+/// `int.TryParse`.
+pub fn whole_number(text: str) -> Option<i64> {
+    let s = trim_ascii(text)
+    let d = if s.starts_with("-") || s.starts_with("+") { s[1..].clone() } else { s.clone() }
+    if d.is_empty() || !std.slice.all(std.bytes.of_str(d), { c => c >= '0' && c <= '9' }) { return .None }
+    let v = std.num.parse_i64(d) ?? std.i64.MAX
+    if s.starts_with("-") { v = -v }
+    if v > 2147483647 || v < -2147483648 { .None } else { .Some(v) }
+}
+
+priv fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+/// Local time as "2026-12-29 22:15:03". `t` is seconds since 1970 on the local clock.
+pub fn stamp(t: i64) -> str {
+    let day = std.i64.div_floor(t, 86400)
+    let s = t - day * 86400
+    let d = std.time.civil_from_days(day)
+    let y = "0000${d.year}"
+    "${y[y.len() - 4..]}-${two(d.month.to_i64())}-${two(d.day.to_i64())} ${two(s / 3600)}:${two(s / 60 % 60)}:${two(s % 60)}"
+}
+
+/// Exactly the way `stamp` writes it, or nothing.
+pub fn read_stamp(s: str) -> Option<i64> {
+    if s.len() != 19 { return .None }
+    let shape = "dddd-dd-dd dd:dd:dd"
+    for i in 0..19 {
+        let c = s.byte(i)
+        if shape.byte(i) == 'd' { if c < '0' || c > '9' { return .None } } else if c != shape.byte(i) { return .None }
+    }
+    let d = std.time.parse_date(s[..10]) ?? { return .None }
+    let h = std.num.parse_i64(s[11..13]) ?? 99
+    let m = std.num.parse_i64(s[14..16]) ?? 99
+    let sec = std.num.parse_i64(s[17..19]) ?? 99
+    if d.year < 1 || h > 23 || m > 59 || sec > 59 { return .None }
+    .Some(std.time.days_from_civil(d) * 86400 + h * 3600 + m * 60 + sec)
+}
+
+test "stamps go both ways and junk is refused" {
+    assert read_stamp("1970-01-02 00:00:03").get()? == 86403 && stamp(86403) == "1970-01-02 00:00:03"
+    for bad in ["2026-02-30 00:00:00", "2026-12-29 24:00:00", "2026-12-29T10:00:00", "", "2026-12-29 10:00:0x"] { assert read_stamp(bad).is_none() }
+    assert float(" +.5e1 ").get()? == 5.0 && float("5").get()? == 5.0 && float("-12.").get()? == -12.0 && float("1e").is_none() && float("1e999").is_none() && float("0x10").is_none()
+    assert split_lines("a\r\nb\rc\n\n").len() == 4
+}

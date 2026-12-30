@@ -1,0 +1,254 @@
+namespace sellcheck
+
+const WAY_TIER: str = r"Waystone \(Tier (\d+)\)"
+priv fn query_patterns() -> Vec<str> { [WAY_TIER] }
+
+priv fn field(key: str, move value: std.json.Value) -> std.json.Value {
+    let o = std.json.object()
+    o.push(key, value)
+    o.finish()
+}
+
+priv fn json_list(move items: Vec<std.json.Value>) -> std.json.Value {
+    let values: buf<std.json.Value> = std.buf.new()
+    for x in items { values.push(x.clone()) }
+    .List(move values)
+}
+
+priv fn option_filter(s: str) -> std.json.Value { field("option", .Str(s.clone())) }
+priv fn at_least(v: f64) -> std.json.Value {
+    field("min", .Number(std.json.Number { text: fmt(v, 2, false) }))
+}
+pub fn filters(move f: std.json.Value) -> std.json.Value { field("filters", move f) }
+
+pub fn new_query() -> std.json.ObjectBuilder {
+    let q = std.json.object()
+    q.push("status", option_filter("securable"))
+    q
+}
+
+pub fn trade_url(league: str, move q: std.json.Value) -> str {
+    let body = std.json.object()
+    if q is .Object { keys, values } {
+        let o = std.json.object()
+        for i in 0..keys.len() { o.push(keys[i], values[i]) }
+        if q.get_view("filters").is_none() { o.push("filters", std.json.object().finish()) }
+        if q.get_view("stats").is_none() { o.push("stats", stats([])) }
+        body.push("query", o.finish())
+    }
+    body.push("sort", field("price", .Str("asc")))
+    let url = "https://www.pathofexile.com/trade2/search/poe2/"
+    std.url.encode_component(mut url, league)
+    url.push("?q=")
+    let json = body.finish().encode().replace("'", "\\u0027").replace("<", "\\u003c").replace(">", "\\u003e")
+    std.url.encode_component(mut url, json)
+    url
+}
+
+priv fn corruption(it: Item, mut misc: std.json.ObjectBuilder) {
+    if !it.corrupted { misc.push("corrupted", option_filter("false")) }
+    else if !it.twice { misc.push("twice_corrupted", option_filter("false")) }
+}
+
+pub fn same_corruption(it: Item, mut f: std.json.ObjectBuilder) {
+    let misc = std.json.object()
+    corruption(it, mut misc)
+    if misc.keys.len() > 0 { f.push("misc_filters", filters(misc.finish())) }
+}
+
+priv fn decimals(m: Mod) -> bool { m.v.len() == 1 && std.f64.floor(m.v[0]) != m.v[0] }
+priv fn positive_mod(m: Mod) -> bool { !m.key.contains("reduced") && !m.key.contains("less") }
+
+priv fn stat_filter(id: str, min: f64, exact: bool, disabled: bool) -> std.json.Value {
+    let v = if exact { std.f64.floor(min * 100.0 + 1e-9) / 100.0 } else { std.f64.floor(min) }
+    let f = std.json.object()
+    f.push("id", .Str(id.clone()))
+    f.push("value", if v > 0.0 { at_least(v) } else { std.json.object().finish() })
+    f.push("disabled", .Bool(disabled))
+    f.finish()
+}
+
+priv fn group(kind: str, count: u64, move items: Vec<std.json.Value>) -> std.json.Value {
+    let g = std.json.object()
+    g.push("type", .Str(kind.clone()))
+    if count > 0 { g.push("value", at_least(count.to_f64())) }
+    g.push("filters", json_list(move items))
+    g.finish()
+}
+
+pub fn stats(move and: Vec<std.json.Value>) -> std.json.Value {
+    json_list([group("and", 0, move and)])
+}
+
+priv struct SearchMods {
+    priv required: Vec<std.json.Value> = []
+    priv groups: Vec<std.json.Value> = []
+    priv have: Set<str> = Set.new()
+}
+
+priv fn add_stat(mut search: SearchMods, ids: str, min: f64, exact: bool) {
+    let a = ids.split(",")
+    for id in a { let _ = search.have.insert(id.clone()) }
+    if a.len() == 1 {
+        search.required.push(stat_filter(ids, min, exact, false))
+    } else {
+        search.groups.push(group("count", 1, [stat_filter(id, min, exact, false) for id in a]))
+    }
+}
+
+priv fn finish_query(mut search: SearchMods, t: Tables, it: Item) -> std.json.Value {
+    // Other mods are initially disabled but can be ticked on the trade page.
+    let n: u64 = 0
+    for m in it.mods {
+        if !m.explicit() || n >= 8 { continue }
+        let .Some(ids) = t.trade_ids.get_cloned(m.key) else { continue }
+        let a = ids.split(",")
+        if a.any({ id => search.have.contains(id) }) { continue }
+        let _ = search.have.insert(a[0].clone())
+        let v = if m.v.len() == 1 && positive_mod(m) { m.v[0] * 0.85 } else { 0.0 }
+        search.required.push(stat_filter(a[0], v, decimals(m), true))
+        n += 1
+    }
+    let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
+    groups.append_cloned(search.groups)
+    json_list(move groups)
+}
+
+
+// Stable ordering leaves tied mods in the order copied from the item.
+priv fn descending(a: f64, b: f64) -> Ordering {
+    if a > b { .Less } else if a < b { .Greater } else { .Equal }
+}
+
+priv fn first_true(a: bool, b: bool) -> Ordering {
+    if a == b { .Equal } else if a { .Less } else { .Greater }
+}
+
+priv fn ratio(tot: Map<str, f64>, h: Stat) -> f64 { (tot.get(h.id) ?? 0.0) / h.good }
+
+priv fn ranked_mods(t: Tables, it: Item, rolls: bool) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if m.explicit() && t.trade_ids.contains(m.key) && !is_dull(t, m.key) { ids.push(i) }
+    }
+    ids.sort_by { i, j =>
+        let a = it.mods[i]
+        let b = it.mods[j]
+        let x = if a.tier == 0 { 99 } else { a.tier }
+        let y = if b.tier == 0 { 99 } else { b.tier }
+        if x < y { .Less } else if x > y { .Greater } else if rolls { descending(a.roll, b.roll) } else { .Equal }
+    }
+    ids
+}
+
+priv fn best_mod(t: Tables, it: Item, id: str) -> Option<u64> {
+    let best: Option<u64> = .None
+    let value = 0.0
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if !m.explicit() || !t.trade_ids.contains(m.key) || !feeds(t, it, i, id) { continue }
+        let v = m.v.get(0) ?? 0.0
+        if best.is_none() || v > value {
+            best = .Some(i)
+            value = v
+        }
+    }
+    best
+}
+
+priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move hits: Vec<Stat>,
+    league: str, no_ms: bool, base: str, pick: Vec<u64>, max_level: i64) -> str {
+    let q = new_query()
+    let search = SearchMods {}
+    let eq = std.json.object()
+    let n: u64 = 0
+    let blue = it.rarity == "Magic" && sl.is_some()
+    if blue {
+        for i in ranked_mods(t, it, false) {
+            if n == 2 { break }
+            let m = it.mods[i]
+            let v = mod_value(m)
+            add_stat(mut search, t.trade_ids.get_cloned(m.key) ?? "", if v <= 10.0 { v } else { v * 0.95 }, false)
+            n += 1
+        }
+    } else {
+        let must: Vec<str> = if sl is .Some(s) { s.must.clone() } else { [] }
+        hits.sort_by { a, b =>
+            first_true(must.contains(a.id), must.contains(b.id)).then(descending(ratio(tot, a), ratio(tot, b)))
+        }
+        for h in hits {
+            if n >= 4 { break }
+            let raw = tot.get(h.id) ?? 0.0
+            let v = raw * 0.85
+            match h.id {
+                "life" => add_stat(mut search, "pseudo.pseudo_total_life", v, false)
+                "mana" => add_stat(mut search, "pseudo.pseudo_total_mana", v, false)
+                "res" => add_stat(mut search, "pseudo.pseudo_total_elemental_resistance", v, false)
+                "chaos" => add_stat(mut search, "pseudo.pseudo_total_chaos_resistance", v, false)
+                "dps" => eq.push("dps", at_least(std.f64.floor(raw * 0.9)))
+                "def" => {
+                    let qs = it.q_scale() * 0.9
+                    for pair in [("Energy Shield", "es"), ("Runic Ward", "ward"), ("Armour", "ar"), ("Evasion Rating", "ev")] {
+                        let p = it.prop(pair.0)
+                        let scale = if pair.1 == "ward" { 0.9 } else { qs }
+                        if p > 0.0 { eq.push(pair.1, at_least(std.f64.floor(p * scale))) }
+                    }
+                }
+                _ => {
+                    let .Some(i) = best_mod(t, it, h.id) else { continue }
+                    let m = it.mods[i]
+                    let b = mod_value(m)
+                    add_stat(mut search, t.trade_ids.get_cloned(m.key) ?? "", if h.id == "lvl" || h.id == "ms" { b } else { b * 0.85 }, decimals(m))
+                }
+            }
+            n += 1
+        }
+    }
+    if (n == 0 || sl.is_none()) && it.class != "Waystones" {
+        let choices = if pick.is_empty() { ranked_mods(t, it, true) } else { pick.clone() }
+        let count: u64 = 0
+        for i in choices {
+            if count == 3 { break }
+            let m = it.mods[i]
+            let .Some(ids) = t.trade_ids.lookup(m.key) else { continue }
+            add_stat(mut search, ids, if m.v.len() == 1 { mod_value(m) * 0.85 } else { 0.0 }, decimals(m))
+            count += 1
+        }
+    }
+    if no_ms {
+        let id = "explicit.stat_2250533757"
+        let _ = search.have.insert(id.clone())
+        search.groups.push(group("not", 0, [stat_filter(id, 0.0, false, false)]))
+    }
+    q.push("stats", finish_query(mut search, t, it))
+    let tf = std.json.object()
+    tf.push("rarity", option_filter(if blue { "magic" } else { "nonunique" }))
+    if blue && it.ilvl >= 80 { tf.push("ilvl", at_least(if it.ilvl >= 82 { 82.0 } else { 80.0 })) }
+    if sl is .Some(slot) { tf.push("category", option_filter(slot.cat)) }
+    else if it.class == "Charms" { tf.push("category", option_filter("flask.charm")) }
+    else if t.rx.groups(WAY_TIER, "${it.base} ${it.name}") is .Some(ws) { q.push("type", .Str(ws[0].clone())) }
+    else if base != "" { q.push("type", .Str(base.clone())) }
+    else if it.rarity != "Magic" || t.bases.contains(it.base) { q.push("type", .Str(it.base.clone())) }
+    let f = std.json.object()
+    f.push("type_filters", filters(tf.finish()))
+    let extra = it.sockets("S")
+    let norm = normal_sockets(it.class)
+    if sl.is_some() && norm > 0 && extra > norm { eq.push("rune_sockets", at_least(extra.to_f64())) }
+    if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
+    if max_level > 0 {
+        f.push("req_filters", filters(field("lvl", field("max", std.json.Value.from_i64(max_level)))))
+    }
+    same_corruption(it, mut f)
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+test "trade URL preserves filter order, fractional minimum and apostrophe escaping" {
+    let q = new_query()
+    q.push("type", .Str("Prospero's Coin"))
+    q.push("stats", stats([stat_filter("x", 0.25 * 0.85, true, false)]))
+    let plain = ""
+    std.url.decode_component(trade_url("Test League", q.finish()), mut plain)?
+    assert plain.ends_with(r#"{"query":{"status":{"option":"securable"},"type":"Prospero\u0027s Coin","stats":[{"type":"and","filters":[{"id":"x","value":{"min":0.21},"disabled":false}]}],"filters":{}},"sort":{"price":"asc"}}"#)
+}
