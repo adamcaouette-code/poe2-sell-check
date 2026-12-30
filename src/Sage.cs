@@ -332,7 +332,10 @@ public static class Sage {
             r.Lines.Add(new Line('i', e.Error));
             return;
         }
-        double divEx = pb.DivEx > 0 ? pb.DivEx : e.DivEx, chaosEx = pb.ChaosEx > 0 ? pb.ChaosEx : e.ChaosEx;
+        // poe.ninja's rates, unless they're old enough for the card to say so and StashSage sent its own
+        bool old = (DateTime.Now - pb.RatesAt).TotalHours > 3;
+        double divEx = pb.DivEx > 0 && !(old && e.DivEx > 0) ? pb.DivEx : e.DivEx,
+               chaosEx = pb.ChaosEx > 0 && !(old && e.ChaosEx > 0) ? pb.ChaosEx : e.ChaosEx;
         double a = e.A, b = e.Similar(divEx, chaosEx);
         bool two = a > 0 && b > 0;
         double lo = two ? Math.Min(a, b) : Math.Max(a, b), hi = Math.Max(a, b);
@@ -383,6 +386,11 @@ public static class Sage {
             r.Shaky = true;
             if (r.Sure == "Estimates agree" || r.Sure == "Fairly sure") r.Sure = "Rough guess";
             r.Lines.Add(new Line('i', "StashSage is weak at pricing " + ShakyName(it) + "."));
+        }
+        // the middle of one or two listings is just what those sellers typed
+        if (e.Each.Count == 1 || e.Each.Count == 2) {
+            if (r.Sure == "Estimates agree" || r.Sure == "Fairly sure") r.Sure = "Rough guess";
+            r.Lines.Add(new Line('i', "Only " + (e.Each.Count == 1 ? "one similar item" : "two similar items") + " to compare with."));
         }
         if (was == Tone.High && r.Tone == Tone.Low) {
             r.Sure = "Check first";
