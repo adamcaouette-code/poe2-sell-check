@@ -1,4 +1,5 @@
-/// Program.cs: installs itself, makes sure only one copy runs, then runs the app.
+/// Program.cs: installs itself, makes sure only one copy runs, then runs the app as a child of itself (`--run`),
+/// which is started again if it crashes.
 /// `--golden <project folder>` prints the answers for the sample items instead, in the format of ../tests/golden.tsv.
 namespace sellcheck
 
@@ -7,6 +8,7 @@ const TITLE: str = "PoE2 Sell Check"
 pub extern service WinStart {
     fn mutex(attr: u64, owned: i32, @ptr name: [u16]) -> u64 = "CreateMutexW"
     fn release(h: u64) -> i32 = "ReleaseMutex"
+    fn exit_code(process: u64, mut code: u32) -> i32 = "GetExitCodeProcess"
 }
 
 priv fn golden_one(t: Tables, pb: PriceBook, text: str) -> str {
@@ -114,6 +116,47 @@ priv fn install_and_run(me: str, target: str) -> bool needs { std.sys.Fs, WinUi,
     true
 }
 
+/// 101 is how Blood stops on a fault; 0xC0000000 and up are Windows' own faults. Closing it on purpose, ending it
+/// from Task Manager or an update closing it are none of these.
+priv fn crashed(code: u32) -> bool { code == 101 || code >= 0xC0000000 }
+
+/// Three crashes within ten minutes: starting it again won't help. `when` holds the earlier ones, in milliseconds.
+priv fn give_up_on(mut when: Vec<u64>, now: u64) -> bool {
+    when.retain({ t => now - t < 600000 })
+    when.push(now)
+    when.len() >= 3
+}
+
+/// Starts the app and waits until it ends. `.None` if Windows wouldn't start it.
+priv fn run_child(me: str, args: str) -> Option<u32> needs { WinInstall, WinNative, WinStart } {
+    let dir = std.path.parent_in(.Windows, me) ?? { return .None }
+    let info: Vec<u64> = Vec.filled(13, 0)
+    info[0] = 104
+    let result: [u64; 3] = [0, 0, 0]
+    let cmd = wide("\"$me\" $args")
+    if WinInstall.launch(wide(me), mut cmd, 0, 0, 0, 0, 0, wide(dir), info, mut result) == 0 { return .None }
+    let _ = WinNative.close(result[1])
+    defer { let _ = WinNative.close(result[0]) }
+    let _ = WinNative.wait(result[0], 0xffffffff)
+    let code: u32 = 0
+    if WinStart.exit_code(result[0], mut code) == 0 { return .None }
+    .Some(code)
+}
+
+/// The app runs as a child of this small copy, so one fault doesn't leave you without it.
+priv fn supervise(me: str, updated: bool) needs { WinUi, WinInstall, WinNative, WinStart } {
+    let args = if updated { "--run --updated" } else { "--run" }
+    let crashes: Vec<u64> = []
+    loop {
+        let .Some(code) = run_child(me, args) else { return tell("Windows couldn't start the app. Your antivirus may have blocked it.") }
+        if !crashed(code) { return }
+        if give_up_on(mut crashes, WinNative.ticks()) {
+            return tell("Something went wrong three times, so the app has closed.\n\nPlease report it on the project's GitHub page with this: code $code, version $VERSION.")
+        }
+        args = "--run --restarted $code"
+    }
+}
+
 priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.tasks.Tasks, Gdi, WinCard, WinUi, WinSort, WinFiles, WinTray, WinNative, WinClip, WinMouse, WinApp, WinHttp, WinInstall, WinStart, Dpapi } fails { std.sys.IoError, std.Malformed, regex.Refused } {
     let _ = WinNative.dpi_aware()
     let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
@@ -121,18 +164,24 @@ priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, 
     let dir = std.path.join_in(.Windows, local, "PoE2SellCheck")
     let _ = try std.sys.Fs.make_dir_all(dir)
     let me = path_of(WinInstall.pid())
-    let target = std.path.join_in(.Windows, dir, "PoE2SellCheck.exe")
-    if install_and_run(me, target) { return }
-    // held until the program ends
-    let (_, running) = one_at_a_time("PoE2SellCheck", true)
-    if running { return tell("PoE2 Sell Check is already running. Look for the gold coin near the clock.") }
-    tidy_program(target)
-    if startup_on() { let _ = startup_set(true, me) }
+    if args.is_empty() || args[0] != "--run" {
+        let target = std.path.join_in(.Windows, dir, "PoE2SellCheck.exe")
+        if install_and_run(me, target) { return }
+        // held until the program ends
+        let (_, running) = one_at_a_time("PoE2SellCheck", true)
+        if running { return tell("PoE2 Sell Check is already running. Look for the gold coin near the clock.") }
+        tidy_program(target)
+        if startup_on() { let _ = startup_set(true, me) }
+        return supervise(me, !args.is_empty() && args[0] == "--updated")
+    }
     let t = Tables.load(packed_text("", "stats.txt"), packed_text("", "weapons.txt"), packed_text("", "gear.txt"), packed_text("", "coins.txt"), packed_text("", "bases.txt"))?
     let a = App.new(dir, "", t, me)
     // without it the timers and keys would have nowhere to report to
     if a.window == 0 { return tell("Windows wouldn't make the app's window.") }
-    a.begin(if args.len() > 0 && args[0] == "--updated" { "Updated to version $VERSION. Your settings were kept." } else { "" })
+    let said = if args.len() > 1 && args[1] == "--updated" { "Updated to version $VERSION. Your settings were kept." }
+        else if args.len() > 2 && args[1] == "--restarted" { "Something went wrong, so the app restarted itself. If it keeps happening, report it on GitHub: code ${args[2]}, version $VERSION." }
+        else { "" }
+    a.begin(said)
     a.run()
 }
 
@@ -148,7 +197,24 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock, std
     }
 }
 
+test "only a fault starts the app again, and not for ever" {
+    assert crashed(101) && crashed(0xC0000005) && crashed(0xFFFFFFFF)
+    assert !crashed(0) && !crashed(1) && !crashed(0x40010004)
+    let when: Vec<u64> = []
+    assert !give_up_on(mut when, 1000) && !give_up_on(mut when, 2000) && give_up_on(mut when, 3000)
+    assert !give_up_on(mut when, 700000)
+}
+
 test "version numbers line up with what Windows reports" {
     assert version_number("2.2.4") == 0x0002000200040000
     assert version_text(version_number("10.0.1")) == "10.0.1"
+}
+
+test "the exit code of what was started comes back" {
+    provide { std.Unsafe } {
+        provide { WinInstall, WinNative, WinStart } {
+            assert (run_child(r"C:\Windows\System32\cmd.exe", "/c exit 101") ?? 0) == 101
+            assert (run_child(r"C:\Windows\System32\cmd.exe", "/c exit 0") ?? 9) == 0
+        }
+    }
 }
