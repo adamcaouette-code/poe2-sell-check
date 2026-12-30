@@ -56,6 +56,8 @@ pub struct App {
     pub history: History = History {}
     pub builds: Builds
     pub gear: Gear
+    /// Which mods can roll where, for the "craft for me" line.
+    pub affixes: Affixes = Affixes {}
     pub asked: Asked = Asked {}
     pub card: CardWindow
     pub paint: Paint
@@ -328,6 +330,7 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
+        a.add_craft_line(mut r, it, text)
         a.link_text = text.clone()
         a.show(move r, move link)
         a.refill_upgrades()
@@ -353,13 +356,19 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     }
     let j = judge_item(a.t, it, text, a.pb, a.cfg, a.key, a.asked, utc_now())
     let r = j.r.clone()
-    a.show(move r, .None)
+    a.add_craft_line(mut r, it, text)
+    a.show(r.clone(), .None)
     if j.ask {
         a.next_id += 1
-        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: j.r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min })
+        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min })
         a.want.push(Want.Price(a.next_id, text.clone(), no_move_speed(it), it.class.clone()))
     }
-    if j.r.tone != Tone.Info || j.r.url != "" { a.remember(text, j.r) }
+    if r.tone != Tone.Info || r.url != "" { a.remember(text, r) }
+}
+
+priv fn App.add_craft_line(a: App, mut r: Answer, it: Item, text: str) {
+    let line = craft_for_me(a.t, a.affixes, a.gear, a.builds.find(a.cfg.build), a.cfg.focus, it, text)
+    if line != "" { r.note('i', line) }
 }
 
 /// Adds a check to the list, and to the Recent window if it's open.
