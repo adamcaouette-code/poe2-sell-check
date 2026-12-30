@@ -198,7 +198,7 @@ priv fn clean_build(s: str, max: u64) -> str {
             space = false
         }
     }
-    take_units(out.trim(), max)
+    take_units(trim_blanks(out), max)
 }
 
 pub struct Builds {
@@ -247,7 +247,7 @@ pub fn Build.read(t: Tables, json: str, fallback: str) -> Option<Build> {
     let .Some(slots) = root.get_view("inventory_slots") else { return .None }
     if !slots.is_array() { return .None }
     let name = clean_build(build_text(root, "name"), 80)
-    let whole_name = t.rx.replace(BRACKET, name, { _ => "" }).trim()
+    let whole_name = trim_blanks(t.rx.replace(BRACKET, name, { _ => "" }))
     if whole_name == name && utf16_len(name) >= 40 {
         if (try std.text.rsplit_once(name, " ")).ok() is .Some(parts) { whole_name = parts.before.clone() }
     }
@@ -375,3 +375,7 @@ test "inflation stops at 256 KiB even if the directory understates the build siz
     assert got.len() == 1 && got[0].name == "valid"
 }
 
+
+test "clean imported names before truncating to the display limit" {
+    assert clean_build("\u{a0}\u{2003}Mage\u{3000}", 4) == "Mage"
+}

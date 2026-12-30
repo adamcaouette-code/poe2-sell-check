@@ -105,13 +105,13 @@ pub fn Recent.fill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64
 }
 
 /// What is picked, by the key that stays with a check.
-priv fn Recent.keys_of(w: Recent, h: History) -> Vec<str> needs { WinUi } {
+pub fn Recent.keys_of(w: Recent, h: History) -> Vec<str> needs { WinUi } {
     let v: Vec<str> = []
     for i in picked(w.list) { if i < w.order.len() && w.order[i] < h.all.len() { v.push(h.all[w.order[i]].key.clone()) } }
     v
 }
 
-priv fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64, keep: Vec<str>) needs { WinUi, WinSort, WinCard } {
+pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64, keep: Vec<str>) needs { WinUi, WinSort, WinCard } {
     w.order = in_order(h, t, pb, w.by, w.down)
     let rows: Vec<Vec<Cell>> = []
     let on: Vec<u64> = []

@@ -66,6 +66,7 @@ pub extern service Gdi {
     fn add_font(c: u64, data: u64, n: i32) -> i32 = "GdipPrivateAddMemoryFont"
     fn family(@ptr name: [u16], c: u64, mut out: u64) -> i32 = "GdipCreateFontFamilyFromName"
     fn font(family: u64, em: f32, style: i32, unit: i32, mut out: u64) -> i32 = "GdipCreateFont"
+    fn drop_family(family: u64) -> i32 = "GdipDeleteFontFamily"
     fn drop_font(font: u64) = "GdipDeleteFont"
     fn typographic(mut out: u64) -> i32 = "GdipStringFormatGetGenericTypographic"
     fn copy_format(f: u64, mut out: u64) -> i32 = "GdipCloneStringFormat"
@@ -83,6 +84,7 @@ pub extern service Gdi {
     fn shared_font(data: u64, n: u32, zero: u64, mut count: u32) -> u64 = "AddFontMemResourceEx"
     fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
     fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
+    fn get(@ptr mut to: [u8], from: u64, size: u64) = "RtlMoveMemory"
     fn put_pixels(to: u64, @ptr from: [u32], size: u64) = "RtlMoveMemory"
     fn get_pixels(@ptr mut to: [u32], from: u64, size: u64) = "RtlMoveMemory"
     fn find(module: u64, name: u64, kind: u64) -> u64 = "FindResourceW"
@@ -179,6 +181,16 @@ priv fn carried(dir: str, name: str) -> Kept needs { Gdi, std.sys.Fs } {
     Kept { at: 0, size: 0 }
 }
 
+/// A carried file as text.
+pub fn packed_text(dir: str, name: str) -> str needs { Gdi, std.sys.Fs } {
+    if dir != "" { return std.sys.Fs.read_text(packed_path(dir, name)) ?? "" }
+    let f = carried("", name)
+    if f.at == 0 { return "" }
+    let buf: Vec<u8> = Vec.filled(f.size.to_u64(), 0)
+    Gdi.get(mut buf, f.at, f.size.to_u64())
+    std.text.from_utf8_lossy(buf)
+}
+
 @derive(Copy)
 pub struct Pic {
     pub image: u64 = 0
@@ -233,9 +245,16 @@ pub fn Paint.new(dir: str, k: f32) -> Paint needs { Gdi, std.sys.Fs } {
 priv fn Paint.font(p: Paint, name: str, style: i32, other: str, px: f32) -> u64 needs { Gdi } {
     let family: u64 = 0
     let font: u64 = 0
-    if Gdi.family(wide(name), p.own, mut family) == 0 && Gdi.font(family, px, style, 2, mut font) == 0 { return font }
-    let _ = Gdi.family(wide(other), 0, mut family)
-    let _ = Gdi.font(family, px * 0.92, 0, 2, mut font)
+    // the font keeps what it needs, so the family is let go of
+    if Gdi.family(wide(name), p.own, mut family) == 0 {
+        let made = Gdi.font(family, px, style, 2, mut font) == 0
+        let _ = Gdi.drop_family(family)
+        if made { return font }
+    }
+    if Gdi.family(wide(other), 0, mut family) == 0 {
+        let _ = Gdi.font(family, px * 0.92, 0, 2, mut font)
+        let _ = Gdi.drop_family(family)
+    }
     font
 }
 pub fn Paint.body(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Barlow", 0, "Segoe UI", px) }

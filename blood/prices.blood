@@ -39,13 +39,13 @@ pub struct PriceBook {
     priv primary: str = "divine"
 }
 
-pub fn low(s: str) -> str { std.text.lower(s.replace("\u{2019}", "'").trim()) }
+pub fn low(s: str) -> str { std.text.lower(trim_blanks(s.replace("\u{2019}", "'"))) }
 
 /// "[Resistances|Fire Resistance]" -> "Fire Resistance", numbers and ranges -> "#", so it can be compared with the item's own text.
 pub fn mod_key(t: Tables, s: str) -> str {
     let a = t.rx.replace(LINK, s, { m => m[2].clone() })
     let b = t.rx.replace(SPREAD, a, { _ => "#" })
-    std.text.lower(t.rx.replace(SIGNED, b, { _ => "#" }).trim())
+    std.text.lower(trim_blanks(t.rx.replace(SIGNED, b, { _ => "#" })))
 }
 
 // Values as the C# reads them: a missing one is "" or 0, and numbers may come as text.
@@ -75,6 +75,9 @@ priv fn unreadable() fails { std.json.Bad } { let _ = std.json.Value.parse("")? 
 
 /// More rates than this and the rest are ignored: every price keeps a copy. poe.ninja sends two.
 const MOST_RATES: u64 = 32
+/// Far above anything real. Without them a small answer could repeat one huge name many thousands of times.
+const MOST_ROWS: u64 = 20000
+const LONGEST: u64 = 200
 
 /// Reads one list the way poe.ninja sends it. `at`: when it was fetched. The whole answer has to be sound, or none of it is used.
 pub fn Part.read(t: Tables, list: str, json: str, at: i64) -> Part fails { std.json.Bad } {
@@ -87,11 +90,12 @@ pub fn Part.read(t: Tables, list: str, json: str, at: i64) -> Part fails { std.j
     if root.get_view("core") is .Some(core) {
         if core.is_object() {
             part.primary = j_text(core, "primary")
+            if part.primary.len() > LONGEST { unreadable()? }
             if core.get_view("rates") is .Some(rates) {
                 if rates is .Object { keys, values } {
                     for i in 0..keys.len() {
                         let v = j_f64(values[i])
-                        if v > 0.0 && own.len() < MOST_RATES { own.insert(keys[i].clone(), v) }
+                        if v > 0.0 && own.len() < MOST_RATES && keys[i].len() <= LONGEST { own.insert(keys[i].clone(), v) }
                     }
                 }
             }
@@ -103,15 +107,18 @@ pub fn Part.read(t: Tables, list: str, json: str, at: i64) -> Part fails { std.j
         if items is .List { items: all } {
             for i in 0..all.len() {
                 if !all[i].is_object() { unreadable()? }
-                names.insert(j_text(all[i], "id"), j_text(all[i], "name"))
+                let name = j_text(all[i], "name")
+                if name.len() <= LONGEST { names.insert(j_text(all[i], "id"), name) }
             }
         }
     }
     let .Some(found) = root.get_view("lines") else { return part }
     if found is .List { items: lines } {
+        if lines.len() > MOST_ROWS { unreadable()? }
         for i in 0..lines.len() {
             if !lines[i].is_object() { unreadable()? }
             if read_price(t, list, ex, lines[i], names) is .Some(x) {
+                if x.name.len() > LONGEST || x.base.len() > LONGEST || x.variant.len() > LONGEST { continue }
                 let p = x.clone()
                 p.at = at
                 p.primary = part.primary.clone()
@@ -370,4 +377,13 @@ test "a broken or cut-short price list is refused whole" {
     assert part.list.len() == 1 && part.list[0].value == 2.0 && part.list[0].at == 5
     let deep = "{\"lines\":${std.text.repeat("[", 45)}${std.text.repeat("]", 45)}}"
     for bad in ["", "null", "[]", good[..good.len() - 1].clone(), "$good}", "{\"lines\":[3]}", deep] { assert (try Part.read(t, "Currency", bad, 5)).is_err() }
+}
+
+test "a list can't grow huge from a small answer" {
+    let t = Tables.load("", "", "", "", "")?
+    let long = "x".repeat(201)
+    let json = "{\"items\":[{\"id\":\"a\",\"name\":\"$long\"},{\"id\":\"b\",\"name\":\"Fine\"}],\"lines\":[{\"id\":\"a\",\"primaryValue\":1},{\"id\":\"b\",\"primaryValue\":1}]}"
+    assert Part.read(t, "Currency", json, 0)?.list.len() == 1
+    let many = "{\"lines\":[${std.text.join(Vec.filled(20001, "{}"), ",")}]}"
+    assert (try { Part.read(t, "Currency", many, 0)? } catch { _ => Part {} }).list.is_empty()
 }
