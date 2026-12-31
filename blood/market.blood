@@ -1,0 +1,433 @@
+/// What others are asking for items like this one, from the trade site, and the price that suggests.
+/// The site shows asking prices only: nothing says what sold.
+namespace sellcheck
+
+const SEARCH: str = "https://www.pathofexile.com/trade2/search/poe2/"
+/// The third cheapest seller: the two below it may be mistakes or bait.
+const NTH: u64 = 3
+const SHOWN: u64 = 4
+
+pub struct Listing {
+    pub amount: f64
+    pub coin: str
+    pub seller: str
+    /// 0 for anything that isn't a weapon.
+    pub dps: f64 = 0.0
+    pub pdps: f64 = 0.0
+    pub edps: f64 = 0.0
+    pub ar: f64 = 0.0
+    pub ev: f64 = 0.0
+    pub es: f64 = 0.0
+}
+
+/// Seconds a lookup is reused before the site is asked again.
+const KEEP_S: i64 = 300
+
+priv struct Shelved {
+    key: str
+    at: i64
+    m: Market
+}
+
+/// Recent lookups, so checking an item again shows its listings at once. Held in memory only.
+pub struct Shelf {
+    priv items: Vec<Shelved> = []
+}
+
+pub fn Shelf.put(mut s: Shelf, key: str, m: Market, now: i64) {
+    // failures are asked again, and old or replaced answers make room
+    if m.trouble != "" || m.wait > 0 { return }
+    s.items.retain({ x => x.key != key && now - x.at < KEEP_S })
+    if s.items.len() >= 100 { s.items.retain({ x => now - x.at < KEEP_S / 5 }) }
+    s.items.push(Shelved { key: key.clone(), at: now, m: m.clone() })
+}
+
+pub fn Shelf.get(s: Shelf, key: str, now: i64) -> Option<Market> {
+    for i in 0..s.items.len() {
+        if s.items[i].key == key && now - s.items[i].at < KEEP_S { return .Some(s.items[i].m.clone()) }
+    }
+    .None
+}
+
+pub struct Market {
+    pub rows: Vec<Listing> = []
+    /// Listings as good as the item all round: the only ones a price is taken from.
+    pub like: Vec<Listing> = []
+    pub like_url: str = ""
+    /// Why there's nothing to show. Empty when the site answered.
+    pub trouble: str = ""
+    /// Seconds the site asked us to stay away.
+    pub wait: i64 = 0
+    /// The search that was kept, and how far down the list it was. The first two ask for every stat.
+    pub url: str = ""
+    pub step: u64 = 0
+    /// How many listings that search found.
+    pub total: f64 = 0.0
+}
+
+/// The search behind a "See matching listings" address, as the site's own search takes it.
+priv fn search_of(url: str) -> Option<(str, str)> {
+    if !url.starts_with(SEARCH) { return .None }
+    let rest = url[SEARCH.len()..].clone()
+    let i = rest.find("?q=") ?? return .None
+    let body = ""
+    std.url.decode_component(rest[i + 3..], mut body) ?? return .None
+    .Some(("/api/trade2/search/poe2/${rest[..i]}", body))
+}
+
+/// Ids from the server go back into an address, so only plain ones are used.
+priv fn plain(s: str) -> bool {
+    if s.is_empty() || s.len() > 1000 { return false }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '-' || b == '_') { return false }
+    }
+    true
+}
+
+priv fn fetch_path(reply: str) -> Option<str> {
+    let o = std.json.decode_value_bytes(std.bytes.of_str(reply), 40) ?? return .None
+    let id = text_at(o, "id") ?? return .None
+    let found = at_path(o, "result")
+    if !plain(id) || !found.is_array() { return .None }
+    let ids: Vec<str> = []
+    for i in 0..std.num.min(found.len(), 10) {
+        let .Some(x) = found.at_view(i) else { continue }
+        if x.as_str() is .Some(s) { if plain(s) { ids.push(s.clone()) } }
+    }
+    if ids.is_empty() { return .Some("") }
+    .Some("/api/trade2/fetch/${std.text.join(ids, ",")}?query=$id&realm=poe2")
+}
+
+/// "[ElementalDamage|Elemental] Damage" is shown as "Elemental Damage".
+priv fn shown_name(s: str) -> str {
+    let out = ""
+    for part in s.split("[") {
+        let i = part.find("]") ?? { out.push(part.clone()); continue }
+        let inside = part[..i].clone()
+        let k = inside.find("|") ?? std.u64.MAX
+        let word = if k == std.u64.MAX { inside.clone() } else { inside[k + 1..].clone() }
+        out.push(word)
+        out.push(part[i + 1..].clone())
+    }
+    out
+}
+
+/// The site's own DPS, or else the card's sum over the listing's damage and attack speed. 0 if neither can be had.
+/// Both count physical damage at 20% quality unless the weapon can't be changed.
+priv fn flag_at(o: std.json.Value, path: str) -> bool { at_path(o, path) is .Bool(true) }
+
+priv fn listed_dps(x: std.json.Value) -> f64 {
+    let given = num_at(x, "item.extended.dps")
+    if given > 0.0 { return given }
+    let found = at_path(x, "item.properties")
+    if !found.is_array() { return 0.0 }
+    let it = Item { corrupted: flag_at(x, "item.corrupted"), mirrored: flag_at(x, "item.duplicated") || flag_at(x, "item.mirrored") }
+    for i in 0..found.len() {
+        let .Some(p) = found.at_view(i) else { continue }
+        let name = shown_name(text_at(p, "name") ?? "")
+        let values = at_path(p, "values")
+        if !values.is_array() { continue }
+        let parts: Vec<str> = []
+        for j in 0..values.len() {
+            let .Some(v) = values.at_view(j) else { continue }
+            let .Some(first) = v.at_view(0) else { continue }
+            if first.as_str() is .Some(s) { parts.push(s.clone()) }
+        }
+        it.props.insert(move name, std.text.join(parts, ", "))
+    }
+    it.dps(true)
+}
+
+priv fn read_listings(reply: str) -> Vec<Listing> {
+    let rows: Vec<Listing> = []
+    let o = std.json.decode_value_bytes(std.bytes.of_str(reply), 60) ?? return rows
+    let found = at_path(o, "result")
+    if !found.is_array() { return rows }
+    for i in 0..found.len() {
+        let .Some(x) = found.at_view(i) else { continue }
+        let amount = num_at(x, "listing.price.amount")
+        let coin = text_at(x, "listing.price.currency") ?? ""
+        if amount <= 0.0 || !(coin == "exalted" || coin == "chaos" || coin == "divine") { continue }
+        rows.push(Listing { amount, coin: coin.clone(), seller: text_at(x, "listing.account.name") ?? "",
+            dps: listed_dps(x), pdps: num_at(x, "item.extended.pdps"), edps: num_at(x, "item.extended.edps"),
+            ar: num_at(x, "item.extended.ar"), ev: num_at(x, "item.extended.ev"), es: num_at(x, "item.extended.es") })
+    }
+    rows
+}
+
+/// How a pause starts on a card, so the card can say it instead of "Couldn't load".
+pub const PAUSED: str = "Trade site pause"
+pub fn pause_text(secs: i64) -> str {
+    let minutes = (std.num.max(1, secs) + 59) / 60
+    "$PAUSED: try again in $minutes min"
+}
+
+test "a pause says how long, rounded up to whole minutes" {
+    assert pause_text(519) == "Trade site pause: try again in 9 min"
+    assert pause_text(5) == "Trade site pause: try again in 1 min"
+}
+
+priv fn market_refusal(r: Reply) -> Market {
+    if r.status == 429 {
+        let wait = if r.wait > 0 { r.wait } else { 60 }
+        return Market { trouble: pause_text(wait), wait }
+    }
+    Market { trouble: "Couldn't read the trade site (${r.why})" }
+}
+
+/// Listings a search has to find before it's kept, and the wait between two searches so the site isn't hurried.
+const ENOUGH: f64 = 4.0
+const BETWEEN_MS: i64 = 2500
+
+/// Runs in the background: tries each search until one finds enough, then reads the cheapest ten of the best.
+pub fn look_up(urls: Vec<str>) -> Market needs { WinHttp, std.tasks.Tasks, std.sys.Clock } {
+    let kept = Market { trouble: "No search for this item" }
+    let path = ""
+    let most: f64 = -1.0
+    for i in 0..urls.len() {
+        let .Some(search) = search_of(urls[i]) else { continue }
+        if i > 0 { std.sys.Clock.sleep(std.time.millis(BETWEEN_MS)) }
+        let found = ask_trade(search.0, search.1)
+        if !found.ok() {
+            // too many filters for the site: the looser searches that follow ask for less
+            if found.status == 400 && i + 1 < urls.len() { continue }
+            let refused = market_refusal(found)
+            if most < 0.0 { return refused }
+            kept.wait = refused.wait
+            break
+        }
+        let .Some(next) = fetch_path(found.body) else {
+            if most < 0.0 { return Market { trouble: "Couldn't read the trade site's answer" } }
+            break
+        }
+        let total = total_of(found.body)
+        // among searches that all found nothing, the loosest is the one worth opening
+        if total > most || total == 0.0 {
+            most = total
+            path = move next
+            kept = Market { url: urls[i].clone(), step: i, total }
+        }
+        if total >= ENOUGH { break }
+    }
+    if path == "" { return kept }
+    let got = ask_trade(path, "")
+    if !got.ok() {
+        let refused = market_refusal(got)
+        kept.trouble = refused.trouble
+        kept.wait = refused.wait
+        return kept
+    }
+    kept.rows = read_listings(got.body)
+    kept
+}
+
+/// Tries each comparison in turn and hands back the first with enough sellers to take a price from.
+pub fn look_alike(urls: Vec<str>, mut m: Market) needs { WinHttp, std.tasks.Tasks, std.sys.Clock } {
+    for url in urls {
+        let .Some(search) = search_of(url) else { continue }
+        std.sys.Clock.sleep(std.time.millis(BETWEEN_MS))
+        let found = ask_trade(search.0, search.1)
+        if !found.ok() {
+            m.wait = market_refusal(found).wait
+            return
+        }
+        let .Some(path) = fetch_path(found.body) else { return }
+        if path == "" { continue }
+        let got = ask_trade(path, "")
+        if !got.ok() {
+            m.wait = market_refusal(got).wait
+            return
+        }
+        let rows = read_listings(got.body)
+        let sellers: Set<str> = Set.new()
+        for l in rows { let _ = sellers.insert(l.seller.clone()) }
+        if sellers.len() >= NTH {
+            m.like = move rows
+            m.like_url = url.clone()
+            return
+        }
+    }
+}
+
+priv fn total_of(reply: str) -> f64 {
+    let o = std.json.decode_value_bytes(std.bytes.of_str(reply), 40) ?? return 0.0
+    num_at(o, "total")
+}
+
+priv fn in_ex(l: Listing, div_ex: f64, chaos_ex: f64) -> f64 {
+    l.amount * (if l.coin == "divine" { div_ex } else if l.coin == "chaos" { chaos_ex } else { 1.0 })
+}
+
+pub fn coin_short(coin: str) -> str { if coin == "divine" { "div" } else if coin == "exalted" { "ex" } else { "c" } }
+
+/// "20div", and for a weapon its DPS under it. Armour and jewellery show the price alone.
+priv fn listing_text(l: Listing, weapon: bool) -> (str, str) {
+    let price = "${short(l.amount)}${coin_short(l.coin)}"
+    if !weapon { return (price, "") }
+    (price, if l.dps > 0.0 { "${whole(l.dps)} DPS" } else { "? DPS" })
+}
+
+/// "Name#1234" matches a typed "name#1234" or "name", whatever the capitals.
+priv fn hidden(seller: str, hide: str) -> bool {
+    let full = std.text.lower(seller)
+    let short = full[..full.find("#") ?? full.len()].clone()
+    for one in hide.split(",") {
+        let name = std.text.lower(trim_blanks(one))
+        if name != "" && (name == full || name == short) { return true }
+    }
+    false
+}
+
+/// Takes out the listings of sellers you'd rather not see or price from, your own first of all.
+pub fn Market.leave_out(mut m: Market, hide: str) {
+    if hide == "" { return }
+    m.rows.retain({ l => !hidden(l.seller, hide) })
+    m.like.retain({ l => !hidden(l.seller, hide) })
+}
+
+/// Cheapest first, one per seller, without the coins that have no rate today.
+priv fn by_price(found: Vec<Listing>, div_ex: f64, chaos_ex: f64) -> Vec<Listing> {
+    let rows: Vec<Listing> = []
+    for l in found { if in_ex(l, div_ex, chaos_ex) > 0.0 { rows.push(l.clone()) } }
+    rows.sort_by { a, b =>
+        let (x, y) = (in_ex(a, div_ex, chaos_ex), in_ex(b, div_ex, chaos_ex))
+        if x < y { .Less } else if x > y { .Greater } else { .Equal }
+    }
+    let seen: Set<str> = Set.new()
+    let out: Vec<Listing> = []
+    for l in rows { if seen.insert(l.seller.clone()) { out.push(l.clone()) } }
+    out
+}
+
+/// Puts what was found on the card. With enough sellers it also sets the price, in place of any estimate.
+pub fn apply_market(mut r: Answer, m: Market, pb: PriceBook) {
+    if m.url != "" { r.url = m.url.clone() }
+    r.looked = if m.trouble == "" { 1 } else { 2 }
+    if m.trouble != "" {
+        r.note('i', m.trouble)
+        return
+    }
+    let (div_ex, chaos_ex) = r.rates(pb)
+    let rows = by_price(m.rows, div_ex, chaos_ex)
+    let like = by_price(m.like, div_ex, chaos_ex)
+    // what the card lists, and what a click opens, is what the price came from
+    let priced = like.len() >= NTH
+    if priced && m.like_url != "" { r.url = m.like_url.clone() }
+    let list = if priced { like.clone() } else { rows }
+    if list.is_empty() {
+        r.note('i', "Nothing this good is listed for sale right now.")
+        return
+    }
+    // the cheapest few, dearest first
+    let n = std.num.min(SHOWN, list.len())
+    r.proof.push((if priced { "trade listings" } else { LOOSE }, in_ex(list[n / 2], div_ex, chaos_ex)))
+    r.similar = [listing_text(list[n - 1 - i], !r.dps.is_empty()) for i in 0..n]
+    // never a price from the wider search: the cheapest things with a few of your stats are worth far less than yours
+    if !priced {
+        // only rares are priced from listings; anything else has its own price
+        if r.scored && r.rarity == "Rare" { r.note('i', "Too few as good as yours are listed to recommend a price.") }
+        return
+    }
+    let pick = like[NTH - 1].clone()
+    let ex = in_ex(pick, div_ex, chaos_ex)
+    let money = Money { count: pick.amount, coin: pick.coin.clone(), ex }
+    if r.ask is .Some(was) { r.note('i', "StashSage's estimate was ${was.show_text()}.") }
+    r.wait = false
+    r.no_price = ""
+    r.lines.retain({ l => !(two_estimates(l) || l.text.starts_with("Want a price here?")) })
+    r.live = true
+    r.ex = ex
+    r.ask = .Some(money.clone())
+    r.price = "List for about ${money.show_text()}"
+    r.drop = drop_line(money.show_text(), div_ex, chaos_ex)
+    r.doubt = ""
+    r.lo = 0.0
+    r.hi = 0.0
+    r.note('i', "Recommended: the third cheapest seller's price for items as good. Asking prices, not sales.")
+}
+
+priv fn sample_market(amounts: Vec<f64>) -> Market {
+    let rows: Vec<Listing> = [Listing { amount: amounts[i], coin: "chaos", seller: "seller$i", dps: 420.0, pdps: 400.0, edps: 20.0 } for i in 0..amounts.len()]
+    Market { like: rows.clone(), rows: move rows }
+}
+
+test "the recommended price is the third cheapest seller's, and replaces the estimate" {
+    let pb = PriceBook {}
+    let r = Answer { div_ex: 240.0, chaos_ex: 11.0, dps: [("Total DPS", 420)] }
+    apply_market(mut r, sample_market([9.0, 1.0, 5.0, 1.0, 20.0]), pb)
+    assert r.live && r.price == "List for about 5 chaos"
+    assert r.similar.len() == 4 && r.similar[0] == ("9c", "420 DPS") && r.similar[3] == ("1c", "420 DPS")
+    let it = Item { class: "Bows", rarity: "Rare" }
+    decide(mut r, it, pb, 10.0)
+    assert r.act == "Sell" && r.big == "5 chaos"
+    // under the lowest price worth a shop slot, it is never called a sale
+    decide(mut r, it, pb, 100.0)
+    assert r.act == "Check"
+}
+
+test "cheap look-alikes in the listings never become the price" {
+    let r = Answer { div_ex: 240.0, chaos_ex: 11.0 }
+    let m = sample_market([1.0, 1.0, 1.0, 1.0])
+    m.like = sample_market([20.0, 25.0, 30.0]).rows.clone()
+    apply_market(mut r, m, PriceBook {})
+    assert r.live && r.price == "List for about 30 chaos" && r.similar[0] == ("30c", "") && r.similar.len() == 3
+    let none = Answer { div_ex: 240.0, chaos_ex: 11.0 }
+    m.like = []
+    apply_market(mut none, m, PriceBook {})
+    assert !none.live && none.price == ""
+}
+
+test "too few sellers give no recommendation" {
+    let r = Answer { div_ex: 240.0, chaos_ex: 11.0 }
+    let m = sample_market([1.0, 2.0, 3.0])
+    m.rows[2].seller = "seller0"
+    m.like[2].seller = "seller0"
+    apply_market(mut r, m, PriceBook {})
+    assert !r.live && r.price == "" && r.similar.len() == 2
+}
+
+test "listings are read from the site's answer, and only plain ids go back to it" {
+    let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":5,"currency":"divine"},"account":{"name":"a"}},"item":{"extended":{"dps":423.4,"pdps":400,"edps":23.4}}},{"listing":{"price":{"amount":1,"currency":"mirror"}}}]}"#)
+    assert rows.len() == 1 && listing_text(rows[0], true) == ("5div", "423 DPS") && listing_text(rows[0], false) == ("5div", "")
+    assert fetch_path(r#"{"id":"H4sI-a_1","result":["c2","d3/../x"]}"#) == .Some("/api/trade2/fetch/c2?query=H4sI-a_1&realm=poe2")
+    assert fetch_path(r#"{"id":"a b","result":[]}"#) == .None
+}
+
+test "a link goes to the same search the site's own page makes, and a loosened one sets no price" {
+    let q = new_query()
+    let search = search_of(trade_url("Test League", q.finish())).get()?
+    assert search.0 == "/api/trade2/search/poe2/Test%20League" && search.1.contains("securable")
+    assert search_of("https://poe.ninja/x?q=1") == .None
+    let r = Answer { div_ex: 240.0, chaos_ex: 11.0, url: "strict" }
+    let m = sample_market([1.0, 2.0, 3.0, 4.0])
+    m.url = "loose"
+    m.step = 2
+    m.like = []
+    apply_market(mut r, m, PriceBook {})
+    assert r.url == "loose" && r.similar.len() == 4 && !r.live
+}
+
+test "a listing without a DPS figure gets the card's own sum, and ? when there's nothing to add up" {
+    let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":1,"currency":"chaos"}},"item":{"properties":[{"name":"[Physical] Damage","values":[["100-200",1]]},{"name":"[ElementalDamage|Elemental] Damage","values":[["10-30",4],["20-20",5]]},{"name":"Attacks per Second","values":[["1.50",0]]},{"name":"[Quality]","values":[["+10%",1]]}]}},{"listing":{"price":{"amount":1,"currency":"chaos"}},"item":{}}]}"#)
+    assert rows.len() == 2 && listing_text(rows[0], true) == ("1c", "305 DPS") && listing_text(rows[1], true) == ("1c", "? DPS")
+}
+
+test "your own listings are neither shown nor priced from" {
+    let m = sample_market([1.0, 2.0, 3.0, 4.0])
+    m.rows[0].seller = "Me#1234"
+    m.like[0].seller = "Me#1234"
+    m.leave_out(" someone , ME ")
+    assert m.rows.len() == 3 && m.like.len() == 3 && m.rows[0].amount == 2.0
+    m.leave_out("seller1#9, seller2")
+    assert m.rows.len() == 2
+}
+
+test "a lookup is reused for five minutes, and a failed one never is" {
+    let s = Shelf {}
+    s.put("a", sample_market([1.0]), 1000)
+    s.put("b", Market { trouble: "no" }, 1000)
+    assert s.get("a", 1299).is_some() && s.get("a", 1300).is_none() && s.get("b", 1001).is_none()
+    s.put("a", sample_market([1.0, 2.0]), 2000)
+    assert (s.get("a", 2001) ?? Market {}).rows.len() == 2
+}

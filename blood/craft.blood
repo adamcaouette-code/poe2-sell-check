@@ -63,6 +63,54 @@ priv fn middle_tier(a: Affixes, prefix: bool, group: str, base: Set<str>, ilvl: 
     .Some(tiers[(tiers.len() - 1) / 2].clone())
 }
 
+/// A mod line with its numbers and ranges taken out, so an item's line and the data's line can be compared.
+priv fn affix_shape(line: str) -> str {
+    let out = ""
+    let low = std.text.lower(line)
+    let i: u64 = 0
+    let from: u64 = 0
+    while i < low.len() {
+        let c = low.byte(i)
+        let range = c == '(' && i + 1 < low.len() && (low.byte(i + 1) == '-' || low.byte(i + 1) >= '0' && low.byte(i + 1) <= '9')
+        if !(range || c >= '0' && c <= '9') { i += 1; continue }
+        let end = i
+        if range {
+            while end < low.len() && low.byte(end) != ')' { end += 1 }
+            end += 1
+        } else {
+            while end < low.len() && (low.byte(end) >= '0' && low.byte(end) <= '9' || low.byte(end) == '.') { end += 1 }
+        }
+        let cut = if i > from && (low.byte(i - 1) == '+' || low.byte(i - 1) == '-') { i - 1 } else { i }
+        out.push(low[from..cut])
+        out.push("#")
+        i = std.num.min(end, low.len())
+        from = i
+    }
+    out.push(low[from..])
+    out
+}
+
+/// Notes on each mod how many better tiers are out of reach at the level the item is compared at.
+pub fn Affixes.mark(a: Affixes, t: Tables, mut it: Item) {
+    let base = a.bases.get_cloned(it.base) ?? return
+    let level = it.compare_level(t)
+    if level <= 0 { return }
+    let joined: Vec<bool> = [m.joined for m in it.mods]
+    for i in 0..it.mods.len() {
+        if it.mods[i].tier <= 0 || !(it.mods[i].kind == "prefix" || it.mods[i].kind == "suffix") { continue }
+        let prefix = it.mods[i].kind == "prefix"
+        let wanted = affix_shape(it.mods[i].key)
+        // a hybrid affix writes two lines, and has its own ladder of tiers
+        let hybrid = joined[i] || (joined.get(i + 1) ?? false)
+        let out_of_reach: Set<i64> = Set.new()
+        for m in a.mods {
+            if m.prefix != prefix || m.level <= level || (m.texts.len() > 1) != hybrid || !rolls_on(m, base) { continue }
+            if m.texts.any({ x => affix_shape(x) == wanted }) { let _ = out_of_reach.insert(m.level) }
+        }
+        it.mods[i].locked = out_of_reach.len().to_i64()
+    }
+}
+
 priv fn number(t: Tables, v: f64) -> str { fmt(v, 2, false) }
 
 /// Changes "lo-hi" or a single number in one of the item's printed totals.
@@ -143,10 +191,11 @@ priv fn roll_name(t: Tables, m: Mod, at: Place) -> str {
 pub fn craft_for_me(t: Tables, affixes: Affixes, gear: Gear, build: Option<Build>, f: Focus, it: Item, text: str) -> str {
     // a plain copy doesn't say which places are taken, and a hidden mod takes one we can't see
     if it.fixed() || it.unid || it.plain || it.hidden > 0 || it.ilvl <= 0 { return "" }
-    let most: u64 = if it.rarity == "Rare" { 3 } else if it.rarity == "Magic" || it.rarity == "Normal" { 1 } else { 0 }
+    let most: i64 = if it.rarity == "Rare" { 3 } else if it.rarity == "Magic" || it.rarity == "Normal" { 1 } else { 0 }
     if it.class == "Jewels" || it.class == "Charms" || it.class.ends_with("Flasks") { return "" }
-    let open_prefix = it.prefixes.to_u64() < most
-    let open_suffix = it.suffixes.to_u64() < most
+    let (most_p, most_s) = it.room(most)
+    let open_prefix = it.prefixes < most_p
+    let open_suffix = it.suffixes < most_s
     if !open_prefix && !open_suffix { return "" }
     let base = affixes.bases.get_cloned(it.base) ?? { return "" }
     if gear.wearing(t, it, text) != "" { return "" }
@@ -269,4 +318,17 @@ test "a local defence roll is added to the item's own armour" {
         let only = Affixes.read("B\tIron Gloves\tarmour,str_armour,default\nM\tP\tArmour\t1\tstr_armour=1,default=0\t(80-100)% increased Armour\n")
         assert craft_for_me(t, only, g, .None, .Build, it, next) == "For you: an average armour roll would beat your gloves"
     }
+}
+
+test "tiers are counted from the best one possible at the item's level and level requirement" {
+    let t = Tables.load("", "", "", "", "")?
+    let data = "B\tSaw\tsword,default\nM\tP\tphys\t1\tsword=1\t(40-49)% increased Physical Damage\nM\tP\tphys\t20\tsword=1\t(50-64)% increased Physical Damage\nM\tP\tphys\t50\tsword=1\t(65-84)% increased Physical Damage\nM\tP\tphys\t80\tsword=1\t(85-99)% increased Physical Damage"
+    let a = Affixes.read(data)
+    let it = Item { base: "Saw", ilvl: 80, mods: [Mod { kind: "prefix", key: "#% increased physical damage", tier: 3, v: [55.0] }] }
+    a.mark(t, mut it)
+    assert it.compare_level(t) == 80 && it.mods[0].locked == 0
+    it.props.insert("Requires", "Level 16")
+    a.mark(t, mut it)
+    // the two tiers above level 21 can't be on a level 16 weapon, so this is the best there is
+    assert it.compare_level(t) == 21 && it.mods[0].locked == 2
 }

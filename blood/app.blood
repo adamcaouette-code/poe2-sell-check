@@ -24,7 +24,7 @@ pub extern service WinApp {
 /// What the background brings back.
 pub enum Done {
     /// For the request with this number.
-    Price(u64, Estimate, str)
+    Price(u64, Option<Estimate>, str, Option<Market>)
     List(u64, Fetched)
     Leagues(Vec<str>)
     Tested(bool, str, bool)
@@ -40,6 +40,9 @@ struct Asking {
     text: str
     league: str
     min: f64
+    /// What its listings are kept under, and the kept ones when only StashSage is still to answer.
+    key: str = ""
+    kept: Option<Market> = .None
 }
 
 pub struct App {
@@ -61,9 +64,12 @@ pub struct App {
     /// The waystone mods that can be ticked as too dangerous.
     pub way: Vec<WayMod> = []
     pub asked: Asked = Asked {}
+    priv shelf: Shelf = Shelf {}
     /// The leagues poe.ninja last listed, and when it was asked.
     priv leagues: Vec<str> = []
     priv leagues_at: i64 = 0
+    /// The trade site asked us to stay away until then.
+    priv market_after: i64 = 0
     pub card: CardWindow
     pub paint: Paint
     pub window: u64
@@ -103,6 +109,10 @@ pub struct App {
     pub round: u64 = 0
     pub run: Vec<Refresh> = []
     priv asking: Vec<Asking> = []
+    /// Ask the trade site on this pass. Only a click on the card's listings row does, to stay under the site's limit.
+    priv fetch: bool = false
+    /// The card whose listings were asked for while StashSage was still answering.
+    priv then_list: u64 = 0
     pub want: Vec<Want> = []
     pub next_id: u64 = 0
     pub url: str = ""
@@ -111,7 +121,8 @@ pub struct App {
 
 /// Work for the loop to start in the background. Only the loop can start it.
 pub enum Want {
-    Price(u64, str, bool, str)
+    /// Request number, item text, no movement speed, class, ask StashSage, and the search for listings or "".
+    Price(u64, str, bool, str, bool, Vec<str>, Vec<str>)
     List(u64, str)
     Leagues
     Test(bool)
@@ -263,7 +274,7 @@ priv fn App.give_up(mut a: App) needs { WinCard, WinClip } {
     a.later()
 }
 
-priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip } {
+priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
     if (a.waiting && !a.late) || !a.game.in_front() { return }
     if a.late {
         a.poll()
@@ -291,7 +302,7 @@ priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi
 /// What a look at the button says while a hold is timed: None to keep looking, or whether to put the item on.
 priv fn held_long(down: bool, ns: u64) -> Option<bool> { if down && ns < HOLD_TO_WEAR { .None } else { .Some(down) } }
 
-priv fn App.hold(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative } {
+priv fn App.hold(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
     // the app swallows its mouse button, so only its own hook knows when that one is let go
     let down = a.front && if a.cfg.trigger.starts_with("Key:") { WinNative.key_state(key_code(a.cfg.trigger).to_i32()) < 0 } else { a.mouse.held() }
     let .Some(wear_it) = held_long(down, std.sys.Clock.now() - a.began) else { return }
@@ -303,7 +314,7 @@ priv fn App.hold(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi,
     }
 }
 
-priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip } {
+priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
     if !a.waiting { return }
     let got: u32 = 0
     let text: Option<str> = .None
@@ -337,7 +348,7 @@ priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, Wi
 }
 
 /// Shows the card for what was copied. `manual`: picked from the menu, so the same item twice doesn't mean "open the listings".
-pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip } {
+pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
@@ -365,14 +376,56 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
         a.show(no_item(), .None)
         return
     }
+    let it = it.clone()
+    a.affixes.mark(a.t, mut it)
     let j = judge_item(a.t, it, text, a.pb, a.cfg, a.key, a.asked, utc_now())
     let r = j.r.clone()
     a.add_own_lines(mut r, it, text)
-    a.show(r.clone(), .None)
-    if j.ask {
+    add_facts(a.t, it, mut r)
+    // Gear is searched by the stats its card rates well.
+    let steps: Vec<str> = []
+    if (it.rarity == "Rare" || it.rarity == "Magic") && !it.unid && it.class != "Waystones" && r.url != "" {
+        if slot_for(it.class) is .Some(sl) {
+            steps = match_searches(a.t, it, sl, a.cfg.league, if r.leveling > 0 { r.leveling + 3 } else { 0 })
+            if !steps.is_empty() { r.url = steps[0].clone() }
+        }
+    }
+    // Listings are asked for only on a click, so checking a stash tab doesn't run into the site's limit.
+    let fetch = a.fetch
+    a.fetch = false
+    let search: Vec<str> = []
+    let compare: Vec<str> = []
+    let priced = it.rarity == "Rare" && (r.weak.is_empty() || r.low_def) && r.leveling == 0
+    let tries: Vec<str> = if !steps.is_empty() { steps.clone() } else if r.url != "" { [r.url.clone()] } else { [] }
+    if priced && !steps.is_empty() { if slot_for(it.class) is .Some(sl) { compare = price_searches(a.t, it, sl, a.cfg.league) } }
+    let key = "${std.text.join(tries.clone(), " ")} ${std.text.join(compare.clone(), " ")}"
+    // the same searches in the last five minutes are answered from memory, with nothing asked of the site
+    let kept: Option<Market> = if tries.is_empty() { .None } else { a.shelf.get(key, utc_now()) }
+    if !tries.is_empty() && kept.is_none() {
+        if utc_now() < a.market_after {
+            r.note('i', pause_text(a.market_after - utc_now()))
+            r.looked = 2
+        } else if fetch {
+            search = move tries
+        } else {
+            r.unasked = true
+        }
+    }
+    if !j.ask && kept is .Some(m) {
+        let seen = m.clone()
+        seen.leave_out(a.cfg.hide)
+        apply_market(mut r, seen, a.pb)
+        decide(mut r, it, a.pb, a.cfg.min)
+    }
+    r.loading = j.ask || !search.is_empty()
+    hold(mut r)
+    a.log_break(text, r)
+    // asked for from the card: it stays where it is, open at its details
+    if fetch { a.card.answer(a.card.number, r.clone()) } else { a.show(r.clone(), .None) }
+    if j.ask || !search.is_empty() {
         a.next_id += 1
-        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min })
-        a.want.push(Want.Price(a.next_id, text.clone(), no_move_speed(it), it.class.clone()))
+        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min, key: move key, kept: move kept })
+        a.want.push(Want.Price(a.next_id, text.clone(), no_move_speed(it), it.class.clone(), j.ask, move search, move compare))
     }
     if r.tone != Tone.Info || r.url != "" { a.remember(text, r) }
 }
@@ -382,6 +435,11 @@ priv fn App.add_own_lines(a: App, mut r: Answer, it: Item, text: str) {
     waystone_danger(a.t, a.way, a.cfg.danger, it, text, mut r)
     let line = craft_for_me(a.t, a.affixes, a.gear, a.builds.find(a.cfg.build), a.cfg.focus, it, text)
     if line != "" { r.note('i', line) }
+}
+
+/// A card that broke a safety rule is kept, with the item and the prices, so the file can be sent instead of screenshots.
+priv fn App.log_break(a: App, text: str, r: Answer) needs { std.sys.Fs, std.sys.Clock } {
+    if r.broke != "" { log_break(a.file("rule-breaks.log"), local_now(), text, r) }
 }
 
 /// Adds a check to the list, and to the Recent window if it's open.
@@ -399,11 +457,26 @@ priv fn App.browse(mut a: App, url: str) needs { std.sys.Clock, WinCard } {
     a.timer(BROWSE, 25)
 }
 
-priv fn App.open_listings(mut a: App) needs { std.sys.Clock, WinCard } {
+priv fn App.open_listings(mut a: App) needs { std.sys.Clock, WinCard, WinTray, WinNative, WinClip, std.sys.Fs, Gdi, WinUi, WinSort } {
     let url = a.card.look.r.url.clone()
     if url == "" { return }
     a.card.dismiss()
     a.browse(url)
+}
+
+/// The click on the listings row: the same card again, this time with the trade site asked.
+priv fn App.load_listings(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
+    // StashSage is still out, and its answer would redraw the card without them
+    let number = a.card.number
+    if a.asking.any({ x => x.card == number }) {
+        a.then_list = number
+        return
+    }
+    let text = a.last_text.clone()
+    if Item.parse(a.t, text) is .Some(it) {
+        a.fetch = true
+        a.finish(text, .Some(it.clone()), true)
+    }
 }
 
 priv fn App.open_url(mut a: App) needs { std.sys.Fs, std.sys.Clock, WinCard, WinUi, WinNative, WinApp } {
@@ -559,8 +632,11 @@ priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi,
     }
 }
 
-priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray } {
-    if what == CardClick.Listings { return a.browse(a.card.look.r.url) }
+priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
+    if what == CardClick.Listings {
+        if a.card.look.r.unasked { return a.load_listings() }
+        return a.browse(a.card.look.r.url.clone())
+    }
     match a.link {
         .Swap(slot) => {
             if Item.parse(a.t, a.link_text) is .Some(it) {
@@ -579,31 +655,51 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
 }
 
 /// Takes what the background brought.
-pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray } {
+pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
     match move d {
-        .Price(id, e, line) => {
-            a.note(line)
+        .Price(id, e, line, market) => {
+            if line != "" { a.note(line) }
+            if market is .Some(m) { if m.wait > 0 { a.market_after = utc_now() + m.wait } }
+            let fresh = market.is_some()
             let i: u64 = 0
             while i < a.asking.len() && a.asking[i].id != id { i += 1 }
             if i == a.asking.len() { return }
             let q = a.asking[i].clone()
             a.asking.retain({ x => x.id != id })
-            a.asked.add(a.t, q.text, q.league, q.it, e, utc_now())
+            if e is .Some(x) { a.asked.add(a.t, q.text, q.league, q.it, x, utc_now()) }
+            if market is .Some(m) { a.shelf.put(q.key, m, utc_now()) }
+            let listings: Option<Market> = if fresh { market.clone() } else { q.kept.clone() }
             let r = q.r.clone()
+            r.loading = false
             if q.league == a.cfg.league {
-                apply(a.t, mut r, e, q.it, a.pb)
+                if e is .Some(x) { apply(a.t, mut r, x, q.it, a.pb) }
+                if listings is .Some(m) {
+                    let seen = m.clone()
+                    seen.leave_out(a.cfg.hide)
+                    apply_market(mut r, seen, a.pb)
+                }
                 decide(mut r, q.it, a.pb, q.min)
             } else {
                 // the league was changed while this was on its way
                 let old = PriceBook.load(a.t, a.file("prices"), q.league, utc_now())
                 old.zone = a.pb.zone
-                apply(a.t, mut r, e, q.it, old)
+                if e is .Some(x) { apply(a.t, mut r, x, q.it, old) }
+                if listings is .Some(m) {
+                    let seen = m.clone()
+                    seen.leave_out(a.cfg.hide)
+                    apply_market(mut r, seen, old)
+                }
                 decide(mut r, q.it, old, q.min)
             }
+            a.log_break(q.text, r)
             let shown = r.clone()
             league_ended(mut shown, a.leagues, a.cfg.league)
             a.card.answer(q.card, move shown)
             a.remember(q.text, r)
+            if a.then_list == q.card && a.card.open && a.card.number == q.card {
+                a.then_list = 0
+                a.load_listings()
+            }
         }
         .List(round, got) => {
             // from before the league was changed
@@ -752,9 +848,20 @@ priv fn background(t: Tables, parcel: u64) -> Done needs { WinHttp, std.tasks.Ta
     let job = std.hot.try_box_into_inner<Job>(parcel) ?? { return Done.Lost }
     let (league, key, w) = (job.league.clone(), job.key.clone(), job.w.clone())
     match move w {
-        .Price(id, text, no_ms, class) => {
-            let (e, line) = ask(t, text, league, key, no_ms, class)
-            Done.Price(id, move e, line)
+        .Price(id, text, no_ms, class, sage, search, compare) => {
+            let e: Option<Estimate> = .None
+            let line = ""
+            if sage {
+                let (got, said) = ask(t, text, league, key, no_ms, class)
+                e = .Some(move got)
+                line = move said
+            }
+            let market: Option<Market> = if search.is_empty() { .None } else {
+                let m = look_up(search)
+                if m.trouble == "" { look_alike(compare, mut m) }
+                .Some(move m)
+            }
+            Done.Price(id, move e, move line, move market)
         }
         .List(round, list) => Done.List(round, fetch_list(t, league, list, std.sys.Clock.wall().ns / 1000000000)),
         .Leagues => {

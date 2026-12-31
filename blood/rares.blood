@@ -122,8 +122,12 @@ pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
         let base = r.top_mods > 0 && it.ilvl >= 80
         if !base && !(r.damage_roll && (it.ilvl == 0 || it.ilvl >= 65)) { return }
         let lead = if base { "Good base" } else { "Worth a try" }
+        // an Augmentation needs a free place on the other side, which some items don't have
+        let (p, s) = it.room(1)
+        let open = it.prefixes < p || it.suffixes < s
+        if n != 1 && !open && it.room(3) == (0, 0) { return }
         r.craft_yes = true
-        if n == 1 {
+        if n == 1 && open {
             r.craft = "$lead: Augmentation, then Regal"
             r.craft_sub = "Adds 2 random mods."
             r.craft_sub.push(cost(pb, ["Orb of Augmentation", "Regal Orb"]))
@@ -135,8 +139,9 @@ pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
         return
     }
     if it.rarity != "Rare" { return }
-    let rich = r.tone == .High
-    if it.fixed() || n >= 6 {
+    let rich = r.tone == .High && r.weak.is_empty()
+    let (most_p, most_s) = it.room(3)
+    if it.fixed() || it.prefixes >= most_p && it.suffixes >= most_s {
         if rich {
             r.craft = "No, sell it as it is"
             r.craft_sub = if it.fixed() { "${locked(it)}, so it can't be changed" } else { "No room left to add a mod" }
@@ -157,7 +162,7 @@ pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
     if top < 2 && (!r.fits || r.good_mods < 2 || (r.ex > 0.0 && r.ex < 1.0)) { return }
     r.craft_yes = true
     r.craft = if rich { "Sell it, or gamble 1 Exalted Orb" } else { "Worth a gamble: 1 Exalted Orb" }
-    let kind = if it.prefixes >= 3 { "suffix" } else if it.suffixes >= 3 { "prefix" } else { "mod" }
+    let kind = if it.prefixes >= most_p { "suffix" } else if it.suffixes >= most_s { "prefix" } else { "mod" }
     r.craft_sub = "Adds 1 random $kind."
     r.craft_sub.push(cost(pb, ["Exalted Orb"]))
 }
@@ -167,16 +172,19 @@ priv fn cutoff(sl: Slot, id: str) -> f64 {
     0.0
 }
 
-priv fn missing(it: Item, sl: Slot, tot: Map<str, f64>, full: Map<str, f64>) -> str {
+/// From this level on, an item is held to what end-game buyers want. Below it, to what's good for its level.
+const END_GAME: i64 = 75
+
+priv fn missing(at: str, it: Item, sl: Slot, tot: Map<str, f64>, full: Map<str, f64>) -> str {
     if it.class == "Amulets" && full.len() > 0 {
         let lvl = whole(cutoff(sl, "lvl"))
         let spirit = whole(cutoff(sl, "spirit"))
         let life = whole(cutoff(sl, "life"))
-        return "Missing +$lvl skill levels, $spirit+ Spirit or $life+ life, which is what's good at item level ${it.ilvl}."
+        return "Missing +$lvl skill levels, $spirit+ Spirit or $life+ life, which is what's good $at."
     }
     let df = tot.get("def") ?? 0.0
     if it.class != "Body Armours" || df <= 0.0 { return "" }
-    let want = if full.contains("def") { "A good one with this base and item level ${it.ilvl} has about " } else { "Buyers want about " }
+    let want = if full.contains("def") { "A good one with this base $at has about " } else { "Buyers want about " }
     let target = def_text(it, cutoff(sl, "def") / df, true)
     "Only ${def_text(it, 1.0, false)}. $want$target."
 }
@@ -418,6 +426,17 @@ priv fn unscored(t: Tables, it: Item, league: str, tot: Map<str, f64>, mut r: An
     r.url = rare_url(t, it, .None, tot, [], league, false, "", pick, 0)
 }
 
+/// "evasion", or "base evasion" when the defence mods are good and it's the base that's low. Never "defences" beside a
+/// rating that says they're Good.
+priv fn defence_words(it: Item, good_mods: bool) -> str {
+    let have: Vec<str> = []
+    for pair in [("Armour", "armour"), ("Evasion Rating", "evasion"), ("Energy Shield", "energy shield")] {
+        if it.prop(pair.0) > 0.0 { have.push(pair.1.clone()) }
+    }
+    let what = if have.is_empty() { "defences" } else { std.text.join(have, " and ") }
+    if good_mods { "base $what" } else { what }
+}
+
 priv fn points(h: Stat, tot: Map<str, f64>) -> i64 {
     if (tot.get(h.id) ?? 0.0) >= h.great { 2 } else { 1 }
 }
@@ -452,16 +471,21 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let full = fit_to_item_level(t, it, mut sl)
     let hits: Vec<Stat> = []
     let young: Vec<Stat> = []
-    let for_lv = " at item level ${it.ilvl}"
+    let compared = it.compare_level(t)
+    let at = if compared < it.ilvl { "for level ${it.level(t)}" } else { "at item level ${it.ilvl}" }
+    let for_lv = " $at"
+    let end_game = compared <= 0 || compared >= END_GAME
     let wep = sl.stats[0].id == "dps"
     // casters' weapons too, which have no DPS of their own
     let weapon = sl.cat.starts_with("weapon.")
     let end_good = if wep { sl.stats[0].good } else { 0.0 }
-    let cap: (f64, f64) = if wep && it.rarity == "Rare" { max_dps(t, it.base, it.ilvl) } else { (0.0, 0.0) }
+    let cap: (f64, f64) = if wep && it.rarity == "Rare" { max_dps(t, it.base, it.compare_level(t)) } else { (0.0, 0.0) }
     let share = if cap.0 > 0.0 && cap.1 > 0.0 { std.num.min(1.0, cap.0 / cap.1) } else { 1.0 }
     let lower = share < 0.93
     let ok_dps = if lower { round_even(end_good * share / 5.0) * 5.0 } else { end_good }
     let early = lower && dps >= ok_dps && dps < end_good
+    r.good_dps = round_away(ok_dps).to_i64()
+    r.end_dps = round_away(end_good).to_i64()
     let eff: i64 = odd.len().to_i64()
     let young_pts: i64 = 0
     for x in sl.stats {
@@ -482,7 +506,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let must = sl.must.is_empty() || hits.any({ h => sl.must.contains(h.id) })
     let no_ms = it.class == "Boots" && !tot.contains("ms")
     if !must {
-        let msg = missing(it, sl, tot, full)
+        let msg = missing(at, it, sl, tot, full)
         if no_ms { r.note('-', "No movement speed") }
         else if it.class == "Boots" {
             let speed = whole(tot.get("ms") ?? 0.0)
@@ -490,7 +514,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
             r.note('-', "Only $speed% movement speed. $want")
         } else if msg != "" { r.note('-', msg) }
         else if wep {
-            let want = if lower { "A good one with this base and item level ${it.ilvl} has about ${whole(ok_dps)}+." }
+            let want = if lower { "A good one with this base $at has about ${whole(ok_dps)}+." }
                 else { "Buyers want about ${whole(end_good)}+." }
             r.note('-', "Only ${whole(dps)} total DPS. $want")
         } else { r.note('-', "Missing ${sl.must_text}.") }
@@ -502,14 +526,15 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     }
     let bare = !basics.is_empty() && odd.is_empty() &&
         !sl.stats.any({ x => basics.contains(x.id) && tot.contains(x.id) && (tot.get(x.id) ?? 0.0) >= x.good * 0.6 })
+    bare = bare && !r.prized
     let need = if it.class == "Rings" { "life, resistances or damage" } else { "life or resistances" }
     if bare { r.note('-', "No good $need, which is what most buyers want.") }
     r.scored = true
     r.miss = if bare { need.clone() } else if must { "" } else if it.class == "Boots" { "good movement speed" }
-        else if wep { "good DPS" } else if it.class == "Body Armours" { "high defences" } else { "a key mod buyers want" }
+        else if wep { "good DPS" } else if it.class == "Body Armours" { "high ${defence_words(it, r.good_def)}" } else { "a key mod buyers want" }
     let lv = it.level(t)
     if early {
-        r.note('+', "${whole(dps)} total DPS, strong for this base at item level ${it.ilvl}")
+        r.note('+', "${whole(dps)} total DPS, strong for this base $at")
         let end = if lv > 0 && lv < 70 { ", so this suits someone leveling (level $lv+)." } else { "." }
         r.note('i', "End-game buyers want about ${whole(end_good)}+$end")
     }
@@ -524,7 +549,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
         if count == 5 { break }
     }
     if !young.is_empty() {
-        let intro = if young.len() == hits.len() && !early && must { "Good for item level ${it.ilvl}, but end-game" } else { "End-game" }
+        let intro = if young.len() == hits.len() && !early && must { "Good $at, but end-game" } else { "End-game" }
         let want: Vec<str> = []
         for h in young {
             if want.len() == 2 { break }
@@ -588,16 +613,43 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     if (!odd.is_empty() || !tops.is_empty()) && !r.good.any({ x => x.starts_with("T1 ") }) { insert_good(mut r, 1, "T1 mod") }
     r.bad = if bare { "no life or res" } else if !must && no_ms { "no movement speed" }
         else if !must && it.class == "Boots" { "low movement speed" } else if !must && wep { "low DPS" }
-        else if !must && it.class == "Body Armours" { "low defences" } else if !must { "no key mod" }
+        else if !must && it.class == "Body Armours" && it.rarity == "Rare" { "low ${defence_words(it, r.good_def)}" } else if !must { "no key mod" }
         else if r.good.is_empty() { "no strong mods" } else { "" }
     let strong: Vec<Stat> = if bare || (must && !early && r.tone != .Low) { [] } else { strong_for_level(t, it, tot) }
     if !strong.is_empty() { leveling_notes(it, lv, strong, tot, mut r) }
-    r.junk = strong.is_empty() && odd.is_empty() && tops.is_empty() && !extra && worthless(t, it, sl, tot, used)
-    if r.junk {
+    let junk = strong.is_empty() && odd.is_empty() && tops.is_empty() && !extra && worthless(t, it, sl, tot, used) && !r.prized
+    if junk {
         r.good.clear()
         r.bad = "low rolls, nothing buyers want"
     }
-    r.fits = must
+    // What buyers look at first. Gear that's strong for its level is judged as leveling gear instead.
+    // boots, gloves and foci that are great at three other things sell without much defence
+    // the least defence worth having shrinks with the level, as much as what counts as good does
+    let end_def = full.get("def") ?? 0.0
+    let level_share = if end_def > 0.0 { cutoff(sl, "def") / end_def } else { 1.0 }
+    let carried = (it.class == "Boots" || it.class == "Gloves" || it.class == "Foci") && hits.len() >= 3
+    r.weak = if it.rarity != "Rare" || !strong.is_empty() { "" }
+        else if wep && dps > 0.0 && dps < (if end_game { sl.stats[0].good } else { ok_dps }) { "low DPS" }
+        else if (it.class == "Wands" || it.class == "Staves") && !must { "no caster stats" }
+        else if no_ms { "no movement speed" }
+        else if it.class == "Boots" && !must { "low movement speed" }
+        else if junk { "low rolls" }
+        else if df > 0.0 && df < def_floor(it.class) * level_share && !carried { "low ${defence_words(it, r.good_def)}" }
+        else { "" }
+    r.low_def = r.weak.starts_with("low ") && r.weak != "low DPS" && r.weak != "low rolls" && r.weak != "low movement speed"
+    // the card's short reason says what's wrong, even when its advice is to craft on it
+    if r.weak != "" && r.bad == "" { r.bad = r.weak.clone() }
+    // Good for its base or level is still not enough for buyers, so it isn't praised as well.
+    if r.weak == "low DPS" {
+        r.good.retain({ x => !x.ends_with(" DPS") })
+        r.lines.retain({ l => !(l.kind == '+' && l.text.contains("DPS")) && !l.text.starts_with("End-game buyers want about ") })
+        if !r.lines.any({ l => l.kind == '-' && l.text.contains(" total DPS") }) {
+            r.note('-', "Only ${whole(dps)} total DPS. Buyers want about ${whole(if end_game { end_good } else { ok_dps })}+.")
+        }
+    }
+    if r.low_def { r.good.retain({ x => !x.ends_with(" defences") }) }
+    r.special = !junk && (!odd.is_empty() || hits.any({ h => h.id == "lvl" || h.id == "spirit" }))
+    r.fits = must && r.weak.is_empty()
     r.good_mods = hits.len().to_i64() + odd.len().to_i64()
     r.top_mods = tops.len().to_i64()
     let max_level = if strong.is_empty() { 0 } else { lv + 3 }
@@ -618,7 +670,7 @@ test "tier prefix parity and unknown mod scrap guard" {
     assert top_tier(t, it, "life")
     let r = Answer {}
     rare(t, it, PriceBook {}, "Test", mut r)
-    assert !r.junk
+    assert r.weak != "low rolls"
 }
 
 
@@ -712,4 +764,78 @@ test "a blue weapon under item level 80 with a top physical roll says craft it" 
     it.mods = [Mod { key: "#% increased physical damage", kind: "prefix", tier: 6, v: [40.0] }]
     rare(t, it, PriceBook {}, "Test", mut r)
     assert !r.craft_yes
+}
+
+test "what end-game buyers skip is never priced, however high StashSage guesses" {
+    let t = Tables.load("", "", "", "", "")?
+    let guess = Estimate { a: 400.0, b: 400.0, div_ex: 240.0, chaos_ex: 11.0, cur: 'd' }
+    let bow = "Item Class: Bows\nRarity: Rare\nDoom Song\nRider Bow\n--------\nPhysical Damage: 60-100\nAttacks per Second: 1.20\n--------\nItem Level: 81"
+    let coat = "Item Class: Body Armours\nRarity: Rare\nDoom Coat\nPlate\n--------\nArmour: 600\n--------\nItem Level: 81\n--------\n+180 to maximum Life\n+40% to Fire Resistance\n+35% to Cold Resistance"
+    for case in [(bow.clone(), "low DPS"), (coat, "low armour")] {
+        let it = Item.parse(t, case.0).get()?
+        let r = Answer {}
+        rare(t, it, PriceBook {}, "Test", mut r)
+        apply(t, mut r, guess, it, PriceBook {})
+        decide(mut r, it, PriceBook {}, 10.0)
+        assert r.weak == case.1 && r.act != "Sell" && r.price == "" && !r.big.contains("divine") && !r.big.contains("chaos")
+    }
+    // the same bow with the damage buyers want keeps its price
+    let strong = Item.parse(t, bow.replace("60-100", "250-420")).get()?
+    let r = Answer {}
+    rare(t, strong, PriceBook {}, "Test", mut r)
+    apply(t, mut r, guess, strong, PriceBook {})
+    assert r.weak == "" && r.price != ""
+}
+
+test "a low-roll weapon StashSage puts at 9 to 100 chaos shows neither number" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = "Item Class: Bows\nRarity: Rare\nDoom Song\nRider Bow\n--------\nPhysical Damage: 20-40\nAttacks per Second: 1.20\n--------\nItem Level: 81\n--------\n{ Suffix Modifier \"x\" (Tier: 8) }\n+40 to Accuracy Rating"
+    let it = Item.parse(t, text).get()?
+    let cases: Vec<(f64, f64)> = [(99.0, 1100.0), (1100.0, 99.0), (1100.0, 1100.0)]
+    for pair in cases {
+        let r = Answer {}
+        rare(t, it, PriceBook {}, "Test", mut r)
+        apply(t, mut r, Estimate { a: pair.0, b: pair.1, div_ex: 240.0, chaos_ex: 11.0, count: 3, cur: 'c' }, it, PriceBook {})
+        decide(mut r, it, PriceBook {}, 10.0)
+        assert r.act == "Check" && r.price == "" && !r.big.contains("chaos")
+    }
+}
+
+test "a weapon under the end-game DPS line is never also praised for its DPS" {
+    // Gemini Bow and its damage tiers, as in data/weapons.txt
+    let t = Tables.load("", "Gemini Bow\t55.5\t0\t1.15\t4\t785\n@4\t46\t20.5\t1.34\t0.44\t30.5\t26\t31.5\t0.19\n@4\t60\t33\t1.54\t0.54\t57.5\t48.5\t56.5\t0.19\n@4\t75\t52.5\t1.69\t0.74\t107\t87.5\t103\t0.19\n", "", "", "")?
+    let met: u64 = 0
+    for base in ["Gemini Bow"] {
+        for level in [45i64, 60, 70, 81] {
+            for high in 6..40 {
+                let text = "Item Class: Bows\nRarity: Rare\nDoom Song\n$base\n--------\nPhysical Damage: ${high * 6}-${high * 10}\nAttacks per Second: 1.20\n--------\nItem Level: $level"
+                let it = Item.parse(t, text).get()?
+                let r = Answer {}
+                rare(t, it, PriceBook {}, "Test", mut r)
+                if r.weak != "low DPS" { continue }
+                met += 1
+                assert !r.good.any({ x => x.ends_with(" DPS") })
+                assert !r.lines.any({ l => l.kind == '+' && l.text.contains("DPS") })
+            }
+        }
+    }
+    assert met > 0
+}
+
+test "an amulet whose implicit takes a suffix away is full at three prefixes and two suffixes" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, "Item Class: Amulets\nRarity: Rare\nLoath Noose\nDistorted Amulet\n--------\nItem Level: 70\n--------\n{ Implicit Modifier }\n-1 Suffix Modifier allowed\n--------\n{ Prefix Modifier \"a\" (Tier: 8) }\n+24(21-24) to maximum Energy Shield\n{ Prefix Modifier \"b\" (Tier: 1) }\n+50(47-50) to Spirit\n{ Prefix Modifier \"c\" (Tier: 4) }\n30(27-32)% increased Evasion Rating\n{ Suffix Modifier \"d\" (Tier: 7) }\n+8(8-10) to all Attributes\n{ Suffix Modifier \"e\" (Tier: 6) }\n+15(13-16) to Dexterity") ?? Item {}
+    assert it.more_suffixes == -1 && it.room(3) == (3, 2)
+    let r = Answer { fits: true, good_mods: 3 }
+    craft(t, mut r, it, PriceBook {})
+    assert !r.craft_yes
+}
+
+test "low DPS is judged against end-game only on an end-game item" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { ilvl: 80 }
+    it.props.insert("Requires", "Level 51")
+    assert it.compare_level(t) == 64 && it.compare_level(t) < END_GAME
+    it.props.insert("Requires", "Level 65")
+    assert it.compare_level(t) == 80 && it.compare_level(t) >= END_GAME
 }

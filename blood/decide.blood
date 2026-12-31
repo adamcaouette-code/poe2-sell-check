@@ -67,6 +67,7 @@ pub fn decide(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         }
     }
     explain(mut r)
+    final_check(mut r, pb, min)
 }
 
 priv fn only_sells(ex: f64, min: f64, price: str, other: str) -> str {
@@ -103,9 +104,30 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         say(mut r, "Check", "", why)
         return
     }
+    // Nobody buys these, whatever sellers ask. A doubt still comes first: breaking an item can't be undone.
+    if !r.weak.is_empty() && r.doubt.is_empty() && it.hidden == 0 {
+        skip(mut r, pb, min, scrap)
+        return
+    }
+    if r.live && r.ask is .Some(m) {
+        let price = m.show_text()
+        if it.hidden > 0 { say(mut r, "Check", price, "It has a hidden mod") }
+        else if sources_apart(r, min) {
+            let both = evidence(r, pb)
+            say(mut r, "Check", both, "Price sources disagree")
+        }
+        else if m.ex < min { say(mut r, "Check", price, "Items as good are listed below your minimum") }
+        else { say(mut r, "Sell", price, "Recommended from live listings") }
+        return
+    }
     let ex = if r.ask is .Some(m) { m.ex } else { 0.0 }
     if ex <= 0.0 {
         without_price(mut r, it, look, scrap)
+        // a source said something, or a mod is good: not ours to destroy
+        if destroys(r.act) && (top_price(r) > min || r.prized) {
+            let both = evidence(r, pb)
+            say(mut r, "Check", both, if r.prized { "Good stats, and no price to go by" } else { "Prices say it may sell" })
+        }
         return
     }
     let price = if r.price.starts_with("Under") { "under 1 exalted" } else if r.ask is .Some(m) { if m.count < 1.0 { "under 1 exalted" } else { m.show_text() } } else { "" }
@@ -114,28 +136,16 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     let half_divine = if div_ex > 0.0 { div_ex * 0.5 } else { std.f64.MAX }
     let two = r.lo > 0.0 && r.hi > 0.0
     let both = if two { span(r.lo, r.hi, div_ex, chaos_ex, ' ', false).0 } else { "" }
-    // Nobody buys these, whatever sellers ask. Only a price far above the minimum is worth a second look.
-    if r.junk && r.doubt.is_empty() && !scrap.act.is_empty() {
-        // real listings that are all cheap outweigh a model that guessed far higher
-        let cheap = r.listed > 0.0 && ex.max(r.listed) <= floor * 3.0
-        let high = r.hi > floor * 3.0
-        if cheap || ex.max(r.hi) <= floor * 3.0 {
-            say(mut r, scrap.act, scrap.big, only_sells(ex, min, price, "Unlikely to sell for $price"))
-            if high {
-                insert_line(mut r, 0, Line { kind: 'i', text: "StashSage's model guessed far higher, but similar items are listed for much less." })
-            } else if ex >= min {
-                insert_line(mut r, 0, Line { kind: 'i', text: "StashSage goes by what sellers ask, and people ask that much for bad items too." })
-            }
-        } else {
-            say(mut r, "Check", if two { both } else { price }, "That's high for these mods")
-        }
-        return
-    }
     let doubt = if !r.doubt.is_empty() { r.doubt.clone() } else if r.varies { "Yours has its own mods" } else { "" }
     // an average isn't what this one is worth, so it never looks like a price
     let shown = if r.price.starts_with("Average") { "avg. $price" } else { price.clone() }
     // Nothing is scrapped because of rounding: the estimate as it came has to be under the line too.
     if ex.max(r.ex) < floor {
+        if top_price(r) > min {
+            let all = evidence(r, pb)
+            say(mut r, "Check", all, "Price sources disagree")
+            return
+        }
         // Breaking an item can't be undone, so any real doubt comes first.
         if two && r.hi >= floor {
             say(mut r, "Check", both, "Estimates disagree")
@@ -160,7 +170,10 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         say(mut r, "Check", shown, doubt)
     } else if two && r.hi > r.lo * (if r.hi >= half_divine { 3.0 } else { 4.0 }) {
         say(mut r, "Check", both, "Estimates are far apart")
-    } else if look || r.sure == "Check first" {
+    } else if sources_apart(r, min) {
+        let all = evidence(r, pb)
+        say(mut r, "Check", all, "Price sources disagree")
+    } else if look || r.sure == "Check first" || !r.miss.is_empty() {
         let why = if r.miss.is_empty() { "Its mods are worth a closer look" } else { "Missing ${r.miss}" }
         say(mut r, "Check", price, why)
     } else {
@@ -171,7 +184,38 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     }
 }
 
-priv fn two_estimates(l: Line) -> bool { l.text.starts_with("Two estimates disagree") || l.text.starts_with("Middle of two estimates") }
+/// An item end-game buyers skip: no estimate is shown as what it's worth.
+priv fn skip(mut r: Answer, pb: PriceBook, min: f64, scrap: Scrapped) {
+    let floor = min.max(scrap.value)
+    let top = top_price(r)
+    let all = evidence(r, pb)
+    let guess = if r.ask is .Some(m) { if m.ex >= floor { m.show_text() } else { "" } } else { "" }
+    r.tone = Tone.Low
+    r.verdict = "PROBABLY LOW VALUE"
+    r.ex = 0.0
+    r.ask = .None
+    r.price = ""
+    r.drop = ""
+    r.lines.retain({ l => !(two_estimates(l) || l.text.starts_with("You're asking ") || l.text.ends_with("Check the listings first.")) })
+    if guess != "" {
+        insert_line(mut r, 0, Line { kind: 'i', text: "StashSage says about $guess, but that's what sellers ask. End-game buyers skip items with ${r.weak}." })
+    }
+    let flaw = cap_first(r.weak)
+    if top > min {
+        r.tone = Tone.Maybe
+        r.verdict = "CHECK BEFORE SELLING"
+        // low defences only lower confidence, so the sources' figure stands; anything buyers skip shows no price
+        say(mut r, "Check", if r.low_def { all.clone() } else { "" }, "$flaw, but prices say it may sell")
+    } else if r.special {
+        say(mut r, "Check", "", "$flaw. Only its special mod could sell it")
+    } else if top <= 0.0 && (r.prized || r.low_def) {
+        say(mut r, "Check", "", "$flaw, and no price to go by")
+    } else {
+        say(mut r, scrap.act, scrap.big, "$flaw. Not worth listing")
+    }
+}
+
+fn two_estimates(l: Line) -> bool { l.text.starts_with("Two estimates disagree") || l.text.starts_with("Middle of two estimates") }
 
 /// The explanation behind the card's reason comes first when it's opened, and says nothing the card already says.
 priv fn explain(mut r: Answer) {

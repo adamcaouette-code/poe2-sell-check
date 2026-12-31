@@ -1,0 +1,103 @@
+/// The safety rules every card follows. `decide` puts them into practice where each verdict is made, and
+/// `final_check` runs last on every card: if it ever has to step in, something upstream is wrong and it's logged.
+namespace sellcheck
+
+/// Acting on one of these can't be taken back.
+pub fn destroys(act: str) -> bool { act == "Salvage" || act == "Disenchant" || act == "Vendor" }
+
+/// The most any source says it could get, in exalted. 0 if none said anything.
+pub fn top_price(r: Answer) -> f64 {
+    let top = r.ex
+    if r.ask is .Some(m) { top = top.max(m.ex) }
+    for p in r.proof { top = top.max(p.1) }
+    top
+}
+
+/// The lowest and highest of the sources that priced items like this one. Listings from a looser search are left out.
+priv fn spread(r: Answer) -> (f64, f64) {
+    let low: f64 = 0.0
+    let high: f64 = 0.0
+    for p in r.proof {
+        if p.0 == LOOSE || p.1 <= 0.0 { continue }
+        if low <= 0.0 || p.1 < low { low = p.1 }
+        high = high.max(p.1)
+    }
+    (low, high)
+}
+
+/// Listings from a looser search: enough to stop an item being destroyed, not to argue with a price.
+pub const LOOSE: str = "looser listings"
+
+/// The sources are too far apart to pick one price.
+pub fn sources_apart(r: Answer, min: f64) -> bool {
+    let (low, high) = spread(r)
+    high > min && high > low * 4.0
+}
+
+/// What the sources say, as the card's main price: "8 to 12 chaos", or one figure when they match.
+pub fn evidence(r: Answer, pb: PriceBook) -> str {
+    let (low, high) = spread(r)
+    if high <= 0.0 { high = top_price(r) }
+    if high <= 0.0 { return "" }
+    if low <= 0.0 { low = high }
+    let (div_ex, chaos_ex) = r.rates(pb)
+    let both = span(low, high, div_ex, chaos_ex, ' ', false).0
+    if both != "" { both } else { quote(high, div_ex, chaos_ex, ' ', false).map_or("", { move m => m.show_text() }) }
+}
+
+/// The rule the card breaks, in the card's words. Empty if it follows them all.
+pub fn broken(r: Answer, min: f64) -> str {
+    let top = top_price(r)
+    if destroys(r.act) {
+        if top > min { return "Prices say it may sell" }
+        if r.wait || r.loading { return "Still checking prices" }
+        if top <= 0.0 && r.prized { return "Good stats, and no price to go by" }
+        if top <= 0.0 && r.low_def { return "Low defences alone don't make it worthless" }
+    }
+    if r.act == "Sell" && sources_apart(r, min) { return "Price sources disagree" }
+    let why = std.text.lower(r.why)
+    if r.good_def && why.contains("low defences") { return "Its defence mods are good" }
+    if r.prized && (why.contains("nothing buyers want") || why.contains("no strong mods")) { return "Some of its mods are good" }
+    ""
+}
+
+/// Nothing is destroyed while an answer is still on its way.
+pub fn hold(mut r: Answer) {
+    if !r.loading || !destroys(r.act) { return }
+    r.act = "Check"
+    r.big = ""
+    r.why = "Still checking prices"
+}
+
+pub fn final_check(mut r: Answer, pb: PriceBook, min: f64) {
+    r.broke = broken(r, min)
+    if r.broke == "" { return }
+    r.big = evidence(r, pb)
+    r.act = "Check"
+    r.why = r.broke.clone()
+    r.tone = Tone.Maybe
+    r.verdict = "CHECK BEFORE SELLING"
+}
+
+/// Kept on this PC only. The newest 2000 lines.
+pub fn log_break(file: str, now: i64, text: str, r: Answer) needs { std.sys.Fs } {
+    if file == "" { return }
+    let old = lines(file, 1 << 20)
+    let keep: Vec<str> = []
+    for i in (if old.len() > 2000 { old.len() - 2000 } else { 0 })..old.len() { keep.push(old[i].clone()) }
+    keep.push("=== ${stamp(now)} v$VERSION  ${r.broke}")
+    keep.push("card: ${r.act} ${r.big} | ${r.why}")
+    for p in r.proof { keep.push("price: ${p.0} = ${short(p.1)} exalted") }
+    for l in std.text.lines(text) { keep.push(l.clone()) }
+    let _ = save_lines(file, keep)
+}
+
+test "the last check turns a card that breaks a rule into CHECK, and says why" {
+    let pb = PriceBook {}
+    let r = Answer { act: "Salvage", big: "1 shard", why: "Low defences", proof: [("StashSage", 160.0)], div_ex: 240.0, chaos_ex: 11.0 }
+    final_check(mut r, pb, 1.0)
+    assert r.act == "Check" && r.broke == "Prices say it may sell" && !r.big.contains("shard")
+    let junk = Answer { act: "Salvage", big: "1 shard", proof: [("StashSage", 0.4)] }
+    final_check(mut junk, pb, 1.0)
+    assert junk.act == "Salvage" && junk.broke == ""
+}
