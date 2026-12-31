@@ -2,8 +2,8 @@ namespace sellcheck
 
 const WAY_TIER: str = r"Waystone \(Tier (\d+)\)"
 /// Mods the DPS and defence filters already ask for.
-const IN_DPS: str = r"^adds # to # \w+ damage$|^#% increased physical damage$|^#% increased attack speed$"
-const IN_DEF: str = r"^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$|^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$"
+pub const IN_DPS: str = r"^adds # to # \w+ damage$|^#% increased physical damage$|^#% increased attack speed$"
+pub const IN_DEF: str = r"^#% increased (armour|evasion|energy shield)( rating)?(, evasion| and evasion| and energy shield)*( rating)?$|^# to (armour|evasion rating|maximum energy shield|maximum runic ward)$"
 priv fn query_patterns() -> Vec<str> { [WAY_TIER, IN_DPS, IN_DEF] }
 
 priv fn field(key: str, move value: std.json.Value) -> std.json.Value {
@@ -18,8 +18,8 @@ priv fn json_list(move items: Vec<std.json.Value>) -> std.json.Value {
     .List(move values)
 }
 
-priv fn option_filter(s: str) -> std.json.Value { field("option", .Str(s.clone())) }
-priv fn at_least(v: f64) -> std.json.Value {
+fn option_filter(s: str) -> std.json.Value { field("option", .Str(s.clone())) }
+fn at_least(v: f64) -> std.json.Value {
     field("min", .Number(std.json.Number { text: fmt(v, 2, false) }))
 }
 pub fn filters(move f: std.json.Value) -> std.json.Value { field("filters", move f) }
@@ -49,8 +49,8 @@ pub fn trade_url(league: str, move q: std.json.Value) -> str {
 }
 
 priv fn corruption(it: Item, mut misc: std.json.ObjectBuilder) {
-    if !it.corrupted { misc.push("corrupted", option_filter("false")) }
-    else if !it.twice { misc.push("twice_corrupted", option_filter("false")) }
+    misc.push("corrupted", option_filter(if it.corrupted { "true" } else { "false" }))
+    if it.corrupted { misc.push("twice_corrupted", option_filter(if it.twice { "true" } else { "false" })) }
 }
 
 pub fn same_corruption(it: Item, mut f: std.json.ObjectBuilder) {
@@ -147,6 +147,19 @@ priv fn ranked_mods(t: Tables, it: Item, rolls: bool) -> Vec<u64> {
     ids
 }
 
+priv fn all_explicit(it: Item) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    for i in 0..it.mods.len() { if it.mods[i].explicit() { ids.push(i) } }
+    ids
+}
+
+fn level_filter(t: Tables, it: Item) -> Vec<std.json.Value> {
+    let .Some(i) = best_mod(t, it, "lvl") else { return [] }
+    let m = it.mods[i]
+    let ids = t.trade_ids.get_cloned(m.key) ?? ""
+    [stat_filter(ids.split(",")[0].clone(), mod_value(m), false, false)]
+}
+
 priv fn best_mod(t: Tables, it: Item, id: str) -> Option<u64> {
     let best: Option<u64> = .None
     let value = 0.0
@@ -224,7 +237,9 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
     let dps = it.dps(true)
     if dps > 0.0 && !asks(eq, "dps") { eq.push("dps", at_least(std.f64.floor(dps * 0.9))) }
     if (n == 0 || sl.is_none()) && it.class != "Waystones" {
-        let choices = if pick.is_empty() { ranked_mods(t, it, true) } else { pick.clone() }
+        // a blue item's two stats sell as a pair, so both are asked for, dull or not
+        let pair = it.rarity == "Magic" && sl.is_none()
+        let choices = if pair { all_explicit(it) } else if pick.is_empty() { ranked_mods(t, it, true) } else { pick.clone() }
         let count: u64 = 0
         for i in choices {
             if count == 3 { break }
@@ -256,9 +271,13 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
     }
     q.push("stats", finish_query(mut search, t, it, tick))
     let tf = std.json.object()
-    tf.push("rarity", option_filter(if blue { "magic" } else { "nonunique" }))
+    tf.push("rarity", option_filter(if blue { "magic" } else if it.rarity == "Rare" { "rare" } else { "nonunique" }))
     if blue && it.ilvl >= 80 { tf.push("ilvl", at_least(if it.ilvl >= 82 { 82.0 } else { 80.0 })) }
-    if sl is .Some(slot) { tf.push("category", option_filter(slot.cat)) }
+    if sl is .Some(slot) {
+        tf.push("category", option_filter(slot.cat))
+        let own = site_base(t, it)
+        if own != "" { q.push("type", .Str(own.clone())) }
+    }
     else if it.class == "Charms" { tf.push("category", option_filter("flask.charm")) }
     else if t.rx.groups(WAY_TIER, "${it.base} ${it.name}") is .Some(ws) { q.push("type", .Str(ws[0].clone())) }
     else if base != "" { q.push("type", .Str(base.clone())) }
@@ -274,6 +293,257 @@ priv fn rare_url(t: Tables, it: Item, sl: Option<Slot>, tot: Map<str, f64>, move
     same_corruption(it, mut f)
     q.push("filters", f.finish())
     trade_url(league, q.finish())
+}
+
+/// How close to your own numbers a listing has to come, and how close once that finds too few.
+const NEAR: f64 = 0.9
+const LOOSER: f64 = 0.8
+/// The share of a weapon's DPS from which it counts as that kind of weapon.
+const MOSTLY: f64 = 0.6
+
+/// One stat the search asks for: the site's ids for it, your value, and whether it keeps decimals.
+priv struct Sought {
+    priv ids: str
+    priv value: f64
+    priv exact: bool
+}
+
+/// A defence stat has one ID on armour and another everywhere else. Asking for both makes the site's "too complex".
+priv fn one_id(it: Item, key: str, ids: str) -> str {
+    let cut = ids.find(",") ?? std.u64.MAX
+    if cut == std.u64.MAX || !(key.contains("armour") || key.contains("evasion") || key.contains("energy shield")) { return ids.clone() }
+    let worn = it.prop("Armour") > 0.0 || it.prop("Evasion Rating") > 0.0 || it.prop("Energy Shield") > 0.0
+    if worn { ids[..cut].clone() } else { ids[cut + 1..].clone() }
+}
+
+/// Stats buyers count on any piece, whatever their tier.
+/// Part of a weapon's DPS, but buyers filter on it by name, so it's asked for as well.
+const PHYS_PCT: str = "#% increased physical damage"
+priv fn counted(key: str) -> bool { key == PHYS_PCT || key == "# to maximum life" || key.ends_with("resistance") || key.ends_with("resistances") }
+
+/// What the card rates Good or Mid, and any life or resistances. A weapon's damage mods are left to its DPS.
+priv fn sought(t: Tables, it: Item, sl: Slot, weapon: bool) -> Vec<Sought> {
+    let out: Vec<Sought> = []
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if !m.explicit() || (weapon && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT) { continue }
+        let rating = rate(t, it, .Some(sl.clone()), i)
+        if rating != "Good" && rating != "Mid" && !counted(m.key) { continue }
+        let ids = one_id(it, m.key, t.trade_ids.get_cloned(m.key) ?? continue)
+        let value = if positive_mod(m) { mod_value(m) } else { 0.0 }
+        // the same stat twice on an item is one total on the site
+        let same = false
+        for s in mut out { if s.ids == ids { s.value += value; same = true } }
+        if !same { out.push(Sought { ids: move ids, value, exact: decimals(m) }) }
+    }
+    out
+}
+
+priv fn near(v: f64, pct: f64, exact: bool) -> f64 {
+    if exact { std.f64.floor(v * pct * 100.0 + 1e-9) / 100.0 } else { std.f64.floor(v * pct + 0.5) }
+}
+
+/// The base to search for. Empty for a blue item whose base isn't known: its whole name would be refused by the site.
+priv fn site_base(t: Tables, it: Item) -> str {
+    if it.rarity != "Magic" || t.bases.contains(it.base) { it.base.clone() } else { "" }
+}
+
+/// A search for items like this one that asks for `need` of the stats.
+priv fn match_url(base: str, it: Item, sl: Slot, stats_sought: Vec<Sought>, need: u64, pct: f64, dps: f64, league: str, max_level: i64) -> str {
+    let q = new_query()
+    if need == stats_sought.len() {
+        let search = SearchMods {}
+        for s in stats_sought { add_stat(mut search, s.ids, near(s.value, pct, s.exact), s.exact) }
+        let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
+        groups.append_cloned(search.groups)
+        q.push("stats", json_list(move groups))
+    } else {
+        let any: Vec<std.json.Value> = []
+        for s in stats_sought { for id in s.ids.split(",") { any.push(stat_filter(id, near(s.value, pct, s.exact), s.exact, false)) } }
+        q.push("stats", json_list([group("count", need, move any)]))
+    }
+    let tf = std.json.object()
+    tf.push("rarity", option_filter(if it.rarity == "Magic" { "magic" } else { "rare" }))
+    tf.push("category", option_filter(sl.cat))
+    let f = std.json.object()
+    if base != "" { q.push("type", .Str(base.clone())) }
+    f.push("type_filters", filters(tf.finish()))
+    let eq = std.json.object()
+    // the site counts weapons at 20% quality, as `dps` does here
+    if dps > 0.0 { eq.push("dps", at_least(near(dps, pct, false))) }
+    // a socket from corruption, or one more than usual, is part of what it's worth
+    let so = it.sockets("S")
+    if so > 0 && (it.corrupted || so > normal_sockets(it.class)) { eq.push("rune_sockets", at_least(so.to_f64())) }
+    if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
+    if max_level > 0 { f.push("req_filters", filters(field("lvl", field("max", std.json.Value.from_i64(max_level))))) }
+    same_corruption(it, mut f)
+    // only coins the card can read and compare, or the cheapest results are all small orbs
+    f.push("trade_filters", filters(field("price", option_filter("exalted_chaos_divine"))))
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+/// The searches for listings like this item, strictest first. Each asks for no more than the one before.
+/// The first two ask for every stat; after that one stat fewer each time, never under two. A weapon's DPS always stays.
+pub fn match_searches(t: Tables, it: Item, sl: Slot, league: str, max_level: i64) -> Vec<str> {
+    let dps = it.dps(true)
+    let found = sought(t, it, sl, dps > 0.0)
+    let n = found.len()
+    if n == 0 && dps <= 0.0 { return [] }
+    let out: Vec<str> = []
+    out.push(match_url(site_base(t, it), it, sl, found, n, NEAR, dps, league, max_level))
+    out.push(match_url(site_base(t, it), it, sl, found, n, LOOSER, dps, league, max_level))
+    let need = n
+    while need > std.num.min(2, n) {
+        need -= 1
+        out.push(match_url(site_base(t, it), it, sl, found, need, LOOSER, dps, league, max_level))
+    }
+    out
+}
+
+/// The searches a price may come from, strictest first. Unlike the listings search these compare the whole item:
+/// its total DPS or defences, sockets, and every stat rated Good or Mid. There is no looser step than "every Good stat",
+/// because the cheapest of things merely a bit like yours says nothing about what yours is worth.
+pub fn price_searches(t: Tables, it: Item, sl: Slot, league: str) -> Vec<str> {
+    let dps = it.dps(true)
+    let weapon = dps > 0.0
+    let good: Vec<Sought> = []
+    let both: Vec<Sought> = []
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if !m.explicit() || (weapon && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT) || (!weapon && t.rx.is(IN_DEF, m.key)) { continue }
+        let rating = rate(t, it, .Some(sl.clone()), i)
+        if rating != "Good" && rating != "Mid" && !counted(m.key) { continue }
+        let ids = one_id(it, m.key, t.trade_ids.get_cloned(m.key) ?? continue)
+        let value = if positive_mod(m) { mod_value(m) } else { 0.0 }
+        both.push(Sought { ids: ids.clone(), value, exact: decimals(m) })
+        if rating == "Good" { good.push(Sought { ids: move ids, value, exact: decimals(m) }) }
+    }
+    let out: Vec<str> = [compare_url(site_base(t, it), it, sl, both, dps, league)]
+    if good.len() < both.len() { out.push(compare_url(site_base(t, it), it, sl, good, dps, league)) }
+    out
+}
+
+priv fn compare_url(base: str, it: Item, sl: Slot, stats_sought: Vec<Sought>, dps: f64, league: str) -> str {
+    let q = new_query()
+    let search = SearchMods {}
+    for s in stats_sought { add_stat(mut search, s.ids, near(s.value, NEAR, s.exact), s.exact) }
+    let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
+    groups.append_cloned(search.groups)
+    q.push("stats", json_list(move groups))
+    let eq = std.json.object()
+    if dps > 0.0 {
+        eq.push("dps", at_least(std.f64.floor(dps * 0.95)))
+        // a weapon that is mostly one kind of damage is only comparable with others that are
+        for l in it.dps_lines() {
+            let (key, at_max) = if l.0 == "Physical DPS" { ("pdps", l.1.to_f64() * it.q_scale()) }
+                else if l.0 == "Elemental DPS" { ("edps", l.1.to_f64()) } else { continue }
+            if at_max >= dps * MOSTLY { eq.push(key, at_least(std.f64.floor(at_max * 0.95))) }
+        }
+    } else {
+        for pair in [("Armour", "ar"), ("Evasion Rating", "ev"), ("Energy Shield", "es")] {
+            let p = it.prop(pair.0)
+            if p > 0.0 { eq.push(pair.1, at_least(std.f64.floor(p * it.q_scale() * 0.95))) }
+        }
+    }
+    if it.sockets("S") > 0 { eq.push("rune_sockets", at_least(it.sockets("S").to_f64())) }
+    let tf = std.json.object()
+    tf.push("rarity", option_filter(if it.rarity == "Magic" { "magic" } else { "rare" }))
+    tf.push("category", option_filter(sl.cat))
+    let f = std.json.object()
+    if base != "" { q.push("type", .Str(base.clone())) }
+    f.push("type_filters", filters(tf.finish()))
+    if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
+    same_corruption(it, mut f)
+    f.push("trade_filters", filters(field("price", option_filter("exalted_chaos_divine"))))
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+test "a price is compared on the whole item, never on a looser search than its Good stats" {
+    let t = search_tables()
+    let it = Item.parse(t, "Item Class: Shields\nRarity: Rare\nMind Rook\nBaroque Targe\n--------\nArmour: 300\nEvasion Rating: 280\nQuality: +20%\n--------\nItem Level: 80\n--------\n{ Suffix Modifier \"c\" (Tier: 1) }\n+37(36-40)% to Lightning Resistance\n{ Suffix Modifier \"d\" (Tier: 4) }\n+27(26-30)% to Fire Resistance") ?? Item {}
+    let u = price_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test").map({ x => decoded(x) })
+    assert u.len() == 2 && u[0].contains("explicit.light") && u[0].contains("explicit.fire")
+    assert u[1].contains("explicit.light") && !u[1].contains("explicit.fire")
+    for x in u { assert x.contains(r#""ar":{"min":285}"#) && x.contains(r#""ev":{"min":266}"#) }
+}
+
+test "a weapon is priced against its own kind of damage, whichever that is" {
+    let t = search_tables()
+    let head = "Item Class: Daggers\nRarity: Rare\nMorbid Impaler\nRitual Dagger\n--------\nQuality: +20%\n"
+    let asked: Vec<str> = []
+    for damage in ["Physical Damage: 138-296", "Physical Damage: 20-40\nLightning Damage: 5-400", "Physical Damage: 100-200\nCold Damage: 100-200"] {
+        let it = Item.parse(t, "$head$damage\nAttacks per Second: 1.79\n--------\nItem Level: 81") ?? Item {}
+        asked.push(decoded(price_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test")[0].clone()))
+    }
+    assert asked[0].contains(r#""pdps":{"min":"#) && !asked[0].contains("edps")
+    assert asked[1].contains(r#""edps":{"min":"#) && !asked[1].contains("pdps")
+    assert !asked[2].contains("pdps") && !asked[2].contains("edps")
+}
+
+priv fn searched(t: Tables, text: str) -> Vec<str> {
+    let it = Item.parse(t, text) ?? Item {}
+    match_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test", 0).map({ u => decoded(u) })
+}
+
+priv fn search_tables() -> Tables {
+    let t = Tables.load("", "", "", "", "") ?? Tables {}
+    for pair in [("# to armour", "explicit.ar"), ("# to evasion rating", "explicit.ev"), ("#% to lightning resistance", "explicit.light"),
+        ("#% to fire resistance", "explicit.fire"), ("#% reduced attribute requirements", "explicit.req"), ("#% increased physical damage", "explicit.phys"),
+        ("#% increased attack speed", "explicit.as"), ("# to level of all melee skills", "explicit.lvl"), ("# to maximum life", "explicit.life"), ("# to strength", "explicit.str")] {
+        t.trade_ids.insert(pair.0.clone(), pair.1.clone())
+    }
+    t
+}
+
+test "a shield is searched by its Good, Mid and resistance stats at about 90%, then loosened a step at a time" {
+    let u = searched(search_tables(), "Item Class: Shields\nRarity: Rare\nMind Rook\nBaroque Targe\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"a\" (Tier: 2) }\n+104(101-110) to Armour\n{ Prefix Modifier \"b\" (Tier: 2) }\n+104(101-110) to Evasion Rating\n{ Suffix Modifier \"c\" (Tier: 1) }\n+37(36-40)% to Lightning Resistance\n{ Suffix Modifier \"d\" (Tier: 4) }\n+27(26-30)% to Fire Resistance\n{ Suffix Modifier \"e\" (Tier: 1) }\n20% reduced Attribute Requirements")
+    assert u.len() == 4
+    assert u[0].contains(r#""filters":[{"id":"explicit.ar","value":{"min":94},"disabled":false},{"id":"explicit.ev","value":{"min":94},"disabled":false},{"id":"explicit.light","value":{"min":33},"disabled":false},{"id":"explicit.fire","value":{"min":24},"disabled":false}]"#)
+    assert u[0].contains(r#""category":{"option":"armour.shield"}"#) && !u[0].contains("explicit.req")
+    assert !u[0].contains("equipment_filters") && u[0].contains("\"type\":\"Baroque Targe\"")
+    assert u[0].contains(r#""price":{"option":"exalted_chaos_divine"}"#)
+    assert u[1].contains(r#""id":"explicit.ar","value":{"min":83}"#)
+    assert u[2].contains(r#""type":"count","value":{"min":3}"#)
+}
+
+test "a corrupted helm is compared with corrupted rares that have its sockets, life and resistances" {
+    let t = search_tables()
+    let it = Item.parse(t, "Item Class: Helmets\nRarity: Rare\nDoom Crown\nHood\n--------\nEvasion Rating: 400\n--------\nSockets: S S\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"a\" (Tier: 1) }\n+150(140-160) to Evasion Rating\n{ Prefix Modifier \"b\" (Tier: 6) }\n+50(40-59) to maximum Life\n{ Suffix Modifier \"c\" (Tier: 7) }\n+12(11-15)% to Fire Resistance\n--------\nCorrupted") ?? Item {}
+    let u = match_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test", 0).map({ x => decoded(x) })
+    assert u[0].contains("explicit.ev") && u[0].contains("explicit.life") && u[0].contains("explicit.fire")
+    assert u[0].contains(r#""rarity":{"option":"rare"}"#) && u[0].contains(r#""corrupted":{"option":"true"}"#) && u[0].contains(r#""rune_sockets":{"min":2}"#)
+}
+
+test "a defence stat is searched once, by the ID that fits the item" {
+    let t = search_tables()
+    t.trade_ids.insert("# to evasion rating", "explicit.local,explicit.global")
+    let head = "Item Class: Helmets\nRarity: Rare\nDoom Crown\nHood\n--------\n"
+    let mods = "Item Level: 80\n--------\n{ Prefix Modifier \"a\" (Tier: 1) }\n+150(140-160) to Evasion Rating"
+    let worn = Item.parse(t, "${head}Evasion Rating: 400\n--------\n$mods") ?? Item {}
+    let plain = Item.parse(t, "$head$mods") ?? Item {}
+    let sl = slot_for("Helmets") ?? Slot { cat: "" }
+    let a = decoded(match_searches(t, worn, sl, "Test", 0)[0])
+    assert a.contains("explicit.local") && !a.contains("explicit.global") && !a.contains(r#""type":"count""#)
+    assert decoded(match_searches(t, plain, sl, "Test", 0)[0]).contains("explicit.global")
+}
+
+test "a weapon always asks for its DPS, and of its damage mods names only increased physical" {
+    let t = search_tables()
+    let base = "Item Class: Quarterstaves\nRarity: Rare\nStorm Spire\nStriking Quarterstaff\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.50\nQuality: +20%\n--------\nItem Level: 81\n--------\n"
+    let good = searched(t, "$base{ Prefix Modifier \"a\" (Tier: 1) }\n150(135-154)% increased Physical Damage\n{ Suffix Modifier \"b\" (Tier: 1) }\n24(22-25)% increased Attack Speed\n{ Suffix Modifier \"c\" (Tier: 1) }\n+4(4-5) to Level of all Melee Skills")
+    for u in good { assert u.contains(r#""dps":{"min":"#) && !u.contains("explicit.as\"") }
+    assert good[0].contains("explicit.phys")
+    assert good[0].contains(r#""dps":{"min":203}"#) && good[0].contains(r#"{"id":"explicit.lvl","value":{"min":4}"#)
+    let none = searched(t, "$base{ Suffix Modifier \"a\" (Tier: 9) }\n+9(8-12) to Strength")
+    assert none.len() == 2 && none[0].contains(r#""dps":{"min":203}"#) && none[1].contains(r#""dps":{"min":180}"#) && !none[0].contains("explicit.str")
+}
+
+test "with one Good stat that one is asked for, and never dropped" {
+    let u = searched(search_tables(), "Item Class: Rings\nRarity: Rare\nEmber Coil\nPrismatic Ring\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"a\" (Tier: 1) }\n+118(115-119) to maximum Life\n{ Suffix Modifier \"b\" (Tier: 9) }\n+9(8-12) to Strength")
+    assert u.len() == 2 && u[0].contains(r#"{"id":"explicit.life","value":{"min":106},"disabled":false}"#) && !u[0].contains("explicit.str")
+    assert u[1].contains(r#"{"id":"explicit.life","value":{"min":94}"#) && !u[0].contains("equipment_filters")
 }
 
 test "trade URL preserves filter order, fractional minimum and apostrophe escaping" {
@@ -306,6 +576,43 @@ test "a weapon search asks for its DPS, sockets and every stat that matters" {
     assert u.contains(r#""rune_sockets":{"min":2}"#) && u.contains(r#""dps":{"min":"#)
     assert u.contains(r#"{"id":"explicit.rar","value":{"min":17},"disabled":false}"#)
     assert u.contains(r#""id":"explicit.fire","value":{},"disabled":true"#) && u.contains(r#""id":"explicit.acc","value":{"min":59},"disabled":true"#)
+}
+
+test "a two-stat magic item asks for both, even a stat nobody shops by on its own" {
+    let t = Tables.load("", "", "", "", "")?
+    t.trade_ids.insert("#% increased strength", "explicit.str")
+    t.trade_ids.insert("#% increased accuracy rating", "explicit.acc")
+    let it = Item { class: "Charms", rarity: "Magic", base: "Prospero's Coin" }
+    it.mods = [
+        Mod { key: "#% increased strength", kind: "prefix", v: [10.0] },
+        Mod { key: "#% increased accuracy rating", kind: "suffix", v: [20.0] }]
+    let u = decoded(rare_url(t, it, .None, Map.new(), [], "Test", false, "Prospero's Coin", [], 0))
+    assert u.contains(r#""id":"explicit.str","value":{"min":8.5},"disabled":false"#) || u.contains(r#""id":"explicit.str","value":{"min":8},"disabled":false"#)
+    assert u.contains(r#""id":"explicit.acc","value":{"min":17},"disabled":false"#)
+}
+
+test "gear searches ask for the item's own base" {
+    let t = Tables.load("", "", "", "", "")?
+    t.trade_ids.insert("# to maximum life", "explicit.life")
+    let it = Item { class: "Boots", rarity: "Rare", base: "Sandals" }
+    it.mods = [Mod { key: "# to maximum life", kind: "prefix", v: [100.0] }]
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    for u in match_searches(t, it, sl, "Test", 0) { assert decoded(u).contains(r#""type":"Sandals""#) }
+    for u in price_searches(t, it, sl, "Test") { assert decoded(u).contains(r#""type":"Sandals""#) }
+    assert decoded(rare_url(t, it, .Some(sl.clone()), Map.new(), [], "Test", false, "", [], 0)).contains(r#""type":"Sandals""#)
+    let blue = Item { class: "Boots", rarity: "Magic", base: "Fleet Sandals of the Fox" }
+    blue.mods = it.mods.clone()
+    for u in match_searches(t, blue, sl, "Test", 0) { assert !decoded(u).contains("Sandals") }
+}
+
+test "a weapon search names increased physical damage beside the DPS" {
+    let t = search_tables()
+    let it = Item { class: "Two Hand Swords", rarity: "Rare", base: "Regalia Longsword" }
+    it.mods = [Mod { key: "#% increased physical damage", kind: "prefix", v: [100.0] }]
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    let found = match_searches(t, it, sl, "Test", 0)
+    assert !found.is_empty() && decoded(found[0]).contains(r#"{"id":"explicit.phys","value":{"min":90},"disabled":false}"#)
+    assert decoded(price_searches(t, it, sl, "Test")[0]).contains("explicit.phys")
 }
 
 test "a unique search asks for its sockets" {

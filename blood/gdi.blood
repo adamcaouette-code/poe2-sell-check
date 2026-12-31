@@ -85,7 +85,6 @@ pub extern service Gdi {
     fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
     fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
     fn get(@ptr mut to: [u8], from: u64, size: u64) = "RtlMoveMemory"
-    fn put_pixels(to: u64, @ptr from: [u32], size: u64) = "RtlMoveMemory"
     fn get_pixels(@ptr mut to: [u32], from: u64, size: u64) = "RtlMoveMemory"
     fn find(module: u64, name: u64, kind: u64) -> u64 = "FindResourceW"
     fn resource(module: u64, info: u64) -> u64 = "LoadResource"
@@ -423,40 +422,3 @@ pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {
     v
 }
 
-/// A quick smooth resize of a picture's pixels into this one's top left corner.
-pub fn Sheet.shrink(s: Sheet, from: Vec<u32>, fw: i32, fh: i32, want_w: i32, want_h: i32) needs { Gdi } {
-    let w = std.num.max(1, std.num.min(want_w, s.w))
-    let h = std.num.max(1, std.num.min(want_h, s.h))
-    if s.bits == 0 || from.len() != (fw * fh).to_u64() || from.is_empty() { return }
-    let sx = ((fw << 16) / w).to_u64()
-    let sy = ((fh << 16) / h).to_u64()
-    let row: Vec<u32> = Vec.filled(w.to_u64(), 0)
-    let line = fw.to_u64()
-    let fy: u64 = 0
-    for y in 0..h.to_u64() {
-        let y0 = fy >> 16
-        let v = (fy >> 11 & 31).to_u32()
-        let v1 = 32 - v
-        let a = y0 * line
-        let b = if y0 + 1 < fh.to_u64() { a + line } else { a }
-        let fx: u64 = 0
-        for x in 0..w.to_u64() {
-            let i = fx >> 16
-            let j = if i + 1 < line { i + 1 } else { i }
-            let u = (fx >> 13 & 7).to_u32()
-            row[x] = blend(from[a + i], from[a + j], from[b + i], from[b + j], (8 - u) * v1, u * v1, (8 - u) * v, u * v)
-            fx += sx
-        }
-        Gdi.put_pixels(s.bits + y * s.w.to_u64() * 4, row, row.len() * 4)
-        fy += sy
-    }
-}
-
-/// The four shares add up to 256, so no colour can spill into the next.
-priv fn blend(p: u32, q: u32, m: u32, n: u32, c0: u32, c1: u32, c2: u32, c3: u32) -> u32 {
-    if p == q && p == m && p == n { return p }
-    let low: u32 = 0xFF00FF
-    let rb = (p & low) * c0 + (q & low) * c1 + (m & low) * c2 + (n & low) * c3
-    let ag = (p >> 8 & low) * c0 + (q >> 8 & low) * c1 + (m >> 8 & low) * c2 + (n >> 8 & low) * c3
-    (rb >> 8 & low) | (ag & 0xFF00FF00)
-}

@@ -16,7 +16,7 @@ Keep the mouse over the card to see why:
 
 1. Download `PoE2SellCheck.zip` from the [latest release](https://github.com/adamcaouette-code/poe2-sell-check/releases/latest), unzip it and run it. Windows may warn you, because the app isn't signed. [How to check your download](#checking-your-download).
 2. In the game, hover an item and press your check button (the mouse's back button, unless you change it).
-3. Press it a second time to open matching listings on the trade site.
+3. Press it a second time to open matching listings on the trade site. To see them in the card instead, rest the mouse on the card and click the **Similar Items Listed** section. A check on its own asks the trade site nothing, so checking many items doesn't run into its limit.
 
 The app needs the Microsoft Visual C++ 2015-2022 x64 runtime. Most PCs have it; if Windows says `VCRUNTIME140.dll` is missing, install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
@@ -34,7 +34,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 - With a build and saved gear, adds a line such as "For you: an average life roll would beat your ring" when one open prefix or suffix could make an item better than yours. See [Crafting for yourself](#crafting-for-yourself).
 - Warns "Don't run this" on a waystone with a mod you ticked as too dangerous. See [Dangerous waystones](#dangerous-waystones).
 - Spots gear that's strong for its level. StashSage doesn't look at level, so those say "Check", and the listings only show gear for about the same level or lower.
-- Gives the reason in a few words, like "T1 life, but no movement speed". Items with only low rolls aren't suggested for sale, even when sellers ask a lot for similar ones.
+- Gives the reason in a few words, like "T1 life, but no movement speed". Some rares are never given a price, even when sellers ask a lot for similar ones: a weapon under the DPS end-game buyers look for, armour with very low defences, boots without good movement speed, a wand or staff with none of the caster stats, and items with only low rolls. The card says why and what to break them down for, or says Check if one mod might still sell it.
 - Prices for rares are estimates from what sellers ask, not from what sold. StashSage is weak at some types, like shields, traps and most tablets, and those are marked as a rough guess.
 
 ## Comparing gear
@@ -95,6 +95,12 @@ Tab moves around the Settings, Recent checks, Price lookup and Find an upgrade w
 - It has no ads, analytics or tracking, and no account. It never downloads or runs code, and it doesn't need administrator rights.
 - If it crashes, it starts itself again and says so.
 
+## Recommended price
+
+When you check a rare that could sell, the card shows up to four of the cheapest comparable listings, dearest first, with a weapon's DPS or an armour piece's largest defence. The recommended price is the third cheapest seller's among items at least as good, so one or two mistakes or bait prices don't set it. A weapon is matched on its DPS and +skill levels; other gear on its strongest stats.
+
+These are asking prices: the trade site doesn't say what sold. The site also limits how often anyone may search, so after many searches in a few minutes the listings pause for a while. That is why they load only when you click for them.
+
 ## Privacy
 
 **What leaves your PC**
@@ -103,7 +109,7 @@ Tab moves around the Settings, Recent checks, Price lookup and Find an upgrade w
 |---|---|---|
 | `poe.ninja` | The league name and which price list is wanted, or a request for the list of leagues | Price lists about once an hour while you play, and when Settings or Price lookup opens. The list of leagues (nothing about you is sent) at startup, about once a day while the app runs, and when Settings opens |
 | `stashsage-serve.fly.dev` (StashSage) | Your StashSage key, your league, and the text of the rare item you checked | Only if you added a key: once at startup and after saving Settings, to test it (no item), then for each rare you check |
-| `www.pathofexile.com` | A trade search for the item, or for an upgrade, opened in your own browser. An upgrade search has numbers worked out from your saved gear and typed resistances, or the name of a unique your build uses | Only when you press a second time, click a listing or click a search button |
+| `www.pathofexile.com` | When you click to load listings: a search for items like it (its DPS or its strongest stats), then the cheapest ten found. Also a trade search opened in your own browser. An upgrade search has numbers worked out from your saved gear and typed resistances, or the name of a unique your build uses | The search for listings only when you click to load them, without signing in; the browser only when you press a second time, click a listing or click a search button |
 | `rheinze08.github.io` | Nothing but the page visit, in your own browser | Only when you click "How to get a free key" |
 
 Like any website, these can also see your IP address and the app's name and version. Your seller's note is removed before an item is sent. Nothing else from your clipboard is ever sent. StashSage and poe.ninja are run by other people, with their own policies.

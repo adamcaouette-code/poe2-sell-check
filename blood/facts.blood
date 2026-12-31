@@ -1,0 +1,289 @@
+/// What the price card says about the item itself: DPS, resistances, affix slots and a line per mod.
+/// Read from the item only. Anything it doesn't say is left empty, and the card shows a dash.
+namespace sellcheck
+
+pub struct Facts {
+    pub base: str = ""
+    pub ilvl: i64 = 0
+    pub weapon: bool = false
+    /// Damage per second as the item shows it, rounded. All 0 for anything that doesn't hit.
+    pub pdps: i64 = 0
+    pub edps: i64 = 0
+    pub cdps: i64 = 0
+    pub dps: i64 = 0
+    /// The total at 20% quality, which is what "Good DPS" is compared with.
+    pub dps20: i64 = 0
+    /// Lightning, fire, cold, chaos: every line on the item added up.
+    pub res: [i64; 4] = [0, 0, 0, 0]
+    pub show_res: bool = false
+    /// Prefixes taken and possible, then suffixes. Empty if the item doesn't say.
+    pub slots: Option<(i64, i64, i64, i64)> = .None
+    /// The item has no prefixes or suffixes to speak of, so the card says nothing about them.
+    pub no_slots: bool = false
+    pub mods: Vec<ModLine> = []
+    /// What's wrong with it, such as "Low DPS". Empty if nothing stands out.
+    pub flaw: str = ""
+    /// Each kind of stat the item has, with "Good", "ok" or "Bad" for its best mod.
+    pub ratings: Vec<(str, str)> = []
+}
+
+pub struct ModLine {
+    /// "Good", "Mid" or "Bad". Empty without a tier.
+    pub rating: str = ""
+    pub text: str = ""
+    /// Tier 1, rolled as high as that tier goes.
+    pub perfect: bool = false
+}
+
+priv fn resistances(it: Item) -> [i64; 4] {
+    let out: [i64; 4] = [0, 0, 0, 0]
+    for m in it.mods {
+        let k = m.key
+        let sign: i64 = if k.starts_with("#% to ") { 1 } else if k.starts_with("-#% to ") { -1 } else { continue }
+        if !(k.ends_with("resistance") || k.ends_with("resistances")) || k.contains("maximum") { continue }
+        let v = sign * round_away(m.v.get(0) ?? 0.0).to_i64()
+        let all = k.contains("all elemental")
+        if all || k.contains("lightning") { out[0] += v }
+        if all || k.contains("fire") { out[1] += v }
+        if all || k.contains("cold") { out[2] += v }
+        if k.contains("chaos") { out[3] += v }
+    }
+    out
+}
+
+/// The most prefixes, which is also the most suffixes. 0: not known for this kind of item.
+priv fn affix_room(it: Item) -> i64 {
+    if it.rarity == "Magic" { return 1 }
+    if it.rarity != "Rare" { return 0 }
+    if it.class.contains("Jewel") { 2 } else if slot_for(it.class).is_some() { 3 } else { 0 }
+}
+
+priv fn affix_slots(it: Item) -> Option<(i64, i64, i64, i64)> {
+    if it.plain || it.unid { return .None }
+    let room = affix_room(it)
+    if room == 0 { return .None }
+    let p = it.prefixes + it.hidden_prefixes
+    let s = it.suffixes + (it.hidden - it.hidden_prefixes)
+    // some items are allowed more or fewer than usual
+    let (most_p, most_s) = it.room(room)
+    .Some((p, std.num.max(most_p, p), s, std.num.max(most_s, s)))
+}
+
+/// A mod's text, cut down to fit one line.
+pub fn short_mod(text: str) -> str {
+    let s = std.text.lower(text)
+    for pair in [("critical hit chance", "crit hit chance"), ("critical damage bonus", "crit dmg"), ("attack speed", "attk spd"),
+        ("movement speed", "move spd"), ("accuracy rating", "accuracy"), ("elemental damage", "ele dmg"), ("physical damage", "phys dmg"),
+        ("lightning", "light"), ("resistances", "res"), ("resistance", "res"), ("damage", "dmg"), ("maximum ", "max "),
+        ("rarity of items found", "item rarity"), ("increased ", ""), ("adds ", "")] {
+        s = s.replace(pair.0, pair.1)
+    }
+    s.replace("+", "").replace(" to max ", " max ").replace("% to ", "% ")
+}
+
+/// Good, Mid or Bad: how high the tier is, for a stat buyers look for on this kind of item. Empty without a tier.
+/// A weapon is bought for its total DPS, so once that is high enough the mods that build it are judged by it instead.
+pub fn rate(t: Tables, it: Item, sl: Option<Slot>, i: u64) -> str {
+    let m = it.mods[i]
+    if m.tier <= 0 { return "" }
+    let wanted = if sl is .Some(s) {
+        s.stats.any({ x => feeds(t, it, i, x.id) })
+            || (s.stats[0].id == "dps" && t.rx.is(IN_DPS, m.key))
+            || (def_floor(it.class) > 0.0 && t.rx.is(IN_DEF, m.key))
+            || (!it.class.contains("Jewel") && s.stats[0].id != "dps" && m.key.ends_with("resistance"))
+    } else { !is_dull(t, m.key) }
+    if sl is .Some(s) {
+        if s.stats[0].id == "dps" {
+            // the lowest rolls add too little to count for much
+            if t.rx.is(IN_DPS, m.key) && it.dps(true) >= s.stats[0].good { return if m.tier - m.locked >= 7 { "Mid" } else { "Good" } }
+            // useful on a weapon, though not what sells it
+            if m.key == "# to accuracy rating" { return "Mid" }
+        }
+    }
+    // counted from the best tier possible at this item's level
+    let tier = std.num.max(1, m.tier - m.locked)
+    if !wanted || tier >= 5 { "Bad" } else if tier <= 2 { "Good" } else { "Mid" }
+}
+
+priv fn mod_line(t: Tables, it: Item, sl: Option<Slot>, i: u64) -> ModLine {
+    let m = it.mods[i]
+    // only what the item says: no tier or roll, no mention of it
+    let known: Vec<str> = []
+    if m.tier > 0 { known.push("T${m.tier}") }
+    if m.roll >= 0.0 { known.push(if m.roll < 0.34 { "low roll" } else if m.roll < 0.67 { "mid roll" } else { "high roll" }) }
+    let note = if known.is_empty() { "" } else { " (${std.text.join(known, ", ")})" }
+    ModLine { rating: rate(t, it, sl, i), text: "${short_mod(m.text)}$note", perfect: m.tier == 1 && m.maxed }
+}
+
+/// Which kinds of stat a mod's wording is about, for the ratings line.
+priv fn kinds(key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if key.contains("armour") && !key.contains("break") { out.push("Armor") }
+    if key.contains("evasion") { out.push("Evasion") }
+    if key.contains("energy shield") { out.push("Energy Shield") }
+    if key.contains("maximum life") { out.push("Life") }
+    if key.contains("maximum mana") { out.push("Mana") }
+    if key.contains("resistance") { out.push("Res") }
+    if key.contains("damage") && !key.contains("critical damage") && !key.contains("applies to") { out.push("Damage") }
+    if key.contains("attack speed") || key.contains("cast speed") { out.push("Speed") }
+    if key.contains("movement speed") { out.push("Move Speed") }
+    if key.contains("critical") { out.push("Crit") }
+    if key.contains("level of") { out.push("Skills") }
+    if key.contains("spirit") { out.push("Spirit") }
+    if key.contains("accuracy") { out.push("Accuracy") }
+    if key.contains("strength") || key.contains("dexterity") || key.contains("intelligence") || key.contains("all attributes") { out.push("Attributes") }
+    if key.contains("rarity") { out.push("Rarity") }
+    out
+}
+
+priv fn ratings(t: Tables, it: Item, sl: Option<Slot>) -> Vec<(str, str)> {
+    let best: Map<str, i64> = Map.new()
+    for i in 0..it.mods.len() {
+        if !it.mods[i].explicit() { continue }
+        let rating = rate(t, it, sl, i)
+        let score: i64 = if rating == "Good" { 3 } else if rating == "Mid" { 2 } else if rating == "Bad" { 1 } else { continue }
+        for k in kinds(it.mods[i].key) {
+            if score > (best.get(k) ?? 0) { best.insert(k.clone(), score) }
+        }
+    }
+    let out: Vec<(str, str)> = []
+    for k in ["Armor", "Evasion", "Energy Shield", "Life", "Mana", "Res", "Damage", "Speed", "Move Speed", "Crit", "Skills", "Spirit", "Accuracy", "Attributes", "Rarity"] {
+        let score = best.get(k) ?? 0
+        // a piece of armour has only the defences its base has, whatever else a mod's wording mentions
+        let defence = if k == "Armor" { "Armour" } else if k == "Evasion" { "Evasion Rating" } else if k == "Energy Shield" { "Energy Shield" } else { "" }
+        if defence != "" && def_floor(it.class) > 0.0 && it.prop(defence) <= 0.0 { continue }
+        if score > 0 { out.push((k.clone(), if score == 3 { "Good" } else if score == 2 { "ok" } else { "Bad" })) }
+    }
+    out
+}
+
+/// Gives an item's price card its layout. Stacks, waystones and cards without a verdict keep the plain one.
+pub fn add_facts(t: Tables, it: Item, mut r: Answer) {
+    if r.act == "" || !r.table.is_empty() || it.class == "Waystones" || !(it.rarity == "Normal" || it.rarity == "Magic" || it.rarity == "Rare" || it.rarity == "Unique") { return }
+    if it.rarity == "Unique" && r.ask is .Some(m) { r.ninja = m.show_text() }
+    r.facts = .Some(facts(t, it, r))
+}
+
+pub fn facts(t: Tables, it: Item, r: Answer) -> Facts {
+    let sl = slot_for(it.class)
+    let f = Facts { base: it.base.clone(), ilvl: it.ilvl }
+    f.weapon = it.props.contains("Attacks per Second")
+    for l in it.dps_lines() {
+        match l.0 {
+            "Physical DPS" => { f.pdps = l.1 }
+            "Elemental DPS" => { f.edps = l.1 }
+            "Chaos DPS" => { f.cdps = l.1 }
+            _ => { f.dps = l.1 }
+        }
+    }
+    f.dps20 = round_away(it.dps(true)).to_i64()
+    f.res = resistances(it)
+    let any = f.res[0] != 0 || f.res[1] != 0 || f.res[2] != 0 || f.res[3] != 0
+    f.show_res = def_floor(it.class) > 0.0 || (any && (it.class == "Rings" || it.class == "Amulets" || it.class == "Belts" || it.class == "Quivers"))
+    f.slots = affix_slots(it)
+    f.no_slots = it.rarity == "Unique" || it.rarity == "Normal"
+    for i in 0..it.mods.len() {
+        let m = it.mods[i]
+        if f.mods.len() < 10 && (m.explicit() || m.kind == "unique") { f.mods.push(mod_line(t, it, sl, i)) }
+    }
+    if r.weak != "" { f.flaw = cap_first(r.weak) } else if r.miss != "" { f.flaw = "Missing ${r.miss}" }
+    f.ratings = ratings(t, it, sl)
+    // a levelling weapon's DPS is judged for its level, so its damage mods can't be called bad by end-game tiers
+    if f.weapon && r.leveling > 0 && r.good.any({ g => g.ends_with("DPS") }) {
+        for i in 0..f.ratings.len() { if f.ratings[i].0 == "Damage" { f.ratings[i].1 = "Good" } }
+        let shown: u64 = 0
+        for m in it.mods {
+            if !(m.explicit() || m.kind == "unique") || shown >= f.mods.len() { continue }
+            if t.rx.is(IN_DPS, m.key) && f.mods[shown].rating == "Bad" { f.mods[shown].rating = "Mid" }
+            shown += 1
+        }
+    }
+    f
+}
+
+test "resistances are added from every line, and all elemental counts three times" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { mods: [read_mod(t, "+10% to all Elemental Resistances"), read_mod(t, "+20% to Fire Resistance"), read_mod(t, "+15% to Cold and Lightning Resistances"),
+        read_mod(t, "+9% to Chaos Resistance"), read_mod(t, "-5% to Fire Resistance"), read_mod(t, "+3% to maximum Fire Resistance")] }
+    let r = resistances(it)
+    assert r[0] == 25 && r[1] == 25 && r[2] == 25 && r[3] == 9
+}
+
+test "affix slots are only shown when the item says which is which" {
+    assert affix_slots(Item { class: "Rings", rarity: "Rare", prefixes: 2, suffixes: 3 }) == .Some((2, 3, 3, 3))
+    assert affix_slots(Item { class: "Jewels", rarity: "Rare", prefixes: 1 }) == .Some((1, 2, 0, 2))
+    assert affix_slots(Item { class: "Rings", rarity: "Magic", suffixes: 1 }) == .Some((0, 1, 1, 1))
+    assert affix_slots(Item { class: "Rings", rarity: "Rare", plain: true }) == .None
+    assert affix_slots(Item { class: "Tablet", rarity: "Rare", prefixes: 1 }) == .None
+    // a hidden desecrated mod takes its slot too
+    assert affix_slots(Item { class: "Rings", rarity: "Rare", prefixes: 1, hidden: 2, hidden_prefixes: 1 }) == .Some((2, 3, 1, 3))
+}
+
+test "mods are shortened and rated by tier" {
+    let t = Tables.load("", "", "", "", "")?
+    assert short_mod("40% increased Critical Hit Chance") == "40% crit hit chance"
+    assert short_mod("+80 to maximum Life") == "80 max life"
+    assert short_mod("Adds 5 to 9 Fire Damage") == "5 to 9 fire dmg"
+    let it = Item { class: "Rings", rarity: "Rare", mods: [Mod { text: "+80 to maximum Life", key: "# to maximum life", kind: "prefix", tier: 2, v: [80.0], roll: 0.1 }] }
+    let line = mod_line(t, it, slot_for("Rings"), 0)
+    assert line.rating == "Good" && line.text == "80 max life (T2, low roll)" && !line.perfect
+}
+
+test "perfect needs tier 1 and the very top of its range" {
+    let t = Tables.load("", "", "", "", "")?
+    let head = "Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"x\" (Tier: "
+    for case in [("1) }\n+119(115-119) to maximum Life", true), ("1) }\n+118(115-119) to maximum Life", false), ("2) }\n+114(110-114) to maximum Life", false),
+        ("1) }\n+130(115-119) to maximum Life", false), ("1) }\n+119 to maximum Life", false)] {
+        let it = Item.parse(t, "$head${case.0}").get()?
+        assert mod_line(t, it, slot_for("Rings"), 0).perfect == case.1
+    }
+}
+
+test "the ratings line lists only the stats the item has, each at its best" {
+    let t = Tables.load("", "", "", "", "")?
+    let props: Map<str, str> = Map.new()
+    props.insert("Armour", "300")
+    props.insert("Evasion Rating", "300")
+    let it = Item { class: "Shields", rarity: "Rare", props, mods: [
+        Mod { key: "#% increased armour and evasion", kind: "prefix", tier: 2 },
+        Mod { key: "#% to fire resistance", kind: "suffix", tier: 4 }, Mod { key: "#% to cold resistance", kind: "suffix", tier: 7 }] }
+    assert ratings(t, it, slot_for("Shields")) == [("Armor", "Good"), ("Evasion", "Good"), ("Res", "ok")]
+}
+
+test "an evasion piece is never rated on armour, whatever a mod's wording mentions" {
+    let t = Tables.load("", "", "", "", "")?
+    let props: Map<str, str> = Map.new()
+    props.insert("Evasion Rating", "420")
+    let it = Item { class: "Boots", rarity: "Rare", props, mods: [
+        Mod { key: "#% increased armour and evasion", kind: "prefix", tier: 2 },
+        Mod { key: "#% of armour also applies to elemental damage", kind: "suffix", tier: 2 }] }
+    assert ratings(t, it, slot_for("Boots")).map({ x => x.0.clone() }) == ["Evasion"]
+}
+
+test "a hybrid affix gives two lines, and none of them crowds out the rest" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Daggers", rarity: "Rare", mods: [Mod { key: "# to accuracy rating", kind: "suffix", text: "+${i} to Accuracy Rating" } for i in 0..8] }
+    assert facts(t, it, Answer { act: "Check" }).mods.len() == 8
+}
+
+test "damage mods on a weapon that hits hard enough aren't called Bad for their tier" {
+    let t = Tables.load("", "", "", "", "")?
+    let head = "Item Class: Daggers\nRarity: Rare\nMorbid Impaler\nRitual Dagger\n--------\nQuality: +20% (augmented)\nPhysical Damage: "
+    let mods = "\nAttacks per Second: 1.79\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Vicious\" (Tier: 5) }\n100(85-109)% increased Physical Damage\n{ Prefix Modifier \"Razor-sharp\" (Tier: 3) }\nAdds 24(16-24) to 41(28-42) Physical Damage\n{ Suffix Modifier \"of Skill\" (Tier: 8) }\n5(5-7)% increased Attack Speed\n{ Suffix Modifier \"of Radiance\" (Tier: 1) }\n+58(41-60) to Accuracy Rating\n{ Suffix Modifier \"of the Essence\" (Tier: 1) }\n+2 to Level of all Attack Skills"
+    let strong = Item.parse(t, "${head}138-296$mods") ?? Item {}
+    let sl = slot_for("Daggers")
+    assert [rate(t, strong, sl, i) for i in 0..5] == ["Good", "Good", "Mid", "Mid", "Good"]
+    // the same mods on a weapon that doesn't hit hard go back to their tiers
+    let weak = Item.parse(t, "${head}40-90$mods") ?? Item {}
+    assert rate(t, weak, sl, 0) == "Bad" && rate(t, weak, sl, 1) == "Mid"
+}
+
+test "a weapon called high DPS for its level doesn't have its damage rated Bad" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Two Hand Swords", rarity: "Rare", base: "Saw Blade", mods: [Mod { key: "#% increased physical damage", kind: "prefix", tier: 6, v: [49.0], text: "49% increased Physical Damage" }] }
+    it.props.insert("Attacks per Second", "1.50")
+    let f = facts(t, it, Answer { leveling: 37, good: ["high DPS"] })
+    assert f.ratings == [("Damage", "Good")] && f.mods[0].rating == "Mid"
+    // without that claim the tier still decides
+    assert facts(t, it, Answer {}).ratings == [("Damage", "Bad")]
+}

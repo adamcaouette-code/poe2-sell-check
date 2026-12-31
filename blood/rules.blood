@@ -27,7 +27,7 @@ pub fn max_dps(t: Tables, base: str, ilvl: i64) -> (f64, f64) {
     (best, b[4])
 }
 
-priv fn mod_level_for(level: i64) -> i64 { ((level.to_f64() + 0.99) / 0.8).to_i64() }
+pub fn mod_level_for(level: i64) -> i64 { ((level.to_f64() + 0.99) / 0.8).to_i64() }
 
 pub fn best_dps_at_level(t: Tables, base: str, level: i64) -> f64 {
     let .Some(me) = t.bases.get_view(base) else { return 0.0 }
@@ -63,6 +63,18 @@ priv fn def_key(c: str) -> str {
     if c.ends_with("Shields") || c == "Targes" || c == "Bucklers" { "Shields" } else { c.clone() }
 }
 
+/// The least defence (on def_pct's scale) end-game buyers put up with. About one rare in ten worn by level 90+
+/// characters is below it (poe.ninja, 200 characters, December 2026). 0 for anything without defences.
+pub fn def_floor(class: str) -> f64 {
+    match def_key(class) {
+        "Body Armours" | "Helmets" => 55.0
+        "Shields" | "Foci" => 40.0
+        "Boots" => 35.0
+        "Gloves" => 20.0
+        _ => 0.0
+    }
+}
+
 pub fn def_pct(it: Item) -> f64 {
     let m: Vec<f64> = match def_key(it.class) {
         "Body Armours" => [2948.0, 2749.0, 898.0, 1570.0]
@@ -78,7 +90,7 @@ pub fn def_pct(it: Item) -> f64 {
 }
 
 pub fn fit_to_item_level(t: Tables, it: Item, mut sl: Slot) -> Map<str, f64> {
-    fit_level(t, it, mut sl, it.ilvl)
+    fit_level(t, it, mut sl, it.compare_level(t))
 }
 
 priv fn fit_level(t: Tables, it: Item, mut sl: Slot, ilvl: i64) -> Map<str, f64> {

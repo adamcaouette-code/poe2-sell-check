@@ -94,12 +94,38 @@ pub fn no_prices(pb: PriceBook, other: str) -> str {
     else { "No prices loaded yet. ${pb.error}" }
 }
 
+/// Which of its mods the card rates Good, noted before anything judges the item.
+priv fn mark_prized(t: Tables, it: Item, mut r: Answer) {
+    for i in 0..it.mods.len() {
+        if !it.mods[i].explicit() || rate(t, it, slot_for(it.class), i) != "Good" { continue }
+        r.prized = true
+        let k = it.mods[i].key
+        if k.contains("armour") || k.contains("evasion") || k.contains("energy shield") { r.good_def = true }
+    }
+}
+
 pub fn check(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
+    let r = priced_answer(t, it, pb, league)
+    // nothing to tell one unidentified item from another, so its base is what's listed
+    if it.unid && r.url == "" {
+        let q = type_query(it.base)
+        let f = rarity_filters(if it.rarity == "Unique" { "unique" } else if it.rarity == "Magic" { "magic" } else { "rare" })
+        let misc = std.json.object()
+        misc.push("identified", option_filter("false"))
+        f.push("misc_filters", filters(misc.finish()))
+        q.push("filters", f.finish())
+        r.url = trade_url(league, q.finish())
+    }
+    r
+}
+
+priv fn priced_answer(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
     let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
         dps: it.dps_lines() }
     if it.base != it.name { r.sub.push("${it.base}  -  ") }
     if it.rarity != "Gem" && it.rarity != "Currency" { r.sub.push("${it.rarity} ") }
     r.sub.push(it.class)
+    mark_prized(t, it, mut r)
     if it.rarity == "Unique" {
         unique(t, it, pb, league, mut r)
         return r

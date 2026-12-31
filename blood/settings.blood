@@ -48,6 +48,7 @@ const SIZE: i32 = 304
 const SAGE: i32 = 350
 const LOOKS_FOR: i32 = 710
 const PROBLEM: i32 = 800
+const HIDE: i32 = 360
 /// Four totals, then four caps.
 const RES: i32 = 351
 const RES_SAID: i32 = 711
@@ -123,7 +124,7 @@ pub struct Settings {
 }
 
 pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Sell Check $VERSION", 1288.0, 560.0, false, 1288.0, 560.0, icon)
+    let f = Frame.open(p, "Sell Check $VERSION", 1288.0, 624.0, false, 1288.0, 624.0, icon)
     let (l, w) = (24.0f64, 382.0f64)
     let r = l + w + 28.0
     f.words("Button that checks an item (click it to change)", l, 62.0, w, false)
@@ -180,6 +181,8 @@ pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, 
     let _ = f.check("Start with Windows", BOOT, p.at(r, 416.0, w, 34.0), boot)
     let _ = f.say("", PROBLEM, p.at(l - 3.0, 458.0, w, 44.0), true)
     let _ = f.button("Save", SAVE, p.at(r + w - 120.0, 462.0, 120.0, 36.0))
+    f.words("Sellers to leave out of listings: your account name, and any others, separated by commas", l, 550.0, 800.0, false)
+    let _ = f.edit(c.hide, HIDE, p.at(l, 576.0, w * 2.0 + 28.0, 34.0), false)
     let s = Settings { f, c: c.clone(), key: key.clone(), boot, mod_list }
     s.list_builds(builds, c.build)
     s.name_key()
@@ -283,6 +286,9 @@ priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
         league = hit.clone()
     }
     s.c.league = league
+    let hide = trim_blanks(window_words(s.child(HIDE)))
+    if !names_ok(hide) { return "That list of sellers is too long." }
+    s.c.hide = hide
     s.key = key
     s.c.min = FLOORS[std.num.max(0, combo_at(s.child(FLOOR))).to_u64()]
     s.c.build = if combo_at(s.child(BUILD)) > 0 { window_words(s.child(BUILD)) } else { "" }

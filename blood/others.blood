@@ -230,6 +230,7 @@ pub fn coin(t: Tables, it: Item, league: str, mut r: Answer) {
     let suf: f64 = -1.0
     let pt = ""
     let st = ""
+    let missing = false
     for m in it.mods {
         let prefix = m.kind == "prefix" || (m.kind != "suffix" && t.coin_rolls.contains("P${m.key}"))
         let key = if prefix { "P${m.key}" } else { "S${m.key}" }
@@ -245,17 +246,18 @@ pub fn coin(t: Tables, it: Item, league: str, mut r: Answer) {
             if st != "" { st.push(" / ") }
             st.push(m.text)
             if x >= 0.0 { suf = x }
-            if t.trade_ids.get_cloned(m.key) is .Some(ids) {
-                if search.required.len() < 2 && seen.insert(ids.clone()) {
-                    add_stat(mut search, ids, coin_min(t, it, m, ids), false)
-                }
-            }
         }
+        // a coin sells on the pair, so both halves are asked for
+        if t.trade_ids.get_cloned(m.key) is .Some(ids) {
+            if seen.insert(ids.clone()) { add_stat(mut search, ids, coin_min(t, it, m, ids), false) }
+        } else { missing = true }
     }
     coin_note(mut r, "Suffix", st, suf)
     coin_note(mut r, "Prefix", pt, pre)
-    let what = if !seen.is_empty() { "the same one." } else { "the same base, because the trade site can't search this suffix." }
-    r.note('i', "The suffix matters most. The button below finds coins with $what")
+    let what = if seen.is_empty() { "on the same base, because the trade site can't search these mods." }
+        else if missing { "with the mods the trade site can search; it can't search all of yours." }
+        else { "with both your prefix and suffix." }
+    r.note('i', "The button below finds coins $what")
     r.url = mod_url(t, it, league, "Prospero's Coin", mut search, rarity_filters("nonunique"))
 }
 
@@ -272,6 +274,19 @@ test "coin suffix takes the second line roll and keeps one filter" {
     assert url.contains(r#""min":17"#) && std.text.count(url, "disabled") == 1
 }
 
+
+test "a coin is searched by its prefix and its suffix together" {
+    let t = Tables.load("pre\tid.pre\nsuf\tid.suf", "", "", "", "")?
+    let it = Item { name: "Prospero's Coin", mods: [
+        Mod { kind: "prefix", key: "pre", text: "A", v: [20.0] },
+        Mod { kind: "suffix", key: "suf", text: "B", v: [40.0] }] }
+    let r = Answer {}
+    coin(t, it, "Test", mut r)
+    let url = ""
+    std.url.decode_component(r.url, mut url)?
+    assert url.contains(r#"{"id":"id.pre","value":{"min":17},"disabled":false}"#)
+    assert url.contains(r#"{"id":"id.suf","value":{"min":34},"disabled":false}"#)
+}
 
 test "plain charm without mods explains what buyers want" {
     let t = Tables.load("", "", "", "", "")?

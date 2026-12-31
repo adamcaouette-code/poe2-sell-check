@@ -10,6 +10,7 @@ const STACK: str = r"^Stack Size:\s*(\d[\d,\.\s]*)/"
 const TIER: str = r"\(Tier: (\d+)\)"
 const PROP: str = r"^([A-Za-z ]+):\s*(.+)$"
 const VIAL: str = r"^(Recovers|Lasts|Consumes) (\d.*)$"
+const PLACES: str = r"^([+-]\d+) (Prefix|Suffix) Modifiers? allowed"
 const USES: str = r"^(\d+) uses? remaining$"
 const TAG: str = r"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated)\)$"
 const ANY_TAG: str = r"\s*\((rune|enchant|implicit|fractured|desecrated|crafted|mutated|augmented|unmet)\)$"
@@ -21,7 +22,7 @@ const SIGNED: str = r"[+]?\d+(?:\.\d+)?"
 const PRICE_NOTE: str = r"-+\s*Note:[^\n]*\s*$"
 
 priv fn item_patterns() -> Vec<str> {
-    [SECTION, ASKING, SKILL, LEVEL, ILVL, STACK, TIER, PROP, VIAL, USES, TAG, ANY_TAG, UNSCALABLE, ROLLED, ROLL_NOTE, NUMBER, SIGNED, PRICE_NOTE]
+    [SECTION, ASKING, SKILL, LEVEL, ILVL, STACK, TIER, PROP, VIAL, USES, PLACES, TAG, ANY_TAG, UNSCALABLE, ROLLED, ROLL_NOTE, NUMBER, SIGNED, PRICE_NOTE]
 }
 
 /// The item's text without the price note at its end.
@@ -116,6 +117,7 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
             }
             if raw == "Desecrated Prefix" || raw == "Desecrated Suffix" {
                 it.hidden += 1
+                if raw == "Desecrated Prefix" { it.hidden_prefixes += 1 }
                 continue
             }
             if t.rx.groups(ILVL, raw) is .Some(m) {
@@ -147,6 +149,10 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
             }
             if raw.starts_with("(") { continue }
             if t.rx.groups(USES, raw) is .Some(m) { it.uses = int(m[1], 1000) }
+            if t.rx.groups(PLACES, raw) is .Some(m) {
+                let n = int(m[1][1..], 9) * (if m[1].starts_with("-") { -1 } else { 1 })
+                if m[2] == "Prefix" { it.more_prefixes += n } else { it.more_suffixes += n }
+            }
             let kind = kind_now.clone()
             if t.rx.groups(TAG, raw) is .Some(m) {
                 if m[1] == "rune" || m[1] == "enchant" || m[1] == "implicit" { kind = m[1].clone() }
@@ -164,6 +170,11 @@ pub fn Item.parse(t: Tables, raw_text: str) -> Option<Item> {
     .Some(it)
 }
 
+/// How many prefixes and suffixes it can hold, when others of its kind hold `usual` of each.
+pub fn Item.room(it: Item, usual: i64) -> (i64, i64) {
+    (std.num.max(0, usual + it.more_prefixes), std.num.max(0, usual + it.more_suffixes))
+}
+
 /// One mod on its own, the way a build file writes it.
 pub fn read_mod(t: Tables, line: str) -> Mod { make_mod(t, line, "explicit", 0, false) }
 
@@ -173,6 +184,7 @@ priv fn make_mod(t: Tables, raw: str, kind: str, tier: i64, fractured: bool) -> 
     x = t.rx.replace(UNSCALABLE, x, { _ => "" }).replace("(...)", "")
     let sum = 0.0
     let n: i64 = 0
+    let top: i64 = 0
     for m in t.rx.all_groups(ROLLED, x) {
         let v = num(m[1])
         let a = num(m[2])
@@ -180,6 +192,8 @@ priv fn make_mod(t: Tables, raw: str, kind: str, tier: i64, fractured: bool) -> 
         if a != b {
             sum += ((v - a) / (b - a)).min(1.0).max(0.0)
             n += 1
+            // not merely clamped to the top: quality can push a number past its range
+            if (v - b).abs() < 0.000001 { top += 1 }
         }
     }
     // "+4(3-5)" and "+4(4)" are both +4
@@ -187,12 +201,19 @@ priv fn make_mod(t: Tables, raw: str, kind: str, tier: i64, fractured: bool) -> 
     let vals: Vec<f64> = []
     for m in t.rx.all_groups(NUMBER, x) { vals.push(num(m[0])) }
     let key = std.text.lower(t.rx.replace(SIGNED, x, { _ => "#" }))
-    Mod { kind: kind.clone(), text: move x, key: move key, tier, v: move vals, roll: if n > 0 { sum / n.to_f64() } else { -1.0 }, fractured }
+    Mod { kind: kind.clone(), text: move x, key: move key, tier, v: move vals, roll: if n > 0 { sum / n.to_f64() } else { -1.0 }, maxed: n > 0 && top == n, fractured }
 }
 
 /// The level a character needs to use it. 0 if it doesn't say.
 pub fn Item.level(it: Item, t: Tables) -> i64 {
     if t.rx.groups(LEVEL, it.prop_text("Requires")) is .Some(m) { int(m[1], 1000) } else { 0 }
+}
+
+/// The level everything about this item is judged at: its item level, or what its level requirement points to if
+/// that's lower. A level 40 weapon is up against other level 40 weapons, whatever level it dropped at.
+pub fn Item.compare_level(it: Item, t: Tables) -> i64 {
+    let worn = it.level(t)
+    if worn > 0 && it.ilvl > 0 { std.num.min(it.ilvl, mod_level_for(worn)) } else { it.ilvl }
 }
 
 pub fn Item.prop_text(it: Item, k: str) -> str { it.props.get_cloned(k) ?? "" }

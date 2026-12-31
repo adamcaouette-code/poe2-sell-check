@@ -88,6 +88,12 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
     r.chaos_ex = chaos_ex
     let a = e.a
     let b = e.similar(div_ex, chaos_ex)
+    // a model guess far above everything similar that's listed would stretch the range with nothing behind it
+    let dearest: f64 = 0.0
+    for x in e.each { dearest = dearest.max(x.ex) }
+    if dearest > 0.0 && a > dearest * 2.0 { a = dearest }
+    if a > 0.0 { r.proof.push(("StashSage", a)) }
+    if b > 0.0 { r.proof.push(("StashSage's similar items", b)) }
     let two = a > 0.0 && b > 0.0
     let hi = a.max(b)
     let lo = if two { a.min(b) } else { hi }
@@ -112,6 +118,7 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
     let cur: u8 = if own { e.cur } else { ' ' }
     r.ask = quote(price, div_ex, chaos_ex, cur, false)
     let ask = if r.ask is .Some(m) { m.show_text() } else { "" }
+    r.sage = if hi < 0.75 { "under 1 exalted" } else { ask.clone() }
     let both = span(lo, hi, div_ex, chaos_ex, cur, false).0
     worth(mut r, pb, price, div_ex, chaos_ex)
     r.drop = drop_line(ask, div_ex, chaos_ex)
@@ -176,15 +183,15 @@ const POSTED: str = r"(?i)^\s*([\d\.,]+)\s*([dec])[a-z]*\s*$"
 priv fn sage_patterns() -> Vec<str> { [POSTED] }
 
 /// The value at "a.b.c", or null when any part of the way is missing.
-priv fn at_path(o: std.json.Value, path: str) -> std.json.Value {
+fn at_path(o: std.json.Value, path: str) -> std.json.Value {
     let i = path.find(".") ?? path.len()
     if i == path.len() { return o.get(path) ?? .Null }
     let .Some(next) = o.get_view(path[..i]) else { return .Null }
     at_path(next, path[i + 1..])
 }
-priv fn text_at(o: std.json.Value, path: str) -> Option<str> { at_path(o, path).as_str() }
+fn text_at(o: std.json.Value, path: str) -> Option<str> { at_path(o, path).as_str() }
 /// 0 for anything that isn't a sensible number.
-priv fn num_at(o: std.json.Value, path: str) -> f64 {
+fn num_at(o: std.json.Value, path: str) -> f64 {
     let v = at_path(o, path)
     let n = if v.as_str() is .Some(s) { num(s) } else { v.as_f64() ?? 0.0 }
     if n.is_nan() || n.abs() > 1000000000.0 { 0.0 } else { n }
