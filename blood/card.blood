@@ -69,6 +69,11 @@ pub struct CardLook {
     priv left: i32 = 0
     priv width: i32 = 0
     priv y: i32 = 0
+    /// Where the last dividing line left off, so two never come one after the other.
+    priv ruled: i32 = -1
+    /// What the top row has already said, so no line under it says it again.
+    priv said_flaw: bool = false
+    priv said_why: bool = false
 }
 
 pub fn CardLook.new(p: Paint) -> CardLook needs { Gdi } {
@@ -184,7 +189,10 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
         let base = f.base.clone()
         c.extra = c.banner_extra(mut p, base)
     }
-    c.y = p.px(ABOVE) + c.extra + p.zoom(if c.r.facts is .Some(_) && c.more { 5.0 } else { 9.0 })
+    c.y = p.px(ABOVE) + c.extra + p.zoom(5.0)
+    c.ruled = -1
+    c.said_flaw = false
+    c.said_why = false
     c.listings_row = Box {}
     c.recent_link = Box {}
     c.foot = 0
@@ -200,7 +208,7 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
     if !c.r.table.is_empty() { c.currency_table(mut p) }
     if acts && !c.more {
         if c.r.craft_yes { c.craft_mark(mut p) }
-        return c.y + p.rail() + p.zoom(4.0) // the small card ends here
+        return c.y + p.rail() + p.zoom(3.0) // the small card ends here
     }
     if acts { c.base_and_sureness(mut p) }
     c.reasons(mut p)
@@ -261,19 +269,20 @@ priv fn CardLook.damage(mut c: CardLook, mut p: Paint) needs { Gdi } {
             continue
         }
         sum += x.1
+        if x.1 <= 0 { continue }
         let letter = std.text.lower(x.0[..1])
         kinds.push((letter.clone(), if letter == "p" { BAD } else if letter == "e" { GOOD } else { CARE }, x.1))
     }
     c.dps_block(mut p, if total > 0 { total } else { sum }, kinds)
-    c.y += p.zoom(4.0)
-    c.divider()
-    c.y += p.zoom(6.0)
+    c.rule(p)
 }
 
 /// The total DPS, large, with what it's made of in small letters under it.
 priv fn CardLook.dps_block(mut c: CardLook, mut p: Paint, total: i64, kinds: Vec<(str, u32, i64)>) needs { Gdi } {
     let head: Vec<(str, u32, bool)> = [("DPS", DIM, false), ("$total", FG, false)]
+    c.y -= p.zoom(2.0)
     c.pieces(mut p, head, c.fonts.price)
+    c.y -= p.zoom(2.0)
     if kinds.len() < 2 { return }
     let parts: Vec<(str, u32, bool)> = []
     for i in 0..kinds.len() {
@@ -284,41 +293,83 @@ priv fn CardLook.dps_block(mut c: CardLook, mut p: Paint, total: i64, kinds: Vec
     c.pieces(mut p, parts, c.fonts.small)
 }
 
+/// The biggest word with what matters most beside it: its price, or what's wrong with it, or why there's no price.
+/// How sure the price is goes between the two if it fits. Both cards start with this.
+priv fn CardLook.top_row(mut c: CardLook, mut p: Paint) needs { Gdi } {
+    let act = p.text_size(c.g, c.r.act, c.fonts.action, 9999.0)
+    // the letters fill only the middle of their line, so the blank above and below is given back
+    let over = p.zoom(5.0)
+    let tall = round_up(act.h) - over - p.zoom(4.0)
+    c.words(c.r.act, c.fonts.action, action_color(c.r.act), c.left.to_f32(), (c.y - over).to_f32())
+    let room = c.width.to_f32() - act.w - 8.0 * p.k
+    let value = c.r.big.clone()
+    let ink = FG
+    if value == "" && c.r.weak != "" {
+        value = cap_first(c.r.weak)
+        ink = BAD
+        c.said_flaw = true
+    } else if value == "" && !c.r.wait && p.text_size(c.g, c.r.why, c.fonts.label, 9999.0).w <= room {
+        value = c.r.why.clone()
+        ink = if c.r.low { BAD } else if c.r.act == "Check" || c.r.act == "Identify" { CARE } else { DIM }
+        c.said_why = true
+    }
+    // a long word and a long price share the line by writing "ex" for "exalted"
+    if p.text_size(c.g, value, c.fonts.price_small, 9999.0).w > room { value = value.replace(" exalted", " ex") }
+    let font = c.fonts.label
+    if !c.said_why { for bigger in [c.fonts.price_small, c.fonts.price] { if p.text_size(c.g, value, bigger, 9999.0).w <= room { font = bigger } } }
+    let big = p.text_size(c.g, value, font, 9999.0)
+    let under = value != "" && big.w > room
+    if under {
+        c.y += tall
+        c.words_right(p, value, font, ink, c.y.to_f32())
+        c.y += round_up(big.h)
+    } else { c.words_right(p, value, font, ink, c.y.to_f32() + (tall.to_f32() - big.h) / 2.0) }
+    let sure = if c.r.loading && c.r.big == "" { "" } else if c.r.loading { "loading..." } else if c.more && c.r.facts.is_some() && c.r.big != "" && c.r.sure != "Average price" { c.r.sure.clone() } else { "" }
+    if sure != "" {
+        let small = p.text_size(c.g, sure, c.fonts.small, 9999.0)
+        let color = if c.r.loading { DIM } else { sure_color(sure) }
+        let between = room - big.w
+        if !under && small.w <= between - 6.0 * p.k {
+            let x = c.left.to_f32() + act.w + 4.0 * p.k + (between - small.w) / 2.0
+            c.words(sure, c.fonts.small, color, x, c.y.to_f32() + (tall.to_f32() - small.h) / 2.0 + p.k)
+        } else {
+            if !under { c.y += tall }
+            c.words_right(p, sure, c.fonts.small, color, c.y.to_f32())
+            c.y += round_up(small.h)
+            return
+        }
+    }
+    if !under { c.y += tall }
+}
+
+/// Why, without what the top row says already: "Low DPS, but prices say it may sell" -> "Prices say it may sell".
+priv fn CardLook.why_left(c: CardLook) -> str {
+    if c.said_why { return "" }
+    let why = c.r.why.clone()
+    let flaw = cap_first(c.r.weak)
+    if !c.said_flaw || flaw == "" || !why.starts_with(flaw) { return why }
+    let rest = why[flaw.len()..].clone()
+    for lead in [", but ", ", and ", ". "] { if rest.starts_with(lead) { return cap_first(rest[lead.len()..]) } }
+    if rest == "" { "" } else { why }
+}
+
 /// "Sell   2 divine", with the reason under it.
 priv fn CardLook.action_line(mut c: CardLook, mut p: Paint) needs { Gdi } {
-    let act = p.text_size(c.g, c.r.act, c.fonts.action, 9999.0)
-    let room = c.width.to_f32() - act.w - 6.0 * p.k
-    // a long word and a long price share the line by writing "ex" for "exalted"
-    // with no price to show, what's wrong with it takes the price's place
-    let flaw = if c.r.big == "" && c.r.weak != "" { cap_first(c.r.weak) } else { "" }
-    let ink = if flaw != "" { BAD } else { FG }
-    let price = if flaw != "" { flaw.clone() } else if p.text_size(c.g, c.r.big, c.fonts.price_small, 9999.0).w <= room { c.r.big.clone() } else { c.r.big.replace(" exalted", " ex") }
-    let font = if p.text_size(c.g, price, c.fonts.price, 9999.0).w <= room - 4.0 * p.k { c.fonts.price } else { c.fonts.price_small }
-    c.words(c.r.act, c.fonts.action, action_color(c.r.act), c.left.to_f32(), c.y.to_f32())
-    let big = p.text_size(c.g, price, font, 9999.0)
-    if price != "" && big.w > room {
-        // still too long: the price goes under the word
-        c.y += round_up(act.h)
-        c.words_right(p, price, font, ink, c.y.to_f32())
-        c.y += round_up(big.h) + p.zoom(1.0)
-    } else {
-        if price != "" { c.words_right(p, price, font, ink, c.y.to_f32() + (act.h - big.h) / 2.0) }
-        c.y += round_up(act.h) + p.zoom(1.0)
-    }
+    c.top_row(mut p)
     // Why, in a few words. Opened, the card lists it all.
     if !c.more {
         let why = c.reason(mut p)
         c.paragraph(mut p, why, c.fonts.text, FG, 0.0, 0, 0.0)
     }
-    c.paragraph(mut p, c.r.why.clone(), c.fonts.text, if c.r.low { BAD } else if c.r.act == "Check" { CARE } else { DIM }, 0.0, 0, 0.0)
+    c.paragraph(mut p, c.why_left(), c.fonts.text, if c.r.low { BAD } else if c.r.act == "Check" { CARE } else { DIM }, 0.0, 0, 0.0)
     // How to do it. Opened, the card has its own row for this.
     if c.r.act == "Check" && c.r.url != "" && !c.more { c.paragraph(mut p, "Press again to see listings", c.fonts.text, LINK_COLOR, 0.0, 0, 0.0) }
-    c.y += p.zoom(8.0)
+    c.y += p.zoom(3.0)
 }
 
 /// As many good things as fit on one line, and what's missing: "T1 life, good res, but no movement speed".
 priv fn CardLook.reason(c: CardLook, mut p: Paint) -> str needs { Gdi } {
-    let bad = if c.r.why.starts_with("Missing ") || (c.r.weak != "" && c.r.why.starts_with(cap_first(c.r.weak))) { "" } else { c.r.bad.clone() } // the next line says it then
+    let bad = if c.said_flaw || c.r.why.starts_with("Missing ") || (c.r.weak != "" && c.r.why.starts_with(cap_first(c.r.weak))) { "" } else { c.r.bad.clone() } // the next line says it then
     let n = std.num.min(3, c.r.good.len())
     loop {
         let s = ""
@@ -335,7 +386,7 @@ priv fn CardLook.reason(c: CardLook, mut p: Paint) -> str needs { Gdi } {
 priv fn CardLook.currency_table(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let columns = c.r.table[0].len()
     let name_w = p.zoom(62.0)
-    let row_h = p.zoom(22.0)
+    let row_h = p.zoom(19.0)
     let column_w = (c.width - name_w).to_f32() / (columns.to_f32() - 1.0)
     for i in 0..c.r.table.len() {
         let row = c.r.table[i].clone()
@@ -354,12 +405,11 @@ priv fn CardLook.currency_table(mut c: CardLook, mut p: Paint) needs { Gdi } {
         }
         c.y += row_h
     }
-    c.y += p.zoom(9.0)
+    c.y += p.zoom(3.0)
 }
 
 priv fn CardLook.base_and_sureness(mut c: CardLook, mut p: Paint) needs { Gdi } {
-    c.divider()
-    c.y += p.zoom(6.0)
+    c.rule(p)
     let name = if c.r.title != "" { c.r.base.clone() } else { "" }
     // not when the line above already says it
     let sure = if c.r.act == "Check" || c.r.why.starts_with("Rough guess") { "" } else { c.r.sure.clone() }
@@ -367,7 +417,7 @@ priv fn CardLook.base_and_sureness(mut c: CardLook, mut p: Paint) needs { Gdi } 
     c.words_right(p, sure, c.fonts.small, sure_color(sure), c.y.to_f32())
     // A long base name wraps before it runs into the words on the right.
     let room = if sure == "" { c.width.to_f32() } else { c.width.to_f32() - p.text_size(c.g, sure, c.fonts.small, 9999.0).w - 10.0 * p.k }
-    c.paragraph(mut p, if name == "" { " " } else { name }, c.fonts.small, DIM, 5.0, 0, room)
+    c.paragraph(mut p, if name == "" { " " } else { name }, c.fonts.small, DIM, 2.0, 0, room)
 }
 
 /// The good and bad things about the item, with a small + or - in front.
@@ -377,18 +427,17 @@ priv fn CardLook.reasons(mut c: CardLook, mut p: Paint) needs { Gdi } {
         if c.r.wait && c.r.act != "" && kind == 'w' { continue } // already said at the top
         let note = kind == 'i' || kind == 'w'
         if !note { c.sign(p, kind == '+') }
-        c.paragraph(mut p, c.r.lines[i].text.clone(), c.fonts.text, if note { DIM } else { FG }, 4.0, if note { 0 } else { p.zoom(16.0) }, 0.0)
+        c.paragraph(mut p, c.r.lines[i].text.clone(), c.fonts.text, if note { DIM } else { FG }, 1.0, if note { 0 } else { p.zoom(16.0) }, 0.0)
     }
-    c.y += p.zoom(6.0)
+    c.y += p.zoom(2.0)
 }
 
 priv fn CardLook.craft_tip(mut c: CardLook, mut p: Paint) needs { Gdi } {
-    c.divider()
-    c.y += p.zoom(6.0)
+    c.rule(p)
     let indent = round_up(p.text_size(c.g, "Craft", c.fonts.label, 9999.0).w + 12.0 * p.k)
     c.words("Craft", c.fonts.label, if c.r.craft_yes { GOOD } else { DIM }, c.left.to_f32(), c.y.to_f32())
     c.paragraph(mut p, c.r.craft.clone(), c.fonts.text, FG, 0.0, indent, 0.0)
-    c.paragraph(mut p, c.r.craft_sub.clone(), c.fonts.small, DIM, 6.0, indent, 0.0)
+    c.paragraph(mut p, c.r.craft_sub.clone(), c.fonts.small, DIM, 2.0, indent, 0.0)
 }
 
 /// A hammer and the advice, on the small card, so you needn't open the details to see that it's worth crafting.
@@ -396,21 +445,19 @@ priv fn CardLook.craft_mark(mut c: CardLook, mut p: Paint) needs { Gdi } {
     // the head, then the handle
     c.fill(GOOD, c.left, c.y + p.zoom(3.0), p.zoom(11.0), p.zoom(5.0))
     c.fill(GOOD, c.left + p.zoom(4.0), c.y + p.zoom(8.0), p.zoom(3.0), p.zoom(9.0))
-    c.paragraph(mut p, c.r.craft.clone(), c.fonts.text, GOOD, 6.0, p.zoom(18.0), 0.0)
+    c.paragraph(mut p, c.r.craft.clone(), c.fonts.text, GOOD, 2.0, p.zoom(18.0), 0.0)
 }
 
 /// "See matching listings", and under it a gear card's own link.
 priv fn CardLook.listings_and_recent(mut c: CardLook, mut p: Paint) needs { Gdi } {
-    if c.r.url == "" && c.r.link == "" {
-        c.y += p.zoom(6.0)
-        return
-    }
+    // the listings section ends the card when there's nothing under it
+    if c.r.link == "" && (c.r.url == "" || c.listings_row.w != 0) { return }
     c.divider()
     if c.r.url != "" && c.listings_row.w == 0 {
         let rail = p.rail()
-        c.listings_row = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: p.zoom(32.0) }
+        c.listings_row = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: p.zoom(28.0) }
         if c.over_listings { c.fill(0xFF2C2214, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
-        c.y += p.zoom(7.0)
+        c.y += p.zoom(5.0)
         let (label, hint) = if c.r.unasked { ("Load listings here", "click") } else { ("See matching listings", "press again") }
         c.words_right(p, hint, c.fonts.small, DIM, c.y.to_f32() + 2.0 * p.k)
         c.paragraph(mut p, label, c.fonts.text, if c.over_listings { FG } else { LINK_COLOR }, 0.0, 0, 0.0)
@@ -512,34 +559,11 @@ priv fn CardLook.row(mut c: CardLook, mut p: Paint, name: str, value: str) needs
 }
 
 priv fn CardLook.rule(mut c: CardLook, p: Paint) needs { Gdi } {
+    if c.y == c.ruled { return }
     c.y += p.zoom(3.0)
     c.divider()
     c.y += p.zoom(3.0)
-}
-
-/// The verdict, biggest of all, with its value and how sure it is on the right.
-priv fn CardLook.verdict_row(mut c: CardLook, mut p: Paint) needs { Gdi } {
-    let act = p.text_size(c.g, c.r.act, c.fonts.action, 9999.0)
-    let room = c.width.to_f32() - act.w - 8.0 * p.k
-    let value = c.r.big.clone()
-    if p.text_size(c.g, value, c.fonts.price_small, 9999.0).w > room { value = value.replace(" exalted", " ex") }
-    let font = if p.text_size(c.g, value, c.fonts.price, 9999.0).w <= room { c.fonts.price } else { c.fonts.price_small }
-    let big = p.text_size(c.g, value, font, 9999.0)
-    // no line at all when there is nothing to say about it
-    let sure = if value == "" { "" } else { c.r.sure.clone() }
-    let small = p.text_size(c.g, sure, c.fonts.small, 9999.0)
-    c.words(c.r.act, c.fonts.action, action_color(c.r.act), c.left.to_f32(), c.y.to_f32())
-    // a value too wide to share the line goes under the word
-    let under = big.w > room || small.w > room
-    // its room is kept whether or not it's there, so nothing moves when it goes
-    let note = round_up(p.text_size(c.g, "loading...", c.fonts.small, 9999.0).h)
-    let tuck = p.zoom(6.0)
-    let left_end = c.y + round_up(act.h) + note - tuck
-    if c.r.loading { c.words("loading...", c.fonts.small, DIM, c.left.to_f32(), (c.y + round_up(act.h) - tuck).to_f32()) }
-    let top = if under { left_end } else { c.y }
-    c.words_right(p, value, font, FG, top.to_f32())
-    c.words_right(p, sure, c.fonts.small, sure_color(sure), (top + round_up(big.h)).to_f32())
-    c.y = std.num.max(left_end, top + round_up(big.h) + round_up(small.h))
+    c.ruled = c.y
 }
 
 priv fn rating_color(word: str) -> u32 {
@@ -613,7 +637,7 @@ priv fn CardLook.slot_icons(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
         c.star(GOLD, 6, x, y, radius, i < s.2)
         x += step
     }
-    c.y += round_up(radius * 2.0) + p.zoom(5.0)
+    c.y += round_up(radius * 2.0) + p.zoom(2.0)
 }
 
 /// The resistances the item has, on one line with equal gaps, in smaller letters if the numbers are long.
@@ -646,16 +670,16 @@ priv fn CardLook.res_line(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi }
 
 /// "+ Good: 104 to armour (T2, low roll)": a symbol in its own column, the rating in bold, and a boxed tag for a perfect roll.
 priv fn CardLook.mod_line(mut c: CardLook, mut p: Paint, m: ModLine) needs { Gdi } {
-    let symbol = if m.rating == "Good" { "+" } else if m.rating == "Mid" { "•" } else if m.rating == "Bad" { "-" } else { "" }
+    let symbol = if m.rating == "Good" { "+" } else if m.rating == "Mid" { "•" } else if m.rating == "Bad" { "-" } else { "•" }
     let column = p.zoom(11.0)
     // a top roll of a stat worth having says so in place of "Good"
     let perfect = m.perfect && m.rating == "Good"
-    let head = if m.rating == "" { "—:" } else if perfect { "Perfect:" } else { "${m.rating}:" }
+    let head = if m.rating == "" { "" } else if perfect { "Perfect:" } else { "${m.rating}:" }
     let pad = if perfect { 3.0 * p.k } else { 0.0 }
     let bold = c.fonts.label
     let small = c.fonts.small
-    let line = round_up(p.text_size(c.g, head, bold, 9999.0).h)
-    let drop = std.num.max(0.0, (p.text_size(c.g, head, bold, 9999.0).h - p.text_size(c.g, "a", small, 9999.0).h) * 0.75)
+    let line = round_up(p.text_size(c.g, "Good:", bold, 9999.0).h)
+    let drop = std.num.max(0.0, (line.to_f32() - p.text_size(c.g, "a", small, 9999.0).h) * 0.75)
     let space = p.text_size(c.g, "a a", small, 9999.0).w - p.text_size(c.g, "aa", small, 9999.0).w
     let left = (c.left + column).to_f32()
     let edge = (c.left + c.width).to_f32()
@@ -667,7 +691,7 @@ priv fn CardLook.mod_line(mut c: CardLook, mut p: Paint, m: ModLine) needs { Gdi
         c.fill(BG, bx + edge_px, c.y + edge_px, bw - edge_px * 2, line - edge_px * 2)
     }
     c.words(head, bold, if perfect { FG } else { rating_color(if m.rating == "Mid" { "ok" } else { m.rating }) }, left + pad, c.y.to_f32())
-    let x = left + wide + space
+    let x = if head == "" { left } else { left + wide + space }
     for word in m.text.split(" ") {
         let w = p.text_size(c.g, word, small, 9999.0).w
         if x > left && x + w > edge {
@@ -688,24 +712,26 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
     // the whole section is what you click, not one thin row under it
     let rail = p.rail()
     let section = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: 0 }
-    c.centred(mut p, "Similar Items Listed", c.fonts.label, GOLD, 1.0)
-    if n == 0 && c.r.unasked {
-        let button = p.zoom(48.0)
-        let top = c.y
-        c.fill(if c.over_listings { 0xFF4A3A1E } else { 0xFF2C2214 }, section.x, top, section.w, button)
-        c.y += (button - round_up(p.text_size(c.g, "Click", c.fonts.text, 9999.0).h)) / 2
-        c.centred(mut p, "Click to load listings", c.fonts.text, if c.over_listings { FG } else { LINK_COLOR }, 0.0)
-        c.y = top + button
-        c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: c.y - section.y }
+    // one button the whole width of the card, and the ring takes its place while they load
+    let button = p.zoom(34.0)
+    if n == 0 && (c.r.unasked || c.r.loading) {
+        if c.r.unasked {
+            c.fill(if c.over_listings { 0xFF4A3A1E } else { 0xFF2C2214 }, section.x, c.y, section.w, button)
+            let y = c.y
+            c.y += (button - round_up(p.text_size(c.g, "Click", c.fonts.label, 9999.0).h)) / 2
+            c.centred(mut p, "Click to load similar items", c.fonts.label, if c.over_listings { FG } else { LINK_COLOR }, 0.0)
+            c.y = y
+        } else { c.spinner((c.left + c.width / 2).to_f32(), (c.y + button / 2).to_f32(), 11.0 * p.k) }
+        c.y += button
+        if c.r.url != "" { c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: button } }
         return
     }
+    c.centred(mut p, "Similar Items Listed", c.fonts.label, GOLD, 1.0)
     let price_line = round_up(p.text_size(c.g, "1ex", c.fonts.text, 9999.0).h)
     let stat_line = round_up(p.text_size(c.g, "1ex", c.fonts.tiny[0], 9999.0).h)
     let top = c.y
-    let wait_box = p.zoom(48.0)
-    if n == 0 && c.r.loading { c.spinner((c.left + c.width / 2).to_f32(), (top + wait_box / 2).to_f32(), 11.0 * p.k) }
     if n == 0 {
-        let said = if c.r.loading { "" } else if c.r.looked == 2 { "Couldn't load" } else { "None found" }
+        let said = if c.r.looked == 2 { "Couldn't load" } else { "None found" }
         if c.r.looked == 2 { for l in c.r.lines { if l.text.starts_with(PAUSED) { said = l.text.clone() } } }
         c.centred(mut p, said, c.fonts.text, DIM, 0.0)
     }
@@ -725,8 +751,7 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
             c.words(s, font, if row == 0 { FG } else { DIM }, middle - w / 2.0, (c.y + (if row == 0 { 0 } else { price_line })).to_f32())
         }
     }
-    // room for the prices is kept while they're on their way, and only then
-    if c.r.loading { c.y = top + (if n == 0 { wait_box } else { price_line + stat_line }) } else if n > 0 {
+    if n > 0 {
         let stats = c.r.similar.any({ x => x.1 != "" })
         c.y = top + price_line + (if stats { stat_line } else { 0 })
     }
@@ -758,25 +783,25 @@ priv fn CardLook.press_again(mut c: CardLook, mut p: Paint) needs { Gdi } {
         let row = round_up(p.text_size(c.g, "Press", c.fonts.small, 9999.0).h) + p.zoom(2.0)
         c.listings_row = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: row }
         if c.over_listings { c.fill(0xFF2C2214, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
-        c.centred(mut p, "Press again to open listings in your browser", c.fonts.small, if c.over_listings { FG } else { LINK_COLOR }, 0.0)
+        c.centred(mut p, "Press again to open listings in your browser", c.fonts.small, if c.over_listings { FG } else { LINK_COLOR }, 3.0)
     }
 }
 
 priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi } {
-    c.verdict_row(mut p)
+    c.top_row(mut p)
     if f.weapon {
         let kinds: Vec<(str, u32, i64)> = []
         if f.pdps > 0 { kinds.push(("p", BAD, f.pdps)) }
         if f.edps > 0 { kinds.push(("e", GOOD, f.edps)) }
         if f.cdps > 0 { kinds.push(("c", CARE, f.cdps)) }
         c.dps_block(mut p, f.dps, kinds)
-        c.y += p.zoom(2.0)
     }
-    c.centred(mut p, f.flaw.clone(), c.fonts.label, BAD, 1.0)
+    let flaw = if c.said_flaw || c.r.why.starts_with(f.flaw) { "" } else { f.flaw.clone() }
+    c.centred(mut p, flaw, c.fonts.label, BAD, 1.0)
     c.rating_line(mut p, f.ratings)
     // what needs saying beyond that: a warning, why to look first, or that a price is on its way
     if c.r.low || c.r.wait || c.r.act == "Check" || c.r.act == "Identify" {
-        c.centred(mut p, c.r.why.clone(), c.fonts.small, if c.r.low { BAD } else { CARE }, 1.0)
+        c.centred(mut p, c.why_left(), c.fonts.small, if c.r.low { BAD } else { CARE }, 1.0)
     }
     for i in 0..c.r.lines.len() {
         if !c.r.wait && c.r.lines[i].kind == 'w' { c.centred(mut p, c.r.lines[i].text.clone(), c.fonts.small, DIM, 1.0) }
@@ -796,11 +821,11 @@ priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
     if f.weapon {
         // the total is at the top of the card, so this only says what to hold it against
         let bars: Vec<str> = []
-        if f.dps20 != f.dps { bars.push("${f.dps20} DPS at 20% quality") }
-        if c.r.good_dps > 0 { bars.push("Good for this weapon: ${c.r.good_dps}+") }
-        if c.r.weak == "low DPS" && c.r.end_dps > c.r.good_dps { bars.push("End game: ${c.r.end_dps}+") }
+        if f.dps20 != f.dps { bars.push("${f.dps20} at 20% quality") }
+        if c.r.good_dps > 0 { bars.push("good: ${c.r.good_dps}+") }
+        if c.r.weak == "low DPS" && c.r.end_dps > c.r.good_dps { bars.push("end game: ${c.r.end_dps}+") }
         let level = if f.ilvl > 0 { " (ilvl ${f.ilvl})" } else { "" }
-        if !bars.is_empty() { c.centred(mut p, "${std.text.join(bars, ", ")}$level", c.fonts.small, FG, 1.0) }
+        if !bars.is_empty() { c.centred(mut p, "${cap_first(std.text.join(bars, ", "))}$level", c.fonts.small, FG, 1.0) }
     }
     c.res_line(mut p, f)
     for x in f.mods { c.mod_line(mut p, x.clone()) }
@@ -907,6 +932,79 @@ test "the small card says when an item is worth crafting, and only then" {
                 c.r.craft_yes = true
                 c.measure(mut p)
                 assert c.tall > plain
+            }
+        }
+    }
+}
+
+/// The tallest run of rows with nothing drawn on them, inside the card and under its banner.
+priv fn CardLook.widest_gap(mut c: CardLook, mut p: Paint) -> i32 needs { Gdi } {
+    c.measure(mut p)
+    let (w, h) = c.size(p)
+    let s = Sheet.new(w, h)
+    c.paint(mut p, s)
+    let px = s.pixels()
+    s.drop()
+    let worst: i32 = 0
+    let run: i32 = 0
+    for y in (p.px(ABOVE) + c.extra)..(c.tall - 2) {
+        let inked = false
+        for x in (c.left)..(c.left + c.width) { if px[(y * w + x).to_u64()] != BG { inked = true } }
+        run = if inked { 0 } else { run + 1 }
+        worst = std.num.max(worst, run)
+    }
+    worst
+}
+
+/// The rule for every card: no blank band taller than a line of small print. A new line, or one that can be empty,
+/// has to take its space with it when it isn't there.
+test "no card has an empty band in it" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("", 1.0)
+                let c = CardLook.new(p)
+                let worst: i32 = 15
+                let weapon = Facts { base: "Spear", weapon: true, pdps: 172, edps: 122, dps: 294, dps20: 329, ilvl: 84,
+                    ratings: [("Damage", "Good")], mods: [ModLine { rating: "Good", text: "70% phys dmg" }, ModLine { text: "2 to all skills" }] }
+                let plain = Facts { base: "Crown", no_slots: true }
+                let dps: Vec<(str, i64)> = [("Physical DPS", 172), ("Elemental DPS", 122), ("Total DPS", 294)]
+                let base = Answer { title: "Dragon Edge", rarity: "Rare", act: "Check", why: "No set price", url: "x", unasked: true }
+                let cards: Vec<Answer> = []
+                for big in ["", "3 divine", "avg. 120 exalted"] {
+                    for weak in ["", "low DPS", "low movement speed"] {
+                        for kind in 0..3 {
+                            let r = base.clone()
+                            r.big = big.clone()
+                            r.weak = weak.clone()
+                            r.sure = "Rough guess"
+                            if weak != "" { r.why = "${cap_first(weak)}, but prices say it may sell" }
+                            if kind == 0 { 
+                                r.facts = .Some(weapon.clone())
+                                r.dps = dps.clone()
+                                r.sage = "3 divine"
+                            }
+                            if kind == 1 { r.facts = .Some(plain.clone()) }
+                            if kind == 2 { r.lines = [Line { kind: '+', text: "Level 21." }, Line { kind: 'i', text: "Corrupted." }] }
+                            cards.push(move r)
+                        }
+                    }
+                }
+                for r in cards {
+                    for state in 0..3 {
+                        c.r = r.clone()
+                        c.r.unasked = state == 0
+                        c.r.loading = state == 1
+                        if state == 2 {
+                            c.r.looked = 1
+                            c.r.similar = [("3 div", "420 DPS"), ("1c", "301 DPS")]
+                        }
+                        for more in [false, true] {
+                            c.more = more
+                            assert c.widest_gap(mut p) <= worst
+                        }
+                    }
+                }
             }
         }
     }
