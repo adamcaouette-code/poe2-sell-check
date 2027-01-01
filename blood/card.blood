@@ -6,7 +6,7 @@ namespace sellcheck
 const CARD_W: f64 = 266.0
 const SIDE: f64 = 23.0
 /// The header sticks out past the card on both sides and on top.
-const ABOVE: f64 = 85.0
+const ABOVE: f64 = 106.0
 const ART_W: f64 = 312.0
 
 @derive(Copy, Eq, Show)
@@ -63,6 +63,7 @@ pub struct CardLook {
     priv right: u64
     priv g: u64 = 0
     priv draw: bool = false
+    priv flat: bool = false
     /// The card between its bronze rails, then the part of it that holds text.
     priv card_x: i32 = 0
     priv card_w: i32 = 0
@@ -131,23 +132,43 @@ priv fn CardLook.metal(c: CardLook, p: Paint, g: u64) needs { Gdi } {
     let cw = p.px(CARD_W)
     let top = p.px(ABOVE) - p.px(2.0) + c.extra
     let h = c.tall - c.foot
+    if c.flat {
+        fill_box(g, BG, 0, 0, p.px(ART_W), c.tall)
+        return
+    }
     Gdi.stretching(g, 5)
     Gdi.offset(g, 4)
     fill_box(g, BG, x0, top, cw, h - top)
-    p.rails(g, x0, top, cw, h - top)
+    let panel = p.get("gothpanel")
+    let span = h - top
+    if panel.w > 0 && span > p.px(8.0) {
+        let a = std.num.min(p.px(91.0), span / 2)
+        let b = std.num.min(p.px(103.0), span - a)
+        put_pic(g, panel, x0, top, 0, 0, panel.w, a)
+        let at = a
+        while at < span - b {
+            let n = std.num.min(std.num.max(1, p.px(2.0)), span - b - at)
+            put_pic(g, panel, x0, top + at, 0, p.px(91.0), panel.w, n)
+            at += n
+        }
+        put_pic(g, panel, x0, h - b, 0, panel.h - b, panel.w, b)
+        let rail = p.px(5.0)
+        fill_box(g, 0x6E09090A, x0 + rail, top + p.px(3.0), cw - rail * 2, span - p.px(8.0))
+    } else { p.rails(g, x0, top, cw, span) }
     let rc = rarity_color(c.r.rarity)
     let edge = 0xFF000000 | ((rc >> 16 & 255) * 4 / 5) << 16 | ((rc >> 8 & 255) * 4 / 5) << 8 | (rc & 255) * 4 / 5
     fill_box(g, edge, x0, top, 1, h - top)
     fill_box(g, edge, x0 + cw - 1, top, 1, h - top)
     fill_box(g, edge, x0, h - 1, cw, 1)
-    let head = p.get("head${header_for(c.r.rarity)}")
+    let chosen = p.get(c.r.crest)
+    let head = if chosen.w > 0 { chosen } else { p.get("head${header_for(c.r.rarity)}") }
     if c.extra <= 0 {
         put_pic(g, head, 0, 0, 0, 0, head.w, std.num.min(head.h, h))
         return
     }
     // taller: a thin strip from under the side ornaments is repeated, so nothing is stretched
-    let cut = p.px(76.0)
-    let strip = std.num.max(1, p.px(3.0))
+    let cut = p.px(82.0)
+    let strip = std.num.max(1, p.px(2.0))
     put_pic(g, head, 0, 0, 0, 0, head.w, cut)
     let at: i32 = 0
     while at < c.extra {
@@ -204,7 +225,11 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
         return c.tab(mut p, c.y + p.rail())
     }
     if !c.r.dps.is_empty() { c.damage(mut p) }
-    if acts { c.action_line(mut p) }
+    if acts { c.action_line(mut p) } else {
+        // no action to put them under, as when a waystone is compared, but a warning must still be seen
+        c.paragraph(mut p, c.r.why.clone(), c.fonts.text, if c.r.low { BAD } else { DIM }, 0.0, 0, 0.0)
+        c.paragraph(mut p, c.r.mine.clone(), c.fonts.text, GOOD, 0.0, 0, 0.0)
+    }
     if !c.r.table.is_empty() { c.currency_table(mut p) }
     if acts && !c.more {
         if c.r.craft_yes { c.craft_mark(mut p) }
@@ -237,13 +262,13 @@ priv fn CardLook.banner_extra(c: CardLook, mut p: Paint, base: str) -> i32 needs
     let across = p.px(212.0).to_f32()
     let font = c.name_font(mut p, name, across)
     let tall = p.text_size(c.g, name, font, across).h + p.text_size(c.g, base, c.fonts.small, 9999.0).h
-    std.num.max(0, round_up(tall) + p.px(7.0) - p.px(37.0))
+    std.num.max(0, round_up(tall) + p.px(7.0) - p.px(26.0))
 }
 
 priv fn CardLook.name_plate(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let name = c.name_text()
     let across = p.px(212.0).to_f32()
-    let plate = RectF { x: p.px(50.0).to_f32(), y: p.px(43.0).to_f32(), w: across, h: (p.px(37.0) + c.extra).to_f32() }
+    let plate = RectF { x: p.px(50.0).to_f32(), y: p.px(76.0).to_f32(), w: across, h: (p.px(26.0) + c.extra).to_f32() }
     let font = c.name_font(mut p, name, across)
     let color = if c.r.title != "" { rarity_color(c.r.rarity) } else { GOLD }
     let base = if c.r.facts is .Some(f) { f.base.clone() } else { "" }
@@ -362,6 +387,7 @@ priv fn CardLook.action_line(mut c: CardLook, mut p: Paint) needs { Gdi } {
         c.paragraph(mut p, why, c.fonts.text, FG, 0.0, 0, 0.0)
     }
     c.paragraph(mut p, c.why_left(), c.fonts.text, if c.r.low { BAD } else if c.r.act == "Check" { CARE } else { DIM }, 0.0, 0, 0.0)
+    if c.r.mine != c.r.why { c.paragraph(mut p, c.r.mine.clone(), c.fonts.text, GOOD, 0.0, 0, 0.0) }
     // How to do it. Opened, the card has its own row for this.
     if c.r.act == "Check" && c.r.url != "" && !c.more { c.paragraph(mut p, "Press again to see listings", c.fonts.text, LINK_COLOR, 0.0, 0, 0.0) }
     c.y += p.zoom(3.0)
@@ -716,10 +742,14 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let button = p.zoom(34.0)
     if n == 0 && (c.r.unasked || c.r.loading) {
         if c.r.unasked {
-            c.fill(if c.over_listings { 0xFF4A3A1E } else { 0xFF2C2214 }, section.x, c.y, section.w, button)
+            let load_art = p.get("gothload")
+            if c.draw && load_art.w > 0 {
+                Gdi.part(c.g, load_art.image, section.x, c.y, section.w, button, 0, 0, load_art.w, load_art.h, 2, 0, 0, 0)
+                if c.over_listings { c.fill(0x28FFF0AD, section.x, c.y, section.w, button) }
+            } else { c.fill(if c.over_listings { 0xFF403327 } else { STRIP }, section.x, c.y, section.w, button) }
             let y = c.y
             c.y += (button - round_up(p.text_size(c.g, "Click", c.fonts.label, 9999.0).h)) / 2
-            c.centred(mut p, "Click to load similar items", c.fonts.label, if c.over_listings { FG } else { LINK_COLOR }, 0.0)
+            c.centred(mut p, "Click to load similar items", c.fonts.label, if load_art.w > 0 { 0xFF2B1D12 } else { LINK_COLOR }, 0.0)
             c.y = y
         } else { c.spinner((c.left + c.width / 2).to_f32(), (c.y + button / 2).to_f32(), 11.0 * p.k) }
         c.y += button
@@ -796,6 +826,8 @@ priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
         if f.cdps > 0 { kinds.push(("c", CARE, f.cdps)) }
         c.dps_block(mut p, f.dps, kinds)
     }
+    // beside the action already, when it's the reason for it
+    if !c.said_why || c.r.mine != c.r.why { c.centred(mut p, c.r.mine.clone(), c.fonts.text, GOOD, 1.0) }
     let flaw = if c.said_flaw || c.r.why.starts_with(f.flaw) { "" } else { f.flaw.clone() }
     c.centred(mut p, flaw, c.fonts.label, BAD, 1.0)
     c.rating_line(mut p, f.ratings)
@@ -937,12 +969,48 @@ test "the small card says when an item is worth crafting, and only then" {
     }
 }
 
+test "the opened card gives the reason to wear a piece once, and a card with no action still warns" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("", 1.0)
+                let c = CardLook.new(p)
+                c.r = Answer { title: "Doom Trail", rarity: "Rare", act: "Equip", why: "Better than your boots", facts: .Some(Facts { base: "Hunting Shoes", no_slots: true }) }
+                c.more = true
+                c.measure(mut p)
+                let once = c.tall
+                c.r.mine = c.r.why.clone()
+                c.measure(mut p)
+                assert c.tall == once
+                c.r.mine = "Better than your ring"
+                c.measure(mut p)
+                assert c.tall > once
+                for more in [false, true] {
+                    c.more = more
+                    c.r = Answer { verdict: "CAN'T COMPARE THIS", lines: [Line { kind: 'i', text: "Comparing works for gear." }] }
+                    c.measure(mut p)
+                    let plain = c.tall
+                    c.r.why = "Don't run this: Monsters are Evasive"
+                    c.measure(mut p)
+                    let warned = c.tall
+                    c.r.mine = "Has a mod you want: Monsters are Armoured"
+                    c.measure(mut p)
+                    assert warned > plain && c.tall > warned
+                    assert c.widest_gap(mut p) <= 15
+                }
+            }
+        }
+    }
+}
+
 /// The tallest run of rows with nothing drawn on them, inside the card and under its banner.
 priv fn CardLook.widest_gap(mut c: CardLook, mut p: Paint) -> i32 needs { Gdi } {
     c.measure(mut p)
     let (w, h) = c.size(p)
     let s = Sheet.new(w, h)
+    c.flat = true
     c.paint(mut p, s)
+    c.flat = false
     let px = s.pixels()
     s.drop()
     let worst: i32 = 0

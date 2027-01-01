@@ -26,8 +26,9 @@ pub enum TrayPick {
     None
     Recent
     Settings
-    CheckCopied, Lookup, Upgrade
+    Lookup, Upgrade
     TakeOut(str)
+    Play(u64)
     Pause
     About
     Exit
@@ -129,16 +130,28 @@ priv fn menu_line(menu: u64, flags: u32, id: u64, text: str) needs { WinTray, Wi
     let _ = WinUi.free(words)
 }
 
-/// The menu, with the gear lines from `gear_rows`.
-priv fn tray_menu(rows: [(str, str, bool)], paused: bool) -> u64 needs { WinTray, WinCard, WinUi } {
+/// "My gear": how to use it, then the pieces. `button` is the check button's name for people.
+priv fn gear_menu(rows: [(str, str, bool)], button: str) -> u64 needs { WinTray, WinCard, WinUi } {
     let gear = WinTray.menu()
+    // greyed, with no id of its own, then a line across
+    menu_line(gear, 1, 0, "Click to remove. Ctrl + $button on an item to add")
+    menu_line(gear, 0x800, 0, "")
     for i in 0..rows.len() { menu_line(gear, if rows[i].2 { 0 } else { 1 }, 100 + i, rows[i].1) }
+    gear
+}
+
+/// The menu, with the gear lines from `gear_rows` and the characters, `on` being the one played.
+priv fn tray_menu(rows: [(str, str, bool)], names: Vec<str>, on: u64, paused: bool, button: str) -> u64 needs { WinTray, WinCard, WinUi } {
+    let who = WinTray.menu()
+    // a single & would underline the next letter instead of showing
+    for i in 0..names.len() { menu_line(who, if i == on { 8 } else { 0 }, 200 + i, names[i].replace("&", "&&")) }
+    let gear = gear_menu(rows, button)
     let menu = WinTray.menu()
     menu_line(menu, 0, 1, "Recent checks")
     menu_line(menu, 0, 2, "Settings")
-    menu_line(menu, 0, 3, "Check the item I copied")
     menu_line(menu, 0, 4, "Price lookup")
     menu_line(menu, 0, 8, "Find an upgrade")
+    menu_line(menu, 0x10, who, "Character: ${(names.get(on) ?? "").replace("&", "&&")}")
     menu_line(menu, 0x10, gear, "My gear")
     menu_line(menu, if paused { 8 } else { 0 }, 5, "Pause")
     menu_line(menu, 0, 6, "About")
@@ -147,11 +160,11 @@ priv fn tray_menu(rows: [(str, str, bool)], paused: bool) -> u64 needs { WinTray
 }
 
 priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
+    if id >= 200 { return .Play((id - 200).to_u64()) }
     if id >= 100 && (id - 100).to_u64() < rows.len() { return .TakeOut(rows[(id - 100).to_u64()].0.clone()) }
     match id {
         1 => .Recent
         2 => .Settings
-        3 => .CheckCopied
         4 => .Lookup
         8 => .Upgrade
         5 => .Pause
@@ -162,8 +175,8 @@ priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
 }
 
 /// Shows the menu at the mouse and waits for a choice.
-pub fn tray_pick(window: u64, rows: [(str, str, bool)], paused: bool, x: i32, y: i32) -> TrayPick needs { WinTray, WinCard, WinUi } {
-    let menu = tray_menu(rows, paused)
+pub fn tray_pick(window: u64, rows: [(str, str, bool)], names: Vec<str>, on: u64, paused: bool, button: str, x: i32, y: i32) -> TrayPick needs { WinTray, WinCard, WinUi } {
+    let menu = tray_menu(rows, names, on, paused, button)
     // without this the menu stays when you click elsewhere
     let _ = WinUi.front(window)
     let id = WinTray.show_menu(menu, 0x100 | 0x2, x, y, 0, window, 0)
@@ -190,7 +203,7 @@ test "the menu has the same lines, and each id says what was chosen" {
     let rows: Vec<(str, str, bool)> = [("Weapon1", "weapon: empty", false), ("Ring1", "ring 1: Doom Loop", true)]
     provide { std.Unsafe } {
         provide { WinTray, WinCard, WinUi } {
-            let menu = tray_menu(rows, true)
+            let menu = tray_menu(rows, ["Witch", "Monk"], 1, true, "F5")
             let seen: Vec<str> = []
             for i in 0..9u32 {
                 let buf: Vec<u16> = Vec.filled(64, 0)
@@ -198,9 +211,30 @@ test "the menu has the same lines, and each id says what was chosen" {
                 seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
             }
             let _ = WinTray.drop_menu(menu)
-            assert seen == ["Recent checks", "Settings", "Check the item I copied", "Price lookup", "Find an upgrade", "My gear", "Pause", "About", "Exit"]
+            assert seen == ["Recent checks", "Settings", "Price lookup", "Find an upgrade", "Character: Monk", "My gear", "Pause", "About", "Exit"]
+            assert pick_of(201, rows) == TrayPick.Play(1)
             assert pick_of(8, rows) == TrayPick.Upgrade
         }
     }
     assert pick_of(101, rows) == TrayPick.TakeOut("Ring1") && pick_of(7, rows) == TrayPick.Exit && pick_of(0, rows) == TrayPick.None
+}
+
+test "my gear starts with a note, and the gear lines keep their ids" {
+    let rows: Vec<(str, str, bool)> = [("Weapon1", "weapon: empty", false), ("Ring1", "ring 1: Doom Loop", true)]
+    provide { std.Unsafe } {
+        provide { WinTray, WinCard, WinUi } {
+            let menu = gear_menu(rows, "Mouse side button (back)")
+            // by place (0x400): the note and the line under it, then the pieces. By id (0): each piece still has its own.
+            let seen: Vec<str> = []
+            for at in [(0u32, 0x400u32), (1, 0x400), (2, 0x400), (3, 0x400), (100, 0), (101, 0)] {
+                let buf: Vec<u16> = Vec.filled(96, 0)
+                let n = WinTray.words(menu, at.0, mut buf, 96, at.1)
+                seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
+            }
+            let _ = WinTray.drop_menu(menu)
+            assert seen == ["Click to remove. Ctrl + Mouse side button (back) on an item to add", "", "weapon: empty", "ring 1: Doom Loop", "weapon: empty", "ring 1: Doom Loop"]
+        }
+    }
+    // the note's id, 0, takes nothing out
+    assert pick_of(0, rows) == TrayPick.None && pick_of(100, rows) == TrayPick.TakeOut("Weapon1")
 }

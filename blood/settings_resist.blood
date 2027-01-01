@@ -1,0 +1,32 @@
+/// Settings, the Resistances tab: your totals and caps, and what each act takes off.
+/// Its own controls have ids 640 to 649 and 755 to 759.
+namespace sellcheck
+
+/// What fire, cold and lightning resistance have lost once each act is done, Act 1 first. Chaos isn't affected.
+/// From https://allthings.how/path-of-exile-2-resistance-penalty/ (updated 27 Dec 2026).
+const ACT_PENALTY: [i64; 6] = [10, 20, 30, 40, 50, 60]
+
+priv fn act_line() -> str {
+    let s = "Fire, cold and lightning drop with each act done:"
+    for i in 0..ACT_PENALTY.len() { s.push("   Act ${i + 1} -${ACT_PENALTY[i]}%") }
+    s
+}
+
+pub fn Settings.resist_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    f.words("Resistances on your sheet, before the cap", TAB_L, TAB_TOP, TAB_ALL, false)
+    for i in 0..4 {
+        let x = TAB_L + i.to_f64() * 92.0
+        f.words(["Fire", "Cold", "Lightning", "Chaos"][i], x, TAB_TOP + 26.0, 84.0, true)
+        let _ = f.edit("", RES + i.to_i32(), p.at(x, TAB_TOP + 46.0, 84.0, 34.0), false)
+    }
+    f.words("Your caps", TAB_L, TAB_TOP + 88.0, TAB_W, true)
+    for i in 0..4 { let _ = f.edit("75", RES + 4 + i.to_i32(), p.at(TAB_L + i.to_f64() * 92.0, TAB_TOP + 108.0, 84.0, 34.0), false) }
+    let _ = f.say(RES_HOW, RES_SAID, p.at(TAB_L - 3.0, TAB_TOP + 150.0, TAB_ALL, 40.0), true)
+    f.words(act_line(), TAB_L, TAB_TOP + 204.0, TAB_ALL, true)
+    f.words("The totals on your character sheet already include this.", TAB_L, TAB_TOP + 228.0, TAB_ALL, true)
+}
+
+test "what the acts take off is one line, act by act" {
+    assert act_line() == "Fire, cold and lightning drop with each act done:   Act 1 -10%   Act 2 -20%   Act 3 -30%   Act 4 -40%   Act 5 -50%   Act 6 -60%"
+}

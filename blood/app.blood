@@ -28,6 +28,8 @@ pub enum Done {
     List(u64, Fetched)
     Leagues(Vec<str>)
     Tested(bool, str, bool)
+    /// Listings for a skill gem, and the search they are for.
+    Gem(str, Market)
     /// A job that couldn't open its parcel.
     Lost
 }
@@ -59,6 +61,8 @@ pub struct App {
     pub history: History = History {}
     pub builds: Builds
     pub gear: Gear
+    /// The characters, and which one is being played.
+    pub roster: Roster = Roster {}
     /// Which mods can roll where, for the "craft for me" line.
     pub affixes: Affixes = Affixes {}
     /// The waystone mods that can be ticked as too dangerous.
@@ -80,6 +84,13 @@ pub struct App {
     /// "Find an upgrade", when it's open.
     pub upgrades: Vec<UpgradeWindow> = []
     pub mouse: MouseWatch = MouseWatch {}
+    /// What the mouse hook and the keys were started with.
+    priv hooked: str = ""
+    priv up_key_on: bool = false
+    priv down_key_on: bool = false
+    /// The number of the level card, and when it closes.
+    pub level_card: u64 = 0
+    pub level_until: u64 = 0
     pub game: GameWindow = GameWindow {}
     pub hotkey_on: bool = false
     pub compare_key_on: bool = false
@@ -126,6 +137,8 @@ pub enum Want {
     List(u64, str)
     Leagues
     Test(bool)
+    /// The search for a skill gem typed into Price lookup.
+    Gem(str)
 }
 
 priv fn utc_now() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1000000000 }
@@ -143,9 +156,17 @@ pub fn App.new(dir: str, paint_dir: str, t: Tables, exe: str) -> App needs { std
     let _ = WinUi.drop_dc(0, dc)
     let card = CardWindow.new(Paint.new(paint_dir, k))
     let window = app_window()
-    let a = App { dir: dir.clone(), exe: exe.clone(), t: t.clone(), builds: Builds.load(t, std.path.join(dir, "builds.txt")), gear: Gear.load(t, std.path.join(dir, "gear.txt")),
-        card: move card, paint: Paint.new(paint_dir, k), window, icon: make_icon() }
+    let paint = Paint.new(paint_dir, k)
+    let raven = paint.get("raven")
+    let icon: u64 = 0
+    if raven.image != 0 { let _ = WinTray.icon_of(raven.image, mut icon) }
+    if icon == 0 { icon = make_icon() }
+    let a = App { dir: dir.clone(), exe: exe.clone(), t: t.clone(), builds: Builds.load(t, std.path.join(dir, "builds.txt")), gear: Gear {},
+        card: move card, paint: move paint, window, icon }
     a.cfg = Config.load(a.file("settings.txt"))
+    a.roster = Roster.read(lines(a.file("characters.txt"), ROSTER_BYTES), a.cfg)
+    a.roster.restore(mut a.cfg)
+    a.gear = Gear.load(t, a.file(a.roster.gear_file()))
     a.key = if a.cfg.locked == "" { "" } else { unlock_key(a.cfg.locked) }
     a.history = History.load(a.file("history.tsv"), local_now())
     a.card.text_scale = TEXT_SCALES[a.cfg.text_size]
@@ -195,6 +216,14 @@ priv fn App.unhook(mut a: App) needs { WinNative } {
         let _ = WinNative.unregister(a.window, 2)
         a.compare_key_on = false
     }
+    if a.up_key_on {
+        let _ = WinNative.unregister(a.window, 3)
+        a.up_key_on = false
+    }
+    if a.down_key_on {
+        let _ = WinNative.unregister(a.window, 4)
+        a.down_key_on = false
+    }
     a.mouse.stop()
 }
 
@@ -205,6 +234,7 @@ priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, W
         a.leagues_at = utc_now()
         a.want.push(Want.Leagues)
     }
+    a.close_level_card()
     let was = a.front
     a.front = a.settings.is_empty() && !a.paused && a.game.in_front()
     if !a.front {
@@ -213,17 +243,34 @@ priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, W
             a.after()
         }
         if a.mouse.held() { return }
-        if a.hotkey_on || a.mouse.on() { a.unhook() }
+        if a.hotkey_on || a.up_key_on || a.down_key_on || a.mouse.on() { a.unhook() }
         return
     }
     // fresh prices are ready before the first check
     if !was { a.refresh() }
     a.mouse.refresh()
-    if a.cfg.trigger.starts_with("Key:") { a.take_hotkey() } else if a.cfg.trigger != "" && !a.mouse.on() { let _ = a.mouse.start(a.window, a.cfg.trigger) }
+    // they keep what they were started with, so after a Save or a switch from the tray they're started again
+    let game = WinNative.foreground()
+    let with = "$game ${a.cfg.trigger} ${a.cfg.leveling} ${a.cfg.level_up} ${a.cfg.level_down}"
+    if with != a.hooked && !a.mouse.held() {
+        a.unhook()
+        if !a.mouse.on() { a.hooked = with }
+    }
+    a.take_hotkey()
+    if !a.mouse.on() {
+        let (up, down) = wheel_binds(a.cfg.leveling, a.cfg.level_up, a.cfg.level_down)
+        let _ = a.mouse.start(a.window, a.cfg.trigger, game, up, down)
+    }
 }
 
 /// Tried again every moment while the game is in front, so a key another program holds works as soon as it's free.
 priv fn App.take_hotkey(mut a: App) needs { WinNative, WinTray } {
+    // level keys that aren't the wheel. One another program holds is tried again, without a word.
+    if a.cfg.leveling {
+        let (up, down) = (Bind.read(a.cfg.level_up) ?? Bind {}, Bind.read(a.cfg.level_down) ?? Bind {})
+        if !a.up_key_on && up.key > 0 { a.up_key_on = WinNative.register(a.window, 3, 0x4000 | up.mods, up.key.to_u32()) != 0 }
+        if !a.down_key_on && down.key > 0 { a.down_key_on = WinNative.register(a.window, 4, 0x4000 | down.mods, down.key.to_u32()) != 0 }
+    }
     let code = key_code(a.cfg.trigger)
     if a.hotkey_on || code == 0 { return }
     // 0x4000: holding the key down counts once. 2 is Ctrl.
@@ -347,12 +394,14 @@ priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, Wi
     a.finish(s, move it, false)
 }
 
-/// Shows the card for what was copied. `manual`: picked from the menu, so the same item twice doesn't mean "open the listings".
+/// Shows the card for what was copied. `manual`: asked for from the card, so the same item twice doesn't mean "open the listings".
 pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
         a.add_own_lines(mut r, it, text)
+        // so a forgotten switch shows
+        if a.roster.all.len() > 1 { r.note('i', "vs ${a.roster.name()}'s gear") }
         a.link_text = text.clone()
         a.show(move r, move link)
         a.refill_upgrades()
@@ -416,6 +465,9 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
         seen.leave_out(a.cfg.hide)
         apply_market(mut r, seen, a.pb)
         decide(mut r, it, a.pb, a.cfg.min)
+        // deciding again wrote over what a waystone's card says about its mods
+        waystone_danger(a.t, a.way, a.cfg.danger, it, text, mut r)
+        waystone_wanted(a.t, a.way, a.cfg.prefer, it, text, mut r)
     }
     r.loading = j.ask || !search.is_empty()
     hold(mut r)
@@ -432,8 +484,12 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
 
 /// What depends on you more than on the item: your waystone warnings, and crafting it for yourself.
 priv fn App.add_own_lines(a: App, mut r: Answer, it: Item, text: str) {
+    r.crest = item_crest(it, a.pb)
     waystone_danger(a.t, a.way, a.cfg.danger, it, text, mut r)
-    let line = craft_for_me(a.t, a.affixes, a.gear, a.builds.find(a.cfg.build), a.cfg.focus, it, text)
+    waystone_wanted(a.t, a.way, a.cfg.prefer, it, text, mut r)
+    // a comparing card has had its say about your level already
+    if a.cfg.leveling && !r.gear { level_up(a.t, a.cfg, a.gear, a.builds.mine(a.cfg), it, text, mut r) }
+    let line = craft_for_me(a.t, a.affixes, a.gear, a.builds.mine(a.cfg), a.cfg.focus, it, text)
     if line != "" { r.note('i', line) }
 }
 
@@ -522,12 +578,15 @@ pub fn App.show_upgrades(mut a: App) needs { Gdi, WinUi, WinCard } {
 }
 
 /// After the gear or the build changes, so the open window doesn't rank what you no longer wear.
-priv fn App.refill_upgrades(mut a: App) needs { WinUi, WinCard } {
-    if !a.settings.is_empty() { a.settings[0].show_totals(a.gear.totals(a.t), a.gear.res) }
+pub fn App.refill_upgrades(mut a: App) needs { WinUi, WinCard } {
+    if !a.settings.is_empty() {
+        a.settings[0].show_totals(a.gear.totals(a.t), a.gear.res)
+        a.settings[0].show_gear(a.gear)
+    }
     if a.upgrades.is_empty() { return }
-    let build = a.builds.find(a.cfg.build)
+    let build = a.builds.mine(a.cfg)
     let first = upgrade_first(build.is_some(), a.gear.count())
-    let rows: Vec<Upgrade> = if build is .Some(b) { plan_upgrades(a.t, a.gear, b, a.cfg.focus) } else { [] }
+    let rows: Vec<Upgrade> = if build is .Some(b) { plan_upgrades(a.t, a.gear, b, a.cfg.focus, if a.cfg.leveling { a.cfg.level } else { 0 }) } else { [] }
     a.upgrades[0].fill(move rows, first, a.cfg.league)
 }
 
@@ -536,6 +595,19 @@ priv fn App.keep_budget(mut a: App, budget: f64, unit: str) needs { std.sys.Fs }
     a.cfg.budget = budget
     a.cfg.budget_unit = unit.clone()
     let _ = a.cfg.save(a.file("settings.txt"))
+}
+
+/// Answered from memory within five minutes, and not asked while the site wants a pause.
+priv fn App.search_gem(mut a: App, url: str) needs { std.sys.Clock, Gdi, WinUi, WinCard } {
+    if a.shelf.get(url, utc_now()) is .Some(m) { a.show_gems(url, move m) }
+    else if utc_now() < a.market_after { a.show_gems(url, Market { trouble: pause_text(a.market_after - utc_now()) }) }
+    else { a.want.push(Want.Gem(url.clone())) }
+}
+
+priv fn App.show_gems(mut a: App, url: str, move m: Market) needs { WinUi, WinCard } {
+    if a.lookup.is_empty() { return }
+    m.leave_out(a.cfg.hide)
+    a.lookup[0].answer(url, move m, a.pb)
 }
 
 /// After the prices change, so the open window doesn't keep showing the old ones.
@@ -558,24 +630,61 @@ pub fn App.show_recent(mut a: App) needs { std.sys.Clock, Gdi, WinUi, WinCard, W
 /// Opens Settings. The button is let go of while it's open.
 pub fn App.setup(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative } {
     if !a.settings.is_empty() {
-        a.settings[0].f.show()
+        a.settings[0].front()
         return
     }
     a.unhook()
     let s = Settings.open(a.paint, a.cfg, a.key, a.builds, startup_on(), a.icon)
     s.show_totals(a.gear.totals(a.t), a.gear.res)
+    s.show_gear(a.gear)
     s.show_mods(a.way.clone())
+    s.show_character(a.roster.names(), a.roster.on)
     s.f.show()
     a.settings = [s]
     a.want.push(Want.Leagues)
 }
 
-priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys.Clock, WinUi, WinCard, WinTray, Dpapi } {
+/// Another character is being played: its gear is loaded, and nothing on screen may still act on the last one's.
+priv fn App.turned(mut a: App) needs { std.sys.Fs, WinUi, WinCard } {
+    a.card.dismiss()
+    a.link = GearLink.None
+    a.link_text = ""
+    a.gear = Gear.load(a.t, a.file(a.roster.gear_file()))
+    let _ = a.cfg.save(a.file("settings.txt"))
+    let _ = save_lines(a.file("characters.txt"), a.roster.lines_out())
+    a.refill_upgrades()
+}
+
+/// A character picked in the menu by the clock.
+priv fn App.play(mut a: App, at: u64) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinUi, WinCard, WinNative, WinTray, Dpapi } {
+    if at == a.roster.on { return }
+    if a.settings.is_empty() {
+        a.roster.switch(mut a.cfg, at)
+        return a.turned()
+    }
+    // the same as picking it in Settings: what's on screen is saved first, or the window says why it can't be
+    if a.settings[0].pick(at) == SettingsAsk.Saved { a.saved() } else { a.settings[0].front() }
+}
+
+/// Deletes the character being played. Settings is closed by now, and opens again on the same tab.
+priv fn App.drop_played(mut a: App, tab: u64) needs { WinInstall, std.sys.Fs, Gdi, WinUi, WinCard, WinNative } {
+    a.settings = []
+    if drop_character(mut a.roster, mut a.cfg, a.dir) { a.turned() }
+    a.setup()
+    a.settings[0].back_to(tab)
+}
+
+priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinUi, WinCard, WinTray, Dpapi } {
     let c = a.settings[0].c.clone()
     let key = a.settings[0].key.clone()
     let boot = a.settings[0].boot
     let res = a.settings[0].res
+    let name = a.settings[0].name.clone()
+    let edit = a.settings[0].edit
+    let new_name = a.settings[0].new_name.clone()
+    let tab = a.settings[0].tab
     a.settings = []
+    let first = a.first_run
     a.first_run = false
     a.card.text_scale = TEXT_SCALES[c.text_size]
     if boot != startup_on() && !startup_set(boot, a.exe) {
@@ -585,6 +694,7 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     c.budget = a.cfg.budget
     c.budget_unit = a.cfg.budget_unit.clone()
     c.locked = if key == "" { "" } else { lock_key(key) }
+    let new_key = key != a.key
     a.key = key
     a.cfg = move c
     if !a.cfg.save(a.file("settings.txt")) {
@@ -604,23 +714,43 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     // the league may have changed
     a.refill_lookup()
     a.refill_upgrades()
-    if a.key != "" { a.want.push(Want.Test(true)) }
-    a.say("PoE2 Sell Check is running", "In the game, hover an item and press: ${nice_trigger(a.cfg.trigger)}. Hold Ctrl too to compare it with your gear.", 0)
+    // a new key is worth hearing about; after that, only a problem
+    if a.key != "" { a.want.push(Want.Test(new_key)) }
+    // only once, to say which button to press
+    if first { a.say("PoE2 Sell Check is running", "In the game, hover an item and press: ${nice_trigger(a.cfg.trigger)}. Hold Ctrl too to compare it with your gear.", 0) }
+    let at = a.roster.on
+    a.roster.all[at].name = name
+    a.roster.keep(a.cfg)
+    match edit {
+        .Keep => { let _ = save_lines(a.file("characters.txt"), a.roster.lines_out()) }
+        .New => {
+            if a.roster.add(mut a.cfg, new_name) {
+                // a deleted character's number can come round again, so its gear file starts empty
+                let _ = save_lines(a.file(a.roster.gear_file()), [])
+            }
+            a.turned()
+            a.setup()
+            a.settings[0].back_to(tab)
+        }
+        .Pick(i) => {
+            a.roster.switch(mut a.cfg, i)
+            a.turned()
+            a.setup()
+            a.settings[0].back_to(tab)
+        }
+        .Delete => a.drop_played(tab)
+    }
 }
 
-priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
+priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip, Dpapi } {
     let at = mouse_at()
-    match tray_pick(a.window, gear_rows(a.gear), a.paused, at.x, at.y) {
+    let button = if a.cfg.trigger == "" { "your button" } else { nice_trigger(a.cfg.trigger) }
+    match tray_pick(a.window, gear_rows(a.gear), a.roster.names(), a.roster.on, a.paused, button, at.x, at.y) {
+        .Play(i) => a.play(i)
         .Recent => a.show_recent()
         .Lookup => a.show_lookup(0)
         .Upgrade => a.show_upgrades()
         .Settings => a.setup()
-        .CheckCopied => {
-            let seq: u32 = 0
-            let text = clip_text(mut seq) ?? ""
-            a.at = mouse_at()
-            a.finish(text, Item.parse(a.t, text), true)
-        }
         .TakeOut(slot) => {
             let _ = a.gear.set(a.t, slot, "")
             a.refill_upgrades()
@@ -641,6 +771,7 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
         .Swap(slot) => {
             if Item.parse(a.t, a.link_text) is .Some(it) {
                 let (r, link) = wear(a.t, mut a.gear, slot, a.link_text, it, "Swapped in your gear")
+                r.crest = item_crest(it, a.pb)
                 a.show(move r, move link)
                 a.refill_upgrades()
             }
@@ -657,6 +788,11 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
 /// Takes what the background brought.
 pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
     match move d {
+        .Gem(url, m) => {
+            if m.wait > 0 { a.market_after = utc_now() + m.wait }
+            a.shelf.put(url, m, utc_now())
+            a.show_gems(url, move m)
+        }
         .Price(id, e, line, market) => {
             if line != "" { a.note(line) }
             if market is .Some(m) { if m.wait > 0 { a.market_after = utc_now() + m.wait } }
@@ -691,6 +827,8 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
                 }
                 decide(mut r, q.it, old, q.min)
             }
+            waystone_danger(a.t, a.way, a.cfg.danger, q.it, q.text, mut r)
+            waystone_wanted(a.t, a.way, a.cfg.prefer, q.it, q.text, mut r)
             a.log_break(q.text, r)
             let shown = r.clone()
             league_ended(mut shown, a.leagues, a.cfg.league)
@@ -716,7 +854,7 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
             if names.is_empty() { a.leagues_at = utc_now() - 82800 } else { a.leagues = names.clone() }
             if !a.settings.is_empty() { a.settings[0].leagues(names) }
         }
-        // at startup only a problem is worth a message. After saving Settings you want to know either way.
+        // at startup only a problem is worth a message. After typing a new key you want to know either way.
         .Lost => a.note("a background job could not start"),
         .Tested(ok, said, always) => { if !ok || always { a.say(if ok { "StashSage is working" } else { "StashSage problem" }, said, if ok { 1 } else { 2 }) } }
     }
@@ -733,13 +871,15 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
                 if m.w == BROWSE { a.open_url() }
                 if m.w == HOLD { a.hold() }
             }
-            0x312 => a.press(m.w == 2),
+            // 1 and 2 check an item, 3 and 4 change your level
+            0x312 => { if m.w >= 3 { a.step_level(if m.w == 3 { 1 } else { -1 }) } else { a.press(m.w == 2) } }
             0x31D => a.poll(),
             0x801F => {
                 a.mouse.hear(MOUSE_PRESS, m.l)
                 a.press(m.w != 0)
             }
             0x8020 => a.mouse.hear(MOUSE_RELEASE, m.l),
+            0x8022 => a.step_level(if m.w == 1 { 1 } else { -1 }),
             0x802D => {
                 if m.l == 0x203 { a.show_recent() }
                 if m.l == 0x205 { a.menu() }
@@ -755,6 +895,17 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
         match a.settings[0].hear(m, mut a.builds, a.t) {
             .Used => return,
             .Saved => return a.saved(),
+            .Renamed => {
+                let at = a.roster.on
+                a.roster.all[at].name = a.settings[0].name.clone()
+                let _ = save_lines(a.file("characters.txt"), a.roster.lines_out())
+                return
+            }
+            .Delete => {
+                let tab = a.settings[0].tab
+                a.settings[0].close()
+                return a.drop_played(tab)
+            }
             .Closed => {
                 a.settings = []
                 // closed without ever choosing a button and league
@@ -768,9 +919,14 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
     }
     if !a.lookup.is_empty() {
         a.pb.now = utc_now()
-        if a.lookup[0].hear(m, a.pb) == LookupAsk.Closed {
-            a.lookup = []
-            return
+        match a.lookup[0].hear(m, a.pb, a.cfg.league) {
+            .Closed => {
+                a.lookup = []
+                return
+            }
+            .Search(url) => return a.search_gem(url),
+            .Open(url) => return a.browse(url),
+            .None => {}
         }
         if a.lookup[0].f.keys(m) { return }
     }
@@ -868,6 +1024,10 @@ priv fn background(t: Tables, parcel: u64) -> Done needs { WinHttp, std.tasks.Ta
             let (names, _) = leagues()
             Done.Leagues(move names)
         }
+        .Gem(url) => {
+            let m = look_up([url.clone()])
+            Done.Gem(url.clone(), move m)
+        }
         .Test(always) => {
             let (ok, said) = test_key(key, league)
             Done.Tested(ok, said, always)
@@ -921,4 +1081,43 @@ test "a background job can open a parcel made on the main thread" {
             assert std.tasks.Task.join_ok(move other) == "L"
         }
     }
+}
+
+priv fn item_crest(it: Item, pb: PriceBook) -> str {
+    match it.class {
+        "Waystones" => return "gothwaystone",
+        "Charms" => return "gothcharm",
+        "Life Flasks" => return "gothlifeflask",
+        "Mana Flasks" => return "gothmanaflask",
+        "Jewels" => return "gothjewel",
+        "Relics" => return "gothrelic",
+        "Tablet" => return "gothtablet",
+        _ => {}
+    }
+    if it.class == "" {
+        if it.base.starts_with("Waystone (Tier ") || it.name.starts_with("Waystone (Tier ") { return "gothwaystone" }
+        if it.name.ends_with(" Relic") { return "gothrelic" }
+    }
+    if it.name.ends_with("Barya") || it.name == "Inscribed Ultimatum" { return "gothtrialkey" }
+    if it.rarity == "Currency" || it.rarity == "Normal" {
+        for name in [it.name.clone(), it.base.clone()] {
+            if name == "" { continue }
+            if pb.exchange(name) is .Some(p) {
+                return match p.list {
+                    "Runes" => "gothrune", "Essences" => "gothessence",
+                    "SoulCores" => "gothsoulcore", "Fragments" => "gothfragment",
+                    "PrecursorTablets" => "gothtablet", "UniqueTablets" => "gothtablet", _ => ""
+                }
+            }
+        }
+    }
+    ""
+}
+
+test "the item class sets the crest, socket text and rare names do not" {
+    let pb = PriceBook {}
+    assert item_crest(Item { class: "Waystones", rarity: "Rare" }, pb) == "gothwaystone"
+    assert item_crest(Item { class: "Charms", rarity: "Unique" }, pb) == "gothcharm"
+    assert item_crest(Item { class: "Rings", name: "Amber Charm" }, pb) == ""
+    assert item_crest(Item { name: "Test Barya" }, pb) == "gothtrialkey"
 }

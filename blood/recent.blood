@@ -59,7 +59,7 @@ priv fn shade(shop: bool, c: u32) -> u32 { if shop { DIM } else { c } }
 priv fn verdict_color(v: str) -> u32 {
     match v {
         "VALUABLE" | "DON'T SELL THIS CHEAP" | "GOOD SALE" => GOOD,
-        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" | "Craft" => action_color(v),
+        "Sell" | "Worth" | "Equip" | "Later" | "Salvage" | "Disenchant" | "Check" | "Craft" => action_color(v),
         "DECENT SALE" | "PROBABLY WORTH SELLING" => FAIR,
         "CHECK THE LISTINGS" | "CHECK BEFORE SELLING" => CARE,
         _ => DIM,

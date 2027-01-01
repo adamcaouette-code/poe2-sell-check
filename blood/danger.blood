@@ -25,6 +25,49 @@ pub fn way_mods(text: str) -> Vec<WayMod> {
 
 pub fn ticked_ids(ticked: str) -> Vec<str> { [x.clone() for x in ticked.split(",") if x != ""] }
 
+/// The first list of ids without those in the second.
+pub fn without_ids(ids: str, gone: str) -> str {
+    let off = ticked_ids(gone)
+    std.text.join([x.clone() for x in ticked_ids(ids) if !off.contains(x)], ",")
+}
+
+/// Ticks or unticks a mod in the list `to`. A mod that's ticked there leaves `from`, so it's never in both. Gives (from, to).
+pub fn move_mod(from: str, to: str, id: str, mods: Vec<WayMod>) -> (str, str) {
+    let now = toggle_mod(to, id, mods)
+    let left = if ticked_ids(now).contains(id) { without_ids(from, id) } else { from.clone() }
+    (left, now)
+}
+
+/// The item's own words for each of these mods that it has.
+priv fn found_mods(t: Tables, mods: Vec<WayMod>, on: Vec<str>, text: str) -> Vec<str> {
+    let lines: Vec<str> = [shown_line(t, x) for x in split_lines(text)]
+    let shapes: Vec<str> = [shape(t, x) for x in lines]
+    let found: Vec<str> = []
+    for m in mods {
+        if !on.contains(m.id) { continue }
+        let words = found_on(t, m, lines, shapes)
+        if words != "" { found.push(move words) }
+    }
+    found
+}
+
+/// A line on the opened card, only once however often the card is looked over.
+priv fn note_once(mut r: Answer, kind: u8, text: str) {
+    if !r.lines.any({ l => l.text == text }) { r.note(kind, text) }
+}
+
+/// Names the mods you want that this waystone has. `wanted`: ids, separated by commas.
+/// Changes no price or verdict, and is safe to run again.
+pub fn waystone_wanted(t: Tables, mods: Vec<WayMod>, wanted: str, it: Item, text: str, mut r: Answer) {
+    let on = ticked_ids(wanted)
+    if it.class != "Waystones" || it.unid || on.is_empty() { return }
+    let found = found_mods(t, mods, on, text)
+    if found.is_empty() { return }
+    let more = if found.len() > 1 { " (+${found.len() - 1} more)" } else { "" }
+    r.mine = "Has a mod you want: ${found[0]}$more"
+    for i in 1..found.len() { note_once(mut r, '+', "Has a mod you want: ${found[i]}") }
+}
+
 /// The ticked ids with this one switched.
 pub fn toggle_mod(ticked: str, id: str, mods: Vec<WayMod>) -> str {
     let on = ticked_ids(ticked)
@@ -71,18 +114,14 @@ priv fn take_back_run_it(mut r: Answer) {
     }
 }
 
+/// The card warns about this waystone, or couldn't check it.
+pub fn way_warning(r: Answer) -> bool { r.why.starts_with("Don't run this: ") || r.why.starts_with("Can't check its mods for danger") }
+
 /// Says so on the card when the waystone has a mod that's ticked. `ticked`: ids, separated by commas.
 pub fn waystone_danger(t: Tables, mods: Vec<WayMod>, ticked: str, it: Item, text: str, mut r: Answer) {
     let on = ticked_ids(ticked)
     if it.class != "Waystones" || on.is_empty() { return }
-    let lines: Vec<str> = [shown_line(t, x) for x in split_lines(text)]
-    let shapes: Vec<str> = [shape(t, x) for x in lines]
-    let found: Vec<str> = []
-    for m in mods {
-        if !on.contains(m.id) { continue }
-        let words = found_on(t, m, lines, shapes)
-        if words != "" { found.push(move words) }
-    }
+    let found = found_mods(t, mods, on, text)
     if found.is_empty() {
         if it.unid || it.hidden > 0 {
             take_back_run_it(mut r)
@@ -94,7 +133,7 @@ pub fn waystone_danger(t: Tables, mods: Vec<WayMod>, ticked: str, it: Item, text
     let more = if found.len() > 1 { " (+${found.len() - 1} more)" } else { "" }
     r.why = "Don't run this: ${found[0]}$more"
     r.low = true
-    for i in 1..found.len() { r.note('-', "Don't run this: ${found[i]}") }
+    for i in 1..found.len() { note_once(mut r, '-', "Don't run this: ${found[i]}") }
 }
 
 // ---- Tests ----
@@ -186,4 +225,82 @@ test "ticking and unticking keeps only mods the list knows" {
     assert toggle_mod("", "1", mods) == "1"
     assert toggle_mod("1,999", "4", mods) == "1,4"
     assert toggle_mod("1,4", "1", mods) == "4"
+}
+
+/// Both checks, in the order the app runs them.
+priv fn both(t: Tables, danger: str, prefer: str, text: str, mut r: Answer) {
+    let it = Item.parse(t, text) ?? Item {}
+    waystone_danger(t, way_mods(WAYS), danger, it, text, mut r)
+    waystone_wanted(t, way_mods(WAYS), prefer, it, text, mut r)
+}
+
+test "a wanted mod is named with its numbers, and changes no verdict" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(15, "Monsters have +24(21-25)% Critical Damage Bonus")
+    let before = card_of(t, "", text)
+    let r = card_of(t, "", text)
+    both(t, "", "4", text, mut r)
+    assert r.mine == "Has a mod you want: Monsters have +24% Critical Damage Bonus"
+    assert r.why == before.why && r.act == before.act && r.price == before.price && r.verdict == before.verdict && r.low == before.low
+    assert r.lines.len() == before.lines.len()
+}
+
+test "two wanted mods are both named" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(15, "$EVASIVE\nMonsters have +24% Critical Damage Bonus")
+    let r = card_of(t, "", text)
+    both(t, "", "1,4", text, mut r)
+    assert r.mine == "Has a mod you want: Monsters are Evasive (+1 more)"
+    assert says(r, "Has a mod you want: Monsters have +24% Critical Damage Bonus")
+}
+
+test "wanted and disliked together warn first, and never say to run it" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(11, "$EVASIVE\nMonsters have +24% Critical Damage Bonus")
+    let r = card_of(t, "", text)
+    both(t, "1", "4", text, mut r)
+    assert r.why == "Don't run this: Monsters are Evasive"
+    assert r.mine == "Has a mod you want: Monsters have +24% Critical Damage Bonus"
+    assert r.act == "Skip" && !says(r, "Run it") && !says(r, "to run it")
+}
+
+test "no wanted line for other items, an empty list or an unidentified waystone" {
+    let t = Tables.load("", "", "", "", "")?
+    for text in [way(15, EVASIVE).replace("Waystones", "Rings"), way(15, "Unidentified")] {
+        let r = Answer { mine: "kept" }
+        both(t, "", "1", text, mut r)
+        assert r.mine == "kept" && r.lines.is_empty()
+    }
+    let r = Answer { mine: "kept" }
+    both(t, "", "", way(15, EVASIVE), mut r)
+    assert r.mine == "kept" && r.lines.is_empty()
+}
+
+test "running both again changes nothing, and after decide the warning comes back" {
+    let t = Tables.load("", "", "", "", "")?
+    let text = way(11, "$EVASIVE\nMonsters have +24% Critical Damage Bonus\nPlayers have 12% less Cooldown Recovery Rate")
+    let it = Item.parse(t, text) ?? Item {}
+    let r = card_of(t, "", text)
+    both(t, "1,2", "4", text, mut r)
+    let (why, mine, act, lines) = (r.why.clone(), r.mine.clone(), r.act.clone(), r.lines.len())
+    both(t, "1,2", "4", text, mut r)
+    assert r.why == why && r.mine == mine && r.act == act && r.lines.len() == lines
+    decide(mut r, it, PriceBook {}, 10.0)
+    assert r.act == "Run it"
+    both(t, "1,2", "4", text, mut r)
+    assert r.why == why && r.mine == mine && r.act == "Skip" && !says(r, "Run it") && !says(r, "to run it")
+    assert r.lines.len() == lines
+}
+
+test "a mod is never in both lists" {
+    let mods = way_mods(WAYS)
+    let (prefer, danger) = move_mod("1,2", "4", "1", mods)
+    assert prefer == "2" && danger == "1,4"
+    let (danger2, prefer2) = move_mod(danger, prefer, "1", mods)
+    assert danger2 == "4" && prefer2 == "1,2"
+    // unticking leaves the other list alone
+    let (other, mine) = move_mod("2", "4", "4", mods)
+    assert other == "2" && mine == ""
+    let (kept, same) = move_mod("999", "4", "999", mods)
+    assert kept == "999" && same == "4"
 }

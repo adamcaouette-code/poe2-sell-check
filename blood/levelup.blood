@@ -1,0 +1,81 @@
+/// Changing your level in the game: the level keys, the small card that says so, and the one place that hears about it.
+namespace sellcheck
+
+/// How long the level card stays up, in nanoseconds.
+const LEVEL_SHOWS: u64 = 3000000000
+
+/// A level key was pressed. `by`: 1 up, -1 down.
+pub fn App.step_level(mut a: App, by: i64) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinNative } {
+    // the keys are let go a moment after the game is left
+    if !a.cfg.leveling || !a.game.in_front() { return }
+    let e = level_event(a.cfg.level, a.cfg.level + by)
+    // at 1 and 100 nothing changes, but the card still shows that the key worked
+    if e.now != e.was {
+        a.cfg.level = e.now
+        let _ = a.cfg.save(std.path.join(a.dir, "settings.txt"))
+        a.roster.keep(a.cfg)
+        let _ = save_lines(std.path.join(a.dir, "characters.txt"), a.roster.lines_out())
+        // its searches stop at your level
+        if !a.upgrades.is_empty() { a.refill_upgrades() }
+        a.level_changed(e)
+    }
+    a.show_level(e)
+}
+
+/// Every change of level in the game comes through here, once.
+pub fn App.level_changed(mut a: App, e: LevelEvent) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi } {
+    // An animation starts here, if `a.cfg.animations` is on. `e.crossed` with `e.now > e.was` is a milestone reached.
+}
+
+priv fn App.show_level(mut a: App, e: LevelEvent) needs { std.sys.Clock, Gdi, WinCard } {
+    let line = a.cfg.class.clone()
+    if e.crossed && e.now > e.was { line = milestone_line(slots_behind(a.t, a.cfg, a.gear, a.builds.mine(a.cfg))) }
+    let r = Answer { title: a.roster.name(), act: "Level ${e.now}", why: line, gear: true }
+    // nothing on screen may still act on the last item
+    a.link = GearLink.None
+    a.link_text = ""
+    a.last_text = ""
+    // still up from the last notch: changed where it is, not moved to the mouse
+    if a.card.open && a.card.number == a.level_card {
+        a.card.answer(a.level_card, move r)
+    } else {
+        let at = mouse_at()
+        a.card.show(move r, at.x, at.y)
+        a.level_card = a.card.number
+    }
+    a.level_until = std.sys.Clock.now() + LEVEL_SHOWS
+}
+
+/// Asked at every watch. The card also closes when the mouse moves away, but it mustn't wait for that.
+pub fn App.close_level_card(mut a: App) needs { std.sys.Clock, WinCard } {
+    if a.level_card == 0 || std.sys.Clock.now() < a.level_until { return }
+    // another card may be up by now
+    if a.card.number == a.level_card { a.card.dismiss() }
+    a.level_card = 0
+}
+
+/// "New milestone. Look for boots and a weapon.", from the slots that are behind, worst first.
+priv fn milestone_line(behind: Vec<str>) -> str {
+    let want: Vec<str> = []
+    for slot in behind {
+        let name = gear_name(slot)
+        let what = match name {
+            "boots" => name.clone()
+            "gloves" => name.clone()
+            "body armour" => name.clone()
+            "ring 1" => "a ring"
+            "ring 2" => "a ring"
+            "off hand" => "an off hand"
+            "amulet" => "an amulet"
+            _ => "a $name"
+        }
+        if want.len() < 2 && !std.slice.any(want, { x => x == what }) { want.push(what.clone()) }
+    }
+    if want.is_empty() { "New milestone." } else { "New milestone. Look for ${std.text.join(want.clone(), " and ")}." }
+}
+
+test "a milestone names up to two things to look for, worst first" {
+    assert milestone_line([]) == "New milestone."
+    assert milestone_line(["Boots1", "Weapon1", "Helm1"]) == "New milestone. Look for boots and a weapon."
+    assert milestone_line(["Ring1", "Ring2", "Amulet1"]) == "New milestone. Look for a ring and an amulet."
+}

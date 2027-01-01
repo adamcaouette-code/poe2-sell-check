@@ -17,6 +17,8 @@ pub struct Build {
     priv by_hand: Map<str, Set<str>> = Map.new()
     priv counts: Map<str, i64> = Map.new()
     priv named: Map<str, Vec<str>> = Map.new()
+    /// What its player took off the list, as `top` names it. Such a stat counts for nothing, whatever the guide says.
+    pub gone: Set<str> = Set.new()
 }
 
 pub fn family(slot: str) -> str {
@@ -124,7 +126,7 @@ pub fn Build.slots(b: Build, id: str) -> i64 {
 
 pub fn Build.uniques(b: Build, slot: str) -> Vec<str> { b.named.get_cloned(family(slot)) ?? [] }
 
-priv fn top_name(id: str) -> str {
+pub fn top_name(id: str) -> str {
     if id == "wep:speed" || id == "as" { return "attack speed" }
     if id == "wep:inc" { return "physical damage" }
     if id.starts_with("wep:") || id.starts_with("add:") { return "${id[4..]} damage" }
@@ -210,6 +212,37 @@ pub struct Builds {
 }
 
 pub fn Builds.find(b: Builds, name: str) -> Option<Build> { b.all.find({ x => x.name == name }) }
+
+/// The build being played, without the stats its player took off the list. Everything that judges for you asks for this one.
+pub fn Builds.mine(b: Builds, c: Config) -> Option<Build> {
+    let found = b.find(c.build) ?? { return .None }
+    .Some(if c.cut == "" { found } else { found.without(c.cut) })
+}
+
+/// This build as if the guide never asked for these stats. `cut`: names from `top`, separated by commas.
+/// The guide's own lines (`asks`), its uniques and its weapon types stay.
+pub fn Build.without(b: Build, cut: str) -> Build {
+    let out = b.clone()
+    for name in cut.split(",") { if name != "" { let _ = out.gone.insert(name.clone()) } }
+    for id in b.counts.keys_view() {
+        if !out.gone.contains(top_name(id)) { continue }
+        let _ = out.counts.shift_remove(id)
+        let _ = out.asked.shift_remove(id)
+        if id.starts_with("lvl:") { let _ = out.levels.shift_remove(id[4..]) }
+        drop_id(mut out.by_slot, id)
+        drop_id(mut out.by_hand, id)
+    }
+    out
+}
+
+priv fn drop_id(mut slots: Map<str, Set<str>>, id: str) {
+    for slot in slots.keys_view().to_vec() {
+        let here = slots.get_cloned(slot) ?? continue
+        if !here.contains(id) { continue }
+        let _ = here.shift_remove(id)
+        slots.insert(slot.clone(), move here)
+    }
+}
 
 pub fn Builds.load(t: Tables, file: str) -> Builds needs { std.sys.Fs } {
     let out = Builds { file: file.clone() }
@@ -381,4 +414,45 @@ test "inflation stops at 256 KiB even if the directory understates the build siz
 
 test "clean imported names before truncating to the display limit" {
     assert clean_build("\u{a0}\u{2003}Mage\u{3000}", 4) == "Mage"
+}
+
+priv fn mod_ask(slot: str, text: str) -> Ask { Ask { slot: slot.clone(), kind: "M", text: text.clone() } }
+priv fn cut_guide(t: Tables) -> Build {
+    let b = Build { name: "Test", asks: [mod_ask("Ring1", "+100 to maximum Life"), mod_ask("Ring1", "+30% to Fire Resistance"),
+        mod_ask("Ring1", "+30% to Cold Resistance"), mod_ask("Ring1", "+30% to Lightning Resistance"), mod_ask("Boots1", "30% increased Movement Speed")] }
+    b.learn(t)
+    b
+}
+
+test "a removed stat stops counting, and the rest stay" {
+    let t = Tables.load("", "", "", "", "")?
+    let b = cut_guide(t)
+    assert b.slots("life") == 1 && b.wants_in("Ring1", "life")
+    let less = b.without("life")
+    assert less.slots("life") == 0 && !less.wants_in("Ring1", "life") && !less.top().contains("life")
+    assert less.wants_in("Ring1", "fire") && less.slots("ms") == 1 && less.asks.len() == b.asks.len()
+    let dry = b.without("resistances")
+    for id in ["fire", "cold", "lightning"] { assert dry.slots(id) == 0 && !dry.wants_in("Ring1", id) }
+    assert !dry.top().contains("resistances") && dry.wants_in("Ring1", "life")
+    for nothing in ["", "no such stat"] {
+        let same = b.without(nothing)
+        assert same.top() == b.top() && same.slots("life") == 1 && same.wants_in("Ring1", "cold")
+    }
+    let all = Builds { file: "", all: [b] }
+    assert all.mine(Config { build: "Test", cut: "life" }).get()?.slots("life") == 0
+    assert all.mine(Config { build: "Test" }).get()?.slots("life") == 1
+    assert all.mine(Config { build: "Other" }).is_none()
+}
+
+test "removing life changes which ring wins" {
+    let t = Tables.load("", "", "", "", "")?
+    let b = cut_guide(t)
+    let ring = "Item Class: Rings\nRarity: Rare\nOld\nGold Ring\n--------\nItem Level: 80\n--------\n+100 to maximum Life\n+10% to Fire Resistance"
+    let gear = Gear { file: "gear.txt" }
+    provide { std.sys.MemFs } { assert gear.set(t, "Ring1", ring) }
+    let nu = Item.parse(t, ring.replace("+100", "+20").replace("+10%", "+35%")).get()?
+    let with = compare_best(t, nu, ["Ring1"], gear, .Some(b.clone()), .Build).get()?
+    let without = compare_best(t, nu, ["Ring1"], gear, .Some(b.without("life")), .Build).get()?
+    assert with.card.act == "Keep" && without.card.act == "Swap"
+    assert without.points > with.points
 }

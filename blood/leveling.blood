@@ -1,0 +1,520 @@
+/// "Leveling up": what a character of your level should expect of its gear. The bar starts low and climbs, a step at each
+/// milestone, until it's what your build's guide asks for.
+namespace sellcheck
+
+/// One step of the climb. It holds from `level` until the next one.
+@derive(Copy)
+pub struct Milestone {
+    pub level: i64
+    /// How much of an end-game stat is strong here: 0.3 means 30 life counts like 100 does at the end.
+    pub share: f64
+    /// The movement speed boots should have by now.
+    pub speed: f64
+    /// How much of what a slot could give, at that share, a piece needs to be worth wearing.
+    pub keep: f64
+}
+
+/// Tune the climb here. Levels go up, and so does everything else.
+pub const MILESTONES: [Milestone; 10] = [
+    Milestone { level: 1, share: 0.10, speed: 0.0, keep: 0.15 },
+    Milestone { level: 8, share: 0.18, speed: 10.0, keep: 0.20 },
+    Milestone { level: 16, share: 0.28, speed: 10.0, keep: 0.25 },
+    Milestone { level: 24, share: 0.38, speed: 15.0, keep: 0.30 },
+    Milestone { level: 33, share: 0.50, speed: 15.0, keep: 0.35 },
+    Milestone { level: 45, share: 0.62, speed: 20.0, keep: 0.40 },
+    Milestone { level: 55, share: 0.74, speed: 20.0, keep: 0.45 },
+    Milestone { level: 65, share: 0.85, speed: 25.0, keep: 0.50 },
+    Milestone { level: 75, share: 0.93, speed: 25.0, keep: 0.55 },
+    Milestone { level: 85, share: 1.00, speed: 30.0, keep: 0.60 },
+]
+
+priv fn step_at(level: i64) -> u64 {
+    let at: u64 = 0
+    for i in 0..MILESTONES.len() { if MILESTONES[i].level <= level { at = i } }
+    at
+}
+/// The milestone this level has reached.
+pub fn milestone_at(level: i64) -> Milestone { MILESTONES[step_at(level)] }
+
+/// Your level changed. `crossed`: it's on another milestone now, up or down.
+@derive(Copy, Eq, Show)
+pub struct LevelEvent {
+    pub was: i64
+    pub now: i64
+    pub crossed: bool
+}
+pub fn level_event(was: i64, now: i64) -> LevelEvent {
+    let to = std.num.clamp(now, 1, MAX_LEVEL)
+    LevelEvent { was, now: to, crossed: step_at(was) != step_at(to) }
+}
+
+/// Three good stats, by weight: what an empty slot's piece is measured against before `keep`.
+const GOOD_STATS: f64 = 2.4
+/// A piece needing at most this many levels more is kept for when you get there.
+const SOON: i64 = 5
+/// Boots this much under the milestone's speed aren't worth swapping to.
+const SLOW: f64 = 10.0
+const LATER: str = "Keep it for level "
+const MAIN_SLOTS: [str; 10] = ["Weapon1", "Offhand1", "Helm1", "BodyArmour1", "Gloves1", "Boots1", "Amulet1", "Belt1", "Ring1", "Ring2"]
+
+priv fn speed_of(t: Tables, it: Item) -> f64 { stat_values(t, it).0.get("ms") ?? 0.0 }
+
+/// How a piece on its own stands against what its slot should have at this level: 1.0 or more is enough.
+/// A weapon goes by its DPS, everything else by its stats.
+priv fn standing(t: Tables, it: Item, slot: str, build: Option<Build>, f: Focus, level: i64) -> f64 {
+    let m = milestone_at(level)
+    let (values, dps) = stat_values(t, it)
+    if dps > 0.0 {
+        let best = best_dps_at_level(t, it.base, level)
+        if best > 0.0 { return dps / best / m.keep }
+    }
+    let sum: f64 = 0.0
+    for id in values.keys_view() {
+        let info = trait_info(id)
+        let strong = if build is .Some(b) { b.asked.get(id) ?? info.strong } else { info.strong }
+        sum += info.weight * wanted(id, slot, build, f) * std.num.min(1.0, (values.get(id) ?? 0.0) / (strong * m.share))
+    }
+    sum / GOOD_STATS / m.keep
+}
+
+/// Whether the guide says which weapons it uses. One that lists none leaves that to the class.
+priv fn names_weapons(build: Option<Build>) -> bool { if build is .Some(b) { !b.weapon_types.is_empty() } else { false } }
+
+/// A weapon the build has no use for.
+priv fn wrong_weapon(t: Tables, it: Item, slot: str, build: Option<Build>) -> bool {
+    let .Some(b) = build else { return false }
+    let .Some(base) = t.bases.get_view(it.base) else { return false }
+    family(slot) == "Weapon1" && !b.weapon_types.is_empty() && !b.weapon_types.contains(base.kind)
+}
+
+/// Whether this is a weapon of a kind the class doesn't usually use. Nothing for what isn't a weapon, or with no class.
+priv fn odd_weapon(t: Tables, class: str, it: Item, slot: str) -> Option<bool> {
+    let info = class_info(class) ?? { return .None }
+    let kind = if t.bases.get_view(it.base) is .Some(b) { b.kind.clone() } else { "" }
+    if family(slot) != "Weapon1" || kind == "" || kind == "Shield" || kind == "Focus" || kind == "Quiver" { return .None }
+    .Some(!std.slice.any(info.weapons.view_of(), { w => w == kind }))
+}
+
+/// Any class can wear anything, so this is only ever a note. What the guide says comes before the class.
+priv fn class_note(t: Tables, class: str, build: Option<Build>, it: Item, slot: str, mut r: Answer) {
+    let .Some(info) = class_info(class) else { return }
+    if odd_weapon(t, class, it, slot) is .Some(odd) {
+        if odd && !names_weapons(build) { r.note('i', "Not a usual weapon for a $class.") }
+        return
+    }
+    if build.is_some() { return }
+    let any = false
+    for d in [("ar", "Armour"), ("ev", "Evasion Rating"), ("es", "Energy Shield")] {
+        if it.prop(d.1) <= 0.0 { continue }
+        if std.slice.any(info.defences.view_of(), { x => x == d.0 }) { return }
+        any = true
+    }
+    if any { r.note('i', "Not the usual armour for a $class.") }
+}
+
+priv fn judged_for(c: Config, mut r: Answer) {
+    r.note('i', if c.class == "" { "Judged for level ${c.level}." } else { "Judged for level ${c.level} (${c.class})." })
+}
+
+/// The card for a piece that would go in an empty slot, but needs a higher level than yours.
+pub fn later_card(t: Tables, c: Config, build: Option<Build>, it: Item, slot: str) -> Answer {
+    let r = Answer { gear: true, title: it.name.clone(), rarity: it.rarity.clone(), tone: .Info, verdict: "COMPARED",
+        base: "Your ${gear_name(slot)} slot is empty", act: "Later", big: "at level ${it.level(t)}", why: "Not saved: you can't wear it yet",
+        dps: it.dps_lines() }
+    if wrong_weapon(t, it, slot, build) { r.note('-', "Your build doesn't use this kind of weapon.") }
+    class_note(t, c.class, build, it, slot, mut r)
+    judged_for(c, mut r)
+    r
+}
+
+/// The comparison at the level the piece can first be worn, keeping the slot it's against.
+priv fn at_level(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Item, move best: Comparison) -> Comparison {
+    let need = it.level(t)
+    let m = milestone_at(std.num.max(need, c.level))
+    let out = best
+    if m.share < 1.0 {
+        if compare_at(t, it, gear.slots_for(t, it), gear, build.clone(), c.focus, m.share) is .Some(x) { out = x.clone() }
+    }
+    if it.class == "Boots" && m.speed > 0.0 && gear.at("Boots1") is .Some(old) {
+        let (was, now) = (speed_of(t, old), speed_of(t, it))
+        if was < m.speed && now >= m.speed {
+            let good: Vec<str> = ["reaches ${whole(m.speed)}% move speed"]
+            for g in out.card.good { good.push(g.clone()) }
+            out.card.good = good
+        } else if was >= m.speed && now < m.speed {
+            let said = "Under ${whole(m.speed)}% move speed"
+            out.card.note('-', "$said, which level ${std.num.max(need, c.level)} wants.")
+            // a resistance that drops is the bigger news, and stays
+            if !out.card.why.contains(" res ") { out.card.why = said }
+            // far under isn't made up for by other stats: the next milestone would call these boots behind
+            if out.card.act == "Swap" && m.speed - now >= SLOW {
+                out.card.act = "Keep"
+                out.card.big = "for now"
+            }
+        }
+    }
+    // a guide that lists no weapons can't say whether another kind is any use, as with no guide at all
+    if out.card.act == "Swap" && build.is_some() && !names_weapons(build) && (odd_weapon(t, c.class, it, out.slot) ?? false) && gear.at(out.slot) is .Some(old) {
+        if base_kind(t, old.base) != base_kind(t, it.base) {
+            out.card.act = "Check"
+            out.card.big = "different type"
+        }
+    }
+    if need > c.level {
+        if out.card.act == "Swap" {
+            out.card.act = "Later"
+            out.card.big = "at level $need"
+        }
+        let said = "Needs level $need."
+        if !out.card.lines.any({ l => l.text == said }) { out.card.note('i', said) }
+    }
+    out
+}
+
+/// A comparison again, by what this level needs. Only asked for while "Leveling up" is ticked. `best`: what the end game says.
+pub fn level_compare(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Item, move best: Comparison) -> Comparison {
+    let out = at_level(t, c, gear, build.clone(), it, best)
+    class_note(t, c.class, build, it, out.slot, mut out.card)
+    judged_for(c, mut out.card)
+    // no "I'm wearing this now" for what you can't put on
+    if it.level(t) > c.level { out.slot = "" }
+    out
+}
+
+/// What to say about a piece you'd wear, or "".
+priv fn worth_wearing(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Item) -> str {
+    let slots = gear.slots_for(t, it)
+    let need = it.level(t)
+    if slots.is_empty() || need > c.level + SOON { return "" }
+    let later = "$LATER$need"
+    let plain = it.class == "Life Flasks" || it.class == "Mana Flasks" || it.class == "Charms" || it.class == "Jewels"
+    if !plain && gear.other_hand_lost(it).is_none() {
+        for s in slots {
+            if gear.at(s).is_some() { continue }
+            // a piece that doesn't fill the empty slot may still beat the saved one, so these go on to the comparison
+            if it.class == "Quivers" && (gear.at("Weapon1") ?? Item {}).class != "Bows" { break }
+            // with no guide to say otherwise, another class's weapon isn't suggested
+            if !names_weapons(build) && (odd_weapon(t, c.class, it, s) ?? false) { break }
+            if wrong_weapon(t, it, s, build) || standing(t, it, s, build.clone(), c.focus, std.num.max(need, c.level)) < 1.0 { break }
+            let name = if s.starts_with("Ring") { "ring" } else { gear_name(s) }
+            return if need > c.level { later } else { "Good for your empty $name slot" }
+        }
+    }
+    let best = compare_best(t, it, slots, gear, build.clone(), c.focus) ?? { return "" }
+    let now = at_level(t, c, gear, build, it, best.clone())
+    if now.card.act == "Later" { return later }
+    if now.card.act != "Swap" { return "" }
+    "Better than your ${gear_name(now.slot)}"
+}
+
+/// What a leveling character should do with a checked item: sets `mine` and `wear`. Only asked for while "Leveling up" is ticked.
+/// The verdict is made already, so this ends with `keep_for_you`.
+pub fn level_up(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Item, text: str, mut r: Answer) {
+    if !it.unid && gear.wearing(t, it, text) == "" {
+        let said = worth_wearing(t, c, gear, build, it)
+        if said != "" {
+            r.wear = true
+            r.mine = said
+        }
+    }
+    keep_for_you(mut r)
+}
+
+/// The slots whose saved piece is under what this level expects, the furthest behind first. Slots as in GEAR_SLOTS.
+pub fn slots_behind(t: Tables, c: Config, gear: Gear, build: Option<Build>) -> Vec<str> {
+    let m = milestone_at(c.level)
+    let found: Vec<(str, f64)> = []
+    for slot in MAIN_SLOTS {
+        let it = gear.at(slot) ?? { continue }
+        // a unique's effect can't be scored
+        let at = if it.rarity == "Unique" { 1.0 } else { standing(t, it, slot, build.clone(), c.focus, c.level) }
+        if slot == "Boots1" && m.speed > 0.0 { at = std.num.min(at, speed_of(t, it) / m.speed) }
+        if at < 1.0 { found.push((slot.clone(), at)) }
+    }
+    found.sort_by { a, b => descending(b.1, a.1) }
+    [x.0.clone() for x in found]
+}
+
+/// Breaking an item can't be undone, and this one you'd wear yourself. `decide` runs again when a price comes in, so it asks too.
+pub fn keep_for_you(mut r: Answer) {
+    if !r.wear || !destroys(r.act) { return }
+    // not yet, for one you can't put on: the comparing card says Later too
+    r.act = if r.mine.starts_with(LATER) { "Later" } else { "Equip" }
+    r.big = ""
+    r.why = r.mine.clone()
+    r.low = false
+}
+
+test "milestones only ever climb, and a level belongs to the last one it reached" {
+    for i in 1..MILESTONES.len() {
+        let (a, b) = (MILESTONES[i - 1], MILESTONES[i])
+        assert b.level > a.level && b.share > a.share && b.speed >= a.speed && b.keep >= a.keep
+    }
+    assert MILESTONES[0].level == 1 && MILESTONES[MILESTONES.len() - 1].share == 1.0
+    assert milestone_at(1).level == 1 && milestone_at(23).level == 16 && milestone_at(24).level == 24 && milestone_at(100).level == 85
+}
+
+test "a level change says whether a milestone was crossed, either way, and stays from 1 to 100" {
+    assert level_event(23, 24) == LevelEvent { was: 23, now: 24, crossed: true } && level_event(24, 23).crossed
+    assert !level_event(24, 25).crossed && level_event(100, 101).now == 100 && level_event(1, 0) == LevelEvent { was: 1, now: 1, crossed: false }
+}
+
+test "what you'd wear is never broken down" {
+    let r = Answer { act: "Salvage", big: "1 shard", wear: true, mine: "Better than your boots" }
+    assert broken(r, 1.0) != ""
+    keep_for_you(mut r)
+    assert r.act == "Equip" && r.why == "Better than your boots" && broken(r, 1.0) == ""
+    let sell = Answer { act: "Sell", big: "2 divine", wear: true }
+    keep_for_you(mut sell)
+    assert sell.act == "Sell"
+}
+
+priv fn lv_item(t: Tables, class: str, base: str, level: i64, mods: str) -> (str, Item) {
+    let needs_ = if level > 0 { "Requires: Level $level\n--------\n" } else { "" }
+    let text = "Item Class: $class\nRarity: Rare\nDoom Thing\n$base\n--------\n${needs_}Item Level: 80\n--------\n$mods"
+    (text.clone(), Item.parse(t, text) ?? Item {})
+}
+
+priv fn lv_gear(t: Tables, slot: str, text: str) -> Gear needs { std.sys.Fs } {
+    let g = Gear { file: "gear.txt" }
+    let _ = g.set(t, slot, text.replace("Doom", "Old"))
+    g
+}
+
+priv fn lv_swaps(t: Tables, gear: Gear, build: Option<Build>, it: Item, level: i64) -> bool {
+    let c = Config { leveling: true, level }
+    let slots = gear.slots_for(t, it)
+    let best = compare_best(t, it, slots, gear, build.clone(), c.focus) ?? { return false }
+    level_compare(t, c, gear, build, it, best.clone()).card.act == "Swap"
+}
+
+test "a small gain is a swap early on and not late, and once it stops it stays stopped" {
+    let t = Tables.load("", "", "", "", "")?
+    let (worn, _) = lv_item(t, "Rings", "Gold Ring", 0, "+20 to maximum Life")
+    let (_, nu) = lv_item(t, "Rings", "Gold Ring", 0, "+35 to maximum Life")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Ring1", worn)
+        assert lv_swaps(t, g, .None, nu, 10) && !lv_swaps(t, g, .None, nu, 90)
+        let stopped = false
+        for level in 1..101 {
+            let now = lv_swaps(t, g, .None, nu, level.to_i64())
+            assert !(stopped && now)
+            if !now { stopped = true }
+        }
+        // from 85 it's the end game's answer
+        let end = compare_best(t, nu, ["Ring1"], g, .None, .Build).get()?
+        let at = level_compare(t, Config { level: 85 }, g, .None, nu, end.clone())
+        assert at.points == end.points && at.card.act == end.card.act && at.slot == end.slot
+        assert at.card.lines.any({ l => l.text == "Judged for level 85." })
+    }
+}
+
+test "a piece for level 28 is kept for later from 23 up, and nothing is linked" {
+    let t = Tables.load("", "", "", "", "")?
+    let (worn, _) = lv_item(t, "Boots", "Hunting Shoes", 0, "+10 to maximum Life")
+    let (text, nu) = lv_item(t, "Boots", "Hunting Shoes", 28, "+60 to maximum Life\n25% increased Movement Speed")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Boots1", worn)
+        let best = compare_best(t, nu, ["Boots1"], g, .None, .Build).get()?
+        let card = level_compare(t, Config { level: 24 }, g, .None, nu, best.clone())
+        assert card.card.act == "Later" && card.card.big == "at level 28" && card.slot == ""
+        assert card.card.good[0] == "reaches 15% move speed"
+        let r = Answer { act: "Salvage", big: "1 shard" }
+        level_up(t, Config { level: 24 }, g, .None, nu, text, mut r)
+        assert r.wear && r.mine == "Keep it for level 28" && r.act == "Later" && r.why == r.mine && broken(r, 1.0) == ""
+        let early = Answer { act: "Salvage", big: "1 shard" }
+        level_up(t, Config { level: 10 }, g, .None, nu, text, mut early)
+        assert !early.wear && early.mine == "" && early.act == "Salvage"
+        // an empty slot says the same
+        let bare = Gear { file: "bare.txt" }
+        let empty = Answer { act: "Salvage" }
+        level_up(t, Config { level: 24 }, bare, .None, nu, text, mut empty)
+        assert empty.mine == "Keep it for level 28" && empty.act == "Later"
+    }
+}
+
+test "a better piece isn't broken down, even when the price comes in again, and a sellable one still sells" {
+    let t = Tables.load("", "", "", "", "")?
+    let (worn, old) = lv_item(t, "Boots", "Hunting Shoes", 0, "+10 to maximum Life")
+    let (text, nu) = lv_item(t, "Boots", "Hunting Shoes", 20, "+60 to maximum Life")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Boots1", worn)
+        let c = Config { level: 24 }
+        let r = Answer { rarity: "Rare", weak: "no key mod" }
+        decide(mut r, nu, PriceBook {}, 10.0)
+        assert destroys(r.act)
+        level_up(t, c, g, .None, nu, text, mut r)
+        assert r.act == "Equip" && r.mine == "Better than your boots"
+        decide(mut r, nu, PriceBook {}, 10.0)
+        assert r.act == "Equip" && r.why == "Better than your boots" && r.broke == ""
+        let sell = Answer { act: "Sell", big: "2 divine" }
+        level_up(t, c, g, .None, nu, text, mut sell)
+        assert sell.act == "Sell" && sell.big == "2 divine" && sell.mine == "Better than your boots"
+        // what's on already says nothing
+        let on = Answer { act: "Salvage" }
+        level_up(t, c, g, .None, old, worn.replace("Doom", "Old"), mut on)
+        assert on.act == "Salvage" && on.mine == ""
+    }
+}
+
+test "a weapon the build doesn't use is never better, and a removed stat stops counting" {
+    let t = Tables.load("", "", "", "", "Iron Bow\t1\tBow\nIron Spear\t1\tSpear")?
+    let j = r#"{"inventory_slots":[{"inventory_id":"Weapon1","additional_text":"Iron Spear\n+20 to maximum Life"},{"inventory_id":"Ring1","additional_text":"+20 to maximum Life"}]}"#
+    let b = Build.read(t, j, "Spear").get()?
+    let bow = "Item Class: Bows\nRarity: Rare\nDoom Song\nIron Bow\n--------\nPhysical Damage: 80-160\nAttacks per Second: 1.20\n--------\nItem Level: 80"
+    let (_, nu) = lv_item(t, "Rings", "Gold Ring", 0, "+60 to maximum Life")
+    let (worn, _) = lv_item(t, "Rings", "Gold Ring", 0, "+10 to maximum Life")
+    provide { std.sys.MemFs } {
+        let r = Answer { act: "Salvage" }
+        level_up(t, Config { level: 20 }, Gear { file: "a.txt" }, .Some(b.clone()), Item.parse(t, bow).get()?, bow, mut r)
+        assert !r.wear && r.act == "Salvage"
+        let g = lv_gear(t, "Ring1", worn)
+        assert lv_swaps(t, g, .Some(b.clone()), nu, 20)
+        let cut = b.clone()
+        let _ = cut.gone.insert("life")
+        assert !lv_swaps(t, g, .Some(cut), nu, 20)
+    }
+}
+
+test "small stats never buy a weaker weapon, however low the level" {
+    let t = Tables.load("", "", "", "", "")?
+    let bow = "Item Class: Bows\nRarity: Rare\nDoom Song\nRider Bow\n--------\nPhysical Damage: 40-60\nAttacks per Second: 1.20\n--------\nItem Level: 80\n--------\n"
+    let worn = "${bow}+2 to Dexterity"
+    let small = "${bow.replace("Doom", "Grim")}+30 to maximum Life\n+12% to Fire Resistance\n+12 to Dexterity"
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Weapon1", worn)
+        for hit in ["28-42", "20-30"] {
+            let text = small.replace("40-60", hit)
+            let weak = Item.parse(t, text).get()?
+            for level in [5i64, 10, 20, 50] {
+                assert !lv_swaps(t, g, .None, weak, level)
+                let r = Answer { act: "Salvage" }
+                level_up(t, Config { level }, g, .None, weak, text, mut r)
+                assert r.act == "Salvage" && r.mine == ""
+            }
+        }
+        for hit in ["40-60", "44-66"] {
+            assert lv_swaps(t, g, .None, Item.parse(t, small.replace("40-60", hit)).get()?, 10)
+        }
+    }
+}
+
+test "an empty weapon slot isn't filled with another class's weapon, unless a guide says so" {
+    let t = Tables.load("", "", "", "", "Great Mace\t1\tTwo Hand Mace")?
+    let (text, mace) = lv_item(t, "Two Hand Maces", "Great Mace", 0, "+100 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance")
+    provide { std.sys.MemFs } {
+        for who in [("Witch", ""), ("Warrior", "Good for your empty weapon slot"), ("", "Good for your empty weapon slot")] {
+            let r = Answer { act: "Salvage" }
+            level_up(t, Config { level: 20, class: who.0.clone() }, Gear { file: "bare.txt" }, .None, mace, text, mut r)
+            assert r.mine == who.1 && r.wear == (who.1 != "")
+        }
+    }
+}
+
+test "a piece too weak for the empty slot is still compared with the saved one" {
+    let t = Tables.load("", "", "", "", "")?
+    let (ring, _) = lv_item(t, "Rings", "Gold Ring", 0, "+5 to maximum Life")
+    let (text, nu) = lv_item(t, "Rings", "Gold Ring", 0, "+55 to maximum Life")
+    let mace = "Item Class: One Hand Maces\nRarity: Rare\nDoom Knock\nWooden Club\n--------\nPhysical Damage: 10-20\nAttacks per Second: 1.20\n--------\nItem Level: 80"
+    let better = mace.replace("Doom", "Grim").replace("10-20", "20-40")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Ring1", ring)
+        let r = Answer { act: "Salvage" }
+        level_up(t, Config { level: 50 }, g, .None, nu, text, mut r)
+        assert r.act == "Equip" && r.mine == "Better than your ring 1"
+        assert g.set(t, "Weapon1", mace)
+        let w = Answer { act: "Salvage" }
+        level_up(t, Config { level: 50 }, g, .None, Item.parse(t, better).get()?, better, mut w)
+        assert w.mine == "Better than your weapon"
+    }
+}
+
+test "a quiver is only offered for an empty off hand next to a bow" {
+    let t = Tables.load("", "", "", "", "")?
+    let (text, quiver) = lv_item(t, "Quivers", "Broadhead Quiver", 0, "+100 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance")
+    let weapon = "Item Class: Spears\nRarity: Rare\nOld Thing\nIron Spear\n--------\nItem Level: 80"
+    provide { std.sys.MemFs } {
+        for who in [(weapon.clone(), ""), (weapon.replace("Spears", "Bows"), "Good for your empty off hand slot")] {
+            let g = lv_gear(t, "Weapon1", who.0)
+            let r = Answer { act: "Salvage" }
+            level_up(t, Config { level: 20, class: "Huntress" }, g, .None, quiver, text, mut r)
+            assert r.mine == who.1 && r.act == (if who.1 == "" { "Salvage" } else { "Equip" })
+        }
+    }
+}
+
+test "with no class and no build the stats still decide, and a class only adds a note" {
+    let t = Tables.load("", "", "", "", "Hunting Shoes\t1\tBoots")?
+    let (worn, _) = lv_item(t, "Boots", "Hunting Shoes", 0, "+10 to maximum Life")
+    let (_, nu) = lv_item(t, "Boots", "Hunting Shoes", 0, "+60 to maximum Life")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Boots1", worn)
+        assert lv_swaps(t, g, .None, nu, 20)
+        let best = compare_best(t, nu, ["Boots1"], g, .None, .Build).get()?
+        let shod = Item { class: "Boots" }
+        shod.props.insert("Armour", "50")
+        let r = Answer {}
+        class_note(t, "Witch", .None, shod, "Boots1", mut r)
+        assert r.lines[0].text == "Not the usual armour for a Witch."
+        let card = level_compare(t, Config { level: 20, class: "Witch" }, g, .None, nu, best.clone()).card
+        assert card.act == "Swap" && card.lines.any({ l => l.text == "Judged for level 20 (Witch)." })
+    }
+}
+
+test "the saved pieces that are behind come worst first, and empty slots aren't listed" {
+    let t = Tables.load("", "", "", "", "")?
+    let (boots, _) = lv_item(t, "Boots", "Hunting Shoes", 0, "10% increased Movement Speed\n+80 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance")
+    let (ring, _) = lv_item(t, "Rings", "Gold Ring", 0, "+1 to maximum Life")
+    let (good, _) = lv_item(t, "Amulets", "Gold Amulet", 0, "+100 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Boots1", boots)
+        assert g.set(t, "Ring1", ring) && g.set(t, "Amulet1", good)
+        assert slots_behind(t, Config { level: 45 }, g, .None) == ["Ring1", "Boots1"]
+        assert slots_behind(t, Config { level: 8 }, g, .None) == ["Ring1"]
+    }
+}
+
+test "boots far under the speed a level needs aren't a swap, and a little under is one with a note" {
+    let t = Tables.load("", "", "", "", "")?
+    let stats = "+100 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance"
+    let (worn, _) = lv_item(t, "Boots", "Hunting Shoes", 0, "30% increased Movement Speed")
+    let (text, slow) = lv_item(t, "Boots", "Hunting Shoes", 0, stats)
+    let (_, near) = lv_item(t, "Boots", "Hunting Shoes", 0, "25% increased Movement Speed\n$stats")
+    provide { std.sys.MemFs } {
+        let g = lv_gear(t, "Boots1", worn)
+        // no speed is expected yet at level 1
+        assert lv_swaps(t, g, .None, slow, 1)
+        for level in [8i64, 85] {
+            let c = Config { leveling: true, level }
+            let best = compare_best(t, slow, ["Boots1"], g, .None, .Build).get()?
+            let card = level_compare(t, c, g, .None, slow, best.clone()).card
+            assert card.act == "Keep" && card.why.starts_with("Under ") && card.why.ends_with("% move speed")
+            let r = Answer { act: "Salvage" }
+            level_up(t, c, g, .None, slow, text, mut r)
+            assert r.mine == "" && !r.wear
+        }
+        assert lv_swaps(t, g, .None, near, 85)
+    }
+}
+
+test "a guide that lists no weapons leaves them to the class" {
+    let t = Tables.load("", "", "", "", "Great Mace\t1\tTwo Hand Mace\nBone Wand\t1\tWand")?
+    let b = Build.read(t, r#"{"inventory_slots":[{"inventory_id":"Ring1","additional_text":"+20 to maximum Life"}]}"#, "Rings").get()?
+    let stats = "+100 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance"
+    let (text, mace) = lv_item(t, "Two Hand Maces", "Great Mace", 0, stats)
+    let (wand, _) = lv_item(t, "Wands", "Bone Wand", 0, "+5 to maximum Life")
+    provide { std.sys.MemFs } {
+        let bare = Gear { file: "bare.txt" }
+        for who in [("Witch", false), ("Warrior", true)] {
+            let c = Config { leveling: true, level: 20, class: who.0.clone() }
+            let r = Answer { act: "Salvage" }
+            level_up(t, c, bare, .Some(b.clone()), mace, text, mut r)
+            assert r.wear == who.1
+            assert later_card(t, c, .Some(b.clone()), mace, "Weapon1").lines.any({ l => l.text.starts_with("Not a usual weapon") }) != who.1
+            // nor is it better than the one in hand
+            let held = Answer { act: "Salvage" }
+            level_up(t, c, lv_gear(t, "Weapon1", wand), .Some(b.clone()), mace, text, mut held)
+            assert held.wear == who.1
+        }
+    }
+}

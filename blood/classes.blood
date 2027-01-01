@@ -1,0 +1,42 @@
+/// The classes you can play, and the gear that suits each. Ten since 1.0 (December 2026).
+/// Any class can wear anything it has the attributes for, so this only leans the advice. It never forbids.
+namespace sellcheck
+
+pub struct ClassInfo {
+    pub name: str
+    /// The attributes it starts near, as in `traits.blood`.
+    pub attributes: Vec<str>
+    /// The defences armour for those attributes has: "ar", "ev", "es".
+    pub defences: Vec<str>
+    /// The weapons it's made for, by the kinds in bases.txt.
+    pub weapons: Vec<str>
+}
+
+/// In the order the drop-down shows them.
+pub const CLASSES: [str; 10] = ["Druid", "Duelist", "Huntress", "Mercenary", "Monk", "Ranger", "Shadow", "Sorceress", "Warrior", "Witch"]
+
+pub fn class_ok(s: str) -> bool { s == "" || std.slice.any(CLASSES, { x => x == s }) }
+
+pub fn class_info(name: str) -> Option<ClassInfo> {
+    let (attributes, weapons): (Vec<str>, Vec<str>) = match name {
+        "Warrior" => (["strength"], ["One Hand Mace", "Two Hand Mace"])
+        "Duelist" => (["strength", "dexterity"], ["One Hand Sword", "Two Hand Sword"])
+        "Mercenary" => (["strength", "dexterity"], ["Crossbow"])
+        "Druid" => (["strength", "intelligence"], ["Talisman", "Staff"])
+        "Ranger" => (["dexterity"], ["Bow"])
+        "Huntress" => (["dexterity"], ["Spear"])
+        "Shadow" => (["dexterity", "intelligence"], ["Dagger", "Claw", "Trap"])
+        "Monk" => (["dexterity", "intelligence"], ["Quarterstaff"])
+        "Sorceress" => (["intelligence"], ["Staff", "Wand"])
+        "Witch" => (["intelligence"], ["Wand", "Sceptre", "Staff"])
+        _ => return .None
+    }
+    let defences: Vec<str> = [match a { "strength" => "ar", "dexterity" => "ev", _ => "es" } for a in attributes]
+    .Some(ClassInfo { name: name.clone(), attributes, defences, weapons })
+}
+
+test "every class in the list has its gear" {
+    for c in CLASSES { assert class_ok(c) && !(class_info(c).get()?).weapons.is_empty() }
+    assert class_ok("") && !class_ok("Wizard") && class_info("").is_none()
+    assert class_info("Monk").get()?.defences == ["ev", "es"]
+}

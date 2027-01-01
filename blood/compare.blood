@@ -74,11 +74,11 @@ priv fn emphasis(f: Focus, group: u8) -> f64 {
     if f == .Build || group == 'U' { 1.0 } else if (group == 'D') == (f == .Damage) { 1.7 } else { 0.6 }
 }
 
-priv fn wanted(id: str, slot: str, build: Option<Build>, f: Focus) -> f64 {
+pub fn wanted(id: str, slot: str, build: Option<Build>, f: Focus) -> f64 {
     let info = trait_info(id)
     let w: f64 = if build is .Some(b) {
         let n = b.slots(id)
-        if b.wants_in(slot, id) { 1.0 } else if n > 0 { 0.5 + 0.1 * std.num.min(4, n).to_f64() }
+        if !b.gone.is_empty() && b.gone.contains(top_name(id)) { 0.0 } else if b.wants_in(slot, id) { 1.0 } else if n > 0 { 0.5 + 0.1 * std.num.min(4, n).to_f64() }
         else if id.starts_with("g:") { 0.0 } else if id == "ms" { 1.0 }
         else if id.starts_with("def:") || id == "life" || id == "lifepct" || id == "fire" || id == "cold" ||
             id == "lightning" || id == "chaos" || id == "maxres" { 0.6 }
@@ -94,7 +94,7 @@ priv fn damage_kinds(build: Option<Build>) -> Set<str> {
         if b.wants_in("Weapon1", "wep:$k") { let _ = kinds.insert(k.clone()) }
     }
     if kinds.len() > 0 && (kinds.contains("fire") || kinds.contains("cold") || kinds.contains("lightning") || b.wants_in("Weapon1", "eleatk")) {
-        for k in ["fire", "cold", "lightning", "elemental"] { let _ = kinds.insert(k.clone()) }
+        for k in ["fire", "cold", "lightning", "elemental"] { if !b.gone.contains(top_name("wep:$k")) { let _ = kinds.insert(k.clone()) } }
     }
     kinds
 }
@@ -105,6 +105,12 @@ priv fn useful_dps(s: Side, kinds: Set<str>) -> f64 {
         sum += (s.dps.get(k) ?? 0.0) * (if kinds.len() == 0 || kinds.contains(k) { 1.0 } else { 0.2 })
     }
     sum
+}
+
+/// An item's stats by id as a comparison reads them, and its weapon DPS (0 for anything else).
+pub fn stat_values(t: Tables, it: Item) -> (Map<str, f64>, f64) {
+    let s = read_side(t, it)
+    (s.values.clone(), s.total)
 }
 
 priv struct Change {
@@ -231,7 +237,8 @@ priv fn wanted_note(t: Tables, nu: Item, old: Item, a: Place, z: Place, b: Build
     r.note('i', "Wanted mods: ${wanted_hits(t, nu, a, b)} on this, ${wanted_hits(t, old, z, b)} on yours.")
 }
 
-priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build: Option<Build>, f: Focus) -> Comparison {
+/// `share`: how much of an end-game stat is strong. 1.0 judges for the end game, less for a character still leveling.
+priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build: Option<Build>, f: Focus, share: f64) -> Comparison {
     let n = read_side(t, nu)
     let o = read_side(t, old)
     let kinds = damage_kinds(build)
@@ -252,12 +259,17 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     let losses: Vec<str> = []
     let dps_text = ""
     let dps = false
+    // the part measured against an end-game amount: DPS, defences and sockets aren't
+    let stats: f64 = 0.0
+    let dps_points: f64 = 0.0
     for c in ch {
         points += c.points
-        if c.points > 0.03 { gains.push(c.short.clone()) }
-        if c.points < -0.03 { losses.push(c.short.clone()) }
+        if c.id != "dps" && c.id != "sockets" && !c.id.starts_with("def:") { stats += c.points }
+        if c.points > 0.03 * share { gains.push(c.short.clone()) }
+        if c.points < -0.03 * share { losses.push(c.short.clone()) }
         if c.id == "dps" {
             dps = true
+            dps_points = c.points
             if o.total > 0.0 {
                 let pct = 100.0 * c.by / o.total
                 let sign = if pct > 0.0 { "+" } else { "-" }
@@ -266,6 +278,9 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
             if c.by > 0.0 && c.points < 0.0 { dps_text = "wrong damage" }
         }
     }
+    // Only a net gain grows, and never beside a loss of useful DPS: small stats don't buy back a weaker weapon. A trade that
+    // loses stats is no worse than at the end, so the bar never falls with level.
+    if stats > 0.0 && dps_points >= 0.0 { points += stats / share - stats }
     // the DPS line already covers what a weapon's own damage mods do
     if dps { ch.retain { c => !c.id.starts_with("wep:") } }
     let uniques: Vec<str> = if build is .Some(b) { b.uniques(slot) } else { [] }
@@ -511,6 +526,11 @@ priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, bui
 
 /// Pick the biggest improvement among occupied slots, keeping the first on ties.
 pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Option<Build>, f: Focus) -> Option<Comparison> {
+    compare_at(t, nu, slots, gear, build, f, 1.0)
+}
+
+/// `compare_best` for a character still leveling: see `share` on `compare_one`.
+pub fn compare_at(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Option<Build>, f: Focus, share: f64) -> Option<Comparison> {
     let best: Option<Comparison> = .None
     for slot in slots {
         // an empty off hand beside a two-hander is compared with the weapon it would take off
@@ -518,7 +538,7 @@ pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Opt
         if nu.class == "Life Flasks" || nu.class == "Mana Flasks" || nu.class == "Charms" || nu.class == "Jewels" {
             return .Some(compare_plain(t, nu, old, slot, gear, build))
         }
-        let next = compare_one(t, nu, old, slot, gear, build, f)
+        let next = compare_one(t, nu, old, slot, gear, build, f, share)
         if best is .Some(prev) { if prev.points >= next.points { continue } }
         best = .Some(move next)
     }
@@ -606,4 +626,14 @@ test "a bow that loses an added damage line doesn't say it loses nothing" {
         let c = compare_best(t, nu, ["Weapon1"], g, .None, .Build).get()?.card
         assert c.why == "Loses nothing that matters" && !c.lines.any({ l => l.kind == '-' })
     }
+}
+
+test "a damage type taken off the build's list isn't put back by the other elements" {
+    let t = Tables.load("", "", "", "", "")?
+    let j = r#"{"inventory_slots":[{"inventory_id":"Weapon1","additional_text":"Adds 10 to 20 Fire Damage\nAdds 10 to 20 Cold Damage"}]}"#
+    let b = Build.read(t, j, "Test").get()?
+    let all = damage_kinds(.Some(b.clone()))
+    assert all.contains("fire") && all.contains("cold") && all.contains("lightning")
+    let less = damage_kinds(.Some(b.without("fire damage")))
+    assert !less.contains("fire") && less.contains("cold") && less.contains("lightning")
 }

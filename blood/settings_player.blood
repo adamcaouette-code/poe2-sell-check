@@ -1,0 +1,139 @@
+/// Settings, the Player settings tab: league, class, level, leveling up and the saved gear.
+/// Its own controls have ids 210 to 214, 310 to 314, 370 to 374, 630 to 639 and 730 to 739.
+namespace sellcheck
+
+const PLAYER_LEVELING: i32 = 210
+const PLAYER_CLASS: i32 = 310
+const PLAYER_LEVEL: i32 = 370
+const PLAYER_GEAR_COUNT: i32 = 630
+const PLAYER_ADVICE: i32 = 631
+const PLAYER_GEAR_NOTE: i32 = 730
+const PLAYER_LEVEL_KEYS: i32 = 731
+const PLAYER_LEVEL_WRONG: str = "Your level is a number from 1 to 100."
+
+pub fn Settings.player_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    f.words("League", TAB_L, TAB_TOP, TAB_W, false)
+    let league = f.combo(LEAGUE, p.at(TAB_L, TAB_TOP + 24.0, TAB_W, 34.0), true)
+    let _ = WinUi.set_text(league, wide(s.c.league))
+    f.words("Class", TAB_L, TAB_TOP + 68.0, TAB_W, false)
+    let class = f.combo(PLAYER_CLASS, p.at(TAB_L, TAB_TOP + 92.0, TAB_W, 34.0), false)
+    combo_add(class, "Not picked")
+    let on: u64 = 0
+    for i in 0..CLASSES.len() {
+        combo_add(class, CLASSES[i])
+        if CLASSES[i] == s.c.class { on = i + 1 }
+    }
+    combo_choose(class, on)
+    f.words("Level", TAB_L, TAB_TOP + 136.0, TAB_W, false)
+    let level = f.edit("${s.c.level}", PLAYER_LEVEL, p.at(TAB_L, TAB_TOP + 160.0, 70.0, 34.0), false)
+    let _ = WinUi.send(level, 0xC5, 3, 0)
+    // two lines tall: keys of your own can be long
+    let _ = f.say(level_keys(s.c.level_up, s.c.level_down), PLAYER_LEVEL_KEYS, p.at(TAB_L + 79.0, TAB_TOP + 160.0, TAB_W - 79.0, 38.0), true)
+    let _ = f.check("Leveling up", PLAYER_LEVELING, p.at(TAB_L, TAB_TOP + 210.0, TAB_W, 34.0), s.c.leveling)
+    f.words("Judges items for your level, class and build,", TAB_L, TAB_TOP + 248.0, TAB_W, true)
+    f.words("and expects more as you level.", TAB_L, TAB_TOP + 267.0, TAB_W, true)
+    f.words("With it off, the app works as before.", TAB_L, TAB_TOP + 286.0, TAB_W, true)
+    let _ = f.say(advice_hint(s.c.leveling, s.c.class, s.c.build != ""), PLAYER_ADVICE, p.at(TAB_L - 3.0, TAB_TOP + 316.0, TAB_W, 19.0), true)
+    let _ = f.say("Saved gear", PLAYER_GEAR_COUNT, p.at(TAB_R - 3.0, TAB_TOP, TAB_W, 23.0), false)
+    s.gear_list = f.list(p.at(TAB_R, TAB_TOP + 26.0, TAB_W, 300.0), ["Slot", "Your item"], [30, 70], 99, false)
+    let _ = f.say("", PLAYER_GEAR_NOTE, p.at(TAB_R - 3.0, TAB_TOP + 332.0, TAB_W, 38.0), true)
+}
+
+/// "In the game: Ctrl + scroll up or down", or both keys in full if they differ by more than that.
+priv fn level_keys(up: str, down: str) -> str {
+    let a = Bind.read(up) ?? { return "" }
+    let b = Bind.read(down) ?? { return "" }
+    if a.wheel == 1 && b.wheel == -1 && a.mods == b.mods { return "In the game: ${a.nice()} or down" }
+    "In the game: ${a.nice()} to level up, ${b.nice()} to level down"
+}
+
+priv fn advice_hint(leveling: bool, class: str, build: bool) -> str {
+    if leveling && (class == "" || !build) { "Advice is better with both a class and a build." } else { "" }
+}
+
+/// The level as typed, or what's wrong with it or the class.
+priv fn read_player(class: str, level: str) -> (str, i64) {
+    if !class_ok(class) { return ("Pick your class from the list.", 0) }
+    let n = read_level(trim_blanks(level)) ?? { return (PLAYER_LEVEL_WRONG, 0) }
+    ("", n)
+}
+
+priv fn Settings.class_picked(s: Settings) -> str needs { WinUi } {
+    let i = combo_at(s.child(PLAYER_CLASS))
+    if i > 0 { CLASSES[i.to_u64() - 1].clone() } else { "" }
+}
+
+priv fn Settings.ticked(s: Settings) -> bool needs { WinUi } { WinUi.send(s.child(PLAYER_LEVELING), 0xF0, 0, 0) == 1 }
+
+/// Takes what this tab holds into `s.c`, besides the league. What's wrong with it, or "".
+pub fn Settings.player_read(mut s: Settings) -> str needs { WinUi } {
+    let class = s.class_picked()
+    let (wrong, level) = read_player(class, window_words(s.child(PLAYER_LEVEL)))
+    if wrong != "" { return wrong }
+    s.c.class = class
+    s.c.level = level
+    s.c.leveling = s.ticked()
+    ""
+}
+
+/// Keeps the words that depend on other choices up to date, also ones made on other tabs.
+pub fn Settings.player_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    s.reword(PLAYER_ADVICE, advice_hint(s.ticked(), s.class_picked(), combo_at(s.child(BUILD)) > 0))
+    s.reword(PLAYER_LEVEL_KEYS, level_keys(s.c.level_up, s.c.level_down))
+    .None
+}
+
+/// Writes only what changed, so nothing flickers.
+priv fn Settings.reword(s: Settings, id: i32, text: str) needs { WinUi } {
+    if window_words(s.child(id)) != text { s.write(id, text) }
+}
+
+/// A row for each slot that holds something.
+priv fn saved_rows(gear: Gear) -> Vec<Vec<Cell>> {
+    let rows: Vec<Vec<Cell>> = []
+    for slot in GEAR_SLOTS {
+        let it = gear.at(slot) ?? { continue }
+        let name = gear_name(slot)
+        rows.push([Cell { text: "${std.text.upper(name[..1])}${name[1..]}", color: DIM }, Cell { text: it.name.clone(), color: rarity_color(it.rarity) }])
+    }
+    rows
+}
+
+/// The gear saved for this character. Called when the window opens, and again after a swap.
+pub fn Settings.show_gear(mut s: Settings, gear: Gear) needs { WinUi } {
+    if s.gear_list == 0 { return }
+    let rows = saved_rows(gear)
+    s.write(PLAYER_GEAR_COUNT, "Saved gear: ${rows.len()}")
+    s.write(PLAYER_GEAR_NOTE, if rows.is_empty() { "Nothing saved. Hover a piece in the game and press Ctrl and your check button." } else { "To remove a piece, use My gear in the menu by the clock." })
+    s.f.fill(s.gear_list, move rows, [], 99, false)
+}
+
+test "the level is 1 to 100 and the class one of the list" {
+    assert read_player("", " 42 ") == ("", 42)
+    assert read_player("Witch", "100") == ("", 100)
+    for bad in ["", "0", "101", "abc", "4.5", "-3"] { assert read_player("", bad) == (PLAYER_LEVEL_WRONG, 0) }
+    assert read_player("Wizard", "5").0 != ""
+}
+
+test "the level keys are said in a short way when they are a pair" {
+    assert level_keys("Ctrl+WheelUp", "Ctrl+WheelDown") == "In the game: Ctrl + scroll up or down"
+    assert level_keys("Ctrl+Key:PageUp", "Alt+WheelDown") == "In the game: Ctrl + Page Up to level up, Alt + scroll down to level down"
+}
+
+test "advice is hinted at only while leveling without a class or a build" {
+    assert advice_hint(false, "", false) == ""
+    assert advice_hint(true, "Witch", true) == ""
+    assert advice_hint(true, "", true) != "" && advice_hint(true, "Witch", false) != ""
+}
+
+test "the saved gear list shows only filled slots" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert saved_rows(g).is_empty()
+        assert g.set(t, "Ring2", "Item Class: Rings\nRarity: Rare\nDoom Loop\nGold Ring\n--------\nItem Level: 70")
+        let rows = saved_rows(g)
+        assert rows.len() == 1 && rows[0][0].text == "Ring 2" && rows[0][1].text == "Doom Loop" && rows[0][1].color == rarity_color("Rare")
+    }
+}

@@ -75,11 +75,16 @@ pub fn compare_with_gear(t: Tables, mut gear: Gear, builds: Builds, c: Config, t
     }
     for s in slots {
         // an empty slot isn't a first save when filling it takes off the other hand (shield, two-hander): that's compared
-        if gear.at(s) is .None && gear.other_hand_lost(it).is_none() { return wear(t, mut gear, s, text, it, "Added to your gear") }
+        if gear.at(s) is .None && gear.other_hand_lost(it).is_none() {
+            // leveling up: a piece you can't put on yet isn't what you're wearing
+            if c.leveling && it.level(t) > c.level { return (later_card(t, c, builds.mine(c), it, s), .None) }
+            return wear(t, mut gear, s, text, it, "Added to your gear")
+        }
     }
-    let .Some(best) = compare_best(t, it, slots, gear, builds.find(c.build), c.focus) else {
+    let .Some(best) = compare_best(t, it, slots, gear, builds.mine(c), c.focus) else {
         return (Answer { gear: true, verdict: "CAN'T COMPARE THIS" }, .None)
     }
+    let best = if c.leveling { level_compare(t, c, gear, builds.mine(c), it, best.clone()) } else { best.clone() }
     let card = best.card.clone()
     card.gear = true
     card.dps = it.dps_lines()
@@ -98,7 +103,8 @@ pub fn league_ended(mut r: Answer, leagues: Vec<str>, league: str) {
     if leagues.is_empty() || league == "" || leagues.any({ x => std.text.lower(x) == mine }) { return }
     let said = "Your league has ended. Pick the new one in Settings."
     // under the headline, where it shows without opening the card
-    if r.act == "" { return insert_line(mut r, 0, Line { kind: 'i', text: said }) }
+    // a waystone that would kill you is the bigger news, and keeps its place
+    if r.act == "" || way_warning(r) { return insert_line(mut r, 0, Line { kind: 'i', text: said }) }
     if r.why != "" { insert_line(mut r, 0, Line { kind: 'i', text: r.why.clone() }) }
     r.why = said
     r.low = true
@@ -289,7 +295,35 @@ test "a card for an ended league says so under its headline" {
     let compared = Answer { gear: true, act: "Keep", why: "Fire res drops to 61%" }
     league_ended(mut compared, ["New"], "Old")
     assert compared.why == "Fire res drops to 61%" && compared.lines.is_empty()
+    let deadly = Answer { act: "Skip", why: "Don't run this: Monsters are Evasive", mine: "Has a mod you want: Monsters are Armoured", low: true }
+    league_ended(mut deadly, ["New"], "Old")
+    assert deadly.why == "Don't run this: Monsters are Evasive" && deadly.lines[0].text.contains("has ended")
     let none = no_item()
     league_ended(mut none, ["New"], "Old")
     assert none.lines[0].text.contains("has ended")
+}
+
+test "leveling up off, the card is the same at any level, and on, a piece you can't wear yet isn't saved" {
+    let t = Tables.load("", "", "", "", "")?
+    let boots = "Item Class: Boots\nRarity: Rare\nOld Trail\nHunting Shoes\n--------\nRequires: Level 28\n--------\nItem Level: 30\n--------\n+30 to maximum Life"
+    let it = Item.parse(t, boots).get()?
+    let better = boots.replace("+30", "+60").replace("Old", "New")
+    let nu = Item.parse(t, better).get()?
+    provide { std.sys.MemFs } {
+        let builds = Builds { file: "" }
+        let g = Gear.load(t, "gear.txt")
+        let on = Config { leveling: true, level: 24 }
+        let (later, none) = compare_with_gear(t, mut g, builds, on, boots, it)
+        assert later.act == "Later" && later.big == "at level 28" && later.link == "" && none == GearLink.None && g.count() == 0
+        let (saved, _) = compare_with_gear(t, mut g, builds, Config { level: 24 }, boots, it)
+        assert saved.act == "Saved" && g.count() == 1
+        // already worn: nothing changes, whatever it needs
+        let (same, _) = compare_with_gear(t, mut g, builds, on, boots, it)
+        assert same.act == "Saved"
+        let (a, al) = compare_with_gear(t, mut g, builds, Config { level: 1 }, better, nu)
+        let (b, bl) = compare_with_gear(t, mut g, builds, Config { level: 90, class: "Witch" }, better, nu)
+        assert a.act == b.act && a.big == b.big && a.why == b.why && a.lines.len() == b.lines.len() && al == bl
+        let (waiting, link) = compare_with_gear(t, mut g, builds, on, better, nu)
+        assert waiting.act == "Later" && waiting.link == "" && link == GearLink.None
+    }
 }
