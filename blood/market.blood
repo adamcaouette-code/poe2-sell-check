@@ -313,6 +313,8 @@ pub fn apply_market(mut r: Answer, m: Market, pb: PriceBook) {
     let like = by_price(m.like, div_ex, chaos_ex)
     // what the card lists, and what a click opens, is what the price came from
     let priced = like.len() >= NTH
+    // a coin's search asks for both of its mods, so what it finds is comparable without a second search
+    let coin = r.base == "Prospero's Coin" && !priced && rows.len() >= 2
     if priced && m.like_url != "" { r.url = m.like_url.clone() }
     let list = if priced { like.clone() } else { rows }
     if list.is_empty() {
@@ -324,12 +326,13 @@ pub fn apply_market(mut r: Answer, m: Market, pb: PriceBook) {
     r.proof.push((if priced { "trade listings" } else { LOOSE }, in_ex(list[n / 2], div_ex, chaos_ex)))
     r.similar = [listing_text(list[n - 1 - i], !r.dps.is_empty()) for i in 0..n]
     // never a price from the wider search: the cheapest things with a few of your stats are worth far less than yours
-    if !priced {
+    if !priced && !coin {
         // only rares are priced from listings; anything else has its own price
         if r.scored && r.rarity == "Rare" { r.note('i', "Too few as good as yours are listed to recommend a price.") }
         return
     }
-    let pick = like[NTH - 1].clone()
+    let pick = if coin { list[n / 2].clone() } else { like[NTH - 1].clone() }
+    if coin { r.sure = "Rough guess" }
     let ex = in_ex(pick, div_ex, chaos_ex)
     let money = Money { count: pick.amount, coin: pick.coin.clone(), ex }
     if r.ask is .Some(was) { r.note('i', "StashSage's estimate was ${was.show_text()}.") }
@@ -344,7 +347,8 @@ pub fn apply_market(mut r: Answer, m: Market, pb: PriceBook) {
     r.doubt = ""
     r.lo = 0.0
     r.hi = 0.0
-    r.note('i', "Recommended: the third cheapest seller's price for items as good. Asking prices, not sales.")
+    r.note('i', if coin { "Estimate: the middle of the cheapest coins listed with both your mods. Asking prices, not sales." }
+        else { "Recommended: the third cheapest seller's price for items as good. Asking prices, not sales." })
 }
 
 priv fn sample_market(amounts: Vec<f64>) -> Market {
@@ -430,4 +434,15 @@ test "a lookup is reused for five minutes, and a failed one never is" {
     assert s.get("a", 1299).is_some() && s.get("a", 1300).is_none() && s.get("b", 1001).is_none()
     s.put("a", sample_market([1.0, 2.0]), 2000)
     assert (s.get("a", 2001) ?? Market {}).rows.len() == 2
+}
+
+test "a coin gets an estimate from the coins listed with both its mods" {
+    let pb = PriceBook {}
+    let r = Answer { div_ex: 240.0, chaos_ex: 11.0, base: "Prospero's Coin" }
+    let rows: Vec<Listing> = [Listing { amount: x, coin: "chaos", seller: "seller$x" } for x in [18.0f64, 5.0, 6.0, 1.0]]
+    apply_market(mut r, Market { rows: move rows }, pb)
+    assert r.live && r.price == "List for about 6 chaos" && r.sure == "Rough guess"
+    let one = Answer { div_ex: 240.0, chaos_ex: 11.0, base: "Prospero's Coin" }
+    apply_market(mut one, Market { rows: [Listing { amount: 5.0, coin: "chaos", seller: "a" }] }, pb)
+    assert !one.live
 }

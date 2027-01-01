@@ -113,6 +113,7 @@ pub struct CardWindow {
     priv left_at: u64 = 0
     priv hold_until: u64 = 0
     priv pressed: bool = false
+    priv ticks: u64 = 0
     priv sheet: Sheet = Sheet {}
     priv arrow: u64 = 0
     priv hand: u64 = 0
@@ -288,6 +289,14 @@ pub fn CardWindow.hear(mut c: CardWindow, m: Msg) -> CardClick needs { Gdi, WinC
 priv fn CardWindow.tick(mut c: CardWindow, id: u64) needs { Gdi, WinCard, std.sys.Clock } {
     if id == DRIFT && std.sys.Clock.now() >= c.hold_until && c.drifted(mouse_at()) { c.dismiss() }
     if id == AWAY { c.look_around(mouse_at(), clicked()) }
+    // the loading ring turns about ten times a second
+    if id == AWAY && c.open && c.look.more && c.look.r.loading && !c.look.r.unasked {
+        c.ticks += 1
+        if c.ticks % 4 == 0 {
+            c.look.spin += 1
+            c.redraw()
+        }
+    }
 }
 
 /// A left or right click anywhere else closes the card. This only looks at the buttons, so the click still reaches the game or the browser.
