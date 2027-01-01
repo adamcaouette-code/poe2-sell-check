@@ -50,6 +50,7 @@ pub fn broken(r: Answer, min: f64) -> str {
     let top = top_price(r)
     if destroys(r.act) {
         if top > min { return "Prices say it may sell" }
+        if r.wear { return "You could wear it" }
         if r.wait || r.loading { return "Still checking prices" }
         if top <= 0.0 && r.prized { return "Good stats, and no price to go by" }
         if top <= 0.0 && r.low_def { return "Low defences alone don't make it worthless" }

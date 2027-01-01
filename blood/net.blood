@@ -2,7 +2,7 @@
 /// Only three servers can be named at all, and every answer has a size and time limit.
 namespace sellcheck
 
-pub const VERSION: str = "2.4.0"
+pub const VERSION: str = "3.0.0"
 const AGENT: str = "PoE2SellCheck/$VERSION (+https://github.com/adamcaouette-code/poe2-sell-check)"
 const NINJA_MAX: u64 = 16777216
 const ERROR_MAX: u64 = 65536

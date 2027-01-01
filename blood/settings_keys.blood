@@ -1,0 +1,108 @@
+/// Settings, the Keybindings tab: every key the app listens to.
+/// Its own controls have ids 120 to 129, 620 to 629 and 720 to 729.
+namespace sellcheck
+
+const LEVEL_UP: i32 = 120
+const LEVEL_DOWN: i32 = 121
+const LEVEL_RESET: i32 = 122
+/// The four keys that follow the check button.
+const KEY_ROWS: i32 = 620
+/// A timer of this window: the check button's new name isn't told to the tabs.
+const KEY_TICK: u64 = 120
+
+pub fn Settings.keys_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    // wider than this and the button art leaves a hole in its frame
+    let (x, w) = (TAB_L + 260.0, TAB_W)
+    let names = ["Check an item", "Compare with your gear", "Save as worn", "Open the listings", "Price lookup", "Level up", "Level down"]
+    let tops: [f64; 7] = [0.0, 42.0, 76.0, 110.0, 144.0, 186.0, 228.0]
+    for i in 0..7 { f.words(names[i], TAB_L, TAB_TOP + tops[i] + 6.0, 250.0, false) }
+    let _ = f.button("", KEY_BUTTON, p.at(x, TAB_TOP, w, 36.0))
+    for i in 0..4 { let _ = f.say("", KEY_ROWS + i.to_i64().to_i32(), p.at(x, TAB_TOP + tops[i + 1] + 6.0, TAB_ALL - 260.0, 23.0), false) }
+    let _ = f.button("", LEVEL_UP, p.at(x, TAB_TOP + tops[5], w, 36.0))
+    let _ = f.button("", LEVEL_DOWN, p.at(x, TAB_TOP + tops[6], w, 36.0))
+    let _ = f.button("Reset level keys", LEVEL_RESET, p.at(x, TAB_TOP + 272.0, 170.0, 32.0))
+    f.words("Click a button to change its key. Pick a check button the game doesn't use, like a mouse side button.", TAB_L, TAB_TOP + 322.0, TAB_ALL, true)
+    f.words("Level keys work only in the game, while Leveling up is ticked.", TAB_L, TAB_TOP + 345.0, TAB_ALL, true)
+    s.key_rows()
+}
+
+/// Names the keys as they are now.
+priv fn Settings.key_rows(s: Settings) needs { WinUi } {
+    let k = if s.c.trigger == "" { "the check button" } else { nice_trigger(s.c.trigger) }
+    let said = ["Ctrl + $k", "Hold Ctrl + $k for 2 seconds", "$k again on the same item", "$k twice, with no item under the mouse"]
+    for i in 0..4 { s.write(KEY_ROWS + i.to_i64().to_i32(), said[i]) }
+    for x in [(LEVEL_UP, 1u64, s.c.level_up.clone()), (LEVEL_DOWN, 2u64, s.c.level_down.clone())] {
+        let now = match Bind.read(x.2) { .Some(b) => b.nice(), .None => "none" }
+        s.write(x.0, if s.level_wait == x.1 { "Press keys or scroll now..." } else { now })
+    }
+}
+
+pub fn Settings.stop_check_wait(mut s: Settings) needs { WinUi } {
+    s.wait = false
+    s.name_key()
+}
+
+priv fn Settings.stop_level_wait(mut s: Settings) needs { WinUi } {
+    s.level_wait = 0
+    s.key_rows()
+    s.write(PROBLEM, "")
+}
+
+/// Takes what this tab holds into `s.c`. What's wrong with it, or "".
+pub fn Settings.keys_read(mut s: Settings) -> str needs { WinUi } {
+    s.level_wait = 0
+    s.key_rows()
+    keys_clash(s.c.trigger, s.c.level_up, s.c.level_down)
+}
+
+/// A message for this window, before anything else looks at it. `.None` to let it go on.
+pub fn Settings.keys_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if m.what == 0x113 && m.w == KEY_TICK {
+        if !s.wait {
+            let _ = WinCard.stop_timer(s.f.h, KEY_TICK)
+            s.key_rows()
+        }
+        return .Used
+    }
+    if m.what != UI_COMMAND || m.w >> 16 != 0 { return .None }
+    let what = (m.w & 65535).to_i32()
+    // the window's own part starts the wait for the check button
+    if what == KEY_BUTTON { let _ = WinCard.timer(s.f.h, KEY_TICK, 200, 0) }
+    if what == LEVEL_RESET {
+        if s.wait { s.stop_check_wait() }
+        let fresh = Config {}
+        s.c.level_up = fresh.level_up.clone()
+        s.c.level_down = fresh.level_down.clone()
+        s.stop_level_wait()
+        return .Used
+    }
+    if what != LEVEL_UP && what != LEVEL_DOWN { return .None }
+    if s.wait { s.stop_check_wait() }
+    s.level_wait = if what == LEVEL_UP { 1 } else { 2 }
+    s.key_rows()
+    s.write(PROBLEM, "")
+    .Used
+}
+
+/// A message while `level_wait` is set: the key or the turn of the wheel that will change your level. True if it was about that.
+/// It comes here before anything else, as the keyboard is with the button that was clicked.
+pub fn Settings.catch_level(mut s: Settings, m: Msg) -> bool needs { WinUi, WinCard } {
+    if m.what != 0x100 && m.what != 0x104 && m.what != 0x20A {
+        // a click anywhere, on a button or not, gives up the wait
+        if m.what == 0x201 || m.what == 0x204 || m.what == 0x207 || m.what == 0xA1 || (m.what == UI_COMMAND && m.w >> 16 == 0) { s.stop_level_wait() }
+        return false
+    }
+    let mods: u32 = 0
+    for x in [(17i32, WITH_CTRL), (18i32, WITH_ALT), (16i32, WITH_SHIFT)] { if WinCard.button(x.0) < 0 { mods |= x.1 } }
+    match level_heard(m.what, m.w, mods, s.level_wait, s.c.trigger, s.c.level_up, s.c.level_down) {
+        .Wait => {}
+        .Cancel => s.stop_level_wait(),
+        .No(why) => s.write(PROBLEM, why),
+        .Take(b) => {
+            if s.level_wait == 1 { s.c.level_up = b.text() } else { s.c.level_down = b.text() }
+            s.stop_level_wait()
+        }
+    }
+    true
+}

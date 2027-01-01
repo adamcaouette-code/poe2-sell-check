@@ -1,0 +1,77 @@
+/// Settings, the Waystones tab: the mods you want, and the ones that kill you.
+/// Its own controls have ids 140 to 149, 375 to 379 and 760 to 769.
+namespace sellcheck
+
+/// The line under the lists with the whole of the picked mod, for labels the lists cut short.
+const WAY_PICKED: i32 = 760
+
+pub fn Settings.way_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    f.words("Search", TAB_L, TAB_TOP + 6.0, 56.0, true)
+    let _ = f.edit("", MOD_SEARCH, p.at(TAB_L + 60.0, TAB_TOP, 332.0, 34.0), false)
+    f.words("Prefer: the card tells you when a waystone has it", TAB_L, TAB_TOP + 44.0, TAB_W, false)
+    f.words("Dislike: the card says not to run it", TAB_R, TAB_TOP + 44.0, TAB_W, false)
+    s.want_list = f.list(p.at(TAB_L, TAB_TOP + 72.0, TAB_W, 280.0), ["", "Waystone mod"], [9, 91], 99, false)
+    s.mod_list = f.list(p.at(TAB_R, TAB_TOP + 72.0, TAB_W, 280.0), ["", "Waystone mod"], [9, 91], 99, false)
+    let _ = f.say("", WAY_PICKED, p.at(TAB_L - 3.0, TAB_TOP + 358.0, TAB_ALL, 19.0), true)
+}
+
+/// Searching, and ticking a row.
+pub fn Settings.way_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if m.what == UI_COMMAND && (m.w & 65535).to_i32() == MOD_SEARCH && m.w >> 16 == 0x300 { s.find_mods() }
+    for list in [s.want_list, s.mod_list] {
+        if clicked_in(m, list) is .Some(hit) {
+            if hit.0 >= s.listed.len() { continue }
+            let id = s.listed[hit.0].clone()
+            if list == s.want_list {
+                let (danger, prefer) = move_mod(s.c.danger, s.c.prefer, id, s.mods)
+                s.c.danger = danger
+                s.c.prefer = prefer
+            } else {
+                let (prefer, danger) = move_mod(s.c.prefer, s.c.danger, id, s.mods)
+                s.c.prefer = prefer
+                s.c.danger = danger
+            }
+            // the rows stay where they are, so the next click lands where it looks
+            s.draw_mods(list, [hit.0])
+            if s.mods.find({ x => x.id == id }) is .Some(x) { s.write(WAY_PICKED, x.label) }
+        }
+    }
+    .None
+}
+
+/// The waystone mods there are to tick.
+pub fn Settings.show_mods(mut s: Settings, move mods: Vec<WayMod>) needs { WinUi } {
+    s.mods = mods
+    s.find_mods()
+}
+
+/// The mods that match what's typed, ticked ones first. Both lists use this order.
+pub fn Settings.find_mods(mut s: Settings) needs { WinUi } {
+    let want = std.text.lower(trim_blanks(window_words(s.child(MOD_SEARCH))))
+    let on = ticked_ids("${s.c.prefer},${s.c.danger}")
+    let ids: Vec<str> = []
+    for first in [true, false] {
+        for m in s.mods { if on.contains(m.id) == first && std.text.lower(m.label).contains(want) { ids.push(m.id.clone()) } }
+    }
+    s.listed = ids
+    s.draw_mods(0, [])
+}
+
+/// Fills both lists. `keep` is the row to leave picked in the list that was `clicked`.
+priv fn Settings.draw_mods(s: Settings, clicked: u64, keep: Vec<u64>) needs { WinUi } {
+    let (prefer, danger) = (ticked_ids(s.c.prefer), ticked_ids(s.c.danger))
+    for side in 0..2 {
+        let list = if side == 0 { s.want_list } else { s.mod_list }
+        if list == 0 { continue }
+        let rows: Vec<Vec<Cell>> = []
+        for id in s.listed {
+            let label = s.mods.find({ m => m.id == id })
+            let ticked = if side == 0 { prefer.contains(id) } else { danger.contains(id) }
+            // the other list has it: dimmed, and a click here moves it over
+            let taken = if side == 0 { danger.contains(id) } else { prefer.contains(id) }
+            rows.push([Cell { text: if ticked { "✓" } else { "" }, color: FG }, Cell { text: if label is .Some(m) { m.label.clone() } else { "" }, color: if taken { DIM } else { FG } }])
+        }
+        s.f.fill(list, move rows, if list == clicked { keep.clone() } else { [] }, 99, false)
+    }
+}

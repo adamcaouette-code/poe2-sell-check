@@ -1,0 +1,143 @@
+/// Settings, the Build tab: the guide, the stats it looks for, what matters most, and sellers to leave out.
+/// Its own controls have ids 130 to 139, 255 to 259 and 740 to 749.
+namespace sellcheck
+
+const REMOVE_ALL_BACK: i32 = 130
+/// Not a control: a note to itself, to show and hide what `fill_stats` may not.
+const ARRANGE: i32 = 139
+const NO_BUILD: str = "Pick or import a build to see its stats. Without one, all useful stats count the same."
+const ALL_GONE: str = "Every stat is removed, so nothing from the build counts now."
+
+/// The removed names live in `s.c.cut`. This remembers which guide they are for, and what the others shown had.
+pub struct CutFor {
+    pub open: bool = false
+    pub shown: str = ""
+    priv had: Map<str, str> = Map.new()
+}
+
+/// The removed names after `key` (the guide now shown) is filled in: what that guide had when it was last shown, none for
+/// one not shown yet. The first call is the window opening, which shows what's saved.
+priv fn CutFor.after(mut c: CutFor, key: str, now: str) -> str {
+    c.had.insert(if c.open { c.shown.clone() } else { key.clone() }, now.clone())
+    c.open = true
+    c.shown = key.clone()
+    c.had.get_cloned(key) ?? ""
+}
+
+/// The stats still counting, and how many are removed.
+priv fn stats_left(b: Option<Build>, cut: str) -> (Vec<str>, u64) {
+    let .Some(x) = b else { return ([], 0) }
+    let gone = cut.split(",")
+    let all = x.top()
+    let left = all.filter({ n => !gone.contains(n) })
+    let removed = all.len() - left.len()
+    (move left, removed)
+}
+
+priv fn Settings.chosen(s: Settings, b: Builds) -> Option<Build> needs { WinUi } {
+    let i = combo_at(s.child(BUILD))
+    if i <= 0 { .None } else { .Some(b.all[i.to_u64() - 1].clone()) }
+}
+
+pub fn Settings.build_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    f.words("Build to compare your gear with", TAB_L, TAB_TOP, TAB_W, false)
+    let _ = f.combo(BUILD, p.at(TAB_L, TAB_TOP + 24.0, TAB_W - 122.0, 34.0), false)
+    let _ = f.button("Import", IMPORT, p.at(TAB_L + TAB_W - 112.0, TAB_TOP + 23.0, 112.0, 36.0))
+    f.words("Import a guide's .build file, or a zip with several.", TAB_L, TAB_TOP + 65.0, TAB_W, true)
+    f.words("Stats it looks for, most important first", TAB_R, TAB_TOP, TAB_W, false)
+    s.stat_list = f.list(stat_box(p), ["Remove", "Stat"], [22, 78], 99, false)
+    let _ = f.say("", LOOKS_FOR, note_box(p), true)
+    let _ = f.button("Put all back", REMOVE_ALL_BACK, back_box(p))
+    f.words("What matters most to you", TAB_L, TAB_TOP + 100.0, TAB_W, false)
+    let focus = f.combo(FOCUS, p.at(TAB_L, TAB_TOP + 124.0, TAB_W, 34.0), false)
+    for x in FOCUS_NAMES { combo_add(focus, x) }
+    combo_choose(focus, match s.c.focus { .Build => 0, .Damage => 1, .Defence => 2 })
+    f.words("Sellers to leave out of listings", TAB_L, TAB_TOP + 178.0, TAB_W, false)
+    let _ = f.edit(s.c.hide, HIDE, p.at(TAB_L, TAB_TOP + 202.0, TAB_W, 34.0), false)
+    f.words("Your account name, and any others, separated by commas.", TAB_L, TAB_TOP + 240.0, TAB_W, true)
+}
+
+priv fn stat_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 26.0, TAB_W, 306.0) }
+priv fn note_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 28.0, TAB_W, 60.0) }
+priv fn back_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 342.0, 200.0, 36.0) }
+
+pub fn Settings.build_hear(mut s: Settings, m: Msg, builds: Builds) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if m.what == UI_COMMAND && m.w == ARRANGE.to_u64() {
+        s.arrange(builds)
+        return .Used
+    }
+    if m.what == UI_COMMAND && m.w == REMOVE_ALL_BACK.to_u64() {
+        s.c.cut = ""
+        s.draw_stats(builds, [])
+        let _ = WinUi.focus(s.stat_list)
+        return .Used
+    }
+    if clicked_in(m, s.stat_list) is .Some(hit) {
+        let (left, _) = stats_left(s.chosen(builds), s.c.cut)
+        if hit.1 == 0 && hit.0 < left.len() {
+            s.c.cut = if s.c.cut == "" { left[hit.0].clone() } else { "${s.c.cut},${left[hit.0]}" }
+            // the next stat moves up to the same row, so Space can go on removing
+            s.draw_stats(builds, if hit.0 + 1 < left.len() { [hit.0] } else { [] })
+        }
+        return .Used
+    }
+    .None
+}
+
+/// The chosen build's stats. Called whenever a build is picked or imported, and when the window opens.
+pub fn Settings.fill_stats(mut s: Settings, b: Builds) needs { WinUi } {
+    // the names tell a guide imported again with other stats from the one that was removed from
+    let key = if s.chosen(b) is .Some(x) { "${x.name}\t${std.text.join(x.top(), ",")}" } else { "" }
+    s.c.cut = s.cut_for.after(key, s.c.cut)
+    s.draw_stats(b, [])
+}
+
+priv fn Settings.draw_stats(mut s: Settings, b: Builds, keep: Vec<u64>) needs { WinUi } {
+    let build = s.chosen(b)
+    let none = build.is_none()
+    let (left, removed) = stats_left(build, s.c.cut)
+    let rows: Vec<Vec<Cell>> = []
+    for name in left { rows.push([Cell { text: "x", color: BAD }, Cell { text: name.clone(), color: FG }]) }
+    s.f.fill(s.stat_list, move rows, keep, 99, false)
+    s.write(LOOKS_FOR, if none { NO_BUILD } else if left.is_empty() { ALL_GONE } else { "" })
+    s.write(REMOVE_ALL_BACK, "Put all back ($removed)")
+    let _ = WinUi.post(s.f.h, UI_COMMAND, ARRANGE.to_u64(), 0)
+}
+
+/// Shows the list or the words in its place, and "Put all back" only when there's something to put back.
+priv fn Settings.arrange(s: Settings, b: Builds) needs { WinUi, WinCard } {
+    let (left, removed) = stats_left(s.chosen(b), s.c.cut)
+    let p = s.f.p.clone()
+    size_to(s.stat_list, stat_box(p), !left.is_empty())
+    size_to(s.child(LOOKS_FOR), note_box(p), left.is_empty())
+    size_to(s.child(REMOVE_ALL_BACK), back_box(p), removed > 0)
+}
+
+/// Hidden by having no size: changing tabs shows every control of a tab again.
+priv fn size_to(h: u64, at: Box, on: bool) needs { WinUi, WinCard } {
+    let _ = WinCard.place(h, 0, at.x, at.y, if on { at.w } else { 0 }, if on { at.h } else { 0 }, 0x4 | 0x10)
+    let _ = WinUi.enable(h, if on { 1 } else { 0 })
+}
+
+test "removed stats belong to their guide, and come back with it" {
+    let c = CutFor {}
+    assert c.after("A", "life") == "life"
+    assert c.after("A", "life,mana") == "life,mana"
+    assert c.after("B", "life,mana") == ""
+    assert c.after("B", "spirit") == "spirit"
+    assert c.after("", "spirit") == ""
+    assert c.after("A", "") == "life,mana"
+    assert c.after("B", "life,mana") == "spirit"
+}
+
+test "the list is the build's stats without the removed ones" {
+    let t = Tables.load("", "", "", "", "")?
+    let b = Build { name: "Test", asks: [Ask { slot: "Ring1", kind: "M", text: "+100 to maximum Life" },
+        Ask { slot: "Ring1", kind: "M", text: "+30% to Fire Resistance" }] }
+    b.learn(t)
+    assert stats_left(.Some(b.clone()), "").0.len() == 2
+    assert stats_left(.Some(b.clone()), "life,nothing") == (["resistances"], 1)
+    assert stats_left(.Some(b), "life,resistances") == ([], 2)
+    assert stats_left(.None, "life") == ([], 0)
+}

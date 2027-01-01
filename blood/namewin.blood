@@ -1,0 +1,105 @@
+/// The small window that asks for a character's name, for New character and Rename, and what Delete does to the files.
+namespace sellcheck
+
+const NAME_OK: i32 = 150
+const NAME_CANCEL: i32 = 151
+const NAME_BOX: i32 = 380
+const NAME_WRONG: i32 = 801
+
+pub struct NameWin {
+    pub f: Frame
+    pub renaming: bool
+}
+
+@derive(Eq, Show)
+pub enum NameSaid {
+    /// The message is dealt with and the window stays.
+    None
+    Cancel
+    /// What was typed, without blanks around it.
+    Ok(str)
+}
+
+/// `name` is typed in already and selected. It stays above `owner`, which doesn't react until this closes.
+pub fn NameWin.open(p: Paint, owner: u64, renaming: bool, name: str) -> NameWin needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, if renaming { "Rename character" } else { "New character" }, 400.0, 206.0, false, 400.0, 206.0, 0)
+    // GWLP_HWNDPARENT: an owned window is never behind its owner
+    let _ = WinUi.set_value(f.h, -8, owner)
+    f.words("Name", 24.0, 60.0, 352.0, false)
+    let box = f.edit(name, NAME_BOX, p.at(24.0, 86.0, 352.0, 34.0), false)
+    let _ = f.say("", NAME_WRONG, p.at(21.0, 128.0, 358.0, 19.0), true)
+    let _ = f.button(if renaming { "Rename" } else { "Create" }, NAME_OK, p.at(144.0, 154.0, 110.0, 36.0))
+    let _ = f.button("Cancel", NAME_CANCEL, p.at(266.0, 154.0, 110.0, 36.0))
+    let _ = WinUi.enable(owner, 0)
+    f.show()
+    let _ = WinUi.focus(box)
+    let _ = WinUi.send(box, 0xC5, 30, 0)
+    let _ = WinUi.send(box, 0xB1, 0, 100)
+    NameWin { f, renaming }
+}
+
+/// Takes a message meant for this window. Tab, Enter and Esc work here too.
+pub fn NameWin.hear(w: NameWin, m: Msg) -> NameSaid needs { WinUi } {
+    if m.window == w.f.h && m.what == UI_CLOSE { return .Cancel }
+    if m.window == w.f.h && m.what == UI_COMMAND && m.w >> 16 == 0 {
+        let what = (m.w & 65535).to_i32()
+        // Enter is button 1
+        if what == NAME_OK || what == 1 { return .Ok(trim_blanks(window_words(WinUi.child(w.f.h, NAME_BOX)))) }
+        if what == NAME_CANCEL { return .Cancel }
+    }
+    let _ = w.f.keys(m)
+    .None
+}
+
+/// Shows what's wrong with the name, and leaves the window open.
+pub fn NameWin.wrong(w: NameWin, text: str) needs { WinUi } {
+    let h = WinUi.child(w.f.h, NAME_WRONG)
+    let _ = WinUi.set_text(h, wide(text))
+    let _ = WinUi.redraw(h, 0, 1)
+    let _ = WinUi.focus(WinUi.child(w.f.h, NAME_BOX))
+}
+
+/// What's wrong with a name when `taken` are in use, or "".
+pub fn name_wrong(taken: Vec<str>, typed: str) -> str {
+    let have = Roster {}
+    for x in taken { have.all.push(Character { name: x.clone() }) }
+    have.name_problem(typed, std.u64.MAX)
+}
+
+/// Removes the character being played and its gear file, and goes back to the first. The last one stays.
+pub fn drop_character(mut r: Roster, mut c: Config, dir: str) -> bool needs { std.sys.Fs } {
+    let gone = r.gear_file()
+    if !r.remove(mut c) { return false }
+    // a file that was never written is fine
+    try { std.sys.Fs.remove(std.path.join(dir, gone))? } catch { _ => {} }
+    let _ = save_lines(std.path.join(dir, "characters.txt"), r.lines_out())
+    true
+}
+
+test "deleting a character removes its gear file and leaves the others'" {
+    provide { std.sys.MemFs } {
+        let c = Config {}
+        let r = Roster.read([], c)
+        assert r.add(mut c, "Alt") && r.add(mut c, "Mule")
+        try { std.sys.Fs.make_dir_all("d")? } catch { _ => {} }
+        for f in ["gear.txt", "gear-1.txt", "gear-2.txt"] { assert save(std.path.join("d", f), f) }
+        r.switch(mut c, 1)
+        assert drop_character(mut r, mut c, "d")
+        assert lines(std.path.join("d", "gear-1.txt"), 100).is_empty() && lines(std.path.join("d", "gear.txt"), 100) == ["gear.txt"] && lines(std.path.join("d", "gear-2.txt"), 100) == ["gear-2.txt"]
+        assert Roster.read(lines(std.path.join("d", "characters.txt"), 1000), c).names() == ["Main", "Mule"]
+        // the first one's file is gear.txt, and a missing file is fine
+        assert drop_character(mut r, mut c, "d") && lines(std.path.join("d", "gear.txt"), 100).is_empty()
+        assert !drop_character(mut r, mut c, "d") && r.names() == ["Mule"]
+    }
+}
+
+test "a new name can't be one already taken, and renaming changes only the name" {
+    assert name_wrong(["Main"], "") != "" && name_wrong(["Main"], "MAIN") != "" && name_wrong(["Main"], "a\tb") != ""
+    assert name_wrong(["Main"], "abcdefghijklmnopqrstuvwxyzabcde") != "" && name_wrong(["Main"], "Mia") == ""
+    let c = Config { class: "Witch", level: 30 }
+    let r = Roster.read([], c)
+    r.keep(c)
+    r.all[0].name = "Mia"
+    let again = Roster.read(r.lines_out(), Config {})
+    assert again.name() == "Mia" && again.gear_file() == "gear.txt" && again.all[0].level == 30 && again.all[0].class == "Witch"
+}

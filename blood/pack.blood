@@ -19,8 +19,21 @@ pub fn main() needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.I
         let h = WinPack.begin(std.sys.utf8_to_utf16_nul(a[0]), 1)
         if h == 0 { fail Failed { what: "can't open ${a[0]}" } }
         for i in 0..sellcheck.PACKED.len() {
+            // Commit smaller batches so Windows can finalize the larger art set.
+            // This only modifies the staging copy created by build.ps1.
+            if i > 0 && i % 54 == 0 {
+                if WinPack.end(h, 0) == 0 { fail Failed { what: "resource commit before $i failed" } }
+                h = WinPack.begin(std.sys.utf8_to_utf16_nul(a[0]), 0)
+                if h == 0 { fail Failed { what: "could not reopen ${a[0]}" } }
+            }
             put(h, 10, i + 1, std.sys.Fs.read(sellcheck.packed_path(a[1], sellcheck.PACKED[i]))?)?
         }
+        // Windows Explorer uses the grouped icon. The tray uses the same raven in Paint.
+        let sizes = [16u64, 20, 24, 32, 40, 48, 64, 128, 256]
+        for i in 0..sizes.len() {
+            put(h, 3, i + 1, std.sys.Fs.read("${a[1]}/art/icons/Raven-${sizes[i]}.png")?)?
+        }
+        put(h, 14, 1, std.sys.Fs.read("${a[1]}/art/icons/Raven.grp")?)?
         put(h, 24, 1, std.sys.Fs.read("${a[1]}/blood/app.manifest")?)?
         put(h, 16, 1, version_block(sellcheck.VERSION))?
         if WinPack.end(h, 0) == 0 { fail Failed { what: "can't write ${a[0]}" } }

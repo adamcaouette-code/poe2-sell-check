@@ -180,8 +180,7 @@ priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, 
     a.way = way_mods(packed_text("", "waystone.txt"))
     // without it the timers and keys would have nowhere to report to
     if a.window == 0 { return tell("Windows wouldn't make the app's window.") }
-    let said = if args.len() > 1 && args[1] == "--updated" { "Updated to version $VERSION. Your settings were kept." }
-        else if args.len() > 2 && args[1] == "--restarted" { "Something went wrong, so the app restarted itself. If it keeps happening, report it on GitHub: code ${args[2]}, version $VERSION." }
+    let said = if args.len() > 2 && args[1] == "--restarted" { "Something went wrong, so the app restarted itself. If it keeps happening, report it on GitHub: code ${args[2]}, version $VERSION." }
         else { "" }
     a.begin(said)
     a.run()
