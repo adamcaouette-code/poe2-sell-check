@@ -55,8 +55,9 @@ priv fn say(mut r: Answer, act: str, big: str, why: str) {
 pub fn decide(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     choose(mut r, it, pb, min)
     // Breaking an item can't be undone, and this one still has something to try.
-    if r.craft_yes && (r.act == "Salvage" || r.act == "Disenchant" || r.act == "Vendor") {
-        let why = if it.rarity == "Magic" { "Good damage roll. Try for more" } else { "Strong mods, and room for more" }
+    let blue_belt = it.rarity == "Magic" && high_life_belt(it)
+    if r.craft_yes && (r.act == "Salvage" || r.act == "Disenchant" || r.act == "Vendor" || (blue_belt && r.act == "Check")) {
+        let why = if blue_belt { "High life. Try for more" } else if it.rarity == "Magic" { "Good damage roll. Try for more" } else { "Strong mods, and room for more" }
         say(mut r, "Craft", "", why)
     }
     // Already in the shop for too little: nothing on the card matters more than that.

@@ -102,7 +102,9 @@ pub fn rate(t: Tables, it: Item, sl: Option<Slot>, i: u64) -> str {
     }
     // counted from the best tier possible at this item's level
     let tier = std.num.max(1, m.tier - m.locked)
-    if !wanted || tier >= 5 { "Bad" } else if tier <= 2 { "Good" } else { "Mid" }
+    // no rule for it here, but a top roll of a real stat still has buyers
+    if !wanted { return if sl.is_some() && tier <= 2 && !is_dull(t, m.key) { "Good" } else { "Bad" } }
+    if tier >= 5 { "Bad" } else if tier <= 2 { "Good" } else { "Mid" }
 }
 
 priv fn mod_line(t: Tables, it: Item, sl: Option<Slot>, i: u64) -> ModLine {
@@ -286,4 +288,14 @@ test "a weapon called high DPS for its level doesn't have its damage rated Bad" 
     assert f.ratings == [("Damage", "Good")] && f.mods[0].rating == "Mid"
     // without that claim the tier still decides
     assert facts(t, it, Answer {}).ratings == [("Damage", "Bad")]
+}
+
+test "a stat with no rule is Good at its top two tiers, and Bad below" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Crossbows", rarity: "Rare", mods: [
+        Mod { key: "loads # additional bolts", kind: "prefix", tier: 1, v: [2.0] },
+        Mod { key: "loads # additional bolts", kind: "prefix", tier: 4, v: [1.0] },
+        Mod { key: "#% increased light radius", kind: "suffix", tier: 1, v: [15.0] }] }
+    let sl = slot_for(it.class)
+    assert rate(t, it, sl.clone(), 0) == "Good" && rate(t, it, sl.clone(), 1) == "Bad" && rate(t, it, sl, 2) == "Bad"
 }

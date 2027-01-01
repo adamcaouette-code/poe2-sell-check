@@ -270,6 +270,16 @@ priv fn weapon_slot(cat: str, g: f64, gr: f64, l: f64, lg: f64, a: f64, ag: f64,
 }
 
 priv fn caster_slot(cat: str, v: Vec<f64>) -> Slot {
+    let sl = caster_stats(cat, v)
+    // a focus can't roll increased or extra damage, and sells on its energy shield too
+    if cat == "armour.focus" {
+        sl.must = [ "lvl", "spellmore", "def" ]
+        sl.must_text = "+1 spell levels, 18%+ more spell damage or high energy shield"
+    }
+    sl
+}
+
+priv fn caster_stats(cat: str, v: Vec<f64>) -> Slot {
     Slot { cat: cat.clone(), must: [ "lvl", "spellmore", "spell", "extra" ],
             must_text: "top spell levels, spell damage or extra damage",
             stats: [ stat("lvl", "spell levels", v[0], v[1]),
@@ -285,7 +295,10 @@ priv fn caster_slot(cat: str, v: Vec<f64>) -> Slot {
             stat("chaos", "chaos resistance", 20.0, 24.0) ] }
 }
 
-const DULL: str = r"light radius|stun|attribute requirement|thorns|accuracy|bleeding|poison|ignite|freeze|\bshock|flask|mana regeneration|life regeneration|per enemy killed|leech|charm|to (strength|dexterity|intelligence)$"
+/// A single resistance at or under this is a bottom roll.
+pub const LOW_RES: f64 = 20.0
+
+const DULL: str = r"light radius|stun|attribute requirement|thorns|accuracy|bleeding|poison|ignite|freeze|\bshock|flask (life|mana|charges)|flasks gain|flasks you use|from flasks|mana regeneration|life regeneration|per enemy killed|leech|charm|to (strength|dexterity|intelligence)$"
 
 priv fn rules_patterns() -> Vec<str> {
     [DULL,
@@ -330,7 +343,8 @@ pub fn add_mod_to(t: Tables, it: Item, i: u64, mut tot: Map<str, f64>, mut used:
     } else if k == "# to maximum mana" {
         add_total(mut tot, "mana", v)
     } else if t.rx.is(r"^#% to (fire|cold|lightning) resistance$", k) {
-        add_total(mut tot, "res", v)
+        // a bottom roll fills a place on the item but isn't what anyone buys it for
+        if v > LOW_RES { add_total(mut tot, "res", v) }
     } else if t.rx.is(r"^#% to (fire|cold|lightning) and (fire|cold|lightning) resistances$", k) {
         add_total(mut tot, "res", v * 2.0)
     } else if k == "#% to all elemental resistances" {
@@ -373,7 +387,9 @@ pub fn add_mod_to(t: Tables, it: Item, i: u64, mut tot: Map<str, f64>, mut used:
     } else if k == "#% to all maximum elemental resistances" {
         add_total(mut tot, "maxres", v * 2.0)
     } else if t.rx.is(r"^#% increased (spell|spell physical|fire|cold|lightning|chaos|elemental) damage$", k) {
-        add_total(mut tot, if it.class == "Rings" || it.class == "Amulets" || it.class == "Body Armours" { "eledmg" } else { "spell" }, v)
+        // a ring's buyer uses one kind of damage, so its best one counts, not the sum
+        if it.class == "Rings" { tot.insert("eledmg", std.num.max(tot.get("eledmg") ?? 0.0, v)) }
+        else { add_total(mut tot, if it.class == "Amulets" || it.class == "Body Armours" { "eledmg" } else { "spell" }, v) }
     } else if t.rx.is(r"^gain #% of .*damage as extra", k) {
         add_total(mut tot, "extra", v)
     } else if t.rx.is(r"^allies in your presence deal #% increased", k) {
@@ -418,4 +434,17 @@ test "hybrid resistance feeds both stats and trap slots replace projectile" {
     let .Some(sl) = slot_for("Traps") else { assert false
         return }
     assert sl.stats[7].id == "tcd" && sl.stats[8].id == "tlimit"
+}
+
+test "a bottom resistance roll isn't counted, and a ring's damage is its best kind" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Rings", rarity: "Rare", mods: [
+        Mod { key: "#% to fire resistance", kind: "suffix", v: [6.0] }, Mod { key: "#% to cold resistance", kind: "suffix", v: [38.0] },
+        Mod { key: "#% increased fire damage", kind: "prefix", v: [15.0] }, Mod { key: "#% increased cold damage", kind: "prefix", v: [20.0] }] }
+    let tot: Map<str, f64> = Map.new()
+    let used: Set<u64> = Set.new()
+    for i in 0..it.mods.len() { add_mod_to(t, it, i, mut tot, mut used) }
+    assert (tot.get("res") ?? 0.0) == 38.0 && (tot.get("eledmg") ?? 0.0) == 20.0
+    let focus = slot_for("Foci") ?? Slot { cat: "" }
+    assert focus.must.contains("def") && !focus.must.contains("extra")
 }

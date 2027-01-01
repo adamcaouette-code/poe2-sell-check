@@ -4,7 +4,9 @@ const VIAL_GOOD: str = r"charges per second|reduced charges per use|increased re
 const VIAL_BASE: str = r"(\w+) (Charm|Life Flask|Mana Flask)\b"
 const RELIC_BASE: str = r"(\w+) Relic\b"
 
-priv fn others_patterns() -> Vec<str> { [VIAL_GOOD, VIAL_BASE, RELIC_BASE] }
+/// Waystone mods that make it easier to die: lower maximum resistances, slows, and straight monster damage.
+const DEADLY: str = r"maximum player resistances|increased monster damage|damage as extra|penetrates|temporal chains|enfeeble|less movement and skill speed|less recovery rate|critical damage bonus$"
+priv fn others_patterns() -> Vec<str> { [DEADLY, VIAL_GOOD, VIAL_BASE, RELIC_BASE] }
 
 priv fn bounds(lo: i64, hi: i64) -> std.json.Value {
     let o = std.json.object()
@@ -70,6 +72,8 @@ pub fn waystone(t: Tables, it: Item, league: str, mut r: Answer) {
             r.note('-', "None of its bonuses are high. Better to run it than sell it.")
         }
     }
+    let risky: Vec<str> = [m.text.clone() for m in it.mods if t.rx.is(DEADLY, m.key)]
+    if !risky.is_empty() { r.note('-', "Risky to run: ${std.text.join(risky, "; ")}") }
     bonuses.sort_by { a, b => descending(it.prop(a.0) / a.3, it.prop(b.0) / b.3) }
     let count: u64 = 0
     for w in bonuses {
