@@ -7,12 +7,18 @@ const RELIC: str = r" Relic( |$)"
 
 priv fn brain_patterns() -> Vec<str> { [WAYSTONE, SPAN_TEXT, RELIC] }
 
+/// Exalted per divine and per chaos for this card: the ones its price was made with, or the book's.
+pub fn Answer.rates(r: Answer, pb: PriceBook) -> (f64, f64) {
+    (if r.div_ex > 0.0 { r.div_ex } else { pb.div_ex() }, if r.chaos_ex > 0.0 { r.chaos_ex } else { pb.chaos_ex() })
+}
+
 /// One scale for everything, so the headline always matches the price.
 /// div_ex, chaos_ex: rates to use when the book has none. With no rates at all, nothing is made up.
 pub fn worth(mut r: Answer, pb: PriceBook, ex: f64, div_ex: f64, chaos_ex: f64) {
     r.ex = ex
-    let d = if pb.div_ex() > 0.0 { pb.div_ex() } else { div_ex }
-    let c = if pb.chaos_ex() > 0.0 { pb.chaos_ex() } else { chaos_ex }
+    let now = r.rates(pb)
+    let d = if now.0 > 0.0 { now.0 } else { div_ex }
+    let c = if now.1 > 0.0 { now.1 } else { chaos_ex }
     if ex <= 0.0 || d <= 0.0 || c <= 0.0 {
         r.tone = Tone.Info
         r.verdict = "CHECK THE LISTINGS"
@@ -53,8 +59,8 @@ pub fn check_ask(mut r: Answer, it: Item, pb: PriceBook, lo: f64, hi: f64) {
     r.lines.retain({ l => !l.text.starts_with("You're asking ") })
     if it.ask_n <= 0.0 || lo <= 0.0 { return }
     let rate = match it.ask_cur {
-        "divine" => pb.div_ex()
-        "chaos" => pb.chaos_ex()
+        "divine" => r.rates(pb).0
+        "chaos" => r.rates(pb).1
         "exalted" => 1.0
         _ => 0.0
     }
@@ -88,11 +94,41 @@ pub fn no_prices(pb: PriceBook, other: str) -> str {
     else { "No prices loaded yet. ${pb.error}" }
 }
 
+/// Which of its mods the card rates Good, noted before anything judges the item.
+priv fn mark_prized(t: Tables, it: Item, mut r: Answer) {
+    for i in 0..it.mods.len() {
+        // +2 to skill levels or more sells whatever else the item is, so it is never one to destroy
+        let m = it.mods[i]
+        if m.explicit() && m.key.starts_with("# to level of all ") && m.v.len() == 1 && m.v[0] >= 2.0 { r.prized = true }
+        if !it.mods[i].explicit() || rate(t, it, slot_for(it.class), i) != "Good" { continue }
+        r.prized = true
+        let k = it.mods[i].key
+        if k.contains("armour") || k.contains("evasion") || k.contains("energy shield") { r.good_def = true }
+    }
+}
+
 pub fn check(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
-    let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() } }
+    let r = priced_answer(t, it, pb, league)
+    // nothing to tell one unidentified item from another, so its base is what's listed
+    if it.unid && r.url == "" {
+        let q = type_query(it.base)
+        let f = rarity_filters(if it.rarity == "Unique" { "unique" } else if it.rarity == "Magic" { "magic" } else { "rare" })
+        let misc = std.json.object()
+        misc.push("identified", option_filter("false"))
+        f.push("misc_filters", filters(misc.finish()))
+        q.push("filters", f.finish())
+        r.url = trade_url(league, q.finish())
+    }
+    r
+}
+
+priv fn priced_answer(t: Tables, it: Item, pb: PriceBook, league: str) -> Answer {
+    let r = Answer { title: it.name.clone(), rarity: it.rarity.clone(), base: if it.base != it.name { it.base.clone() } else { it.class.clone() },
+        dps: it.dps_lines() }
     if it.base != it.name { r.sub.push("${it.base}  -  ") }
     if it.rarity != "Gem" && it.rarity != "Currency" { r.sub.push("${it.rarity} ") }
     r.sub.push(it.class)
+    mark_prized(t, it, mut r)
     if it.rarity == "Unique" {
         unique(t, it, pb, league, mut r)
         return r
@@ -186,11 +222,20 @@ priv fn currency_table(mut r: Answer, p: Price, stack: i64, pb: PriceBook) {
     r.table.push(if stack > 1 { ["", "1 is worth", "Your ${commas(stack.to_f64())}", "Cost of 1"] } else { ["", "1 is worth", "Cost of 1"] })
     for x in move rows { r.table.push(move x) }
 }
-priv fn small(v: f64) -> str { if v < 0.0001 { "under 0.0001" } else { short(v) } }
+priv fn small(v: f64) -> str { if v < 0.0001 { "<0.0001" } else { short(v) } }
 
 pub fn trend(p: Price) -> str {
     let c = p.change
     if c.abs() < 10.0 { return "Price is steady this week." }
     let end = if c < 0.0 && p.recent <= -5.0 { " and still falling." } else if c > 0.0 && p.recent >= 5.0 { " and still rising." } else { "." }
     "${if c > 0.0 { "Up " } else { "Down " }}${commas(c.abs())}% this week$end"
+}
+
+test "an item with +2 skill levels is prized" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Daggers", rarity: "Rare" }
+    it.mods.push(Mod { key: "# to level of all attack skills", kind: "suffix", v: [2.0] })
+    let r = Answer {}
+    mark_prized(t, it, mut r)
+    assert r.prized
 }

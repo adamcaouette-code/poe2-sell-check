@@ -9,7 +9,13 @@ pub struct Mod {
     pub tier: i64 = 0
     pub v: Vec<f64> = []
     pub roll: f64 = -1.0
+    /// Every rolled number is at the very top of its range.
+    pub maxed: bool = false
     pub fractured: bool = false
+    /// A further line of the affix above it, as a hybrid affix has.
+    pub joined: bool = false
+    /// Better tiers than this one that can't exist at the level the item is compared at.
+    pub locked: i64 = 0
 }
 
 pub struct Item {
@@ -24,6 +30,11 @@ pub struct Item {
     pub prefixes: i64 = 0
     pub suffixes: i64 = 0
     pub hidden: i64 = 0
+    /// How many of the hidden mods are prefixes.
+    pub hidden_prefixes: i64 = 0
+    /// What the item's own lines add to or take from its places: "-1 Suffix Modifier allowed".
+    pub more_prefixes: i64 = 0
+    pub more_suffixes: i64 = 0
     /// Left on a tablet.
     pub uses: i64 = 0
     /// Copied without the lines that tell which mod is which.
@@ -60,6 +71,9 @@ pub struct Money {
 pub struct Answer {
     pub tone: Tone = Tone.Low
     pub ex: f64 = 0.0
+    /// Rates the price was made with, when they aren't the book's. 0 otherwise.
+    pub div_ex: f64 = 0.0
+    pub chaos_ex: f64 = 0.0
     pub verdict: str = ""
     pub price: str = ""
     pub title: str = ""
@@ -89,11 +103,47 @@ pub struct Answer {
     pub bad: str = ""
     /// The level it's needed at, when it's strong for that level but not for the end game.
     pub leveling: i64 = 0
-    pub junk: bool = false
+    /// Why end-game buyers would skip it, such as "low DPS". No estimate is shown as its price then. Empty otherwise.
+    pub weak: str = ""
+    /// Weak only because its total defences are low, which lowers confidence and nothing more.
+    pub low_def: bool = false
+    /// It has a mod rated Good; `good_def` if one of those is a defence.
+    pub prized: bool = false
+    pub good_def: bool = false
+    /// What each price source said, in exalted.
+    pub proof: Vec<(str, f64)> = []
+    /// The safety rule the last check had to step in for. Empty on a healthy card.
+    pub broke: str = ""
+    /// It's weak, but has a mod that could still sell it, so it isn't broken down.
+    pub special: bool = false
+    /// What others are asking for items like it, cheapest first, ready to show.
+    /// Each listing as its price and, if the site gave one, its DPS or largest defence.
+    pub similar: Vec<(str, str)> = []
+    /// How the search for listings went: 0 not made, 1 answered, 2 failed.
+    pub looked: i64 = 0
+    /// The trade site hasn't been asked yet: a click on the card's listings row does it.
+    pub unasked: bool = false
+    /// Something is still being asked for.
+    pub loading: bool = false
+    /// StashSage's own price, kept apart from whatever price the card ends up with.
+    pub sage: str = ""
+    /// poe.ninja's price. Only uniques have one.
+    pub ninja: str = ""
+    /// The DPS that's good for this base and item level, and what end-game buyers want. 0 if not known.
+    pub good_dps: i64 = 0
+    pub end_dps: i64 = 0
+    /// Set for an item's price card, which has its own layout.
+    pub facts: Option<Facts> = .None
+    /// The price comes from those listings, not from an estimate.
+    pub live: bool = false
     pub varies: bool = false
     pub shaky: bool = false
     pub one: bool = false
     pub craft_yes: bool = false
+    /// A weapon with a damage stat buyers look for, so a blue one is worth finishing.
+    pub damage_roll: bool = false
+    /// A weapon's DPS, one line each. Empty for anything else.
+    pub dps: Vec<(str, i64)> = []
     pub fits: bool = false
     pub scored: bool = false
     pub wait: bool = false
@@ -129,6 +179,8 @@ pub struct Base {
 }
 
 pub struct Price {
+    /// The type of a unique, such as "Tower Shield".
+    pub kind: str = ""
     pub name: str = ""
     pub base: str = ""
     pub list: str = ""

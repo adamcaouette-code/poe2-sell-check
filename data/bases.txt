@@ -1,3 +1,4 @@
+Aberrant Sledge	0	Two Hand Mace
 Absent Amulet	50	Amulet
 Abyssal Cuirass	73	Body Armour
 Abyssal Flail	61	Flail
@@ -30,7 +31,10 @@ Ancestral Tiara	80	Helmet
 Anchorite Garb	33	Body Armour
 Ancient Buckler	75	Shield
 Ancient Cuffs	70	Gloves
+Ancient Leggings	0	Boots
+Ancient Mail	0	Body Armour
 Ancient Mitts	54	Gloves
+Ancient Visor	0	Helmet
 Anima Quarterstaff	54	Quarterstaff
 Antler Focus	10	Focus
 Anvil Maul	67	Two Hand Mace
@@ -181,6 +185,7 @@ Condemned Talisman	61	Talisman
 Conduit Trap	38	Trap
 Conjurer Mantle	70	Body Armour
 Conqueror Plate	67	Body Armour
+Conscripted Instrument	0	Crossbow
 Construct Crossbow	38	Crossbow
 Construct Hammer	36	One Hand Mace
 Corona Amulet	40	Amulet
@@ -193,6 +198,7 @@ Corvus Mantle	67	Body Armour
 Coursing Spear	48	Spear
 Covered Sabatons	45	Boots
 Covert Hood	57	Helmet
+Covetous Blade	0	Two Hand Sword
 Cowled Helm	26	Helmet
 Crackling Quarterstaff	16	Quarterstaff
 Crescent Axe	26	One Hand Axe
@@ -220,6 +226,7 @@ Cultist Gauntlets	75	Gloves
 Cultist Greathammer	22	Two Hand Mace
 Cultist Tower Shield	51	Shield
 Cumbrous Crossbow	54	Crossbow
+Cursed Blade	0	Two Hand Sword
 Cursespeaker's Robe	48	Body Armour
 Cutlass	45	One Hand Sword
 Daggerfoot Shoes	80	Boots
@@ -298,6 +305,8 @@ Engraved Focus	16	Focus
 Engraved Helm	48	Helmet
 Engraved Knife	27	Dagger
 Enlightened Robe	73	Body Armour
+Enriched Bloodstone Amulet	52	Amulet
+Enriched Crimson Amulet	52	Amulet
 Esoteric Crossbow	61	Crossbow
 Ethereal Blade	0	Dagger
 Evangelist Garb	51	Body Armour
@@ -322,6 +331,7 @@ Feathered Robe	5	Body Armour
 Feathered Sandals	33	Boots
 Feathered Targe	37	Shield
 Feathered Tiara	33	Helmet
+Featherweight Boots	0	Boots
 Felled Greatclub	0	Two Hand Mace
 Felt Cap	10	Helmet
 Fierce Greathelm	51	Helmet
@@ -368,6 +378,7 @@ Gemini Crossbow	78	Crossbow
 Giant Maul	61	Two Hand Mace
 Gilded Vestments	54	Body Armour
 Gilt Leggings	54	Boots
+Glacial Fortress	0	Shield
 Gladiator Armour	58	Body Armour
 Gladiatorial Helm	80	Helmet
 Glass Shank	0	Dagger
@@ -434,6 +445,7 @@ Hatungo Garb	59	Body Armour
 Havoc Raiment	61	Body Armour
 Hawker's Jacket	62	Body Armour
 Heartcarver Mantle	62	Body Armour
+Heartwood Shortbow	0	Bow
 Heavy Belt	50	Belt
 Heavy Bow	61	Bow
 Heavy Crown	33	Helmet
@@ -539,6 +551,7 @@ Lionheart Greaves	51	Boots
 Lithe Blade	72	Two Hand Sword
 Lizardscale Boots	33	Boots
 Lizardscale Coat	62	Body Armour
+Loaded Belt	0	Belt
 Long Belt	20	Belt
 Long Quarterstaff	0	Quarterstaff
 Lumbering Talisman	52	Talisman
@@ -555,6 +568,7 @@ Mail Breaker	45	Dagger
 Mail Sabatons	6	Boots
 Mail Vestments	16	Body Armour
 Mailed Crown	45	Helmet
+Maji Platemail	0	Body Armour
 Maji Talisman	79	Talisman
 Makeshift Crossbow	0	Crossbow
 Mammoth Targe	65	Shield
@@ -621,6 +635,7 @@ Ornate Knife	77	Dagger
 Ornate Longsword	74	Two Hand Sword
 Ornate Mitts	70	Gloves
 Ornate Plate	70	Body Armour
+Ornate Ringmail	0	Body Armour
 Overclad Armour	73	Body Armour
 Padded Leggings	5	Boots
 Painted Buckler	48	Shield
@@ -643,6 +658,8 @@ Pelt Mantle	10	Body Armour
 Penetrating Quiver	55	Quiver
 Penumbra Amulet	0	Amulet
 Penumbra Ring	0	Ring
+Perching Staff	0	Staff
+Permafrost Staff	0	Staff
 Phalanx Tower Shield	54	Shield
 Phantom Kris	49	Dagger
 Pict Claw	6	Claw
@@ -667,6 +684,7 @@ Polished Bracers	80	Gloves
 Polished Targe	54	Shield
 Portent Amulet	42	Amulet
 Precise Greathammer	58	Two Hand Mace
+Primal Markings	0	Body Armour
 Primal Talisman	28	Talisman
 Primed Quiver	51	Quiver
 Primordial Wand	57	Wand
@@ -698,6 +716,7 @@ Reefsteel Greaves	45	Boots
 Refined Bracers	54	Gloves
 Refined Breach Ring	40	Ring
 Refined Trap	61	Trap
+Reflecting Staff	0	Staff
 Regalia Longsword	58	Two Hand Sword
 Rending Halberd	33	Two Hand Axe
 Rending Staff	33	Staff
@@ -723,6 +742,7 @@ Robust Crossbow	48	Crossbow
 Rogue Armour	11	Body Armour
 Rope Cuffs	5	Gloves
 Rotted Hood	45	Helmet
+Rotwood Oar	0	Staff
 Rough Greaves	0	Boots
 Royal Tower Shield	65	Shield
 Ruby	0	Jewel
@@ -777,6 +797,7 @@ Runeforged Blacksteel Tower Shield	61	Shield
 Runeforged Bladed Shoes	61	Boots
 Runeforged Bladeguard Buckler	61	Shield
 Runeforged Blazon Crest Shield	0	Shield
+Runeforged Bloodletting Dagger	50	Dagger
 Runeforged Bold Sabatons	61	Boots
 Runeforged Bolstered Mitts	27	Gloves
 Runeforged Bombard Crossbow	55	Crossbow
@@ -826,6 +847,7 @@ Runeforged Covert Hood	57	Helmet
 Runeforged Cowled Helm	26	Helmet
 Runeforged Crescent Quarterstaff	40	Quarterstaff
 Runeforged Crescent Targe	26	Shield
+Runeforged Crone Knife	48	Dagger
 Runeforged Crucible Tower Shield	45	Shield
 Runeforged Crude Bow	55	Bow
 Runeforged Crumbling Maul	55	Two Hand Mace
@@ -917,6 +939,7 @@ Runeforged Gilded Vestments	54	Body Armour
 Runeforged Gilt Leggings	54	Boots
 Runeforged Gladiator Armour	58	Body Armour
 Runeforged Gladiatorial Helm	80	Helmet
+Runeforged Glass Shank	50	Dagger
 Runeforged Gleaming Cuffs	75	Gloves
 Runeforged Glorious Plate	61	Body Armour
 Runeforged Glowering Crest Shield	62	Shield
@@ -1050,6 +1073,7 @@ Runeforged Pelage Targe	8	Shield
 Runeforged Pelt Leggings	33	Boots
 Runeforged Pelt Mantle	10	Body Armour
 Runeforged Phalanx Tower Shield	54	Shield
+Runeforged Piercing Crossbow	65	Crossbow
 Runeforged Pilgrim Vestments	0	Body Armour
 Runeforged Pious Leggings	61	Boots
 Runeforged Plate Gauntlets	45	Gloves
@@ -1247,6 +1271,7 @@ Runeforged Wyrmscale Coat	75	Body Armour
 Runeforged Zealot Bow	55	Bow
 Runeforged Zealot Gauntlets	59	Gloves
 Runeforged Zenith Vestments	73	Body Armour
+Runic Fork	0	Wand
 Runic Shortsword	48	One Hand Sword
 Runner Vest	59	Body Armour
 Rusted Cuirass	0	Body Armour
@@ -1271,6 +1296,7 @@ Savage Greataxe	27	Two Hand Axe
 Saw Blade	37	Two Hand Sword
 Scale Mail	37	Body Armour
 Scalper's Jacket	39	Body Armour
+Scarlet Pendant	0	Amulet
 Scholar's Raiment	58	Body Armour
 Scimitar	16	One Hand Sword
 Scoundrel Armour	48	Body Armour
@@ -1410,8 +1436,10 @@ Templar Vestments	45	Body Armour
 Temple Maul	28	Two Hand Mace
 Temple Spear	76	Spear
 Tenebrous Amulet	0	Amulet
+Tenebrous Crown	0	Helmet
 Tenebrous Ring	0	Ring
 Tense Crossbow	5	Crossbow
+Tethering Bands	0	Gloves
 Thane Mail	80	Body Armour
 Threaded Shoes	16	Boots
 Thunder Talisman	77	Talisman
@@ -1420,6 +1448,7 @@ Time-Lost Diamond	0	Jewel
 Time-Lost Emerald	0	Jewel
 Time-Lost Ruby	0	Jewel
 Time-Lost Sapphire	0	Jewel
+Timeless Jewel	0	Jewel
 Titan Mitts	54	Gloves
 Tonal Focus	22	Focus
 Topaz Ring	16	Ring
@@ -1446,6 +1475,7 @@ Twin Bow	54	Bow
 Twin Crossbow	54	Crossbow
 Twin Flail	20	Flail
 Twisted Amulet	0	Amulet
+Twisted Wand	0	Wand
 Two-Point Quiver	24	Quiver
 Two-Stone Ring	0	Ring
 Tyrant Blade	78	Two Hand Sword
@@ -1469,7 +1499,9 @@ Varnished Crossbow	16	Crossbow
 Veiled Mask	28	Helmet
 Velour Shoes	54	Boots
 Velvet Cap	54	Helmet
+Venerable Defender	0	Shield
 Venerated Mantle	57	Body Armour
+Veridical Chain	0	Amulet
 Vermeil Circlet	45	Helmet
 Veteran Sabatons	65	Boots
 Vicious Talisman	40	Talisman
@@ -1493,6 +1525,7 @@ War Wraps	65	Gloves
 Warbow	75	Bow
 Warded Helm	65	Helmet
 Warden Bow	11	Bow
+Warding Quarterstaff	0	Quarterstaff
 Warlock Leggings	75	Boots
 Warlord Cuirass	80	Body Armour
 Warmonger Bow	77	Bow
@@ -1510,6 +1543,7 @@ Wicker Tiara	10	Helmet
 Wide Belt	14	Belt
 Wildwood Talisman	70	Talisman
 Wingbeat Talisman	58	Talisman
+Winged Dagger	0	Dagger
 Winged Spear	16	Spear
 Withered Wand	0	Wand
 Wolfbone Claw	12	Claw

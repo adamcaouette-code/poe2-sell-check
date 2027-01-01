@@ -88,7 +88,7 @@ pub fn white(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     if over { tf.push("quality", at_least(ql)) }
     let f = std.json.object()
     f.push("type_filters", filters(tf.finish()))
-    if extra { f.push("equipment_filters", filters(field("rune_sockets", at_least(so.to_f64())))) }
+    if so > 0 { f.push("equipment_filters", filters(field("rune_sockets", at_least(so.to_f64())))) }
     same_corruption(it, mut f)
     q.push("filters", f.finish())
     r.url = trade_url(league, q.finish())
@@ -203,6 +203,12 @@ priv fn unique_url(t: Tables, it: Item, league: str, own: Vec<Mod>) -> str {
     q.push("type", .Str(it.base.clone()))
     q.push("stats", json_list(move groups))
     let f = std.json.object()
+    let eq = std.json.object()
+    let dps = it.dps(true)
+    if dps > 0.0 { eq.push("dps", at_least(std.f64.floor(dps * 0.9))) }
+    let so = it.sockets("S")
+    if so > 0 { eq.push("rune_sockets", at_least(so.to_f64())) }
+    if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
     same_corruption(it, mut f)
     q.push("filters", f.finish())
     trade_url(league, q.finish())

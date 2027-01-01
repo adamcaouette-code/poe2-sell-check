@@ -176,6 +176,8 @@ priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, 
     }
     let t = Tables.load(packed_text("", "stats.txt"), packed_text("", "weapons.txt"), packed_text("", "gear.txt"), packed_text("", "coins.txt"), packed_text("", "bases.txt"))?
     let a = App.new(dir, "", t, me)
+    a.affixes = Affixes.read(packed_text("", "affixes.txt"))
+    a.way = way_mods(packed_text("", "waystone.txt"))
     // without it the timers and keys would have nowhere to report to
     if a.window == 0 { return tell("Windows wouldn't make the app's window.") }
     let said = if args.len() > 1 && args[1] == "--updated" { "Updated to version $VERSION. Your settings were kept." }

@@ -78,6 +78,16 @@ try {
     foreach ($inputPath in 'tests\items', 'tests\prices', 'tests\golden.tsv', 'data') {
         if (!(Test-Path -LiteralPath (Join-Path $project $inputPath))) { throw "Missing build input $inputPath" }
     }
+    # A wording that says the opposite of its label is the harmless side of that mod: ticking it mustn't warn.
+    $opposite = @{ increased = 'reduced'; reduced = 'increased'; more = 'less'; less = 'more' }
+    foreach ($row in [IO.File]::ReadAllLines((Join-Path $project 'data\waystone.txt'))) {
+        $cells = $row.Split([char]9)
+        foreach ($word in $opposite.Keys) {
+            if ($cells[1] -cmatch "\b$word\b" -and @($cells | Select-Object -Skip 2) -cmatch "\b$($opposite[$word])\b") {
+                throw "data\waystone.txt: '$($cells[1])' also matches its opposite"
+            }
+        }
+    }
     $null = New-Item -ItemType Directory -Path $package
     Write-Host "Build directory $work"
     Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.blood' -File | Copy-Item -Destination $package

@@ -118,7 +118,7 @@ pub fn Part.read(t: Tables, list: str, json: str, at: i64) -> Part fails { std.j
         for i in 0..lines.len() {
             if !lines[i].is_object() { unreadable()? }
             if read_price(t, list, ex, lines[i], names) is .Some(x) {
-                if x.name.len() > LONGEST || x.base.len() > LONGEST || x.variant.len() > LONGEST { continue }
+                if x.name.len() > LONGEST || x.base.len() > LONGEST || x.variant.len() > LONGEST || x.kind.len() > LONGEST { continue }
                 let p = x.clone()
                 p.at = at
                 p.primary = part.primary.clone()
@@ -151,6 +151,8 @@ priv fn read_price(t: Tables, list: str, ex: bool, l: std.json.Value, names: Map
         p.name = j_text(l, "name")
         p.base = j_text(l, "baseType")
         p.listings = to_int(j_num(l, "listingCount"))
+        // what poe.ninja calls it: "[TowerShield|Tower Shield]", "[Bow]", "Body Armour"
+        p.kind = t.rx.replace(LINK, j_text(l, "category"), { m => m[2].clone() })
         p.variant = j_text(l, "variant")
         p.corrupted = j_text(l, "corrupted") == "True"
         if l.get_view("explicitModifiers") is .Some(found) {
@@ -255,6 +257,55 @@ pub fn PriceBook.load(t: Tables, dir: str, league: str, now: i64) -> PriceBook n
 }
 
 pub fn PriceBook.is_empty(pb: PriceBook) -> bool { pb.all.is_empty() }
+
+/// What a list holds, in words: "UncutGems" -> "Uncut Gems".
+pub fn list_name(s: str) -> str {
+    let out = ""
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if i > 0 && b >= 'A' && b <= 'Z' { out.push(" ") }
+        out.push_byte(b)
+    }
+    out
+}
+
+/// The words that ask for a kind of thing: its list, its type and the type's plural. Bucklers and targes are shields too.
+priv fn kind_words(p: Price) -> str {
+    let k = low(p.kind)
+    let many = if k == "" { "" } else if k.ends_with("staff") { "${k[..k.len() - 2].clone()}ves" } else if k == "focus" { "foci" } else { "${k}s" }
+    let shield = if k == "buckler" || k == "targe" { "shields" } else { "" }
+    " ${low(list_name(p.list))} $k $many $shield"
+}
+
+/// What has all the typed words in its name, kind or base, the dearest first. Commas ask for several things at once.
+/// Those found by name or kind come before those found only by their base: "rune" should show runes, not every
+/// Runeforged robe. With nothing typed, the goods with no base of their own come first: uniques would hide them all.
+pub fn PriceBook.search(pb: PriceBook, q: str, most: u64) -> Vec<Price> {
+    let asked: Vec<str> = []
+    for part in low(q).split(",") { if trim_blanks(part) != "" { asked.push(trim_blanks(part)) } }
+    let hits: Vec<(u64, f64, u64)> = []
+    for i in 0..pb.all.len() {
+        let kinds = kind_words(pb.all[i])
+        let bases = " ${pb.all[i].low_base}"
+        // 0: found by name or kind. 1: only with the base. 2: not found.
+        let how: u64 = if !asked.is_empty() { 2 } else if pb.all[i].listings < 0 { 0 } else { 1 }
+        for one in asked {
+            let (in_name, in_both) = (true, true)
+            for word in one.split(" ") {
+                // kinds and bases match from the start of a word, so "bow" doesn't bring crossbows
+                let kind = kinds.contains(" $word")
+                if !kind && !pb.all[i].low_name.contains(word) { in_name = false }
+                if !kind && !pb.all[i].low_name.contains(word) && !bases.contains(" $word") { in_both = false }
+            }
+            if in_name { how = 0 } else if in_both && how > 1 { how = 1 }
+        }
+        if how < 2 { hits.push((how, pb.worth_in(pb.all[i], "exalted", 1.0), i)) }
+    }
+    hits.sort_by { a, b => a.0.cmp(b.0).then(if a.1 > b.1 { Ordering.Less } else if a.1 < b.1 { Ordering.Greater } else { a.2.cmp(b.2) }) }
+    let out: Vec<Price> = []
+    for h in hits { if out.len() < most { out.push(pb.all[h.2].clone()) } }
+    out
+}
 
 pub fn PriceBook.exchange(pb: PriceBook, name: str) -> Option<Price> {
     let .Some(i) = pb.by_name.get_cloned(low(name)) else { return .None }
@@ -368,6 +419,39 @@ test "a list is read, and a bad one doesn't replace a good one" {
     pb.build()
     assert pb.div_ex() == 300.0 && pb.chaos_ex() == 15.0 && pb.worth_in(pb.exchange("exalted orb").get()?, "exalted", 2.0) == 2.0
     assert pb.fmt_price(pb.exchange("Fine Orb").get()?, 1.0) == "10 chaos" && pb.exchange("nope").is_none()
+}
+
+priv fn found(pb: PriceBook, q: str) -> Vec<str> { pb.search(q, 10).map({ p => p.name.clone() }) }
+
+test "a search finds by name, kind or base, the dearest first, and commas ask for several" {
+    let t = Tables.load("", "", "", "", "")?
+    let runes = r#"{"core":{"primary":"divine","rates":{"exalted":300}},"items":[{"id":"a","name":"Greater Robust Rune"},{"id":"b","name":"Ancient Rune of Witchcraft"},{"id":"c","name":"Aldur's Legacy"}],"lines":[{"id":"a","primaryValue":1},{"id":"b","primaryValue":2},{"id":"c","primaryValue":4}]}"#
+    let pb = PriceBook {}
+    pb.put("Runes", Part.read(t, "Runes", runes, 1)?)
+    pb.put("LineageSupportGems", Part.read(t, "LineageSupportGems", r#"{"items":[{"id":"g","name":"Arjun's Medal"}],"lines":[{"id":"g","primaryValue":3}]}"#, 1)?)
+    pb.put("UniqueArmours", Part.read(t, "UniqueArmours", r#"{"lines":[{"name":"Temporalis","baseType":"Runeforged Robe","primaryValue":99}]}"#, 1)?)
+    pb.build()
+    // a rune without the word in its name is still a rune, and a robe that only has it in its base comes last
+    assert found(pb, "RUNE") == ["Aldur's Legacy", "Ancient Rune of Witchcraft", "Greater Robust Rune", "Temporalis"]
+    assert found(pb, "runes").len() == 3 && found(pb, "support gems") == ["Arjun's Medal"] && found(pb, "robe") == ["Temporalis"]
+    assert found(pb, "rune robust") == ["Greater Robust Rune"] && found(pb, "arjun, witch,") == ["Arjun's Medal", "Ancient Rune of Witchcraft"]
+    assert found(pb, "")[0] == "Aldur's Legacy" && found(pb, "")[4] == "Temporalis" && found(pb, "mirror").is_empty() && pb.search("", 1).len() == 1
+}
+
+test "every type of unique can be asked for by name, all the shields together" {
+    let t = Tables.load("", "", "", "", "")?
+    let bases: Vec<str> = ["B", "B", "B", "B", "B", "B", "Piercing Crossbow", "B", "Crescent Quarterstaff", "B", "B"]
+    let kinds: Vec<str> = ["[TowerShield|Tower Shield]", "[CrestShield|Crest Shield]", "[Buckler]", "[Targe]", "[Focus]", "[Bow]", "[Crossbow]", "[Staff]", "[Quarterstaff]", "Body Armour", "[Mace|Two Hand Mace]"]
+    let lines = ""
+    for i in 0..kinds.len() { lines.push("${if i == 0 { "" } else { "," }}{\"name\":\"Thing $i\",\"baseType\":\"${bases[i]}\",\"category\":\"${kinds[i]}\",\"primaryValue\":${i + 1}}") }
+    let pb = PriceBook {}
+    pb.put("UniqueArmours", Part.read(t, "UniqueArmours", "{\"core\":{\"primary\":\"divine\",\"rates\":{\"exalted\":300}},\"lines\":[$lines]}", 1)?)
+    pb.build()
+    assert found(pb, "shields") == ["Thing 3", "Thing 2", "Thing 1", "Thing 0"] && found(pb, "shield").len() == 4
+    assert found(pb, "bows") == ["Thing 5"] && found(pb, "crossbows") == ["Thing 6"] && found(pb, "foci") == ["Thing 4"]
+    assert found(pb, "staves") == ["Thing 7"] && found(pb, "quarterstaves") == ["Thing 8"]
+    assert found(pb, "bow") == ["Thing 5"] && found(pb, "staff") == ["Thing 7"] && found(pb, "piercing") == ["Thing 6"]
+    assert found(pb, "body armour") == ["Thing 9"] && found(pb, "maces") == ["Thing 10"] && found(pb, "tower shields") == ["Thing 0"]
 }
 
 test "a broken or cut-short price list is refused whole" {

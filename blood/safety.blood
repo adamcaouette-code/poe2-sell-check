@@ -1,0 +1,213 @@
+/// Every card must follow the safety rules: nothing that can't be undone is advised against the evidence.
+/// Hundreds of made-up items go through the real verdict code with made-up prices. Nothing is asked of any site.
+namespace sellcheck
+
+priv const MIN: f64 = 1.0
+
+/// How pricing went for one card. `ex` holds what each source said, in exalted; 0 means it said nothing.
+priv struct Scene {
+    name: str
+    key: bool = true
+    a: f64 = 0.0
+    b: f64 = 0.0
+    listed: f64 = 0.0
+    sage_failed: bool = false
+    market_failed: bool = false
+    loading: bool = false
+}
+
+priv fn scenes() -> Vec<Scene> {
+    [Scene { name: "no key", key: false },
+        Scene { name: "cheap", a: 0.4, b: 0.5 },
+        Scene { name: "middling", a: 20.0, b: 25.0 },
+        Scene { name: "dear", a: 125.0, b: 200.0, listed: 200.0 },
+        Scene { name: "very dear", a: 3000.0, b: 2500.0 },
+        Scene { name: "estimates disagree", a: 0.5, b: 500.0 },
+        Scene { name: "listings disagree", a: 160.0, b: 180.0, listed: 1.0 },
+        Scene { name: "StashSage failed", sage_failed: true },
+        Scene { name: "listings only", key: false, listed: 300.0 },
+        Scene { name: "cheap listings only", key: false, listed: 0.3 },
+        Scene { name: "both failed", sage_failed: true, market_failed: true },
+        Scene { name: "still loading", key: false, loading: true }]
+}
+
+priv fn mod_block(kind: str, tier: i64, line: str) -> str { "{ $kind Modifier \"m\" (Tier: $tier) }\n$line\n" }
+
+/// quality: 0 good mods, 1 middling, 2 junk.
+priv fn mods_for(class: str, quality: i64) -> str {
+    let tier: i64 = if quality == 0 { 1 } else if quality == 1 { 4 } else { 9 }
+    let n: i64 = if quality == 0 { 90 } else if quality == 1 { 45 } else { 8 }
+    if quality == 2 {
+        let x = mod_block("Prefix", 9, "+8(5-10) to Strength")
+        let y = mod_block("Suffix", 9, "+9(5-10) to Dexterity")
+        return "${x}${y}"
+    }
+    let weapon = class == "Bows" || class == "Crossbows" || class == "Quarterstaves" || class == "Daggers" || class == "One Hand Maces" || class == "Spears"
+    if weapon {
+        let x = mod_block("Prefix", tier, "${n}(5-100)% increased Physical Damage")
+        let y = mod_block("Suffix", tier, "${n / 4}(2-30)% increased Attack Speed")
+        return "${x}${y}"
+    }
+    if class == "Wands" || class == "Staves" || class == "Sceptres" {
+        let x = mod_block("Prefix", tier, "${n}(5-100)% increased Spell Damage")
+        let y = mod_block("Suffix", tier, "+${n / 20}(1-5) to Level of all Spell Skills")
+        return "${x}${y}"
+    }
+    let life = mod_block("Prefix", tier, "+${n * 2}(10-200) to maximum Life")
+    let mana = mod_block("Prefix", tier, "+${n * 2}(10-200) to maximum Mana")
+    let fire = mod_block("Suffix", tier, "+${n / 2}(5-45)% to Fire Resistance")
+    let cold = mod_block("Suffix", tier, "+${n / 2}(5-45)% to Cold Resistance")
+    "${life}${mana}${fire}${cold}"
+}
+
+/// strength: how good the base is, 0 poor to 2 top.
+priv fn made_item(class: str, rarity: str, strength: i64, quality: i64) -> str {
+    let part: i64 = if strength == 0 { 8 } else if strength == 1 { 45 } else { 95 }
+    let props = if class == "Helmets" || class == "Gloves" || class == "Boots" { "Evasion Rating: ${part * 8}\n" }
+        else if class == "Body Armours" { "Armour: ${part * 25}\n" }
+        else if class == "Shields" { "Armour: ${part * 9}\n" }
+        else if class == "Foci" { "Energy Shield: ${part * 3}\n" }
+        else if class == "Bows" || class == "Crossbows" || class == "Quarterstaves" || class == "One Hand Maces" || class == "Spears" || class == "Daggers" {
+            "Physical Damage: ${part * 2}-${part * 5}\nAttacks per Second: 1.50\n"
+        } else { "" }
+    let level: i64 = if strength == 0 { 68 } else { 81 }
+    let socket = if strength == 1 { "Sockets: S \n--------\n" } else { "" }
+    let head = "Item Class: $class\nRarity: $rarity\nTest Thing\nPlain Base\n--------\n"
+    let body = if props == "" { "" } else { "$props--------\n" }
+    "$head$body${socket}Item Level: $level\n--------\n${mods_for(class, quality)}"
+}
+
+priv fn listing_market(each: f64, failed: bool) -> Market {
+    if failed { return Market { trouble: "Couldn't reach the trade site." } }
+    if each <= 0.0 { return Market {} }
+    let rows: Vec<Listing> = [Listing { amount: each, coin: "exalted", seller: "seller$i" } for i in 0..4]
+    Market { like: rows.clone(), rows: move rows }
+}
+
+/// The card, made the way the app makes it: judged first, then the prices arrive and it's decided again.
+priv fn card_for(t: Tables, it: Item, text: str, s: Scene) -> Answer {
+    let pb = PriceBook {}
+    let cfg = Config { league: "L", min: MIN }
+    let j = judge_item(t, it, text, pb, cfg, if s.key { "key" } else { "" }, Asked {}, 100000)
+    let r = j.r.clone()
+    if s.loading {
+        r.loading = true
+        hold(mut r)
+    } else {
+        if j.ask {
+            let e = if s.sage_failed { Estimate { error: "StashSage didn't answer." } }
+                else { Estimate { a: s.a, b: s.b, div_ex: 240.0, chaos_ex: 11.0, count: 3, cur: 'e' } }
+            apply(t, mut r, e, it, pb)
+        }
+        r.div_ex = 240.0
+        r.chaos_ex = 11.0
+        if s.listed > 0.0 || s.market_failed { apply_market(mut r, listing_market(s.listed, s.market_failed), pb) }
+        if j.ask || s.listed > 0.0 || s.market_failed { decide(mut r, it, pb, MIN) }
+    }
+    add_facts(t, it, mut r)
+    r
+}
+
+priv fn gone_for_good(act: str) -> bool { act == "Salvage" || act == "Disenchant" || act == "Vendor" }
+
+/// The number of the first rule the card breaks, or 0.
+priv fn breaks(r: Answer, s: Scene, quality: i64, strength: i64) -> i64 {
+    // StashSage only prices rares, so a blue card never hears from it
+    let answered = s.key && !s.sage_failed && !s.loading && r.rarity == "Rare"
+    let low: f64 = if answered { std.num.min(s.a, s.b) } else { 0.0 }
+    let high: f64 = if answered { s.a.max(s.b) } else { 0.0 }
+    let top = high.max(if s.loading { 0.0 } else { s.listed })
+    let good_mod = false
+    let good_defence = false
+    if r.facts is .Some(f) {
+        for m in f.mods {
+            if m.rating != "Good" { continue }
+            good_mod = true
+            if m.text.contains("armour") || m.text.contains("evasion") || m.text.contains("energy shield") { good_defence = true }
+        }
+    }
+    let said = std.text.lower("${r.why} ${r.bad}")
+    let gone = gone_for_good(r.act)
+    if gone && top > MIN { return 1 }
+    if gone && (s.loading || (top <= 0.0 && good_mod)) { return 2 }
+    if gone && top <= 0.0 && said.contains("low ") && (said.contains("defence") || said.contains("armour") || said.contains("evasion")) { return 3 }
+    if r.act == "Sell" && r.ask is .Some(m) {
+        let least = if low > 0.0 && s.listed > 0.0 { std.num.min(low, s.listed) } else if low > 0.0 { low } else { s.listed }
+        if least > 0.0 && (m.ex * 4.0 < least || m.ex > top * 4.0) { return 4 }
+    }
+    if good_defence && said.contains("low defences") { return 5 }
+    if good_mod && (said.contains("nothing buyers") || said.contains("no strong mods")) { return 5 }
+    let sources_apart = (answered && high > low * 50.0) || (answered && s.listed > 0.0 && high > s.listed * 50.0)
+    if sources_apart && (r.act == "Sell" || gone) { return 6 }
+    // truly worthless: poor base, junk mods, and every price says next to nothing
+    if quality == 2 && strength == 0 && answered && top < MIN && r.rarity == "Rare" && !gone { return 7 }
+    0
+}
+
+priv fn classes() -> Vec<str> {
+    ["Helmets", "Body Armours", "Gloves", "Boots", "Shields", "Foci", "Rings", "Amulets", "Belts", "Quivers",
+        "Bows", "Crossbows", "Quarterstaves", "Daggers", "One Hand Maces", "Spears", "Wands", "Staves", "Sceptres", "Jewels"]
+}
+
+test "no card breaks a safety rule, over 700 made-up items and every way pricing can go" {
+    let t = Tables.load("", "", "", "", "")?
+    let items: u64 = 0
+    let cards: u64 = 0
+    let by_rule: Vec<u64> = [0, 0, 0, 0, 0, 0, 0, 0]
+    let first: Vec<str> = ["", "", "", "", "", "", "", ""]
+    for class in classes() {
+        for rarity in ["Rare", "Magic"] {
+            for strength in [0i64, 1, 2] {
+                for quality in [0i64, 1, 2] {
+                    for copy in [0i64, 1] {
+                        let text = made_item(class, rarity, strength, quality)
+                        if copy == 1 { text.push("--------\nCorrupted\n") } 
+                        let it = Item.parse(t, text).get()?
+                        items += 1
+                        for s in scenes() {
+                            cards += 1
+                            let r = card_for(t, it, text, s)
+                            // the last check is a net: with the causes fixed it never has to catch anything
+                            let n = if r.broke != "" { 4 } else { breaks(r, s, quality, strength).to_u64() }
+                            if n > 0 {
+                                by_rule[n] += 1
+                                if first[n] == "" { first[n] = "$class $rarity base$strength mods$quality, ${s.name}: ${r.act} ${r.big} (${r.why})" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // the counts come first: a failure message is cut short
+    let bad: u64 = 0
+    for n in by_rule { bad += n }
+    let report = ""
+    if bad > 0 {
+        report = "$bad of $cards cards. By rule 1-7: ${by_rule[1]} ${by_rule[2]} ${by_rule[3]} ${by_rule[4]} ${by_rule[5]} ${by_rule[6]} ${by_rule[7]}."
+        for n in 1..8 { if by_rule[n] > 0 { report.push(" [$n] ${first[n]}") } }
+    }
+    assert items >= 500 && cards >= 6000
+    assert report == ""
+}
+
+/// The card that said to salvage a helmet every source priced at 100 exalted or more.
+priv const FATE_HORN: str = "Item Class: Helmets\nRarity: Rare\nFate Horn\nDesert Cap\n--------\nEvasion Rating: 520 (augmented)\n--------\nSockets: S \n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"a\" (Tier: 2) }\n86(80-91)% increased Evasion Rating\n{ Prefix Modifier \"b\" (Tier: 1) }\n+164(150-164) to maximum Mana\n{ Suffix Modifier \"c\" (Tier: 2) }\n+38(36-40)% to Lightning Resistance\n"
+
+test "Fate Horn says CHECK, not SALVAGE, before and after its prices arrive" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, FATE_HORN).get()?
+    let pb = PriceBook {}
+    let j = judge_item(t, it, FATE_HORN, pb, Config { league: "L", min: MIN }, "key", Asked {}, 100000)
+    let r = j.r.clone()
+    assert j.ask && !gone_for_good(r.act)
+    apply(t, mut r, Estimate { a: 125.6, b: 200.0, div_ex: 240.0, chaos_ex: 11.0, count: 3, cur: 'e' }, it, pb)
+    let rows: Vec<Listing> = [Listing { amount: 100.0, coin: "exalted", seller: "a" }, Listing { amount: 200.0, coin: "exalted", seller: "b" },
+        Listing { amount: 20.0, coin: "divine", seller: "c" }]
+    apply_market(mut r, Market { like: rows.clone(), rows: move rows }, pb)
+    decide(mut r, it, pb, MIN)
+    add_facts(t, it, mut r)
+    assert r.act == "Check" && r.broke == "" && r.low_def && r.prized
+    assert r.why == "Low base evasion, but prices say it may sell"
+    assert r.big != "" && !r.big.contains("shard")
+}
