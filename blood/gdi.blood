@@ -85,7 +85,6 @@ pub extern service Gdi {
     fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
     fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
     fn get(@ptr mut to: [u8], from: u64, size: u64) = "RtlMoveMemory"
-    fn put_pixels(to: u64, @ptr from: [u32], size: u64) = "RtlMoveMemory"
     fn get_pixels(@ptr mut to: [u32], from: u64, size: u64) = "RtlMoveMemory"
     fn find(module: u64, name: u64, kind: u64) -> u64 = "FindResourceW"
     fn resource(module: u64, info: u64) -> u64 = "LoadResource"
@@ -122,7 +121,7 @@ pub fn action_color(act: str) -> u32 {
         "Keep" | "Identify" => LINK_COLOR,
         "Salvage" => SALVAGE,
         "Disenchant" => DISENCHANT,
-        "Check" => CARE,
+        "Check" | "Craft" => CARE,
         _ => DIM, // Vendor, Run it
     }
 }
@@ -141,7 +140,7 @@ pub fn rarity_color(rarity: str) -> u32 {
 }
 
 /// The files the exe carries, in the order the packing step numbers them, from 1.
-pub const PACKED: [str; 64] = [
+pub const PACKED: [str; 66] = [
     "stats.txt", "weapons.txt", "gear.txt", "coins.txt", "bases.txt", "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf",
     "AlegreyaSC_700Bold.ttf", "barl_100.png", "barl_125.png", "barl_150.png", "barl_200.png", "barm_100.png", "barm_125.png",
     "barm_150.png", "barm_200.png", "barr_100.png", "barr_125.png", "barr_150.png", "barr_200.png", "btnl_100.png",
@@ -151,7 +150,7 @@ pub const PACKED: [str; 64] = [
     "head3_150.png", "head3_200.png", "head4_100.png", "head4_125.png", "head4_150.png", "head4_200.png", "head5_100.png",
     "head5_125.png", "head5_150.png", "head5_200.png", "head6_100.png", "head6_125.png", "head6_150.png", "head6_200.png",
     "railh_100.png", "railh_125.png", "railh_150.png", "railh_200.png", "railv_100.png", "railv_125.png", "railv_150.png",
-    "railv_200.png"]
+    "railv_200.png", "affixes.txt", "waystone.txt"]
 
 /// Where one of them is in the project folder.
 pub fn packed_path(dir: str, name: str) -> str {
@@ -206,6 +205,7 @@ pub struct Paint {
     pub tight: u64 = 0
     pub right: u64 = 0
     priv mid: u64 = 0
+    priv line: u64 = 0
     priv own: u64 = 0
     priv art: Map<str, Pic> = Map.new()
     priv sizes: Map<str, RectF> = Map.new()
@@ -237,6 +237,8 @@ pub fn Paint.new(dir: str, k: f32) -> Paint needs { Gdi, std.sys.Fs } {
     Gdi.format_across(p.mid, 1)
     Gdi.format_down(p.mid, 1)
     Gdi.format_cut(p.mid, 3) // ends in ...
+    let _ = Gdi.copy_format(p.mid, mut p.line)
+    Gdi.format_flags(p.line, 0x1000) // never wraps
     for name in PICTURES { p.art.insert(name.clone(), load_pic(dir, name, k)) }
     p
 }
@@ -357,12 +359,13 @@ pub fn draw_text(g: u64, s: str, font: u64, c: u32, at: RectF, format: u64) need
 }
 
 /// Letters that look cut into the metal: dark edge above, light edge below.
-pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF) needs { Gdi } {
+pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF, wrap: bool) needs { Gdi } {
+    let how = if wrap { p.mid } else { p.line }
     let d = if p.k > 1.0 { p.k } else { 1.0 }
     Gdi.text_hint(g, 3)
-    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, p.mid)
-    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, p.mid)
-    draw_text(g, s, font, c, r, p.mid)
+    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, c, r, how)
     Gdi.text_hint(g, 5)
 }
 
@@ -419,40 +422,3 @@ pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {
     v
 }
 
-/// A quick smooth resize of a picture's pixels into this one's top left corner.
-pub fn Sheet.shrink(s: Sheet, from: Vec<u32>, fw: i32, fh: i32, want_w: i32, want_h: i32) needs { Gdi } {
-    let w = std.num.max(1, std.num.min(want_w, s.w))
-    let h = std.num.max(1, std.num.min(want_h, s.h))
-    if s.bits == 0 || from.len() != (fw * fh).to_u64() || from.is_empty() { return }
-    let sx = ((fw << 16) / w).to_u64()
-    let sy = ((fh << 16) / h).to_u64()
-    let row: Vec<u32> = Vec.filled(w.to_u64(), 0)
-    let line = fw.to_u64()
-    let fy: u64 = 0
-    for y in 0..h.to_u64() {
-        let y0 = fy >> 16
-        let v = (fy >> 11 & 31).to_u32()
-        let v1 = 32 - v
-        let a = y0 * line
-        let b = if y0 + 1 < fh.to_u64() { a + line } else { a }
-        let fx: u64 = 0
-        for x in 0..w.to_u64() {
-            let i = fx >> 16
-            let j = if i + 1 < line { i + 1 } else { i }
-            let u = (fx >> 13 & 7).to_u32()
-            row[x] = blend(from[a + i], from[a + j], from[b + i], from[b + j], (8 - u) * v1, u * v1, (8 - u) * v, u * v)
-            fx += sx
-        }
-        Gdi.put_pixels(s.bits + y * s.w.to_u64() * 4, row, row.len() * 4)
-        fy += sy
-    }
-}
-
-/// The four shares add up to 256, so no colour can spill into the next.
-priv fn blend(p: u32, q: u32, m: u32, n: u32, c0: u32, c1: u32, c2: u32, c3: u32) -> u32 {
-    if p == q && p == m && p == n { return p }
-    let low: u32 = 0xFF00FF
-    let rb = (p & low) * c0 + (q & low) * c1 + (m & low) * c2 + (n & low) * c3
-    let ag = (p >> 8 & low) * c0 + (q >> 8 & low) * c1 + (m >> 8 & low) * c2 + (n >> 8 & low) * c3
-    (rb >> 8 & low) | (ag & 0xFF00FF00)
-}

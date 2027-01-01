@@ -31,7 +31,7 @@ priv fn Paint.button_row(p: Paint, x: f64, w: f64, bottom: i32) -> Box { Box { x
 pub fn Recent.open(p: Paint, icon: u64) -> Recent needs { Gdi, WinUi, WinCard } {
     let f = Frame.open(p, "Recent checks", 900.0, 540.0, true, 700.0, 340.0, icon)
     let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(900.0), p.px(540.0))
-    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: h - top - p.px(70.0) }, ["Item", "Price", "What to do", "How sure", "Checked", "In shop"], [28, 18, 16, 17, 10, 11], 2, true)
+    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: h - top - p.px(70.0) }, ["Item", "Price", "What to do", "How sure", "Checked", "In shop"], [27, 23, 16, 14, 10, 10], 2, true)
     let none = f.add("STATIC", "Items you check in the game show up here.", ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(46.0), w: p.px(500.0), h: p.px(24.0) }, f.font())
     let _ = f.button("See listings", OPEN_LISTINGS, p.button_row(14.0, 136.0, h))
     let mark = f.button("Mark as in shop", MARK, p.button_row(160.0, 176.0, h))
@@ -59,7 +59,7 @@ priv fn shade(shop: bool, c: u32) -> u32 { if shop { DIM } else { c } }
 priv fn verdict_color(v: str) -> u32 {
     match v {
         "VALUABLE" | "DON'T SELL THIS CHEAP" | "GOOD SALE" => GOOD,
-        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" => action_color(v),
+        "Sell" | "Worth" | "Salvage" | "Disenchant" | "Check" | "Craft" => action_color(v),
         "DECENT SALE" | "PROBABLY WORTH SELLING" => FAIR,
         "CHECK THE LISTINGS" | "CHECK BEFORE SELLING" => CARE,
         _ => DIM,
@@ -138,8 +138,14 @@ pub fn Recent.chosen(w: Recent, h: History) -> Vec<u64> needs { WinUi } {
     v
 }
 
+/// "See listings" is greyed out when the picked check has no link to open.
+priv fn no_link(h: History, chosen: Vec<u64>) -> bool { !chosen.is_empty() && h.all[chosen[0]].url == "" }
+
 priv fn Recent.name_mark(w: Recent, h: History) needs { WinUi } {
     let x = w.chosen(h)
+    let open = WinUi.child(w.f.h, OPEN_LISTINGS)
+    let _ = WinUi.enable(open, if no_link(h, x) { 0 } else { 1 })
+    let _ = WinUi.redraw(open, 0, 0)
     let all = !x.is_empty() && x.all({ i => h.all[i].listed != 0 })
     let _ = WinUi.set_text(w.mark, wide(if all { "Not in shop" } else { "Mark as in shop" }))
     let _ = WinUi.redraw(w.mark, 0, 0)
@@ -155,7 +161,7 @@ pub fn Recent.hear(mut w: Recent, m: Msg, mut h: History, t: Tables, pb: PriceBo
     }
     if what == OPEN_LISTINGS || list == LIST_OPEN {
         let x = w.chosen(h)
-        return if x.is_empty() { .None } else { .Open(h.all[x[0]].url.clone()) }
+        return if x.is_empty() || no_link(h, x) { .None } else { .Open(h.all[x[0]].url.clone()) }
     }
     if list == LIST_PICKED { w.name_mark(h) }
     if list == LIST_TITLE {
@@ -184,4 +190,14 @@ test "times read like a clock today and like a date before" {
     let now = read_stamp("2026-12-29 22:00:00").get()?
     assert when(read_stamp("2026-12-29 00:05:00").get()?, now) == "12:05 AM" && when(read_stamp("2026-12-29 13:30:59").get()?, now) == "1:30 PM"
     assert when(read_stamp("2026-12-09 13:30:00").get()?, now) == "Dec 9" && when(0, now) == ""
+}
+
+test "only a picked check without a link greys out See listings" {
+    let h = History { path: "" }
+    h.all = [Seen { url: "" }, Seen { url: "https://example.test" }]
+    assert no_link(h, [0]) && !no_link(h, [1]) && !no_link(h, [])
+}
+
+test "an action has the same color in the list as on the card" {
+    for act in ["Sell", "Worth", "Salvage", "Disenchant", "Check", "Craft"] { assert verdict_color(act) == action_color(act) }
 }

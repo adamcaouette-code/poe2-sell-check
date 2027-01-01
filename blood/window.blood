@@ -87,8 +87,6 @@ pub extern service WinCard {
     fn monitor_info(m: u64, mut info: Monitor) -> i32 = "GetMonitorInfoW"
 }
 
-const ENTRY_MS: f64 = 120.0
-const ANIM: u64 = 1
 const DRIFT: u64 = 2
 const AWAY: u64 = 3
 /// Timers of the app itself start here.
@@ -111,15 +109,12 @@ pub struct CardWindow {
     priv anchor: PointL
     priv home: i32 = 0
     priv work: RectL
-    priv moving: bool = false
-    priv began: u64 = 0
     /// Nanoseconds, like every time here. 0 means not set.
     priv left_at: u64 = 0
     priv hold_until: u64 = 0
     priv pressed: bool = false
+    priv ticks: u64 = 0
     priv sheet: Sheet = Sheet {}
-    priv small: Sheet = Sheet {}
-    priv pixels: Vec<u32> = []
     priv arrow: u64 = 0
     priv hand: u64 = 0
 }
@@ -179,15 +174,13 @@ priv fn CardWindow.paint(mut c: CardWindow) needs { Gdi } {
 }
 
 priv fn CardWindow.redraw(mut c: CardWindow) needs { Gdi, WinCard } {
-    if c.moving { return }
     c.paint()
     c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
 }
 
 pub fn CardWindow.show(mut c: CardWindow, move r: Answer, x: i32, y: i32) needs { Gdi, WinCard, std.sys.Clock } {
     let at = PointL { x, y }
-    c.stop_moving()
-    c.hold_until = if std.slice.any(r.lines, { l => l.kind == 'w' }) { std.sys.Clock.now() + 10000000000 } else { 0 }
+    c.hold_until = if r.loading || std.slice.any(r.lines, { l => l.kind == 'w' }) { std.sys.Clock.now() + 10000000000 } else { 0 }
     c.number += 1
     c.left_at = 0
     c.pressed = false
@@ -209,15 +202,12 @@ pub fn CardWindow.show(mut c: CardWindow, move r: Answer, x: i32, y: i32) needs 
     let (w, h) = c.look.size(c.p)
     c.full = card_place(at, w, h, c.p.zoom(14.0), c.work)
     c.home = c.full.y
+    // on screen at once: no entry animation between you and the answer
     c.paint()
-    c.pixels = c.sheet.pixels()
-    c.began = std.sys.Clock.now()
-    c.moving = true
-    c.step()
+    c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
     if !c.open { let _ = WinCard.show(c.window, 4) }
     c.open = true
     let _ = WinCard.place(c.window, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
-    let _ = WinCard.timer(c.window, ANIM, 10, 0)
     let _ = WinCard.timer(c.window, DRIFT, 150, 0)
     let _ = clicked()
     let _ = WinCard.timer(c.window, AWAY, 25, 0)
@@ -231,37 +221,9 @@ priv fn card_place(at: PointL, w: i32, h: i32, gap: i32, a: RectL) -> Box {
 
 pub fn CardWindow.dismiss(mut c: CardWindow) needs { WinCard } {
     if !c.open { return }
-    for id in [ANIM, DRIFT, AWAY] { let _ = WinCard.stop_timer(c.window, id) }
-    c.moving = false
+    for id in [DRIFT, AWAY] { let _ = WinCard.stop_timer(c.window, id) }
     c.open = false
     let _ = WinCard.show(c.window, 0)
-}
-
-priv fn CardWindow.stop_moving(mut c: CardWindow) needs { WinCard } {
-    c.moving = false
-    let _ = WinCard.stop_timer(c.window, ANIM)
-}
-
-/// Entry: a 0.12 second fade while the card grows from 96% to full size. The picture is drawn once and only stretched, so it stays smooth.
-priv fn CardWindow.step(mut c: CardWindow) needs { Gdi, WinCard, std.sys.Clock } {
-    if !c.moving { return }
-    let k = (std.sys.Clock.now() - c.began).to_f64() / 1000000.0 / ENTRY_MS
-    if k >= 1.0 {
-        c.stop_moving()
-        c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
-        return
-    }
-    let ease = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)
-    let z = 0.96 + 0.04 * ease
-    let w = round_even(c.full.w.to_f64() * z).to_i32()
-    let h = round_even(c.full.h.to_f64() * z).to_i32()
-    if c.small.w != c.full.w || c.small.h != c.full.h {
-        c.small.drop()
-        c.small = Sheet.new(c.full.w, c.full.h)
-    }
-    c.small.shrink(c.pixels, c.full.w, c.full.h, w, h)
-    let x = if c.anchor.x <= c.full.x { c.full.x } else { c.full.x + c.full.w - w }
-    c.put(c.small, x, c.full.y + (c.full.h - h) / 2, w, h, (ease * 255.0).to_u8())
 }
 
 /// Opens or closes the details. The card keeps its place and only grows downwards, unless the screen ends first.
@@ -282,7 +244,6 @@ priv fn CardWindow.fit(mut c: CardWindow, y: i32) needs { Gdi, WinCard } {
 /// The price came in for the card with this number. Too late if another card is up, or none.
 pub fn CardWindow.answer(mut c: CardWindow, number: u64, move r: Answer) needs { Gdi, WinCard, std.sys.Clock } {
     if !c.open || c.number != number { return }
-    c.stop_moving()
     c.hold_until = std.sys.Clock.now() + 5000000000
     c.look.r = move r
     c.fit(c.full.y)
@@ -326,9 +287,16 @@ pub fn CardWindow.hear(mut c: CardWindow, m: Msg) -> CardClick needs { Gdi, WinC
 }
 
 priv fn CardWindow.tick(mut c: CardWindow, id: u64) needs { Gdi, WinCard, std.sys.Clock } {
-    if id == ANIM { c.step() }
     if id == DRIFT && std.sys.Clock.now() >= c.hold_until && c.drifted(mouse_at()) { c.dismiss() }
     if id == AWAY { c.look_around(mouse_at(), clicked()) }
+    // the loading ring turns about ten times a second
+    if id == AWAY && c.open && c.look.more && c.look.r.loading && !c.look.r.unasked {
+        c.ticks += 1
+        if c.ticks % 4 == 0 {
+            c.look.spin += 1
+            c.redraw()
+        }
+    }
 }
 
 /// A left or right click anywhere else closes the card. This only looks at the buttons, so the click still reaches the game or the browser.
@@ -338,7 +306,7 @@ priv fn CardWindow.look_around(mut c: CardWindow, at: PointL, click: bool) needs
         c.dismiss()
         return
     }
-    if c.moving || c.look.r.act == "" { return }
+    if c.look.r.act == "" { return }
     // details while the mouse is on the card
     if on {
         c.left_at = 0
@@ -363,7 +331,8 @@ priv fn CardWindow.over(mut c: CardWindow, x0: i32, y0: i32) needs { Gdi, WinCar
 priv fn CardWindow.click(mut c: CardWindow, x0: i32, y0: i32) -> CardClick needs { WinCard } {
     let (x, y) = c.unscaled(x0, y0)
     if c.look.listings_row.has(x, y) {
-        if c.look.r.url != "" { c.dismiss() }
+        // listings that haven't been asked for load into this card, so it stays
+        if c.look.r.url != "" && !c.look.r.unasked { c.dismiss() }
         return if c.look.r.url != "" { .Listings } else { .None }
     }
     c.dismiss()

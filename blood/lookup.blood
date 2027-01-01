@@ -1,0 +1,91 @@
+/// Prices of things you don't have, found by name: a recipe's rewards, or something in the in-game market.
+namespace sellcheck
+
+const FIND: i32 = ID_EDIT
+const NOTHING: str = "Nothing by that name. Rares have no listed price."
+
+@derive(Eq, Show)
+pub enum LookupAsk { None, Closed }
+
+pub struct Lookup {
+    pub f: Frame
+    priv words: u64
+    priv list: u64
+    priv none: u64
+    /// The window you came from, put back in front on closing. 0 for none.
+    priv back: u64 = 0
+}
+
+pub fn Lookup.open(p: Paint, icon: u64) -> Lookup needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, "Price lookup", 620.0, 460.0, false, 620.0, 460.0, icon)
+    let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(620.0), p.px(460.0))
+    let words = f.edit("", FIND, Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: p.px(34.0) }, false)
+    // every word is looked for in every price, so a pasted page is cut short (EM_LIMITTEXT)
+    let _ = WinUi.send(words, 0xC5, 120, 0)
+    let list = f.list(Box { x: pad, y: top + p.px(50.0), w: w - pad * 2, h: h - top - p.px(88.0) }, ["Item", "Type", "Price"], [46, 32, 22], 2, true)
+    let none = f.add("STATIC", NOTHING, ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(88.0), w: p.px(560.0), h: p.px(24.0) }, f.font())
+    let _ = f.add("STATIC", "Type a name, or a kind: runes, gems, shields, bows, rings. Commas compare several.", ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(30.0), w: p.px(590.0), h: p.px(20.0) }, f.font())
+    Lookup { f, words, list, none }
+}
+
+/// Brings the window over the game, ready to type. What was typed last is picked, so typing replaces it.
+pub fn Lookup.show(mut w: Lookup, back: u64) needs { WinUi, WinCard } {
+    w.back = back
+    w.f.show()
+    // stays on top even if Windows won't hand it the keyboard
+    let _ = WinCard.place(w.f.h, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2)
+    let _ = WinUi.focus(w.words)
+    let _ = WinUi.send(w.words, 0xB1, 0, std.u64.MAX)
+}
+
+priv fn kind_of(p: Price) -> str {
+    if p.list == "PrecursorTablets" { return "${p.variant} tablet" }
+    let kind = if p.base == "" { list_name(p.list) } else { p.base.clone() }
+    let kind = if p.variant == "" { kind } else { "$kind, ${p.variant}" }
+    if p.corrupted { "$kind, corrupted" } else { kind }
+}
+
+test "two versions of one thing don't look alike" {
+    assert kind_of(Price { list: "UniqueJewels", base: "Ruby", variant: "Two sockets", corrupted: true }) == "Ruby, Two sockets, corrupted"
+    assert kind_of(Price { list: "UncutGems" }) == "Uncut Gems" && kind_of(Price { list: "PrecursorTablets", variant: "Rare" }) == "Rare tablet"
+}
+
+/// The price, with its age once it's old, as on the card.
+priv fn price_cell(pb: PriceBook, p: Price) -> str {
+    let s = pb.now - p.at
+    if s > 6 * 3600 { "${pb.fmt_price(p, 1.0)}, ${s / 3600}h old" } else { pb.fmt_price(p, 1.0) }
+}
+
+test "an old price says how old, and no prices doesn't read as no match" {
+    let pb = PriceBook { now: 100000 }
+    assert price_cell(pb, Price { at: 0 }).ends_with(", 27h old") && !price_cell(pb, Price { at: 99000 }).contains("old")
+    assert no_prices(pb, NOTHING) != NOTHING
+}
+
+pub fn Lookup.fill(w: Lookup, pb: PriceBook) needs { WinUi, WinCard } {
+    let rows: Vec<Vec<Cell>> = []
+    for p in pb.search(window_words(w.words), 1000) {
+        rows.push([Cell { text: p.name.clone(), color: if p.base == "" { FG } else { rarity_color("Unique") } },
+            Cell { text: kind_of(p), color: DIM }, Cell { text: price_cell(pb, p), color: FG }])
+    }
+    let empty = rows.is_empty()
+    w.f.fill(w.list, move rows, [], 2, true)
+    // nothing loaded yet, or nothing matches
+    let _ = WinUi.set_text(w.none, wide(no_prices(pb, NOTHING)))
+    let _ = WinCard.show(w.none, if empty { 5 } else { 0 })
+    // on top of the empty list
+    let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+}
+
+pub fn Lookup.hear(mut w: Lookup, m: Msg, pb: PriceBook) -> LookupAsk needs { Gdi, WinUi, WinCard } {
+    if m.window != w.f.h { return .None }
+    if m.what == UI_CLOSE {
+        // while this window still has the keyboard, Windows lets it hand it on
+        if w.back != 0 { let _ = WinUi.front(w.back) }
+        w.f.close()
+        return .Closed
+    }
+    // 0x300: the typed words changed
+    if m.what == UI_COMMAND && (m.w & 65535).to_i32() == FIND && m.w >> 16 == 0x300 { w.fill(pb) }
+    .None
+}

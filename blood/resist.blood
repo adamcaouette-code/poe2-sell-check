@@ -1,0 +1,181 @@
+/// Real resistance totals: typed from the character sheet, then kept up to date through gear swaps.
+namespace sellcheck
+
+pub const ELEMENTS: [str; 4] = ["fire", "cold", "lightning", "chaos"]
+
+@derive(Copy)
+pub struct Resists {
+    /// The typed total minus what saved gear gave: passives, jewels not saved and so on. It doesn't change in a swap.
+    pub base: [f64; 4]
+    pub cap: [f64; 4]
+    /// When the totals were typed, in local seconds since 1970.
+    pub at: i64
+}
+
+/// What a piece gives, its runes included.
+pub fn res_of(t: Tables, it: Item) -> [f64; 4] {
+    let r: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    for m in it.mods {
+        for x in traits_of(t, m, .Other) {
+            for i in 0..4 { if x.0 == ELEMENTS[i] { r[i] += x.1 } }
+        }
+    }
+    r
+}
+
+priv fn four(v: [f64; 4]) -> str { "${fmt(v[0], 2, false)},${fmt(v[1], 2, false)},${fmt(v[2], 2, false)},${fmt(v[3], 2, false)}" }
+priv fn read_four(s: str) -> Option<[f64; 4]> {
+    let p = s.split(",")
+    if p.len() != 4 { return .None }
+    let out: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    for i in 0..4 {
+        let v = float(p[i]) ?? { return .None }
+        if v.abs() > 100000.0 { return .None }
+        out[i] = v
+    }
+    .Some(out)
+}
+
+/// Its row in the gear file.
+pub fn Resists.row(r: Resists) -> str { "res\t${four(r.base)}\t${four(r.cap)}\t${r.at}" }
+
+pub fn Resists.read(row: str) -> Option<Resists> {
+    let p = row.split("\t")
+    if p.len() != 4 || p[0] != "res" { return .None }
+    let base = read_four(p[1]) ?? { return .None }
+    let cap = read_four(p[2]) ?? { return .None }
+    let at = std.num.parse_i64(p[3]) ?? { return .None }
+    // past what a date can be: a damaged file
+    if at < 0 || at > 4102444800 { return .None }
+    .Some(Resists { base, cap, at })
+}
+
+/// A drop bad enough to say Keep. Chaos is rarely capped, so it gets more slack.
+pub fn serious_drop(element: str, lost: f64) -> bool { lost >= if element == "chaos" { 20.0 } else { 10.0 } }
+
+// ---- Tests ----
+
+priv fn ring(name: str, fire: i64) -> str { "Item Class: Rings\nRarity: Rare\n$name\nGold Ring\n--------\nItem Level: 80\n--------\n+40 to maximum Life\n+$fire% to Fire Resistance" }
+priv fn all75() -> [f64; 4] { [75.0, 75.0, 75.0, 75.0] }
+priv fn fire(g: Gear, t: Tables) -> f64 { if g.totals(t) is .Some(x) { x[0] } else { -999.0 } }
+
+test "saving what you already wear keeps the totals, replacing it moves them, and undo puts them back" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.totals(t).is_none()
+        assert g.type_totals(t, [75.0, 61.0, 40.0, -10.0], all75(), 100)
+        assert g.set(t, "Ring1", ring("Worn", 30))
+        assert fire(g, t) == 75.0
+        assert g.set(t, "Ring1", ring("New", 10))
+        assert fire(g, t) == 55.0
+        let again = Gear.load(t, "gear.txt")
+        assert fire(again, t) == 55.0 && again.res.is_some() && again.count() == 1
+        // undoing the swap, then undoing the first save
+        assert g.set(t, "Ring1", ring("Worn", 30))
+        assert fire(g, t) == 75.0
+        assert g.set(t, "Ring1", "")
+        assert fire(g, t) == 75.0
+        g.clear_totals()
+        assert Gear.load(t, "gear.txt").res.is_none()
+    }
+}
+
+test "maximum resistance on gear moves the cap with a swap" {
+    let t = Tables.load("", "", "", "", "")?
+    let raised = "${ring("Worn", 30)}\n+3% to maximum Fire Resistance"
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Ring1", raised)
+        assert g.type_totals(t, [78.0, 75.0, 75.0, 0.0], [78.0, 75.0, 75.0, 75.0], 100)
+        let nu = Item.parse(t, ring("Next", 30)).get()?
+        let c = compare_best(t, nu, ["Ring1"], g, .None, .Build).get()?.card
+        assert c.why == "Fire res drops to 78%" || c.lines.any({ l => l.text == "Fire res drops to 78%" })
+        assert g.set(t, "Ring1", ring("Next", 30))
+        assert g.res.get()?.cap[0] == 75.0
+        assert g.set(t, "Ring1", raised)
+        assert g.res.get()?.cap[0] == 78.0
+    }
+}
+
+test "runes, all-resistance mods and lowered resistances all count" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item.parse(t, "Item Class: Rings\nRarity: Rare\nA\nGold Ring\n--------\nItem Level: 80\n--------\n+10% to Fire Resistance (rune)\n--------\n+5% to all Elemental Resistances\n+20% to Fire and Cold Resistances\n+7% to Chaos Resistance\n-12% to Lightning Resistance").get()?
+    let r = res_of(t, it)
+    assert r[0] == 35.0 && r[1] == 25.0 && r[2] == -7.0 && r[3] == 7.0
+}
+
+test "a gear file from before totals loads, and a mangled totals row is ignored" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        let encoded = std.enc.base64_str(ring("Old", 30), .Standard)
+        assert save("old.txt", "Ring1\t$encoded\r\n")
+        let g = Gear.load(t, "old.txt")
+        assert g.count() == 1 && g.res.is_none() && g.totals(t).is_none()
+        assert save("bad.txt", "res\t1,2\t3\tx\r\nRing1\t$encoded\r\n")
+        assert Gear.load(t, "bad.txt").res.is_none() && Gear.load(t, "bad.txt").count() == 1
+        for at in ["-1", "4102444801", "9223372036854775807"] { assert Resists.read("res\t0,0,0,0\t75,75,75,75\t$at").is_none() }
+        assert Resists.read("res\t0,0,0,0\t75,75,75,75\t4102444800").is_some()
+    }
+}
+
+priv fn judged(t: Tables, total: f64, cap: f64, worn: str, next: str) -> Comparison needs { std.sys.Fs } {
+    let g = Gear.load(t, "gear.txt")
+    let _ = g.set(t, "Ring1", worn)
+    let _ = g.set(t, "Ring2", worn.replace("+40 to", "+400 to"))
+    if total > -900.0 { let _ = g.type_totals(t, [total, 75.0, 75.0, 0.0], [cap, 75.0, 75.0, 75.0], 100) }
+    let nu = Item.parse(t, next) ?? Item {}
+    compare_best(t, nu, ["Ring1"], g, .None, .Build) ?? Comparison { card: Answer {}, slot: "" }
+}
+
+test "with totals, only what you'd really lose or gain under the cap counts" {
+    let t = Tables.load("", "", "", "", "")?
+    let worn = ring("Worn", 30)
+    let better = ring("Next", 0).replace("+40 to", "+140 to")
+    provide { std.sys.MemFs } {
+        // 110 - 30 is still over 75: the loss costs nothing
+        let still = judged(t, 110.0, 75.0, worn, better).card
+        assert still.act == "Swap" && !still.why.contains("res") && !still.why.contains("Fire")
+    }
+    provide { std.sys.MemFs } {
+        // 75 - 14: a serious drop, so Keep, and both views say where it lands
+        let bad = judged(t, 75.0, 75.0, worn, better.replace("+0%", "+16%")).card
+        assert bad.act == "Keep" && bad.big == "for now" && bad.good[0] == "better, but fire res drops to 61%"
+        assert bad.lines[0].kind == '-' && bad.lines[0].text == "Fire res drops to 61%"
+    }
+    provide { std.sys.MemFs } {
+        // 4 under the cap is worth saying, not worth keeping for
+        let small = judged(t, 75.0, 75.0, worn, better.replace("+0%", "+26%")).card
+        assert small.act == "Swap" && small.why == "Fire res drops to 71%"
+    }
+    provide { std.sys.MemFs } {
+        // a higher cap moves the line
+        assert judged(t, 80.0, 80.0, worn, better.replace("+0%", "+26%")).card.why == "Fire res drops to 76%"
+    }
+    provide { std.sys.MemFs } {
+        // capped already, so 40 more fire is worth nothing
+        let over = judged(t, 90.0, 75.0, worn, ring("Next", 70)).card
+        assert over.act == "Keep" && !over.why.contains("fire")
+    }
+    provide { std.sys.MemFs } {
+        // and under the cap it's still a real gain
+        assert judged(t, 40.0, 75.0, worn, ring("Next", 70)).card.act == "Swap"
+    }
+    provide { std.sys.MemFs } {
+        // without totals today's rule stands: less than 20 lost is just a trade
+        assert judged(t, -999.0, 75.0, worn, better.replace("+0%", "+16%")).card.act == "Swap"
+    }
+}
+
+test "a jewel doesn't earn a swap with resistance over the cap" {
+    let t = Tables.load("", "", "", "", "")?
+    let old = "Item Class: Jewels\nRarity: Rare\nOld\nRuby\n--------\nItem Level: 80\n--------\n+10% to Fire Resistance"
+    let nu = Item.parse(t, old.replace("Old", "New").replace("+10%", "+25%")).get()?
+    provide { std.sys.MemFs } {
+        let g = Gear.load(t, "gear.txt")
+        assert g.set(t, "Jewel1", old)
+        assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.act == "Swap"
+        assert g.type_totals(t, [110.0, 75.0, 75.0, 0.0], all75(), 100)
+        assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.act == "Keep"
+    }
+}

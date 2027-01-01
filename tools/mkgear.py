@@ -15,7 +15,8 @@ F=collections.defaultdict(list)
 for l in open(fout,encoding='utf-8-sig'):
     i,d=l.rstrip('\r\n').split('\t'); cls,m,_=rows[int(i)]
     for kv in filter(None,d.split(';')): k,v=kv.split('='); F[(cls,k)].append((m['lvl'],m['type'][0],m['group'],float(v)))
-def best(L,l):
+def best(L,l,k=''):
+    if k=='lvl': return max([v for lv,t,gr,v in L if lv<=l] or [0]) # skill types don't add up
     s=0
     for ty in 'PS':
         g=collections.defaultdict(float)
@@ -27,7 +28,7 @@ out=[]; show={}
 for (cls,k),L in sorted(F.items()):
     last=-1
     for l in sorted({x[0] for x in L}):
-        b=best(L,l)
+        b=best(L,l,k)
         if b!=last: out.append('S\t%s\t%s\t%d\t%g'%(cls,k,l,b)); last=b
     show[(cls,k)]=(best(L,60),best(L,67),best(L,75),best(L,82))
 MX={'Body Armours':(2948,2749,898),'Helmets':(1728,1588,528),'Boots':(1128,1034,343),'Gloves':(1095,1005,331),'Shields':(1363,1141,207),'Foci':(1363,1141,526)}

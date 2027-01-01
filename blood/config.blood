@@ -20,6 +20,14 @@ pub struct Config {
     pub min: f64 = 10.0
     /// 0 normal, 1 large, 2 larger
     pub text_size: u64 = 0
+    /// The most to pay in "Find an upgrade", 0 for any price.
+    pub budget: f64 = 0.0
+    /// "exalted" or "divine"
+    pub budget_unit: str = "exalted"
+    /// Ids of the waystone mods that kill your build, separated by commas.
+    pub danger: str = ""
+    /// Sellers whose listings are ignored, your own among them, separated by commas.
+    pub hide: str = ""
 }
 
 /// Windows' number for a key a setting names, or 0.
@@ -44,6 +52,8 @@ pub fn key_name(code: i64) -> str {
 /// Settings come from a file anyone can edit, so only values this program could have written itself are used.
 pub fn trigger_ok(s: str) -> bool { s == "Mouse:1" || s == "Mouse:2" || s == "Mouse:M" || (s.len() < 40 && key_code(s) > 0) }
 
+pub fn names_ok(s: str) -> bool { utf16_len(s) <= 300 && !has_control(s) }
+
 pub fn league_ok(s: str) -> bool { utf16_len(s) <= 100 && !has_control(s) }
 
 priv fn has_control(s: str) -> bool {
@@ -65,6 +75,10 @@ pub fn Config.read(l: Vec<str>) -> Config {
             "league" => if league_ok(v) { c.league = v }
             "stashsage" => if v.len() < 8192 { c.locked = v }
             "build" => if league_ok(v) { c.build = v }
+            "budget" => if float(v) is .Some(n) { if n >= 0.0 && n <= 1000000.0 { c.budget = n } }
+            "danger" => c.danger = v.clone()
+            "hide" => if names_ok(v) { c.hide = v }
+            "budgetunit" => if v == "divine" { c.budget_unit = v }
             "textsize" => if v == "1" { c.text_size = 1 } else if v == "2" { c.text_size = 2 }
             "focus" => if v == "Damage" { c.focus = Focus.Damage } else if v == "Defence" { c.focus = Focus.Defence }
             "min" => if float(v) is .Some(n) { if n >= 0.0 && n <= 1000000.0 { c.min = n } }
@@ -78,7 +92,7 @@ pub fn Config.load(path: str) -> Config needs { std.sys.Fs } { Config.read(lines
 
 pub fn Config.lines_out(c: Config) -> Vec<str> {
     let focus = match c.focus { .Build => "Build", .Damage => "Damage", .Defence => "Defence" }
-    ["trigger=${c.trigger}", "league=${c.league}", "stashsage=${c.locked}", "min=${fmt(c.min, 15, false)}", "build=${c.build}", "focus=$focus", "textsize=${c.text_size}"]
+    ["trigger=${c.trigger}", "league=${c.league}", "stashsage=${c.locked}", "min=${fmt(c.min, 15, false)}", "build=${c.build}", "focus=$focus", "textsize=${c.text_size}", "budget=${fmt(c.budget, 15, false)}", "budgetunit=${c.budget_unit}", "danger=${c.danger}", "hide=${c.hide}"]
 }
 
 pub fn Config.save(c: Config, path: str) -> bool needs { std.sys.Fs } { save_lines(path, c.lines_out()) }

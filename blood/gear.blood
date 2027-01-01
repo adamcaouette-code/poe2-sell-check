@@ -11,11 +11,17 @@ pub struct Gear {
     pub file: str = ""
     priv text: Map<str, str> = Map.new()
     priv items: Map<str, Item> = Map.new()
+    /// Typed resistance totals, if any.
+    pub res: Option<Resists> = .None
 }
 
 pub fn Gear.load(t: Tables, file: str) -> Gear needs { std.sys.Fs } {
     let gear = Gear { file: file.clone() }
     for l in lines(file, 1 << 20) {
+        if Resists.read(l) is .Some(r) {
+            gear.res = .Some(r)
+            continue
+        }
         let p = l.split("\t")
         if p.len() != 2 || !std.slice.any(GEAR_SLOTS, { x => x == p[0] }) { continue }
         let raw = std.enc.base64_decode_vec(p[1].replace(" ", ""), .Standard) ?? { continue }
@@ -34,16 +40,95 @@ priv fn Gear.put(mut gear: Gear, t: Tables, slot: str, text: str) {
     }
 }
 
+/// What a piece adds to your resistance caps.
+priv fn caps_of(t: Tables, it: Option<Item>) -> [f64; 4] {
+    let c: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    let .Some(x) = it else { return c }
+    for m in x.mods {
+        for i in 0..4 {
+            if m.key == "#% to maximum ${ELEMENTS[i]} resistance" || m.key == "#% to all maximum resistances" || (i < 3 && m.key == "#% to all maximum elemental resistances") { c[i] += m.v.get(0) ?? 0.0 }
+        }
+    }
+    c
+}
+
+/// A real change of what's worn takes its maximum resistance with it.
+priv fn Gear.move_caps(mut gear: Gear, t: Tables, was: Option<Item>, now: Option<Item>) {
+    let r = gear.res ?? { return }
+    let (old, new) = (caps_of(t, was), caps_of(t, now))
+    for i in 0..4 { r.cap[i] += new[i] - old[i] }
+    gear.res = .Some(r)
+}
+
 /// Empty text takes off the piece. The memory state changes even if saving fails.
 pub fn Gear.set(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
     if !std.slice.any(GEAR_SLOTS, { x => x == slot }) { return false }
+    let was = gear.at(slot)
     gear.put(t, slot, text)
+    // Filling or emptying a slot doesn't change what you're wearing, so it can't change your totals: only a swap does.
+    if gear.res is .Some(kept) {
+        let now = gear.at(slot)
+        if was.is_none() != now.is_none() {
+            let filled = now.is_some()
+            let gives = res_of(t, now ?? (was ?? Item {}))
+            let r = kept
+            for i in 0..4 { r.base[i] += if filled { -gives[i] } else { gives[i] } }
+            gear.res = .Some(r)
+        } else if was.is_some() {
+            gear.move_caps(t, was, now)
+        }
+    }
+    gear.save()
+}
+
+/// What the saved pieces give between them.
+priv fn Gear.saved_res(gear: Gear, t: Tables) -> [f64; 4] {
+    let sum: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    for slot in GEAR_SLOTS {
+        let it = gear.at(slot) ?? { continue }
+        let r = res_of(t, it)
+        for i in 0..4 { sum[i] += r[i] }
+    }
+    sum
+}
+
+/// The resistances on the character sheet as they stand now, or None if they were never typed in.
+pub fn Gear.totals(gear: Gear, t: Tables) -> Option<[f64; 4]> {
+    let r = gear.res ?? { return .None }
+    let out = gear.saved_res(t)
+    for i in 0..4 { out[i] += r.base[i] }
+    .Some(out)
+}
+
+/// Totals just read off the character sheet, with everything saved being worn.
+pub fn Gear.type_totals(mut gear: Gear, t: Tables, total: [f64; 4], cap: [f64; 4], at: i64) -> bool needs { std.sys.Fs } {
+    let base = gear.saved_res(t)
+    for i in 0..4 { base[i] = total[i] - base[i] }
+    gear.res = .Some(Resists { base, cap, at })
+    gear.save()
+}
+
+/// New caps for totals already typed.
+pub fn Gear.set_caps(mut gear: Gear, cap: [f64; 4]) -> bool needs { std.sys.Fs } {
+    let r = gear.res ?? { return true }
+    r.cap = cap
+    gear.res = .Some(r)
+    gear.save()
+}
+
+pub fn Gear.clear_totals(mut gear: Gear) -> bool needs { std.sys.Fs } {
+    gear.res = .None
+    gear.save()
+}
+
+priv fn Gear.save(gear: Gear) -> bool needs { std.sys.Fs } {
     let rows: Vec<str> = []
     for key in gear.text.keys_view() {
         let raw = gear.text.get_cloned(key) ?? ""
         let encoded = std.enc.base64_str(raw, .Standard)
         rows.push("$key\t$encoded")
     }
+    if gear.res is .Some(r) { rows.push(r.row()) }
     save_lines(gear.file, rows)
 }
 
@@ -79,11 +164,47 @@ pub fn same_gear(t: Tables, text: str) -> str {
     t.rx.replace(CURRENT_CHARGES, without_note(t, text), { _ => "" }).replace("\r", "")
 }
 
+priv fn off_hand_only(class: str) -> bool {
+    match class {
+        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Foci" | "Quivers" => true
+        _ => false
+    }
+}
+
 priv fn paired(class: str) -> bool {
     match class {
         "Daggers" | "Claws" | "One Hand Swords" | "One Hand Axes" | "One Hand Maces" => true
         _ => false
     }
+}
+
+priv fn two_handed(class: str) -> bool {
+    match class {
+        "Bows" | "Crossbows" | "Quarterstaves" | "Staves" | "Talismans" | "Traps" | "Two Hand Swords" | "Two Hand Axes" | "Two Hand Maces" => true
+        _ => false
+    }
+}
+
+/// What putting on `it` takes out of the other hand: a two-hander takes the off hand, and a shield, focus or quiver
+/// takes the two-hander. A bow and a quiver go together.
+/// ponytail: Giant's Blood isn't known about, so it loses the other hand there too.
+pub fn Gear.other_hand_lost(gear: Gear, it: Item) -> Option<Item> {
+    if two_handed(it.class) {
+        let off = gear.at("Offhand1") ?? { return .None }
+        return if it.class == "Bows" && off.class == "Quivers" { .None } else { .Some(move off) }
+    }
+    if !off_hand_only(it.class) { return .None }
+    let w = gear.at("Weapon1") ?? { return .None }
+    if !two_handed(w.class) || (w.class == "Bows" && it.class == "Quivers") { .None } else { .Some(move w) }
+}
+
+/// Takes a piece off one hand, or puts it back (empty text takes off), when the other hand forces it.
+/// Unlike `set`, the character really changes, so the totals move with it, even for an empty slot.
+pub fn Gear.force_hand(mut gear: Gear, t: Tables, slot: str, text: str) -> bool needs { std.sys.Fs } {
+    let was = gear.at(slot)
+    gear.put(t, slot, text)
+    gear.move_caps(t, was, gear.at(slot))
+    gear.save()
 }
 
 pub fn Gear.slots_for(gear: Gear, t: Tables, it: Item) -> Vec<str> {
@@ -103,7 +224,7 @@ pub fn Gear.slots_for(gear: Gear, t: Tables, it: Item) -> Vec<str> {
         "Boots" => ["Boots1"]
         "Amulets" => ["Amulet1"]
         "Belts" => ["Belt1"]
-        "Shields" | "Tower Shields" | "Crest Shields" | "Targes" | "Bucklers" | "Foci" | "Quivers" => ["Offhand1"]
+        x if off_hand_only(x) => ["Offhand1"]
         "Life Flasks" => ["Flask1"]
         "Mana Flasks" => ["Flask2"]
         "Jewels" => ["Jewel1"]

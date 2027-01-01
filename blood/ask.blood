@@ -87,8 +87,21 @@ priv fn refused(r: Reply) -> Estimate {
     }
 }
 
-priv fn predict(t: Tables, body: str, key: str, no_ms: bool) -> Estimate needs { WinHttp, std.tasks.Tasks } {
-    let r = ask_stashsage("/predict", key, body)
+/// All of one press's waiting, both tries together.
+const SAGE_MS: u64 = 20000
+const RETRY_PAUSE_MS: u64 = 800
+
+/// How long a second try gets after a first that ended with `code` took `spent` ms. `.None`: don't try again.
+/// The free server can be asleep, so a failed first try gets one more.
+priv fn retry_ms(code: str, spent: u64) -> Option<u64> {
+    if !(code.starts_with("0 ") || code.starts_with("502") || code.starts_with("503")) { return .None }
+    // under 3 seconds isn't a try
+    if spent + RETRY_PAUSE_MS + 3000 > SAGE_MS { return .None }
+    .Some(SAGE_MS - spent - RETRY_PAUSE_MS)
+}
+
+priv fn predict(t: Tables, body: str, key: str, no_ms: bool, limit_ms: u64) -> Estimate needs { WinHttp, std.tasks.Tasks } {
+    let r = ask_stashsage("/predict", key, body, limit_ms)
     if !r.ok() { return refused(r) }
     if r.body == "" { return Estimate { code: "NetProblem", error: sage_trouble("empty answer") } }
     Estimate.parse(t, r.body, no_ms) ?? Estimate { code: "NetProblem", error: sage_trouble("answer not readable") }
@@ -105,11 +118,10 @@ pub fn ask(t: Tables, item: str, league: str, key: str, no_ms: bool, class: str)
         o.push("league", .Str(league.clone()))
         o.push("source", .Str("poe2-sell-check"))
         let body = (move o).finish().encode()
-        e = predict(t, body, key, no_ms)
-        // the free server can be asleep, so a failed first try gets one more
-        if e.code.starts_with("0 ") || e.code.starts_with("502") || e.code.starts_with("503") {
-            std.sys.Clock.sleep(std.time.millis(800))
-            e = predict(t, body, key, no_ms)
+        e = predict(t, body, key, no_ms, SAGE_MS)
+        if retry_ms(e.code, (std.sys.Clock.now() - began) / 1000000) is .Some(left) {
+            std.sys.Clock.sleep(std.time.millis(RETRY_PAUSE_MS.to_i64()))
+            e = predict(t, body, key, no_ms, left)
         }
     }
     let ms = (std.sys.Clock.now() - began) / 1000000
@@ -129,7 +141,7 @@ priv fn ask_line(e: Estimate, item: str, class: str, ms: u64) -> str {
 }
 
 /// Used when settings are saved: does the key work, and is the league covered?
-pub fn test_key(key: str, league: str) -> (bool, str) needs { WinHttp, std.tasks.Tasks } { key_verdict(ask_stashsage("/leagues", key, ""), league) }
+pub fn test_key(key: str, league: str) -> (bool, str) needs { WinHttp, std.tasks.Tasks } { key_verdict(ask_stashsage("/leagues", key, "", SAGE_MS), league) }
 
 priv fn key_verdict(r: Reply, league: str) -> (bool, str) {
     if !r.ok() { return (false, refused(r).error) }
@@ -212,4 +224,11 @@ test "an answer is kept for half an hour and the log stays short" {
         let l = lines("log.txt", 1 << 20)
         assert l.len() == 200 && l[199] == "1970-01-01 00:03:24 v$VERSION a b 204"
     }
+}
+
+test "both StashSage tries share one 20 second budget" {
+    assert retry_ms("502 ", 1000).get()? == 18200
+    assert retry_ms("0 Timeout", 16200).get()? == 3000
+    assert retry_ms("0 Timeout", 16201).is_none() && retry_ms("0 Timeout", 20000).is_none()
+    assert retry_ms("404 no_model", 0).is_none() && retry_ms("", 0).is_none()
 }

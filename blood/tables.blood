@@ -17,6 +17,8 @@ priv fn all_patterns() -> Vec<str> {
     all.append_cloned(brain_patterns())
     all.append_cloned(sage_patterns())
     all.append_cloned(history_patterns())
+    all.append_cloned(craft_patterns())
+    all.append_cloned(danger_patterns())
     all
 }
 
