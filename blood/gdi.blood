@@ -86,6 +86,7 @@ pub extern service Gdi {
     fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
     fn get(@ptr mut to: [u8], from: u64, size: u64) = "RtlMoveMemory"
     fn get_pixels(@ptr mut to: [u32], from: u64, size: u64) = "RtlMoveMemory"
+    fn put_pixels(to: u64, @ptr from: [u32], size: u64) = "RtlMoveMemory"
     fn find(module: u64, name: u64, kind: u64) -> u64 = "FindResourceW"
     fn resource(module: u64, info: u64) -> u64 = "LoadResource"
     fn lock(data: u64) -> u64 = "LockResource"
@@ -422,3 +423,7 @@ pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {
     v
 }
 
+/// Replaces the whole picture with pixels worked out elsewhere. Nothing happens if they aren't its size.
+pub fn Sheet.take(s: Sheet, px: [u32]) needs { Gdi } {
+    if s.bits != 0 && px.len() == (s.w * s.h).to_u64() { Gdi.put_pixels(s.bits, px, px.len() * 4) }
+}

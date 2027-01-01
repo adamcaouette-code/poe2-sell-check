@@ -41,7 +41,7 @@ Rares need a free [StashSage](https://rheinze08.github.io/StashSage/#api-access)
 
 Hold Ctrl and press your button on an item.
 
-- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. A two-handed weapon takes your off hand off, and a shield, focus or quiver takes a two-handed weapon off (a bow keeps its quiver); the card says so. Click "I'm wearing this now" after swapping, or keep Ctrl and your button held for 2 seconds on the new item: it is saved over the piece it was compared with (for rings and one-hand weapons, the one the card picked), and the card offers **Undo**.
+- The first piece for each slot is saved as the one you're wearing. After that, items are compared with it, and the card says **Swap** or **Keep**, the change in weapon DPS, and what you'd gain and lose. A two-handed weapon takes your off hand off, and a shield, focus or quiver takes a two-handed weapon off (a bow keeps its quiver); the card says so. Click "I'm wearing this now" after swapping, or keep Ctrl and your button held for 2 seconds on the new item: it is saved over the piece it was compared with (for rings and one-hand weapons, the one the card picked), and the card offers **Undo**. A short "Level Up" flourish plays at the mouse when you do. It lasts about a second and a half, clicks go through it, and it's skipped if you've turned off animation effects in Windows.
 - In Settings you can import a guide's `.build` file, or a zip of them. The app takes the **stats** it asks for in each slot, not its exact items. A stat that more slots ask for counts for more. You can also lean the advice towards damage or towards staying alive.
 - With your resistance totals typed in, a swap is judged by where it leaves you. See [Your resistances](#your-resistances). Without them, a clear upgrade still says Keep if it would lose 20 or more points of one resistance, because the app can't see your totals.
 - DPS is the weapon's own, without runes and at 20% quality, not your character's. Damage types your build's weapons don't use barely count. Passives, gems and the special effects of uniques aren't scored.
@@ -150,6 +150,7 @@ The app is written in [Blood](https://github.com/anomalyco/blood). Everything it
 | `query.blood` | Builds the "See matching listings" searches |
 | `resist.blood`, `upgrade.blood`, `craft.blood`, `danger.blood` | Your resistance totals, "Find an upgrade", the "For you" craft line, and waystone warnings |
 | `card.blood`, `window.blood` | The card: what's written on it, and how it behaves |
+| `levelup.blood` | The "Level Up" flourish at the mouse when you put on an upgrade |
 | `settings.blood`, `recent.blood`, `ui.blood`, `gdi.blood`, `tray.blood` | The other windows, the bronze look and the icon by the clock |
 | `clip.blood` | Holds the clipboard during a check and puts it back |
 | `net.blood`, `links.blood` | The only places that use the network or open the browser, with the allowed addresses and limits |

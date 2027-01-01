@@ -45,8 +45,10 @@ pub struct CardLook {
     pub more: bool = false
     pub over_listings: bool = false
     pub over_recent: bool = false
-    /// Where the loading ring's bright arc is, in twelfths of a turn.
-    pub spin: u64 = 0
+    /// How far round the loading wheel's ember is: 0 at the top, up to 1 for a whole turn.
+    pub spin: f32 = 0.0
+    /// The wheels on the card as it was last drawn (middle and radius), so a turn redraws them and nothing else.
+    priv wheels: Vec<(f32, f32, f32)> = []
     /// How much bigger than normal the card is drawn. The chosen text size, or less if it wouldn't fit on the screen.
     pub scale: f32 = 1.0
     pub rates: Option<CardRates> = .None
@@ -196,6 +198,7 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
     c.listings_row = Box {}
     c.recent_link = Box {}
     c.foot = 0
+    if draw { c.wheels = [] }
     let acts = c.r.act != ""
     if draw { c.name_plate(mut p) }
     if c.r.facts is .Some(f) && c.more {
@@ -329,11 +332,17 @@ priv fn CardLook.top_row(mut c: CardLook, mut p: Paint) needs { Gdi } {
         let small = p.text_size(c.g, sure, c.fonts.small, 9999.0)
         let color = if c.r.loading { DIM } else { sure_color(sure) }
         let between = room - big.w
-        if !under && small.w <= between - 6.0 * p.k {
-            let x = c.left.to_f32() + act.w + 4.0 * p.k + (between - small.w) / 2.0
-            c.words(sure, c.fonts.small, color, x, c.y.to_f32() + (tall.to_f32() - small.h) / 2.0 + p.k)
+        // a small wheel turns in front of "loading..."
+        let radius = if c.r.loading { std.f32.trunc(small.h * 0.36) } else { 0.0 }
+        let lead = if c.r.loading { radius * 2.0 + 5.0 * p.k } else { 0.0 }
+        if !under && small.w + lead <= between - 6.0 * p.k {
+            let x = c.left.to_f32() + act.w + 4.0 * p.k + (between - small.w - lead) / 2.0
+            let y = c.y.to_f32() + (tall.to_f32() - small.h) / 2.0 + p.k
+            if c.r.loading { c.wheel(x + radius, y + small.h / 2.0, radius) }
+            c.words(sure, c.fonts.small, color, x + lead, y)
         } else {
             if !under { c.y += tall }
+            if c.r.loading { c.wheel((c.left + c.width).to_f32() - small.w - lead + radius, c.y.to_f32() + small.h / 2.0, radius) }
             c.words_right(p, sure, c.fonts.small, color, c.y.to_f32())
             c.y += round_up(small.h)
             return
@@ -721,7 +730,7 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
             c.y += (button - round_up(p.text_size(c.g, "Click", c.fonts.label, 9999.0).h)) / 2
             c.centred(mut p, "Click to load similar items", c.fonts.label, if c.over_listings { FG } else { LINK_COLOR }, 0.0)
             c.y = y
-        } else { c.spinner((c.left + c.width / 2).to_f32(), (c.y + button / 2).to_f32(), 11.0 * p.k) }
+        } else { c.wheel((c.left + c.width / 2).to_f32(), (c.y + button / 2).to_f32(), 12.0 * p.k) }
         c.y += button
         if c.r.url != "" { c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: button } }
         return
@@ -759,22 +768,88 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
     if c.r.url != "" { c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: c.y - section.y } }
 }
 
-/// A ring with a bright arc that goes round while listings are on their way.
-priv fn CardLook.spinner(c: CardLook, cx: f32, cy: f32, radius: f32) needs { Gdi } {
+/// How far round the wheel is at this time, in nanoseconds. One turn takes a little over a second.
+pub fn wheel_turn(ns: u64) -> f32 { ((ns / 1000000) % WHEEL_MS).to_i64().to_f32() / WHEEL_MS.to_i64().to_f32() }
+const WHEEL_MS: u64 = 1150
+const WHEEL_PARTS: i32 = 24
+/// How many of those parts the ember's tail is long.
+const WHEEL_TAIL: i32 = 11
+
+priv fn blend_part(from: u32, to: u32, t: f32, shift: u32) -> u32 {
+    let a = ((from >> shift) & 255).to_f32()
+    let b = ((to >> shift) & 255).to_f32()
+    (a + (b - a) * t).to_u32() << shift
+}
+/// A colour part of the way from one to another.
+priv fn blend(from: u32, to: u32, t: f32) -> u32 { 0xFF000000 | blend_part(from, to, t, 16) | blend_part(from, to, t, 8) | blend_part(from, to, t, 0) }
+
+/// One piece of a ring, between two angles given in turns from the top, clockwise.
+priv fn ring_part(g: u64, color: u32, cx: f32, cy: f32, outer: f32, inner: f32, from: f32, to: f32) needs { Gdi } {
+    let (s0, c0) = std.f32.sin_cos(from * std.f32.TAU)
+    let (s1, c1) = std.f32.sin_cos(to * std.f32.TAU)
+    let at: [PointF; 4] = [PointF { x: cx + s0 * outer, y: cy - c0 * outer }, PointF { x: cx + s1 * outer, y: cy - c1 * outer },
+        PointF { x: cx + s1 * inner, y: cy - c1 * inner }, PointF { x: cx + s0 * inner, y: cy - c0 * inner }]
+    let b: u64 = 0
+    if Gdi.brush(color, mut b) != 0 { return }
+    Gdi.polygon(g, b, at, 4, 0)
+    Gdi.drop_brush(b)
+}
+
+/// The loading wheel: a dark bronze ring, an ember that runs round it with a tail cooling from pale gold to bronze,
+/// and on the bigger one a gem in the middle that lights up as the ember passes the top.
+priv fn draw_wheel(g: u64, cx: f32, cy: f32, radius: f32, spin: f32) needs { Gdi } {
+    let inner = radius * 0.70
+    let step = 1.0 / WHEEL_PARTS.to_f32()
+    for i in 0..WHEEL_PARTS { ring_part(g, 0xFF33281A, cx, cy, radius, inner, i.to_f32() * step, (i + 1).to_f32() * step + 0.002) }
+    // it gathers speed down one side and slows up the other, like a wheel with a weight on it
+    let head = spin - 0.055 * std.f32.sin(spin * std.f32.TAU)
+    for i in 0..WHEEL_TAIL {
+        // drawn from the cold end, so the bright head lies on top
+        let back = (WHEEL_TAIL - 1 - i).to_f32()
+        let heat = 1.0 - back / WHEEL_TAIL.to_f32()
+        let color = if heat > 0.6 { blend(0xFFD9BD84, 0xFFFFF3CF, (heat - 0.6) / 0.4) } else { blend(0xFF4A3A22, 0xFFD9BD84, heat / 0.6) }
+        let grow = if i == WHEEL_TAIL - 1 { radius * 0.07 } else { 0.0 }
+        ring_part(g, color, cx, cy, radius + grow, inner - grow, head - (back + 1.0) * step, head - back * step + 0.002)
+    }
+    if radius < 9.0 { return }
+    let glow = 0.5 + 0.5 * std.f32.cos(spin * std.f32.TAU)
+    let size = radius * (0.30 + 0.06 * glow)
+    let gem: [PointF; 4] = [PointF { x: cx, y: cy - size }, PointF { x: cx + size, y: cy }, PointF { x: cx, y: cy + size }, PointF { x: cx - size, y: cy }]
+    let b: u64 = 0
+    if Gdi.brush(blend(0xFF6A5330, 0xFFFFE9B4, glow * glow), mut b) != 0 { return }
+    Gdi.polygon(g, b, gem, 4, 0)
+    Gdi.drop_brush(b)
+}
+
+/// Draws a loading wheel and remembers where, so `CardLook.turn` can move it on.
+priv fn CardLook.wheel(mut c: CardLook, cx: f32, cy: f32, radius: f32) needs { Gdi } {
     if !c.draw { return }
-    let turn: Vec<(f32, f32)> = [(0.0, -1.0), (0.5, -0.8660), (0.8660, -0.5), (1.0, 0.0), (0.8660, 0.5), (0.5, 0.8660), (0.0, 1.0), (-0.5, 0.8660), (-0.8660, 0.5), (-1.0, 0.0), (-0.8660, -0.5), (-0.5, -0.8660)]
-    let inner = radius * 0.72
-    for i in 0..12 {
-        let j = (i + 1) % 12
-        // the arc is four pieces long, and its head moves clockwise
-        let age = (c.spin + 12 - i) % 12
-        let at: Vec<PointF> = [PointF { x: cx + turn[i].0 * radius, y: cy + turn[i].1 * radius }, PointF { x: cx + turn[j].0 * radius, y: cy + turn[j].1 * radius },
-            PointF { x: cx + turn[j].0 * inner, y: cy + turn[j].1 * inner }, PointF { x: cx + turn[i].0 * inner, y: cy + turn[i].1 * inner }]
-        let b: u64 = 0
-        if Gdi.brush(if age < 4 { 0xFFFFFFFF } else { 0xFF5A5040 }, mut b) != 0 { return }
-        Gdi.polygon(c.g, b, at, 4, 0)
+    c.wheels.push((cx, cy, radius))
+    draw_wheel(c.g, cx, cy, radius, c.spin)
+}
+
+/// Moves the card's loading wheels on to `spin` by redrawing only them, straight onto the picture the card was
+/// last painted into. False if the card has none, and then nothing was touched.
+pub fn CardLook.turn(mut c: CardLook, to: Sheet, spin: f32) -> bool needs { Gdi } {
+    c.spin = spin
+    let g: u64 = 0
+    if c.wheels.is_empty() || to.image == 0 || Gdi.graphics(to.image, mut g) != 0 { return false }
+    if c.scale != 1.0 { Gdi.zoom(g, c.scale, c.scale, 0) }
+    Gdi.offset(g, 0)
+    Gdi.smoothing(g, 4)
+    let b: u64 = 0
+    if Gdi.brush(BG, mut b) == 0 {
+        for w in c.wheels {
+            // a little wider than the wheel, for the head that sticks out and for soft edges
+            let half = std.f32.ceil(w.2 * 1.07) + 1.0
+            Gdi.fill(g, b, std.f32.floor(w.0 - half), std.f32.floor(w.1 - half), half * 2.0 + 1.0, half * 2.0 + 1.0)
+            draw_wheel(g, w.0, w.1, w.2, spin)
+        }
         Gdi.drop_brush(b)
     }
+    Gdi.flush(g, 1)
+    Gdi.drop_graphics(g)
+    true
 }
 
 priv fn CardLook.press_again(mut c: CardLook, mut p: Paint) needs { Gdi } {
@@ -1008,4 +1083,50 @@ test "no card has an empty band in it" {
             }
         }
     }
+}
+
+test "the loading wheel turns without the rest of the card being drawn again" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("", 1.0)
+                let c = CardLook.new(p)
+                c.r = Answer { title: "Dragon Edge", rarity: "Rare", act: "Check", big: "3 divine", why: "No set price", url: "x", loading: true }
+                for more in [false, true] {
+                    c.more = more
+                    c.spin = 0.0
+                    c.measure(mut p)
+                    let (w, h) = c.size(p)
+                    let s = Sheet.new(w, h)
+                    c.paint(mut p, s)
+                    // one beside "loading...", and one more for the listings when the details are open
+                    assert c.wheels.len() == (if more { 2 } else { 1 })
+                    let before = s.pixels()
+                    assert c.turn(s, 0.5)
+                    let after = s.pixels()
+                    let changed: u64 = 0
+                    for y in 0..h {
+                        for x in 0..w {
+                            if before[(y * w + x).to_u64()] == after[(y * w + x).to_u64()] { continue }
+                            changed += 1
+                            assert c.wheels.any({ at => (x.to_f32() - at.0).abs() <= at.2 + 4.0 && (y.to_f32() - at.1).abs() <= at.2 + 4.0 })
+                        }
+                    }
+                    assert changed > 20
+                    // and a whole new painting at that turn is the same picture
+                    c.paint(mut p, s)
+                    assert s.pixels() == after
+                    s.drop()
+                }
+                c.r.loading = false
+                c.paint(mut p, Sheet.new(1, 1))
+                assert c.wheels.is_empty() && !c.turn(Sheet.new(1, 1), 0.2)
+            }
+        }
+    }
+}
+
+test "the wheel goes round once in a little over a second" {
+    assert wheel_turn(0) == 0.0 && wheel_turn(575000000) == 0.5
+    assert wheel_turn(1150000000) == 0.0 && wheel_turn(1149000000) < 1.0
 }

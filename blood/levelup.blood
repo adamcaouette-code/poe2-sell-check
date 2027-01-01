@@ -1,0 +1,595 @@
+/// The flourish at the mouse when you put on an upgrade: "Level Up" hops in letter by letter over a column of light,
+/// a glint runs across it, and embers drift up.
+/// It's a picture worked out from the time alone, so a late frame never slows it down, and nothing is kept between
+/// frames or made while it plays. It runs for under a second and a half, and costs nothing when it isn't playing.
+namespace sellcheck
+
+/// How long it plays, in milliseconds.
+pub const LEVEL_UP_MS: f32 = 1450.0
+/// The picture before scaling. The mouse is at `AT_X`, `AT_Y` in it.
+const UP_W: f32 = 260.0
+const UP_H: f32 = 236.0
+const AT_X: f32 = 130.0
+const AT_Y: f32 = 204.0
+/// The top of the words above the mouse, once they've settled.
+const WORDS_UP: f32 = 124.0
+/// Room round the words for their dark edge and their glow.
+pub const WORDS_PAD: f32 = 12.0
+const EMBERS: u32 = 46
+const TWINKLES: u32 = 10
+/// Each letter starts this long after the one before, and takes this long to land.
+const FIRST_LETTER: f32 = 70.0
+const NEXT_LETTER: f32 = 42.0
+const HOP: f32 = 300.0
+const FADE_FROM: f32 = 1080.0
+
+/// A soft dot or a four-point star, as how bright each pixel is.
+priv struct Stamp {
+    priv side: i32 = 0
+    priv v: Vec<u8> = []
+}
+
+pub struct LevelUp {
+    pub w: i32
+    pub h: i32
+    priv k: f32
+    /// 0xAARRGGBB with the colours already multiplied by the alpha, as Windows wants a see-through picture.
+    pub px: Vec<u32>
+    priv dots: Vec<Stamp> = []
+    priv stars: Vec<Stamp> = []
+    priv flare: Stamp = Stamp {}
+    /// How bright the column of light is at each pixel across it.
+    priv beam: Vec<u8> = []
+    // the words, made once from their outline
+    priv words: Vec<u32> = []
+    priv halo: Vec<u8> = []
+    priv cover: Vec<u8> = []
+    priv ww: i32 = 0
+    priv wh: i32 = 0
+    /// Where each letter ends, in pixels from the left of the words.
+    priv ends: Vec<i32> = []
+}
+
+priv fn up(k: f32, v: f32) -> i32 { std.f32.round(v * k).to_i32() }
+priv fn unit_clamp(v: f32) -> f32 { std.f32.max(0.0, std.f32.min(1.0, v)) }
+/// Fast at first, then settling.
+priv fn ease_out(v: f32) -> f32 {
+    let r = 1.0 - unit_clamp(v)
+    1.0 - r * r * r
+}
+/// Past the end and back: what makes a letter land with a bounce.
+priv fn overshoot(v: f32) -> f32 {
+    let r = unit_clamp(v) - 1.0
+    1.0 + 3.6 * r * r * r + 2.6 * r * r
+}
+
+/// The same scattered number every time for the same ember, from 0 up to 1. No random numbers are drawn while it plays.
+@overflow(wrap)
+priv fn scatter(i: u32, salt: u32) -> f32 {
+    let x = i * 0x9E3779B1 + salt * 0x85EBCA6B + 0x1B873593
+    x = (x ^ (x >> 16)) * 0x7FEB352D
+    x = (x ^ (x >> 15)) * 0x846CA68B
+    x = x ^ (x >> 16)
+    (x >> 8).to_f32() / 16777216.0
+}
+
+priv fn dot(radius: f32) -> Stamp {
+    let half = std.f32.ceil(radius).to_i32()
+    let side = half * 2 + 1
+    let v: Vec<u8> = Vec.with_capacity((side * side).to_u64())
+    for y in 0..side {
+        for x in 0..side {
+            let d = std.f32.hypot((x - half).to_f32(), (y - half).to_f32()) / radius
+            let far = 1.0 - unit_clamp(d)
+            // a hot middle in a wide soft edge
+            v.push((255.0 * (0.55 * far * far + 0.45 * far * far * far * far)).to_u8())
+        }
+    }
+    Stamp { side, v }
+}
+
+priv fn star(radius: f32, thin: f32) -> Stamp {
+    let half = std.f32.ceil(radius).to_i32()
+    let side = half * 2 + 1
+    let v: Vec<u8> = Vec.with_capacity((side * side).to_u64())
+    for y in 0..side {
+        for x in 0..side {
+            let ax = std.f32.max(0.0 - (x - half).to_f32(), (x - half).to_f32())
+            let ay = std.f32.max(0.0 - (y - half).to_f32(), (y - half).to_f32())
+            let along_x = unit_clamp(1.0 - ax / radius) * unit_clamp(1.0 - ay / thin)
+            let along_y = unit_clamp(1.0 - ay / radius) * unit_clamp(1.0 - ax / thin)
+            let ray = std.f32.max(along_x * along_x, along_y * along_y)
+            let core = unit_clamp(1.0 - std.f32.hypot(ax, ay) / (thin * 2.2))
+            v.push((255.0 * unit_clamp(ray + core * core * 0.8)).to_u8())
+        }
+    }
+    Stamp { side, v }
+}
+
+/// `k` is how much bigger than normal Windows shows things: 1.5 for 150%.
+pub fn LevelUp.new(k: f32) -> LevelUp {
+    let w = up(k, UP_W)
+    let h = up(k, UP_H)
+    let s = LevelUp { w, h, k, px: Vec.filled((w * h).to_u64(), 0) }
+    s.dots = [dot(2.8 * k), dot(3.9 * k), dot(5.6 * k)]
+    s.stars = [star(7.0 * k, 1.1 * k), star(11.0 * k, 1.5 * k)]
+    s.flare = dot(34.0 * k)
+    let reach = up(k, 30.0)
+    for x in 0..(reach * 2 + 1) {
+        let d = (x - reach).to_f32() / (10.0 * k)
+        s.beam.push((255.0 * std.f32.exp(0.0 - d * d)).to_u8())
+    }
+    s
+}
+
+/// A blur, one way then the other. `radius` pixels each side.
+priv fn soften(from: Vec<u8>, w: i32, h: i32, radius: i32) -> Vec<u8> {
+    let n = (w * h).to_u64()
+    let across: Vec<u8> = Vec.filled(n, 0)
+    let span = (radius * 2 + 1).to_u32()
+    for y in 0..h {
+        let sum: u32 = 0
+        for x in (0 - radius)..w {
+            let add = x + radius
+            if add < w { sum += from[(y * w + add).to_u64()].to_u32() }
+            let drop = x - radius - 1
+            if drop >= 0 { sum -= from[(y * w + drop).to_u64()].to_u32() }
+            if x >= 0 { across[(y * w + x).to_u64()] = (sum / span).to_u8() }
+        }
+    }
+    let out: Vec<u8> = Vec.filled(n, 0)
+    for x in 0..w {
+        let sum: u32 = 0
+        for y in (0 - radius)..h {
+            let add = y + radius
+            if add < h { sum += across[(add * w + x).to_u64()].to_u32() }
+            let drop = y - radius - 1
+            if drop >= 0 { sum -= across[(drop * w + x).to_u64()].to_u32() }
+            if y >= 0 { out[(y * w + x).to_u64()] = (sum / span).to_u8() }
+        }
+    }
+    out
+}
+
+priv fn at_or_0(v: Vec<u8>, w: i32, h: i32, x: i32, y: i32) -> u32 {
+    if x < 0 || y < 0 || x >= w || y >= h { 0 } else { v[(y * w + x).to_u64()].to_u32() }
+}
+
+/// Gives it the words. `shape` is how much of each pixel the letters cover, `w` by `h`, with `WORDS_PAD` of empty
+/// room on every side. `ends` is where each letter ends, from the left of that picture.
+/// The gold face, its lit top edge, its dark outline and the glow behind it are all made here, once.
+pub fn LevelUp.set_words(mut s: LevelUp, shape: Vec<u8>, w: i32, h: i32, ends: Vec<i32>) {
+    if w <= 0 || h <= 0 || shape.len() != (w * h).to_u64() { return }
+    let d = std.num.max(1, up(s.k, 1.0))
+    let top: i32 = h
+    let bottom: i32 = 0
+    for y in 0..h {
+        for x in 0..w {
+            if shape[(y * w + x).to_u64()] > 40 {
+                top = std.num.min(top, y)
+                bottom = std.num.max(bottom, y)
+            }
+        }
+    }
+    let tall = std.num.max(1, bottom - top).to_f32()
+    let words: Vec<u32> = Vec.filled((w * h).to_u64(), 0)
+    let cover: Vec<u8> = Vec.filled((w * h).to_u64(), 0)
+    for y in 0..h {
+        // pale gold at the top of the letters, deep gold at their feet
+        let down = unit_clamp((y - top).to_f32() / tall)
+        let fr = 255.0 - 26.0 * down
+        let fg = 240.0 - 84.0 * down
+        let fb = 190.0 - 134.0 * down
+        for x in 0..w {
+            let a = shape[(y * w + x).to_u64()].to_u32()
+            // the dark edge reaches a little further down, like a shadow
+            let o = a
+            let round: [(i32, i32); 7] = [(0 - d, 0), (d, 0), (0, 0 - d), (0, d), (0 - d, d), (d, d), (0, d * 2)]
+            for step in round {
+                o = std.num.max(o, at_or_0(shape, w, h, x - step.0, y - step.1))
+            }
+            if o == 0 { continue }
+            let above = at_or_0(shape, w, h, x, y - d)
+            let lit = if a > above { (a - above).to_f32() * 0.55 } else { 0.0 }
+            let face = a.to_f32() / 255.0
+            let edge = o.to_f32() / 255.0 * 0.92 * (1.0 - face)
+            let r = std.f32.min(255.0, fr + lit) * face + 26.0 * edge
+            let g = std.f32.min(255.0, fg + lit) * face + 16.0 * edge
+            let b = std.f32.min(255.0, fb + lit) * face + 6.0 * edge
+            let alpha = std.f32.min(1.0, face + edge)
+            words[(y * w + x).to_u64()] = (alpha * 255.0).to_u32() << 24 | r.to_u32() << 16 | g.to_u32() << 8 | b.to_u32()
+            cover[(y * w + x).to_u64()] = a.to_u8()
+        }
+    }
+    let blur = std.num.max(1, up(s.k, 3.0))
+    s.halo = soften(soften(shape, w, h, blur), w, h, blur)
+    s.words = move words
+    s.cover = move cover
+    s.ww = w
+    s.wh = h
+    s.ends = []
+    for e in ends { s.ends.push(std.num.clamp(e, 0, w)) }
+    if s.ends.is_empty() { s.ends.push(w) }
+    let last = s.ends.len() - 1
+    s.ends[last] = w
+}
+
+/// Adds light to one pixel. The alpha follows the brightest colour, so the glow shows over anything behind it.
+@inline
+priv fn lighten(old: u32, r: u32, g: u32, b: u32) -> u32 {
+    let nr = std.num.min(255, ((old >> 16) & 255) + r)
+    let ng = std.num.min(255, ((old >> 8) & 255) + g)
+    let nb = std.num.min(255, (old & 255) + b)
+    let a = std.num.max(std.num.max(old >> 24, nr), std.num.max(ng, nb))
+    (a << 24) | (nr << 16) | (ng << 8) | nb
+}
+
+/// Adds a stamp in one colour, its middle at `cx`, `cy`. `gain` is 0 to 256.
+priv fn stamp_on(mut px: Vec<u32>, w: i32, h: i32, s: Stamp, cx: i32, cy: i32, color: u32, gain: u32) {
+    if gain == 0 || s.side == 0 { return }
+    let r = ((color >> 16) & 255) * gain
+    let g = ((color >> 8) & 255) * gain
+    let b = (color & 255) * gain
+    let left = cx - s.side / 2
+    let top = cy - s.side / 2
+    let y0 = std.num.max(0, 0 - top)
+    let y1 = std.num.min(s.side, h - top)
+    let x0 = std.num.max(0, 0 - left)
+    let x1 = std.num.min(s.side, w - left)
+    for y in y0..y1 {
+        let from = (y * s.side).to_u64()
+        let to = ((top + y) * w + left).to_u64()
+        for x in x0..x1 {
+            let v = s.v[from + x.to_u64()].to_u32()
+            if v == 0 { continue }
+            let i = to + x.to_u64()
+            px[i] = lighten(px[i], (r * v) >> 16, (g * v) >> 16, (b * v) >> 16)
+        }
+    }
+}
+
+/// The picture at `ms` milliseconds after it began. Past `LEVEL_UP_MS` it's empty.
+pub fn LevelUp.frame(mut s: LevelUp, ms: f32) {
+    for i in 0..s.px.len() { s.px[i] = 0 }
+    if ms < 0.0 || ms >= LEVEL_UP_MS { return }
+    let ox = up(s.k, AT_X)
+    let oy = up(s.k, AT_Y)
+    s.light(ms, ox, oy)
+    s.letters(ms, ox, oy)
+    s.embers(ms, ox, oy)
+    s.twinkles(ms, ox, oy)
+}
+
+/// A column of light that shoots up from the mouse and fades, a flare where it starts, and a streak across it.
+priv fn LevelUp.light(mut s: LevelUp, ms: f32, ox: i32, oy: i32) {
+    if ms < 700.0 {
+        let tall = std.num.max(1, (165.0 * s.k * ease_out(ms / 200.0)).to_i32())
+        let fade = 1.0 - std.f32.smoothstep(240.0, 700.0, ms)
+        let lifted = std.f32.smoothstep(90.0, 330.0, ms)
+        let reach = (s.beam.len().to_i64().to_i32() - 1) / 2
+        for y in std.num.max(0, oy - tall)..std.num.min(s.h, oy + 1) {
+            let up_it = 1.0 - (oy - y).to_f32() / tall.to_f32()
+            // once the flare has gone, the column lifts off softly instead of ending in a line
+            let foot = 1.0 - lifted * (1.0 - unit_clamp((oy - y).to_f32() / (22.0 * s.k)))
+            let gain = (150.0 * fade * up_it * up_it * foot).to_u32()
+            if gain == 0 { continue }
+            for x in std.num.max(0, ox - reach)..std.num.min(s.w, ox + reach + 1) {
+                let v = s.beam[(x - ox + reach).to_u64()].to_u32() * gain
+                let i = (y * s.w + x).to_u64()
+                s.px[i] = lighten(s.px[i], v >> 8, (v * 212) >> 16, (v * 128) >> 16)
+            }
+        }
+    }
+    if ms < 320.0 {
+        let left = 1.0 - ms / 320.0
+        stamp_on(mut s.px, s.w, s.h, s.flare, ox, oy, 0xFFFFE9B4, (230.0 * left * left).to_u32())
+        let half = std.num.max(1, (78.0 * s.k * ease_out(ms / 240.0)).to_i32())
+        let thick = std.num.max(1, up(s.k, 1.5))
+        for y in std.num.max(0, oy - thick)..std.num.min(s.h, oy + thick + 1) {
+            let off = if y > oy { y - oy } else { oy - y }
+            let across = 1.0 - off.to_f32() / (thick + 1).to_f32()
+            for x in std.num.max(0, ox - half)..std.num.min(s.w, ox + half + 1) {
+                let far = if x > ox { x - ox } else { ox - x }
+                let along = 1.0 - far.to_f32() / half.to_f32()
+                let v = (255.0 * left * across * along * along).to_u32()
+                let i = (y * s.w + x).to_u64()
+                s.px[i] = lighten(s.px[i], v, (v * 236) >> 8, (v * 190) >> 8)
+            }
+        }
+    }
+}
+
+/// The words: each letter hops up into place after the one before it, a glint crosses them, and they lift away.
+priv fn LevelUp.letters(mut s: LevelUp, ms: f32, ox: i32, oy: i32) {
+    if s.ww == 0 { return }
+    let away = unit_clamp((ms - FADE_FROM) / (LEVEL_UP_MS - FADE_FROM))
+    let left = ox - s.ww / 2
+    let rest = oy - up(s.k, WORDS_UP) - (14.0 * s.k * away * away).to_i32()
+    let pad = up(s.k, WORDS_PAD).to_f32()
+    // the glint runs from left to right once the last letter is down
+    let begun = FIRST_LETTER + NEXT_LETTER * s.ends.len().to_i64().to_f32() + HOP * 0.55
+    let run = unit_clamp((ms - begun) / 300.0)
+    let band = 20.0 * s.k
+    let glint_x = 0.0 - band + (s.ww.to_f32() + band * 2.0) * run
+    let glinting = run > 0.0 && run < 1.0
+    // and the glow behind swells as it passes
+    let swell = 0.5 + 0.5 * std.f32.sin(std.f32.PI * run)
+    let from: i32 = 0
+    for n in 0..s.ends.len() {
+        let to = s.ends[n]
+        let since = ms - FIRST_LETTER - NEXT_LETTER * n.to_i64().to_f32()
+        let first = from
+        from = to
+        if since <= 0.0 || to <= first { continue }
+        let show = unit_clamp(since / 90.0) * (1.0 - away)
+        let dy = (18.0 * s.k * (1.0 - overshoot(since / HOP))).to_i32()
+        let alpha = (256.0 * show).to_u32()
+        let glow = (190.0 * show * swell).to_u32()
+        if alpha == 0 { continue }
+        for y in 0..s.wh {
+            let ty = rest + dy + y
+            if ty < 0 || ty >= s.h { continue }
+            for x in first..to {
+                let tx = left + x
+                if tx < 0 || tx >= s.w { continue }
+                let at = (y * s.ww + x).to_u64()
+                let i = (ty * s.w + tx).to_u64()
+                let old = s.px[i]
+                let h = s.halo[at].to_u32() * glow
+                if h > 0 { old = lighten(old, h >> 8, (h * 196) >> 16, (h * 96) >> 16) }
+                let src = s.words[at]
+                let sa = ((src >> 24) * alpha) >> 8
+                if sa > 0 {
+                    let keep = 255 - sa
+                    let r = ((((src >> 16) & 255) * alpha) >> 8) + (((old >> 16) & 255) * keep) / 255
+                    let g = ((((src >> 8) & 255) * alpha) >> 8) + (((old >> 8) & 255) * keep) / 255
+                    let b = (((src & 255) * alpha) >> 8) + ((old & 255) * keep) / 255
+                    let a = sa + ((old >> 24) * keep) / 255
+                    old = (std.num.min(255, a) << 24) | (std.num.min(255, r) << 16) | (std.num.min(255, g) << 8) | std.num.min(255, b)
+                    if glinting {
+                        // slanted, like light across metal
+                        let off = x.to_f32() + (y.to_f32() - pad) * 0.5 - glint_x
+                        let near = 1.0 - (if off < 0.0 { 0.0 - off } else { off }) / band
+                        if near > 0.0 {
+                            let v = (near * near * 235.0 * show).to_u32() * s.cover[at].to_u32() / 255
+                            old = lighten(old, v, v, (v * 236) >> 8)
+                        }
+                    }
+                }
+                s.px[i] = old
+            }
+        }
+    }
+}
+
+const EMBER_COLORS: [u32; 4] = [0xFFFFF0C8, 0xFFFFD27A, 0xFFF2A94A, 0xFFE9843A]
+
+/// Sparks that leave the mouse, rise quickly, slow, sway and go out.
+priv fn LevelUp.embers(mut s: LevelUp, ms: f32, ox: i32, oy: i32) {
+    for i in 0..EMBERS {
+        let life = 520.0 + 560.0 * scatter(i, 2)
+        let age = (ms - 380.0 * scatter(i, 1)) / life
+        if age <= 0.0 || age >= 1.0 { continue }
+        let side = scatter(i, 3) * 2.0 - 1.0
+        let risen = ease_out(age)
+        let sway = std.f32.sin(age * std.f32.TAU * (0.6 + scatter(i, 5)) + scatter(i, 6) * std.f32.TAU) * 6.0 * age
+        let x = ox.to_f32() + (side * 58.0 * risen + sway) * s.k
+        let y = oy.to_f32() - (6.0 + (58.0 + 118.0 * scatter(i, 4)) * risen) * s.k
+        let flicker = 0.72 + 0.28 * std.f32.sin(ms * 0.031 + scatter(i, 7) * std.f32.TAU)
+        let bright = unit_clamp(age * 9.0) * (1.0 - age) * flicker
+        let size = if i % 5 == 0 { 2 } else if i % 2 == 0 { 1 } else { 0 }
+        stamp_on(mut s.px, s.w, s.h, s.dots[size], std.f32.round(x).to_i32(), std.f32.round(y).to_i32(), EMBER_COLORS[(i % 4).to_u64()], (400.0 * bright).to_u32())
+    }
+}
+
+/// Small stars that wink on and off round the words.
+priv fn LevelUp.twinkles(mut s: LevelUp, ms: f32, ox: i32, oy: i32) {
+    for i in 0..TWINKLES {
+        let age = (ms - 330.0 - 640.0 * scatter(i, 11)) / (240.0 + 200.0 * scatter(i, 12))
+        if age <= 0.0 || age >= 1.0 { continue }
+        let x = ox.to_f32() + (scatter(i, 13) * 2.0 - 1.0) * 96.0 * s.k
+        let y = oy.to_f32() - (WORDS_UP - WORDS_PAD - 16.0 + (scatter(i, 14) * 2.0 - 1.0) * 34.0) * s.k
+        let bright = std.f32.sin(std.f32.PI * age)
+        stamp_on(mut s.px, s.w, s.h, s.stars[(i % 2).to_u64()], std.f32.round(x).to_i32(), std.f32.round(y).to_i32(), 0xFFFFF6DC, (256.0 * bright * bright).to_u32())
+    }
+}
+
+// ---- The window ----
+
+const FRAME: u64 = 1
+
+/// The flourish's own small window. Clicks go straight through it to the game, it never takes the focus, and it's
+/// hidden with its timer stopped whenever nothing is playing. Its messages are read from the app's own loop.
+pub struct LevelUpWindow {
+    pub window: u64 = 0
+    pub playing: bool = false
+    /// Made the first time it plays, then kept.
+    priv look: Vec<LevelUp> = []
+    priv sheet: Sheet = Sheet {}
+    priv at: PointL = PointL { x: 0, y: 0 }
+    /// Nanoseconds.
+    priv began: u64 = 0
+}
+
+pub fn LevelUpWindow.new() -> LevelUpWindow needs { WinCard } {
+    let me = WinCard.module(0)
+    let answer = WinCard.address(WinCard.library(wide("user32.dll")), c"DefWindowProcW")
+    let name = kept_name("PoE2SellCheck.LevelUp")
+    let kind = WinCard.kind(WindowKind { size: 80, style: 0, answer, extra: 0, extra2: 0, module: me, icon: 0, cursor: 0, back: 0, menu: 0, name, small_icon: 0 })
+    // never takes the focus, see-through, not in Alt+Tab, always on top, and the mouse goes through it
+    LevelUpWindow { window: WinCard.create(0x08000000 | 0x80000 | 0x80 | 0x8 | 0x20, kind.to_u64(), 0, 0x80000000, 0, 0, 1, 1, 0, 0, me, 0) }
+}
+
+/// Off when Windows' own "Animation effects" setting is off.
+priv fn motion_on() -> bool needs { WinCard } {
+    let on: i32 = 1
+    let _ = WinCard.setting(0x1042, 0, mut on, 0)
+    on != 0
+}
+
+priv fn text_box(g: u64, s: str, font: u64, format: u64) -> RectF needs { Gdi } {
+    let out = RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+    let u = std.utf16.utf8_to_utf16(s)
+    let _ = Gdi.measure(g, u, u.len().to_i32(), font, RectF { x: 0.0, y: 0.0, w: 9999.0, h: 9999.0 }, format, mut out, 0, 0)
+    out
+}
+
+/// Draws the words once in the app's title font, and hands over their outline and where each letter ends.
+priv fn words_for(mut look: LevelUp, p: Paint) needs { Gdi } {
+    let said = "Level Up"
+    let pad = up(p.k, WORDS_PAD)
+    let font = p.title(34.0 * p.k)
+    let probe: u64 = 0
+    let g: u64 = 0
+    if font == 0 || Gdi.bitmap(1, 1, 0, PARGB, 0, mut probe) != 0 || Gdi.graphics(probe, mut g) != 0 { return }
+    Gdi.text_hint(g, 3)
+    let whole = text_box(g, said, font, p.tight)
+    let ends: Vec<i32> = []
+    for i in 0..said.len() {
+        // a space goes with the letter after it
+        if said.byte(i) != ' ' { ends.push(pad + std.f32.round(text_box(g, said[..i + 1], font, p.tight).w).to_i32()) }
+    }
+    Gdi.drop_graphics(g)
+    Gdi.drop_image(probe)
+    let w = std.f32.ceil(whole.w).to_i32() + pad * 2 + 2
+    let h = std.f32.ceil(whole.h).to_i32() + pad * 2
+    let s = Sheet.new(w, h)
+    let d: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut d) == 0 {
+        Gdi.clear(d, 0)
+        Gdi.text_hint(d, 3)
+        draw_text(d, said, font, 0xFFFFFFFF, RectF { x: pad.to_f32(), y: pad.to_f32(), w: 0.0, h: 0.0 }, p.tight)
+        Gdi.flush(d, 1)
+        Gdi.drop_graphics(d)
+        let shape: Vec<u8> = []
+        for v in s.pixels() { shape.push((v >> 24).to_u8()) }
+        look.set_words(shape, w, h, ends)
+    }
+    s.drop()
+    Gdi.drop_font(font)
+}
+
+priv fn LevelUpWindow.draw(mut u: LevelUpWindow, ms: f32) needs { Gdi, WinCard } {
+    u.look[0].frame(ms)
+    u.sheet.take(u.look[0].px)
+    let _ = WinCard.picture(u.window, 0, u.at, PointL { x: u.sheet.w, y: u.sheet.h }, u.sheet.dc, PointL { x: 0, y: 0 }, 0, Blend { op: 0, flags: 0, alpha: 255, format: 1 }, 2)
+}
+
+/// Where the picture goes so the mouse is at its mark, kept on the screen.
+priv fn level_up_place(at: PointL, k: f32, w: i32, h: i32, a: RectL) -> (i32, i32) {
+    (std.num.max(a.left, std.num.min(at.x - up(k, AT_X), a.right - w)), std.num.max(a.top, std.num.min(at.y - up(k, AT_Y), a.bottom - h)))
+}
+
+/// Plays it at the mouse. Asking again while it plays starts it over.
+pub fn LevelUpWindow.play(mut u: LevelUpWindow, p: Paint, at: PointL) needs { Gdi, WinCard, std.sys.Clock } {
+    if u.window == 0 || !motion_on() { return }
+    if u.look.is_empty() {
+        let look = LevelUp.new(p.k)
+        words_for(mut look, p)
+        u.sheet = Sheet.new(look.w, look.h)
+        u.look.push(move look)
+    }
+    if u.sheet.image == 0 { return }
+    let (x, y) = level_up_place(at, p.k, u.sheet.w, u.sheet.h, work_area(at))
+    u.at = PointL { x, y }
+    u.began = std.sys.Clock.now()
+    u.draw(0.0)
+    if !u.playing { let _ = WinCard.show(u.window, 4) }
+    u.playing = true
+    let _ = WinCard.place(u.window, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
+    let _ = WinCard.timer(u.window, FRAME, 16, 0)
+}
+
+pub fn LevelUpWindow.stop(mut u: LevelUpWindow) needs { WinCard } {
+    if !u.playing { return }
+    u.playing = false
+    let _ = WinCard.stop_timer(u.window, FRAME)
+    let _ = WinCard.show(u.window, 0)
+}
+
+/// Takes a message meant for this window: true if it was. Call it for each one from the message loop.
+pub fn LevelUpWindow.hear(mut u: LevelUpWindow, m: Msg) -> bool needs { Gdi, WinCard, std.sys.Clock } {
+    if u.window == 0 || m.window != u.window { return false }
+    if m.what != 0x113 || !u.playing { return m.what == 0x113 }
+    let ms = ((std.sys.Clock.now() - u.began) / 1000).to_i64().to_f32() / 1000.0
+    if ms >= LEVEL_UP_MS { u.stop() } else { u.draw(ms) }
+    true
+}
+
+/// A plain block for every letter, for tests that have no fonts.
+priv fn sample_words(mut s: LevelUp) {
+    let w: i32 = 120
+    let h: i32 = 48
+    let shape: Vec<u8> = Vec.filled((w * h).to_u64(), 0)
+    for y in 14i32..34 { for x in 14i32..106 { if x % 12 != 1 { shape[(y * w + x).to_u64()] = 255 } } }
+    s.set_words(shape, w, h, [26, 38, 50, 62, 74, 86, 120])
+}
+
+priv fn lit_pixels(s: LevelUp) -> u64 {
+    let n: u64 = 0
+    for v in s.px { if v != 0 { n += 1 } }
+    n
+}
+
+test "the flourish starts at the mouse, shows its words, and leaves nothing behind" {
+    let s = LevelUp.new(1.0)
+    sample_words(mut s)
+    s.frame(0.0)
+    let mouse = (up(1.0, AT_Y) * s.w + up(1.0, AT_X)).to_u64()
+    assert s.px[mouse] >> 24 > 200
+    // nothing of the words yet
+    let words_row = ((up(1.0, AT_Y) - up(1.0, WORDS_UP) + 24) * s.w + up(1.0, AT_X) - 30).to_u64()
+    assert s.px[words_row] == 0
+    s.frame(800.0)
+    assert s.px[words_row] >> 24 == 255
+    s.frame(LEVEL_UP_MS)
+    assert lit_pixels(s) == 0
+    s.frame(0.0 - 5.0)
+    assert lit_pixels(s) == 0
+}
+
+test "every frame is a picture Windows can blend, and the same one each time" {
+    for k in [1.0f32, 1.5] {
+        let s = LevelUp.new(k)
+        sample_words(mut s)
+        let ms: f32 = 0.0
+        while ms < LEVEL_UP_MS {
+            s.frame(ms)
+            for v in s.px {
+                let a = v >> 24
+                assert ((v >> 16) & 255) <= a && ((v >> 8) & 255) <= a && (v & 255) <= a
+            }
+            ms += 61.0
+        }
+        s.frame(400.0)
+        let once = s.px.clone()
+        s.frame(900.0)
+        s.frame(400.0)
+        assert s.px == once
+    }
+}
+
+test "the flourish stays on the screen" {
+    let a = RectL { left: 0, top: 0, right: 1920, bottom: 1040 }
+    assert level_up_place(PointL { x: 500, y: 500 }, 1.0, 260, 236, a) == (370, 296)
+    assert level_up_place(PointL { x: 5, y: 20 }, 1.0, 260, 236, a) == (0, 0)
+    assert level_up_place(PointL { x: 1915, y: 1039 }, 1.0, 260, 236, a) == (1660, 804)
+}
+
+test "the words are drawn in the title font and cut into their letters" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("", 1.0)
+                let s = LevelUp.new(1.0)
+                words_for(mut s, p)
+                // seven letters, each ending after the one before, the last at the right edge
+                assert s.ends.len() == 7 && s.ww > 60 && s.wh > 30
+                for i in 1..7 { assert s.ends[i] > s.ends[i - 1] }
+                assert s.ends[6] == s.ww
+                s.frame(800.0)
+                assert lit_pixels(s) > 800
+            }
+        }
+    }
+}

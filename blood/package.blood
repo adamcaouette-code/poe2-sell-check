@@ -33,6 +33,7 @@ Package {
             "ShellExecuteW", "GetDeviceCaps", "CreateMutexW", "ReleaseMutex",
             "DispatchMessageW", "TranslateMessage",
             "GetExitCodeProcess",
+            "SystemParametersInfoW",
             "lstrlenW", "sellcheck_child", "sellcheck_frame", "sellcheck_scroll"]
         windows: Link { libs: ["version", "ole32", "kernel32", "winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32"] }
     }

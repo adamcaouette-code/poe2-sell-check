@@ -71,6 +71,8 @@ pub struct App {
     /// The trade site asked us to stay away until then.
     priv market_after: i64 = 0
     pub card: CardWindow
+    /// The "Level Up" flourish at the mouse.
+    pub cheer: LevelUpWindow
     pub paint: Paint
     pub window: u64
     pub icon: u64
@@ -144,7 +146,7 @@ pub fn App.new(dir: str, paint_dir: str, t: Tables, exe: str) -> App needs { std
     let card = CardWindow.new(Paint.new(paint_dir, k))
     let window = app_window()
     let a = App { dir: dir.clone(), exe: exe.clone(), t: t.clone(), builds: Builds.load(t, std.path.join(dir, "builds.txt")), gear: Gear.load(t, std.path.join(dir, "gear.txt")),
-        card: move card, paint: Paint.new(paint_dir, k), window, icon: make_icon() }
+        card: move card, cheer: LevelUpWindow.new(), paint: Paint.new(paint_dir, k), window, icon: make_icon() }
     a.cfg = Config.load(a.file("settings.txt"))
     a.key = if a.cfg.locked == "" { "" } else { unlock_key(a.cfg.locked) }
     a.history = History.load(a.file("history.tsv"), local_now())
@@ -641,7 +643,10 @@ priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.
         .Swap(slot) => {
             if Item.parse(a.t, a.link_text) is .Some(it) {
                 let (r, link) = wear(a.t, mut a.gear, slot, a.link_text, it, "Swapped in your gear")
+                // only for a swap that was really saved
+                let saved = !std.slice.any(r.lines, { l => l.kind == '-' })
                 a.show(move r, move link)
+                if saved { a.cheer.play(a.paint, a.at) }
                 a.refill_upgrades()
             }
         }
@@ -801,6 +806,7 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
         }
         if a.recent[0].f.keys(m) { return }
     }
+    if a.cheer.hear(m) { return }
     let click = a.card.hear(m)
     if click != CardClick.None { a.card_click(click) }
     let _ = WinApp.translate(m)
