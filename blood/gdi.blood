@@ -95,15 +95,15 @@ pub extern service Gdi {
 const PARGB: i32 = 0xE200B
 
 // Colours, as 0xAARRGGBB.
-pub const BG: u32 = 0xFF0B0907
-pub const FIELD: u32 = 0xFF14100C
-pub const STRIP: u32 = 0xFF17120C
-pub const RULE: u32 = 0xFF4A3A22
-pub const BRONZE: u32 = 0xFF8A6D3F
-pub const GOLD: u32 = 0xFFD9BD84
-pub const LINK_COLOR: u32 = 0xFFC8A96A
-pub const FG: u32 = 0xFFE6DCC6
-pub const DIM: u32 = 0xFFA39680
+pub const BG: u32 = 0xFF101113
+pub const FIELD: u32 = 0xFF191A1D
+pub const STRIP: u32 = 0xFF242224
+pub const RULE: u32 = 0xFF584B38
+pub const BRONZE: u32 = 0xFFB6975D
+pub const GOLD: u32 = 0xFFF1D598
+pub const LINK_COLOR: u32 = 0xFFD6B576
+pub const FG: u32 = 0xFFF0E6D3
+pub const DIM: u32 = 0xFFB9B0A1
 pub const GOOD: u32 = 0xFF7FBF74
 pub const FAIR: u32 = 0xFFB4C79A
 pub const CARE: u32 = 0xFFE0AD4C
@@ -117,7 +117,7 @@ pub const EXALTED: u32 = 0xFFB0A080
 /// Each action on the card has its own colour.
 pub fn action_color(act: str) -> u32 {
     match act {
-        "Sell" | "Swap" | "Saved" | "Worth" => GOOD,
+        "Sell" | "Swap" | "Saved" | "Worth" | "Equip" => GOOD,
         "Keep" | "Identify" => LINK_COLOR,
         "Salvage" => SALVAGE,
         "Disenchant" => DISENCHANT,
@@ -140,7 +140,7 @@ pub fn rarity_color(rarity: str) -> u32 {
 }
 
 /// The files the exe carries, in the order the packing step numbers them, from 1.
-pub const PACKED: [str; 66] = [
+pub const PACKED: [str; 162] = [
     "stats.txt", "weapons.txt", "gear.txt", "coins.txt", "bases.txt", "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf",
     "AlegreyaSC_700Bold.ttf", "barl_100.png", "barl_125.png", "barl_150.png", "barl_200.png", "barm_100.png", "barm_125.png",
     "barm_150.png", "barm_200.png", "barr_100.png", "barr_125.png", "barr_150.png", "barr_200.png", "btnl_100.png",
@@ -150,7 +150,31 @@ pub const PACKED: [str; 66] = [
     "head3_150.png", "head3_200.png", "head4_100.png", "head4_125.png", "head4_150.png", "head4_200.png", "head5_100.png",
     "head5_125.png", "head5_150.png", "head5_200.png", "head6_100.png", "head6_125.png", "head6_150.png", "head6_200.png",
     "railh_100.png", "railh_125.png", "railh_150.png", "railh_200.png", "railv_100.png", "railv_125.png", "railv_150.png",
-    "railv_200.png", "affixes.txt", "waystone.txt"]
+    "railv_200.png", "affixes.txt", "waystone.txt",
+    "anvil_100.png", "anvil_125.png", "anvil_150.png", "anvil_200.png",
+    "balance_100.png", "balance_125.png", "balance_150.png", "balance_200.png",
+    "gothcharm_100.png", "gothcharm_125.png", "gothcharm_150.png", "gothcharm_200.png",
+    "gothessence_100.png", "gothessence_125.png", "gothessence_150.png", "gothessence_200.png",
+    "gothfragment_100.png", "gothfragment_125.png", "gothfragment_150.png", "gothfragment_200.png",
+    "gothjewel_100.png", "gothjewel_125.png", "gothjewel_150.png", "gothjewel_200.png",
+    "gothlifeflask_100.png", "gothlifeflask_125.png", "gothlifeflask_150.png", "gothlifeflask_200.png",
+    "gothload_100.png", "gothload_125.png", "gothload_150.png", "gothload_200.png",
+    "gothmanaflask_100.png", "gothmanaflask_125.png", "gothmanaflask_150.png", "gothmanaflask_200.png",
+    "gothpanel_100.png", "gothpanel_125.png", "gothpanel_150.png", "gothpanel_200.png",
+    "gothrelic_100.png", "gothrelic_125.png", "gothrelic_150.png", "gothrelic_200.png",
+    "gothrune_100.png", "gothrune_125.png", "gothrune_150.png", "gothrune_200.png",
+    "gothsoulcore_100.png", "gothsoulcore_125.png", "gothsoulcore_150.png", "gothsoulcore_200.png",
+    "gothtablet_100.png", "gothtablet_125.png", "gothtablet_150.png", "gothtablet_200.png",
+    "gothtrialkey_100.png", "gothtrialkey_125.png", "gothtrialkey_150.png", "gothtrialkey_200.png",
+    "gothwaystone_100.png", "gothwaystone_125.png", "gothwaystone_150.png", "gothwaystone_200.png",
+    "historybar_100.png", "historybar_125.png", "historybar_150.png", "historybar_200.png",
+    "hourglass_100.png", "hourglass_125.png", "hourglass_150.png", "hourglass_200.png",
+    "lens_100.png", "lens_125.png", "lens_150.png", "lens_200.png",
+    "lookupbar_100.png", "lookupbar_125.png", "lookupbar_150.png", "lookupbar_200.png",
+    "mechanism_100.png", "mechanism_125.png", "mechanism_150.png", "mechanism_200.png",
+    "raven_100.png", "raven_125.png", "raven_150.png", "raven_200.png",
+    "settingsbar_100.png", "settingsbar_125.png", "settingsbar_150.png", "settingsbar_200.png",
+    "upgradebar_100.png", "upgradebar_125.png", "upgradebar_150.png", "upgradebar_200.png"]
 
 /// Where one of them is in the project folder.
 pub fn packed_path(dir: str, name: str) -> str {
@@ -266,7 +290,8 @@ pub fn Paint.title(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Alegreya SC
 pub fn Paint.px(p: Paint, v: f64) -> i32 { std.f64.round_ties_even(v * p.k.to_f64()).to_i32() }
 
 /// The names of the pictures. Loaded at the start, at the size this screen needs, so drawing never reads a file.
-const PICTURES: [str; 14] = ["barl", "barm", "barr", "btnl", "btnr", "railh", "railv", "head0", "head1", "head2", "head3", "head4", "head5", "head6"]
+const PICTURES: [str; 38] = ["barl", "barm", "barr", "btnl", "btnr", "railh", "railv", "head0", "head1", "head2", "head3", "head4", "head5", "head6",
+    "anvil", "balance", "gothcharm", "gothessence", "gothfragment", "gothjewel", "gothlifeflask", "gothload", "gothmanaflask", "gothpanel", "gothrelic", "gothrune", "gothsoulcore", "gothtablet", "gothtrialkey", "gothwaystone", "historybar", "hourglass", "lens", "lookupbar", "mechanism", "raven", "settingsbar", "upgradebar"]
 
 /// One that couldn't be loaded is empty, and simply isn't drawn.
 pub fn Paint.get(p: Paint, name: str) -> Pic { p.art.get_cloned(name) ?? Pic {} }
@@ -421,4 +446,3 @@ pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {
     if s.bits != 0 { Gdi.get_pixels(mut v, s.bits, n * 4) }
     v
 }
-

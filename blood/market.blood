@@ -18,7 +18,11 @@ pub struct Listing {
     pub ar: f64 = 0.0
     pub ev: f64 = 0.0
     pub es: f64 = 0.0
+    /// A gem's sockets, quality and corruption in words. Empty for anything else.
+    pub gem: str = ""
 }
+
+pub const SUPPORT: str = "Support gem"
 
 /// Seconds a lookup is reused before the site is asked again.
 const KEEP_S: i64 = 300
@@ -63,6 +67,8 @@ pub struct Market {
     pub step: u64 = 0
     /// How many listings that search found.
     pub total: f64 = 0.0
+    /// What the site answered when it refused. 0 otherwise.
+    pub status: i64 = 0
 }
 
 /// The search behind a "See matching listings" address, as the site's own search takes it.
@@ -151,9 +157,44 @@ priv fn read_listings(reply: str) -> Vec<Listing> {
         if amount <= 0.0 || !(coin == "exalted" || coin == "chaos" || coin == "divine") { continue }
         rows.push(Listing { amount, coin: coin.clone(), seller: text_at(x, "listing.account.name") ?? "",
             dps: listed_dps(x), pdps: num_at(x, "item.extended.pdps"), edps: num_at(x, "item.extended.edps"),
-            ar: num_at(x, "item.extended.ar"), ev: num_at(x, "item.extended.ev"), es: num_at(x, "item.extended.es") })
+            ar: num_at(x, "item.extended.ar"), ev: num_at(x, "item.extended.ev"), es: num_at(x, "item.extended.es"), gem: gem_words(x) })
     }
     rows
+}
+
+priv fn gem_words(x: std.json.Value) -> str {
+    let holes = at_path(x, "item.gemSockets")
+    let found = at_path(x, "item.properties")
+    if !holes.is_array() {
+        // a support gem's first property is its tags, "[SupportGem|Support], [Fire]"
+        if !found.is_array() || found.len() == 0 { return "" }
+        let .Some(t) = found.at_view(0) else { return "" }
+        if !(text_at(t, "name") ?? "").starts_with("[SupportGem|") { return "" }
+        return if flag_at(x, "item.corrupted") { "$SUPPORT, corrupted" } else { SUPPORT.clone() }
+    }
+    let out = "${holes.len()} sockets"
+    for i in 0..(if found.is_array() { found.len() } else { 0 }) {
+        let .Some(p) = found.at_view(i) else { continue }
+        if shown_name(text_at(p, "name") ?? "") != "Quality" { continue }
+        let values = at_path(p, "values")
+        if !values.is_array() { continue }
+        let .Some(first) = values.at_view(0) else { continue }
+        if !first.is_array() { continue }
+        let .Some(v) = first.at_view(0) else { continue }
+        if v.as_str() is .Some(s) { out.push(", ${s.replace("+", "")} quality") }
+    }
+    if flag_at(x, "item.corrupted") { out.push(", corrupted") }
+    out
+}
+
+test "a gem listing says its sockets, quality and corruption" {
+    let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":2,"currency":"chaos"},"account":{"name":"a"}},"item":{"gemSockets":["W","W","W"],"corrupted":true,"properties":[{"name":"[Quality]","values":[["+15%",1]]}]}},{"listing":{"price":{"amount":1,"currency":"chaos"},"account":{"name":"b"}},"item":{}}]}"#)
+    assert rows.len() == 2 && rows[0].gem == "3 sockets, 15% quality, corrupted" && rows[1].gem == ""
+}
+
+test "a support gem listing says it is one, since it has no sockets or quality" {
+    let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":3,"currency":"chaos"}},"item":{"properties":[{"name":"[SupportGem|Support], [Fire]","values":[]}]}}]}"#)
+    assert rows.len() == 1 && rows[0].gem == SUPPORT
 }
 
 /// How a pause starts on a card, so the card can say it instead of "Couldn't load".
@@ -171,9 +212,9 @@ test "a pause says how long, rounded up to whole minutes" {
 priv fn market_refusal(r: Reply) -> Market {
     if r.status == 429 {
         let wait = if r.wait > 0 { r.wait } else { 60 }
-        return Market { trouble: pause_text(wait), wait }
+        return Market { trouble: pause_text(wait), wait, status: r.status }
     }
-    Market { trouble: "Couldn't read the trade site (${r.why})" }
+    Market { trouble: "Couldn't read the trade site (${r.why})", status: r.status }
 }
 
 /// Listings a search has to find before it's kept, and the wait between two searches so the site isn't hurried.
@@ -287,7 +328,7 @@ pub fn Market.leave_out(mut m: Market, hide: str) {
 }
 
 /// Cheapest first, one per seller, without the coins that have no rate today.
-priv fn by_price(found: Vec<Listing>, div_ex: f64, chaos_ex: f64) -> Vec<Listing> {
+pub fn by_price(found: Vec<Listing>, div_ex: f64, chaos_ex: f64) -> Vec<Listing> {
     let rows: Vec<Listing> = []
     for l in found { if in_ex(l, div_ex, chaos_ex) > 0.0 { rows.push(l.clone()) } }
     rows.sort_by { a, b =>

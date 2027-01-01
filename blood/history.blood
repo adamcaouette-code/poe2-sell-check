@@ -134,10 +134,13 @@ pub fn History.add(mut h: History, t: Tables, text: str, r: Answer, now: i64) {
     h.dirty = true
 }
 
-/// Whoever clears the list deletes the request log with it.
+/// Whoever clears the list deletes the logs with it: the requests, and the items whose card broke a safety rule.
 pub fn History.clear(mut h: History) needs { std.sys.Fs } {
     h.all.clear()
     h.save()
+    let dir = std.path.parent(h.path.replace("\\", "/")) ?? { return }
+    // one that was never written is fine
+    for f in ["stashsage.log", "rule-breaks.log"] { try { std.sys.Fs.remove(std.path.join(dir, f))? } catch { _ => {} } }
 }
 
 pub fn History.remove(mut h: History, which: Vec<u64>) needs { std.sys.Fs } {
@@ -162,4 +165,16 @@ test "history keeps good rows, updates repeats and never grows past its limit" {
     assert h.all.len() == 500 && h.all[499].name == "Again"
     h.add(t, "Item Class: Boots\nnew", Answer {}, now + 20 * 86400)
     assert h.all.len() == 1 && h.all[0].asked(t, PriceBook {}) == -1.0
+}
+
+test "clearing the list deletes both logs and nothing else" {
+    provide { std.sys.MemFs } {
+        try { std.sys.Fs.make_dir_all("d")? } catch { _ => {} }
+        for f in ["stashsage.log", "rule-breaks.log", "gear.txt"] { assert save("d/$f", f) }
+        let h = History.load("d/history.tsv", 0)
+        h.all = [Seen { name: "A" }]
+        h.clear()
+        assert h.all.is_empty() && lines("d/history.tsv", 100).is_empty()
+        assert lines("d/stashsage.log", 100).is_empty() && lines("d/rule-breaks.log", 100).is_empty() && lines("d/gear.txt", 100) == ["gear.txt"]
+    }
 }

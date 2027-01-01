@@ -30,6 +30,25 @@ pub fn new_query() -> std.json.ObjectBuilder {
     q
 }
 
+/// The search for a skill gem found by name, at exactly one level.
+pub fn gem_search(name: str, level: i64, league: str) -> str {
+    let q = new_query()
+    q.push("type", .Str(name.clone()))
+    let lv = std.json.object()
+    for end in ["min", "max"] { lv.push(end, .Number(std.json.Number { text: fmt(level.to_f64(), 2, false) })) }
+    let f = std.json.object()
+    f.push("misc_filters", filters(field("gem_level", lv.finish())))
+    q.push("filters", f.finish())
+    trade_url(league, q.finish())
+}
+
+test "a gem search names the gem and asks for exactly that level" {
+    let url = gem_search("Cast on Critical", 19, "L")
+    let json = ""
+    std.url.decode_component(url[(url.find("?q=") ?? 0) + 3..], mut json)?
+    assert json.contains(r#""type":"Cast on Critical""#) && json.contains(r#""gem_level":{"min":19"#) && json.contains(r#""max":19"#)
+}
+
 pub fn trade_url(league: str, move q: std.json.Value) -> str {
     let body = std.json.object()
     if q is .Object { keys, values } {

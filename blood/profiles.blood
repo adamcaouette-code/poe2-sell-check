@@ -1,0 +1,223 @@
+/// Your characters: each keeps its own gear, resistances, build, lean, waystone mods, class and level. The one being played has its
+/// build, lean and mods in Config, so nothing else has to know there is more than one.
+namespace sellcheck
+
+const CHARACTERS: u64 = 20
+/// A bigger characters.txt isn't read, and would then be saved over: twenty full characters have to fit with room to spare.
+pub const ROSTER_BYTES: u64 = 1 << 20
+
+pub struct Character {
+    /// Names the gear file. 0 has the file from before there were characters.
+    pub id: i64 = 0
+    pub name: str = "Main"
+    pub build: str = ""
+    pub focus: Focus = Focus.Build
+    pub danger: str = ""
+    pub class: str = ""
+    pub level: i64 = 1
+    pub leveling: bool = false
+    pub cut: str = ""
+    pub prefer: str = ""
+}
+
+pub struct Roster {
+    pub all: Vec<Character> = []
+    /// The place in `all` of the one being played.
+    pub on: u64 = 0
+}
+
+/// Without a file, what's set up already becomes the first character.
+pub fn Roster.read(l: Vec<str>, c: Config) -> Roster {
+    let r = Roster {}
+    let playing: i64 = 0
+    for x in l {
+        if x.starts_with("on=") {
+            playing = whole_number(x[3..]) ?? 0
+            continue
+        }
+        let p = x.split("\t")
+        // five fields before there were levels, ten since
+        if (p.len() != 5 && p.len() != 10) || r.all.len() >= CHARACTERS { continue }
+        let id = whole_number(p[0]) ?? { continue }
+        if id < 0 || id > 1000000 || r.all.any({ have => have.id == id }) || r.name_problem(p[1], std.u64.MAX) != "" { continue }
+        let focus = if p[3] == "Damage" { Focus.Damage } else if p[3] == "Defence" { Focus.Defence } else { Focus.Build }
+        let x = Character { id, name: p[1].clone(), build: p[2].clone(), focus, danger: p[4].clone() }
+        if p.len() == 10 {
+            x.class = if class_ok(p[5]) { p[5].clone() } else { "" }
+            x.level = read_level(p[6]) ?? 1
+            x.leveling = p[7] == "on"
+            x.cut = if cut_ok(p[8]) { p[8].clone() } else { "" }
+            x.prefer = without_ids(p[9], p[4])
+        }
+        r.all.push(move x)
+    }
+    if r.all.is_empty() {
+        r.all.push(Character {})
+        r.keep(c)
+    }
+    for i in 0..r.all.len() { if r.all[i].id == playing { r.on = i } }
+    r
+}
+
+pub fn Roster.lines_out(r: Roster) -> Vec<str> {
+    let out: Vec<str> = ["on=${r.all[r.on].id}"]
+    for x in r.all {
+        let focus = match x.focus { .Build => "Build", .Damage => "Damage", .Defence => "Defence" }
+        out.push("${x.id}\t${x.name}\t${x.build}\t$focus\t${x.danger}\t${x.class}\t${x.level}\t${if x.leveling { "on" } else { "off" }}\t${x.cut}\t${x.prefer}")
+    }
+    out
+}
+
+pub fn Roster.gear_file(r: Roster) -> str { if r.all[r.on].id == 0 { "gear.txt" } else { "gear-${r.all[r.on].id}.txt" } }
+
+pub fn Roster.name(r: Roster) -> str { r.all[r.on].name.clone() }
+
+pub fn Roster.names(r: Roster) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in r.all { out.push(x.name.clone()) }
+    out
+}
+
+/// What's wrong with calling the character at `at` this, or "".
+pub fn Roster.name_problem(r: Roster, typed: str, at: u64) -> str {
+    if typed == "" { return "Give your character a name." }
+    if utf16_len(typed) > 30 || !names_ok(typed) { return "Use a shorter name, without tabs." }
+    for i in 0..r.all.len() {
+        if i != at && std.text.lower(r.all[i].name) == std.text.lower(typed) { return "You already have a character with that name." }
+    }
+    ""
+}
+
+/// Keeps what Settings now says with the character being played.
+pub fn Roster.keep(mut r: Roster, c: Config) {
+    let at = r.on
+    r.all[at].build = c.build.clone()
+    r.all[at].focus = c.focus
+    r.all[at].danger = c.danger.clone()
+    r.all[at].class = c.class.clone()
+    r.all[at].level = c.level
+    r.all[at].leveling = c.leveling
+    r.all[at].cut = c.cut.clone()
+    r.all[at].prefer = c.prefer.clone()
+}
+
+priv fn Roster.play(mut r: Roster, mut c: Config, at: u64) {
+    r.on = at
+    c.build = r.all[at].build.clone()
+    c.focus = r.all[at].focus
+    c.danger = r.all[at].danger.clone()
+    c.class = r.all[at].class.clone()
+    c.level = r.all[at].level
+    c.leveling = r.all[at].leveling
+    c.cut = r.all[at].cut.clone()
+    c.prefer = r.all[at].prefer.clone()
+}
+
+/// Without a settings file, what this character had comes from its own row, so the first Save doesn't blank it.
+pub fn Roster.restore(mut r: Roster, mut c: Config) { if c.trigger == "" && c.league == "" { r.play(mut c, r.on) } }
+
+pub fn Roster.switch(mut r: Roster, mut c: Config, at: u64) {
+    if at >= r.all.len() || at == r.on { return }
+    r.keep(c)
+    r.play(mut c, at)
+}
+
+/// A new, blank character, and plays it. False if there's no room for another, or the name won't do.
+pub fn Roster.add(mut r: Roster, mut c: Config, name: str) -> bool {
+    if r.all.len() >= CHARACTERS || r.name_problem(name, std.u64.MAX) != "" { return false }
+    r.keep(c)
+    let id: i64 = 0
+    for x in r.all { if x.id >= id { id = x.id + 1 } }
+    r.all.push(Character { id, name: name.clone() })
+    r.play(mut c, r.all.len() - 1)
+    true
+}
+
+/// Removes the one being played and goes back to the first. The last one stays.
+pub fn Roster.remove(mut r: Roster, mut c: Config) -> bool {
+    if r.all.len() < 2 { return false }
+    let left: Vec<Character> = []
+    for i in 0..r.all.len() { if i != r.on { left.push(r.all[i].clone()) } }
+    r.all = left
+    r.play(mut c, 0)
+    true
+}
+
+test "the setup from before becomes the first character, with its gear file" {
+    let r = Roster.read([], Config { build: "Spark", focus: Focus.Damage, danger: "a,b" })
+    assert r.all.len() == 1 && r.name() == "Main" && r.gear_file() == "gear.txt"
+    assert r.all[0].build == "Spark" && r.all[0].danger == "a,b"
+}
+
+test "each character keeps its own build, lean and waystone mods" {
+    let c = Config { build: "Spark", focus: Focus.Damage, danger: "a" }
+    let r = Roster.read([], c)
+    assert r.add(mut c, "Alt")
+    assert c.build == "" && c.focus == Focus.Build && c.danger == "" && r.gear_file() == "gear-1.txt" && r.name() == "Alt"
+    c.build = "Monk"
+    r.switch(mut c, 0)
+    assert c.build == "Spark" && c.focus == Focus.Damage && c.danger == "a"
+    r.switch(mut c, 1)
+    assert c.build == "Monk"
+    let again = Roster.read(r.lines_out(), Config {})
+    assert again.lines_out() == r.lines_out() && again.on == 1
+    assert r.remove(mut c) && c.build == "Spark" && r.all.len() == 1
+    assert !r.remove(mut c)
+}
+
+test "a character needs a name of its own" {
+    let c = Config {}
+    let r = Roster.read([], c)
+    assert r.add(mut c, "Alt")
+    assert r.name_problem("", 1) != "" && r.name_problem("main", 1) != "" && r.name_problem("a\tb", 1) != ""
+    assert r.name_problem("Main", 0) == "" && r.name_problem("Witch", 1) == ""
+    assert Roster.read(["junk", "x\ty\tz\tw\tv", "-1\ta\t\tBuild\t"], c).name() == "Main"
+}
+
+test "class, level and the rest belong to each character, and a file from before them still loads" {
+    let c = Config { class: "Witch", level: 24, leveling: true, cut: "mana", prefer: "7" }
+    let r = Roster.read(["on=3", "0\tMain\tSpark\tDamage\t1,4", "3\tAlt\t\tBuild\t"], c)
+    assert r.all.len() == 2 && r.on == 1 && r.all[0].build == "Spark" && r.all[0].danger == "1,4" && r.all[0].level == 1 && r.all[0].class == ""
+    r.keep(c)
+    r.switch(mut c, 0)
+    assert c.class == "" && c.level == 1 && !c.leveling && c.cut == "" && c.prefer == "" && c.danger == "1,4"
+    r.switch(mut c, 1)
+    assert c.class == "Witch" && c.level == 24 && c.leveling && c.cut == "mana" && c.prefer == "7"
+    let again = Roster.read(r.lines_out(), Config {})
+    assert again.lines_out() == r.lines_out() && again.all[1].level == 24
+    assert r.add(mut c, "New") && c.level == 1 && c.class == "" && !c.leveling
+}
+
+test "a new character has the name given, starts blank, and there's room for twenty" {
+    let c = Config { class: "Witch", level: 24, leveling: true }
+    let r = Roster.read([], c)
+    assert r.add(mut c, "Mia") && r.name() == "Mia" && c.class == "" && c.level == 1 && !c.leveling
+    assert !r.add(mut c, "mia") && !r.add(mut c, "") && r.all.len() == 2
+    for i in 3..=20 { assert r.add(mut c, "C$i") }
+    assert !r.add(mut c, "One more") && r.all.len() == 20
+}
+
+test "twenty characters with everything filled in still load" {
+    let c = Config {}
+    let r = Roster.read([], c)
+    for i in 1..20 { assert r.add(mut c, "C$i") }
+    for i in 0..20 { r.all[i].cut = std.text.join([x.clone() for x in Vec.filled(250, "physical damage")], ",") }
+    assert cut_ok(r.all[0].cut)
+    provide { std.sys.MemFs } {
+        assert save_lines("characters.txt", r.lines_out())
+        assert Roster.read(lines("characters.txt", ROSTER_BYTES), c).lines_out() == r.lines_out()
+    }
+}
+
+test "a lost settings file doesn't cost the character its class, level and build" {
+    let c = Config { trigger: "Key:F5", league: "L", class: "Witch", level: 40, build: "Spark", leveling: true }
+    let r = Roster.read([], c)
+    let blank = Config {}
+    let again = Roster.read(r.lines_out(), blank)
+    again.restore(mut blank)
+    assert blank.level == 40 && blank.class == "Witch" && blank.build == "Spark" && blank.leveling
+    // with one, the settings file is the newer of the two
+    c.level = 41
+    again.restore(mut c)
+    assert c.level == 41
+}
