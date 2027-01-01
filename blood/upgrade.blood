@@ -25,6 +25,8 @@ pub struct Upgrade {
     /// Uniques the build names for this slot.
     pub uniques: Vec<str> = []
     priv cat: str = ""
+    /// Leveling up: nothing that needs a higher level than this. 0 for any.
+    priv level: i64 = 0
 }
 
 /// The slots a build says something about.
@@ -116,7 +118,7 @@ priv fn trade_ids_for(t: Tables, b: Build, it: Item, slot: str, id: str) -> str 
 
 /// Enough to beat what you have, without asking for a perfect roll. With none of it, half a strong one.
 priv fn minimum(have: f64, strong: f64) -> f64 {
-    if have <= 0.0 { return std.num.max(1.0, std.f64.ceil(strong * 0.5)) }
+    if have <= 0.0 { return std.num.max(1.0, std.f64.ceil(strong * 0.5 - 0.001)) }
     let above = std.f64.ceil(have + 0.5)
     if have < strong { std.num.max(above, std.f64.ceil(have * 1.1 - 0.001)) } else { above }
 }
@@ -143,13 +145,15 @@ priv fn shares(gear: Gear, slot: str) -> bool {
 }
 
 /// Every stat a search for this slot could ask for, with how much the build wants it and how far the piece falls short.
-priv fn candidates(t: Tables, gear: Gear, b: Build, f: Focus, slot: str, it: Item) -> Vec<Candidate> {
+/// `level`: what's strong is less for a character still leveling. 0 for the end game.
+priv fn candidates(t: Tables, gear: Gear, b: Build, f: Focus, slot: str, it: Item, level: i64) -> Vec<Candidate> {
+    let share = if level > 0 { milestone_at(level).share } else { 1.0 }
     let side = read_side(t, it)
     let out: Vec<Candidate> = []
     let weapon = family(slot) == "Weapon1" && side.at != .Armour
     if side.at == .Weapon && it.dps(true) > 0.0 {
         let dps = std.f64.floor(it.dps(true))
-        let best = best_dps_at_level(t, it.base, 100)
+        let best = best_dps_at_level(t, it.base, if level > 0 { level } else { 100 })
         let min = std.f64.ceil(dps * 1.1)
         out.push(candidate("dps", "DPS at least ${whole(min)}", dps, min, 1.5 * emphasis(f, 'D'), if best > 0.0 { 1.0 - dps / best } else { 0.5 }, "", [("dps", min)]))
     }
@@ -167,7 +171,7 @@ priv fn candidates(t: Tables, gear: Gear, b: Build, f: Focus, slot: str, it: Ite
     }
     ids.sort()
     for id in ids {
-        let strong = b.asked.get(id) ?? trait_info(id).strong
+        let strong = (b.asked.get(id) ?? trait_info(id).strong) * share
         let got = side.values.get(id) ?? 0.0
         let trade = trade_ids_for(t, b, it, slot, id)
         if trade == "" || strong <= 0.0 { continue }
@@ -204,26 +208,28 @@ priv fn candidates(t: Tables, gear: Gear, b: Build, f: Focus, slot: str, it: Ite
             let need = under + got
             let held = got > 0.0 && need > 0.0
             if under <= 0.0 && !held { continue }
-            let strong = trait_info(id).strong
+            let strong = trait_info(id).strong * share
             let min = std.f64.ceil(if under > 0.0 { got + std.num.max(1.0, std.num.min(15.0, under)) } else { need })
             let short = std.num.max(0.0, std.num.min(1.0, under / 30.0)) * (1.0 - std.num.min(1.0, got / strong))
             // chaos is rarely capped, so it waits behind the other three
             let weight = trait_info(id).weight * wanted(id, slot, .Some(b.clone()), f) * (if id == "chaos" { 0.5 } else { 1.0 })
             let c = candidate(id, "${stat_name(id)} at least ${whole(min)}%", got, min, weight, short, pseudo(id), [])
-            c.held = held
+            // one taken off the build's list isn't asked for, whatever it holds up
+            c.held = held && weight > 0.0
             out.push(move c)
         }
     } else {
         let got = (side.values.get("fire") ?? 0.0) + (side.values.get("cold") ?? 0.0) + (side.values.get("lightning") ?? 0.0)
-        let strong = 2.0 * trait_info("fire").strong
+        let strong = 2.0 * trait_info("fire").strong * share
         let want = 0.0
         for id in ["fire", "cold", "lightning"] { want = std.num.max(want, wanted(id, slot, .Some(b.clone()), f)) }
         let min = minimum(got, strong)
         out.push(candidate("res", "${stat_name("res")}, at least ${whole(min)}%", got, min, trait_info("fire").weight * want, 1.0 - got / strong, pseudo("res"), []))
         if b.wants_in(slot, "chaos") {
             let got = side.values.get("chaos") ?? 0.0
-            let min = minimum(got, trait_info("chaos").strong)
-            out.push(candidate("chaos", "Chaos resistance at least ${whole(min)}%", got, min, trait_info("chaos").weight * wanted("chaos", slot, .Some(b.clone()), f), 1.0 - got / trait_info("chaos").strong, pseudo("chaos"), []))
+            let strong = trait_info("chaos").strong * share
+            let min = minimum(got, strong)
+            out.push(candidate("chaos", "Chaos resistance at least ${whole(min)}%", got, min, trait_info("chaos").weight * wanted("chaos", slot, .Some(b.clone()), f), 1.0 - got / strong, pseudo("chaos"), []))
         }
     }
     out
@@ -276,12 +282,12 @@ priv fn reason_for(all: Vec<Candidate>) -> str {
     if words.is_empty() { "nothing much missing" } else { std.text.join(words, ", ") }
 }
 
-/// The saved pieces, the worst fit for the build first.
-pub fn plan_upgrades(t: Tables, gear: Gear, b: Build, f: Focus) -> Vec<Upgrade> {
+/// The saved pieces, the worst fit for the build first. `level`: yours while Leveling up is ticked, or 0.
+pub fn plan_upgrades(t: Tables, gear: Gear, b: Build, f: Focus, level: i64) -> Vec<Upgrade> {
     let out: Vec<Upgrade> = []
     for slot in UPGRADE_SLOTS {
         let it = gear.at(slot) ?? { continue }
-        let all = candidates(t, gear, b, f, slot, it)
+        let all = candidates(t, gear, b, f, slot, it, level)
         let total = 0.0
         let missed = 0.0
         for c in all {
@@ -292,7 +298,7 @@ pub fn plan_upgrades(t: Tables, gear: Gear, b: Build, f: Focus) -> Vec<Upgrade> 
         let cat = if slot_for(it.class) is .Some(s) { s.cat.clone() } else { "" }
         let named = if shares(gear, slot) { b.uniques(slot) } else { [a.text.clone() for a in b.asks if a.kind == "U" && a.slot == slot] }
         let uniques = named.filter({ u => !(it.rarity == "Unique" && it.name == u) })
-        out.push(Upgrade { slot: slot.clone(), name: it.name.clone(), why, weak: if total > 0.0 { missed / total } else { 0.0 }, stats: choose_stats(move all), uniques, cat })
+        out.push(Upgrade { slot: slot.clone(), name: it.name.clone(), why, weak: if total > 0.0 { missed / total } else { 0.0 }, stats: choose_stats(move all), uniques, cat, level })
     }
     out.sort_by { a, z => descending(a.weak, z.weak) }
     out
@@ -329,6 +335,7 @@ pub fn upgrade_url(u: Upgrade, ticked: Vec<bool>, league: str, budget: f64, unit
     let f = std.json.object()
     f.push("type_filters", filters(tf.finish()))
     if eq.keys.len() > 0 { f.push("equipment_filters", filters(eq.finish())) }
+    if u.level > 0 { f.push("req_filters", filters(field("lvl", field("max", std.json.Value.from_i64(u.level))))) }
     budget_filter(mut f, budget, unit)
     q.push("filters", f.finish())
     trade_url(league, q.finish())
@@ -538,7 +545,7 @@ priv fn asking(t: Tables) -> Build {
 test "the weakest fit comes first, with a short reason" {
     let t = up_tables()?
     provide { std.sys.MemFs } {
-        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build)
+        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build, 0)
         assert plan.len() == 2 && plan[0].slot == "Gloves1" && plan[0].name == "Bare Gloves"
         assert plan[0].why == "no life, no elemental res"
     }
@@ -547,7 +554,7 @@ test "the weakest fit comes first, with a short reason" {
 test "at most three stats, one of them a resistance, each beating the piece" {
     let t = up_tables()?
     provide { std.sys.MemFs } {
-        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build)
+        let plan = plan_upgrades(t, two_slots(t), asking(t), .Build, 0)
         for u in plan { assert u.stats.len() <= 3 && u.stats.len() > 0 }
         let res: u64 = 0
         for s in plan[0].stats { if s.id == "res" || s.id == "chaos" || s.id == "fire" { res += 1 } }
@@ -563,11 +570,11 @@ test "a resistance under its cap takes one place, and a capped one none" {
     provide { std.sys.MemFs } {
         let g = two_slots(t)
         assert g.type_totals(t, [75.0, 41.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
-        let under = plan_upgrades(t, g, asking(t), .Build)[0]
+        let under = plan_upgrades(t, g, asking(t), .Build, 0)[0]
         assert under.stats.any({ s => s.id == "cold" && s.min > 0.0 && s.min <= 15.0 })
         assert !under.stats.any({ s => s.id == "res" || s.id == "fire" })
         assert g.type_totals(t, [75.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
-        let capped = plan_upgrades(t, g, asking(t), .Build)[0]
+        let capped = plan_upgrades(t, g, asking(t), .Build, 0)[0]
         assert !capped.stats.any({ s => s.id == "res" || s.id == "fire" || s.id == "cold" || s.id == "lightning" || s.id == "chaos" })
     }
 }
@@ -578,8 +585,8 @@ test "what matters most changes which stats are asked for" {
         let g = Gear.load(t, "gear.txt")
         let _ = g.set(t, "Amulet1", piece("Amulets", "Charm Bit", "+12 to Dexterity"))
         let b = guide(t, [m("Amulet1", "+100 to maximum Life"), m("Amulet1", "+50 to Spirit"), m("Amulet1", "+30% to Chaos Resistance"), m("Amulet1", "+30% increased Critical Damage Bonus"), m("Amulet1", "+20% increased Rarity of Items found")])
-        let attack = labels(plan_upgrades(t, g, b, .Damage)[0])
-        let stay = labels(plan_upgrades(t, g, b, .Defence)[0])
+        let attack = labels(plan_upgrades(t, g, b, .Damage, 0)[0])
+        let stay = labels(plan_upgrades(t, g, b, .Defence, 0)[0])
         assert attack != stay
     }
 }
@@ -589,7 +596,7 @@ test "a weapon asks for DPS first" {
     provide { std.sys.MemFs } {
         let g = Gear.load(t, "gear.txt")
         let _ = g.set(t, "Weapon1", "Item Class: Daggers\nRarity: Rare\nOld Fang\nRitual Dagger\n--------\nPhysical Damage: 100-200\nAttacks per Second: 1.50\n--------\nItem Level: 80")
-        let u = plan_upgrades(t, g, guide(t, [m("Weapon1", "100% increased Physical Damage")]), .Build)[0]
+        let u = plan_upgrades(t, g, guide(t, [m("Weapon1", "100% increased Physical Damage")]), .Build, 0)[0]
         assert u.stats[0].id == "dps" && u.stats[0].min == 297.0 && u.why.contains("DPS")
         let url = decoded(upgrade_url(u, [true], "Test", 0.0, "exalted"))
         assert url.contains(r#""equipment_filters":{"filters":{"dps":{"min":297}}}"#)
@@ -599,7 +606,7 @@ test "a weapon asks for DPS first" {
 test "the search has the ticked stats, the slot's type, the budget and no uniques" {
     let t = up_tables()?
     provide { std.sys.MemFs } {
-        let u = plan_upgrades(t, two_slots(t), asking(t), .Build)[0]
+        let u = plan_upgrades(t, two_slots(t), asking(t), .Build, 0)[0]
         let all = decoded(upgrade_url(u, [true, true, true], "Test", 5.0, "divine"))
         assert all.contains(r#""category":{"option":"armour.gloves"}"#) && all.contains(r#""rarity":{"option":"nonunique"}"#)
         assert all.contains(r#""price":{"max":5,"option":"divine"}"#)
@@ -614,10 +621,10 @@ test "a unique the build names gets its own search, unless it's already worn" {
     let t = up_tables()?
     provide { std.sys.MemFs } {
         let b = guide(t, [Ask { slot: "Gloves1", kind: "U", text: "Grip of Testing" }, m("Gloves1", "+100 to maximum Life")])
-        assert plan_upgrades(t, two_slots(t), b, .Build)[0].uniques == ["Grip of Testing"]
+        assert plan_upgrades(t, two_slots(t), b, .Build, 0)[0].uniques == ["Grip of Testing"]
         let g = two_slots(t)
         let _ = g.set(t, "Gloves1", "Item Class: Gloves\nRarity: Unique\nGrip of Testing\nSome Base\n--------\nItem Level: 80")
-        assert plan_upgrades(t, g, b, .Build).find({ u => u.slot == "Gloves1" }).get()?.uniques.is_empty()
+        assert plan_upgrades(t, g, b, .Build, 0).find({ u => u.slot == "Gloves1" }).get()?.uniques.is_empty()
         let url = decoded(unique_search("Grip of Testing", "Test", 3.0, "exalted"))
         assert url.contains(r#""name":"Grip of Testing""#) && url.contains(r#""price":{"max":3,"option":"exalted"}"#)
     }
@@ -630,7 +637,7 @@ test "a weapon and a shield are each asked only for their own stats and uniques"
         let _ = g.set(t, "Weapon1", "Item Class: Bows\nRarity: Rare\nDoom Song\nSome Bow\n--------\nPhysical Damage: 80-162\nAttacks per Second: 1.20\n--------\nItem Level: 80")
         let _ = g.set(t, "Offhand1", piece("Shields", "Wall", "+40 to maximum Life"))
         let b = guide(t, [m("Offhand1", "+100 to maximum Life"), Ask { slot: "Offhand1", kind: "U", text: "Wall of Testing" }, m("Weapon1", "+50 to Spirit")])
-        let plan = plan_upgrades(t, g, b, .Build)
+        let plan = plan_upgrades(t, g, b, .Build, 0)
         let bow = plan.find({ u => u.slot == "Weapon1" }).get()?
         let shield = plan.find({ u => u.slot == "Offhand1" }).get()?
         assert !bow.stats.any({ s => s.id == "life" }) && bow.uniques.is_empty()
@@ -638,7 +645,7 @@ test "a weapon and a shield are each asked only for their own stats and uniques"
         // two one-handers can go in either hand
         let _ = g.set(t, "Weapon1", piece("Daggers", "Fang", "+12 to Dexterity"))
         let _ = g.set(t, "Offhand1", piece("Daggers", "Tooth", "+12 to Dexterity"))
-        assert plan_upgrades(t, g, b, .Build).find({ u => u.slot == "Weapon1" }).get()?.uniques == ["Wall of Testing"]
+        assert plan_upgrades(t, g, b, .Build, 0).find({ u => u.slot == "Weapon1" }).get()?.uniques == ["Wall of Testing"]
     }
 }
 
@@ -647,11 +654,37 @@ test "a search keeps the resistance the piece is holding at the cap" {
     provide { std.sys.MemFs } {
         let g = two_slots(t)
         assert g.type_totals(t, [75.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
-        let boots = plan_upgrades(t, g, asking(t), .Build).find({ u => u.slot == "Boots1" }).get()?
+        let boots = plan_upgrades(t, g, asking(t), .Build, 0).find({ u => u.slot == "Boots1" }).get()?
         assert boots.stats.any({ s => s.id == "fire" && s.min == 30.0 }) && !boots.why.contains("fire")
         // over the cap, only the part you'd miss
         assert g.type_totals(t, [85.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
-        assert plan_upgrades(t, g, asking(t), .Build).find({ u => u.slot == "Boots1" }).get()?.stats.any({ s => s.id == "fire" && s.min == 20.0 })
+        assert plan_upgrades(t, g, asking(t), .Build, 0).find({ u => u.slot == "Boots1" }).get()?.stats.any({ s => s.id == "fire" && s.min == 20.0 })
+    }
+}
+
+test "a resistance removed from the build isn't asked for, even when the piece holds it at the cap" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let g = two_slots(t)
+        assert g.type_totals(t, [75.0, 75.0, 75.0, 75.0], [75.0, 75.0, 75.0, 75.0], 1)
+        let b = asking(t)
+        let _ = b.gone.insert("resistances")
+        let boots = plan_upgrades(t, g, b, .Build, 0).find({ u => u.slot == "Boots1" }).get()?
+        assert !boots.stats.is_empty() && !boots.stats.any({ s => resistance(s.id) })
+    }
+}
+
+test "while leveling, a search asks for less and for nothing you can't wear yet" {
+    let t = up_tables()?
+    provide { std.sys.MemFs } {
+        let g = two_slots(t)
+        let u = plan_upgrades(t, g, asking(t), .Build, 20).find({ u => u.slot == "Gloves1" }).get()?
+        assert u.stats.find({ s => s.id == "life" }).get()?.min == 14.0
+        assert decoded(upgrade_url(u, [], "Test", 0.0, "exalted")).contains(r#""req_filters":{"filters":{"lvl":{"max":20}}}"#)
+        // the last milestone is the end game, apart from the level
+        let (end, late) = (plan_upgrades(t, g, asking(t), .Build, 0), plan_upgrades(t, g, asking(t), .Build, 90))
+        for i in 0..end.len() { assert labels(end[i]) == labels(late[i]) }
+        assert !decoded(upgrade_url(end[0], [], "Test", 0.0, "exalted")).contains("req_filters")
     }
 }
 

@@ -2,30 +2,87 @@
 namespace sellcheck
 
 const FIND: i32 = ID_EDIT
+const GEM_NAME: i32 = ID_EDIT + 1
+const GEM_LEVEL: i32 = ID_EDIT + 2
+const TAB_ITEMS: i32 = ID_BUTTON
+const TAB_GEMS: i32 = ID_BUTTON + 1
+const SEARCH_GEM: i32 = ID_BUTTON + 2
+const SITE: i32 = ID_LINK
+const HINT: str = "Search by name or type. Separate searches with commas."
 const NOTHING: str = "Nothing by that name. Rares have no listed price."
 
 @derive(Eq, Show)
-pub enum LookupAsk { None, Closed }
+pub enum LookupAsk {
+    None
+    Closed
+    /// Ask the trade site this search.
+    Search(str)
+    /// Open this address in the browser.
+    Open(str)
+}
 
 pub struct Lookup {
     pub f: Frame
     priv words: u64
     priv list: u64
     priv none: u64
+    priv hint: u64
+    /// The two tab buttons, then what only one tab shows.
+    priv tabs: Vec<u64>
+    priv gem_parts: Vec<u64>
+    priv name: u64
+    priv level: u64
+    priv site: u64
+    /// The dark boxes behind each tab's fields.
+    priv item_boxes: Vec<(i32, Box)>
+    priv gem_boxes: Vec<(i32, Box)>
+    priv gems: bool = false
+    /// The last gem search, what was typed for it, and what came back.
+    priv asked: str = ""
+    priv asked_name: str = ""
+    priv waiting: bool = false
+    priv got: Option<Market> = .None
+    priv said: str = ""
     /// The window you came from, put back in front on closing. 0 for none.
     priv back: u64 = 0
 }
 
 pub fn Lookup.open(p: Paint, icon: u64) -> Lookup needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Price lookup", 620.0, 460.0, false, 620.0, 460.0, icon)
-    let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(620.0), p.px(460.0))
-    let words = f.edit("", FIND, Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: p.px(34.0) }, false)
+    let f = Frame.open(p, "Price lookup", 620.0, 500.0, false, 620.0, 500.0, icon)
+    let (top, pad, w, h) = (p.px(140.0), p.px(14.0), p.px(620.0), p.px(500.0))
+    let tabs: Vec<u64> = [f.button("Items", TAB_ITEMS, Box { x: pad, y: p.px(104.0), w: p.px(120.0), h: p.px(32.0) }),
+        f.button("Skill gems", TAB_GEMS, Box { x: pad + p.px(126.0), y: p.px(104.0), w: p.px(140.0), h: p.px(32.0) })]
+    let words = f.edit("", FIND, Box { x: pad + p.px(32.0), y: top + p.px(8.0), w: w - pad * 2 - p.px(32.0), h: p.px(34.0) }, false)
     // every word is looked for in every price, so a pasted page is cut short (EM_LIMITTEXT)
     let _ = WinUi.send(words, 0xC5, 120, 0)
+    let item_boxes = f.boxes()
+    f.set_boxes([])
+    let name = f.edit("", GEM_NAME, Box { x: pad + p.px(32.0), y: top + p.px(8.0), w: p.px(320.0), h: p.px(34.0) }, false)
+    let label = f.add("STATIC", "Level", ID_DIM, 0, Box { x: p.px(386.0), y: top + p.px(16.0), w: p.px(44.0), h: p.px(20.0) }, f.font())
+    let level = f.edit("1", GEM_LEVEL, Box { x: p.px(432.0), y: top + p.px(8.0), w: p.px(52.0), h: p.px(34.0) }, false)
+    let _ = WinUi.send(name, 0xC5, 60, 0)
+    let _ = WinUi.send(level, 0xC5, 2, 0)
+    let gem_boxes = f.boxes()
+    let go = f.button("Search", SEARCH_GEM, Box { x: p.px(494.0), y: top + p.px(9.0), w: p.px(112.0), h: p.px(32.0) })
     let list = f.list(Box { x: pad, y: top + p.px(50.0), w: w - pad * 2, h: h - top - p.px(88.0) }, ["Item", "Type", "Price"], [46, 32, 22], 2, true)
     let none = f.add("STATIC", NOTHING, ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(88.0), w: p.px(560.0), h: p.px(24.0) }, f.font())
-    let _ = f.add("STATIC", "Type a name, or a kind: runes, gems, shields, bows, rings. Commas compare several.", ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(30.0), w: p.px(590.0), h: p.px(20.0) }, f.font())
-    Lookup { f, words, list, none }
+    let hint = f.add("STATIC", HINT, ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(30.0), w: p.px(450.0), h: p.px(20.0) }, f.font())
+    let site = f.link("Open on trade site", SITE, Box { x: p.px(476.0), y: h - p.px(30.0), w: p.px(130.0), h: p.px(20.0) })
+    let gem_parts: Vec<u64> = [name, label, level, go]
+    let w = Lookup { f, words, list, none, hint, tabs, gem_parts, name, level, site, item_boxes, gem_boxes }
+    w.choose(false)
+    w
+}
+
+/// Shows one tab's fields and hides the other's. `fill` then puts its rows in the list.
+priv fn Lookup.choose(mut w: Lookup, gems: bool) needs { WinUi, WinCard } {
+    w.gems = gems
+    let _ = WinCard.show(w.words, if gems { 0 } else { 5 })
+    for h in w.gem_parts { let _ = WinCard.show(h, if gems { 5 } else { 0 }) }
+    w.f.set_boxes(if gems { w.gem_boxes.clone() } else { w.item_boxes.clone() })
+    w.f.head(if gems { ["Gem", "Seller", "Price"] } else { ["Item", "Type", "Price"] }, w.tabs[if gems { 1 } else { 0 }])
+    for h in w.tabs { let _ = WinUi.redraw(h, 0, 0) }
+    let _ = WinUi.redraw(w.f.h, 0, 0)
 }
 
 /// Brings the window over the game, ready to type. What was typed last is picked, so typing replaces it.
@@ -34,8 +91,7 @@ pub fn Lookup.show(mut w: Lookup, back: u64) needs { WinUi, WinCard } {
     w.f.show()
     // stays on top even if Windows won't hand it the keyboard
     let _ = WinCard.place(w.f.h, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2)
-    let _ = WinUi.focus(w.words)
-    let _ = WinUi.send(w.words, 0xB1, 0, std.u64.MAX)
+    w.type_in(if w.gems { w.name } else { w.words })
 }
 
 priv fn kind_of(p: Price) -> str {
@@ -62,22 +118,115 @@ test "an old price says how old, and no prices doesn't read as no match" {
     assert no_prices(pb, NOTHING) != NOTHING
 }
 
+priv fn Lookup.type_in(w: Lookup, field: u64) needs { WinUi } {
+    let _ = WinUi.focus(field)
+    let _ = WinUi.send(field, 0xB1, 0, std.u64.MAX)
+}
+
+/// The trade site wants a gem's name as the game writes it: "cast on critical" is "Cast on Critical", "ice-tipped arrows" is "Ice-Tipped Arrows".
+priv fn gem_name(typed: str) -> str {
+    let out: Vec<str> = []
+    for part in typed.split(" ") {
+        let w = std.text.lower(trim_blanks(part))
+        if w == "" { continue }
+        let small = !out.is_empty() && (w == "of" || w == "the" || w == "on" || w == "and" || w == "in" || w == "to" || w == "for" || w == "from" || w == "with" || w == "a")
+        out.push(if small { w } else { std.text.join([cap_first(x) for x in w.split("-")], "-") })
+    }
+    std.text.join(out, " ")
+}
+
+test "a gem's name is written the way the trade site wants it" {
+    assert gem_name("  spark ") == "Spark" && gem_name("cast ON critical") == "Cast on Critical"
+    assert gem_name("ice-tipped arrows") == "Ice-Tipped Arrows" && gem_name("Ice-Tipped Arrows") == "Ice-Tipped Arrows" && gem_name("- a-") == "- A-"
+    assert gem_name("herald of ash") == "Herald of Ash" && gem_name("alchemist's  boon") == "Alchemist's Boon" && gem_name("") == ""
+}
+
+/// What making the gem yourself would cost: an uncut gem of that level.
+priv fn uncut_line(pb: PriceBook, level: i64) -> str {
+    let found: Vec<str> = []
+    for kind in ["Skill", "Spirit"] {
+        if pb.exchange("Uncut $kind Gem (Level $level)") is .Some(p) { found.push("$kind ${pb.fmt_price(p, 1.0)}") }
+    }
+    if found.is_empty() { "" } else { "Uncut gem, level $level: ${std.text.join(found, ", ")}" }
+}
+
+priv fn Lookup.level_typed(w: Lookup) -> i64 needs { WinUi } {
+    let n = to_int(std.num.parse_f64(trim_blanks(window_words(w.level))) ?? 0.0)
+    if n >= 1 && n <= 40 { n } else { 0 }
+}
+
+/// Starts a gem search from what's typed, unless the same one is already on its way.
+priv fn Lookup.search(mut w: Lookup, pb: PriceBook, league: str) -> LookupAsk needs { WinUi, WinCard } {
+    let name = gem_name(window_words(w.name))
+    let level = w.level_typed()
+    if name == "" || level == 0 {
+        w.said = if name == "" { "Type the skill's name." } else { "Type a level from 1 to 40." }
+        w.asked = ""
+        w.got = .None
+        w.waiting = false
+        w.fill(pb)
+        return .None
+    }
+    let url = gem_search(name, level, league)
+    if w.waiting && url == w.asked { return .None }
+    w.asked = url.clone()
+    w.asked_name = name
+    w.got = .None
+    w.waiting = true
+    w.said = "Asking the trade site..."
+    w.fill(pb)
+    .Search(url)
+}
+
+/// What the site said. An answer to an older search is dropped.
+pub fn Lookup.answer(mut w: Lookup, url: str, move m: Market, pb: PriceBook) needs { WinUi, WinCard } {
+    if url != w.asked { return }
+    w.waiting = false
+    w.said = if m.status == 400 { "The trade site has no gem called ${w.asked_name}. Check the spelling." }
+        else if m.trouble != "" { m.trouble.clone() }
+        else if m.rows.is_empty() { "None listed for sale right now." }
+        else { "" }
+    w.got = .Some(move m)
+    w.fill(pb)
+}
+
 pub fn Lookup.fill(w: Lookup, pb: PriceBook) needs { WinUi, WinCard } {
     let rows: Vec<Vec<Cell>> = []
-    for p in pb.search(window_words(w.words), 1000) {
-        rows.push([Cell { text: p.name.clone(), color: if p.base == "" { FG } else { rarity_color("Unique") } },
-            Cell { text: kind_of(p), color: DIM }, Cell { text: price_cell(pb, p), color: FG }])
+    let empty_words = ""
+    let hint: str = HINT
+    let linked = false
+    if w.gems {
+        if w.got is .Some(m) {
+            for l in by_price(m.rows.clone(), pb.div_ex(), pb.chaos_ex()) {
+                rows.push([Cell { text: l.gem.clone(), color: FG }, Cell { text: l.seller.clone(), color: DIM },
+                    Cell { text: "${short(l.amount)} ${l.coin}", color: GOLD }])
+            }
+            linked = m.status != 400
+        }
+        empty_words = if w.said == "" && w.got is .Some(_) { "Prices haven't loaded yet, so these can't be compared." } else if w.said == "" { "Type a skill's name and level, then press Enter." } else { w.said.clone() }
+        // an uncut skill or spirit gem can't be cut into a support
+        let support = if w.got is .Some(m) { m.rows.len() > 0 && m.rows[0].gem.starts_with(SUPPORT) } else { false }
+        hint = if support { "" } else { uncut_line(pb, w.level_typed()) }
+    } else {
+        for p in pb.search(window_words(w.words), 1000) {
+            rows.push([Cell { text: p.name.clone(), color: if p.base == "" { FG } else { rarity_color("Unique") } },
+                Cell { text: kind_of(p), color: DIM }, Cell { text: price_cell(pb, p), color: GOLD }])
+        }
+        // nothing loaded yet, or nothing matches
+        empty_words = no_prices(pb, NOTHING)
     }
     let empty = rows.is_empty()
-    w.f.fill(w.list, move rows, [], 2, true)
-    // nothing loaded yet, or nothing matches
-    let _ = WinUi.set_text(w.none, wide(no_prices(pb, NOTHING)))
+    // gems are cheapest first, the rest dearest first, and the arrow says which
+    w.f.fill(w.list, move rows, [], 2, !w.gems)
+    let _ = WinUi.set_text(w.none, wide(empty_words))
     let _ = WinCard.show(w.none, if empty { 5 } else { 0 })
     // on top of the empty list
     let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+    let _ = WinUi.set_text(w.hint, wide(hint))
+    let _ = WinCard.show(w.site, if linked { 5 } else { 0 })
 }
 
-pub fn Lookup.hear(mut w: Lookup, m: Msg, pb: PriceBook) -> LookupAsk needs { Gdi, WinUi, WinCard } {
+pub fn Lookup.hear(mut w: Lookup, m: Msg, pb: PriceBook, league: str) -> LookupAsk needs { Gdi, WinUi, WinCard } {
     if m.window != w.f.h { return .None }
     if m.what == UI_CLOSE {
         // while this window still has the keyboard, Windows lets it hand it on
@@ -85,7 +234,18 @@ pub fn Lookup.hear(mut w: Lookup, m: Msg, pb: PriceBook) -> LookupAsk needs { Gd
         w.f.close()
         return .Closed
     }
+    if m.what != UI_COMMAND { return .None }
+    let (id, what) = ((m.w & 65535).to_i32(), m.w >> 16)
     // 0x300: the typed words changed
-    if m.what == UI_COMMAND && (m.w & 65535).to_i32() == FIND && m.w >> 16 == 0x300 { w.fill(pb) }
+    if what == 0x300 && (id == FIND || id == GEM_LEVEL) { w.fill(pb) }
+    if what != 0 { return .None }
+    if id == TAB_ITEMS || id == TAB_GEMS {
+        w.choose(id == TAB_GEMS)
+        w.fill(pb)
+        w.type_in(if w.gems { w.name } else { w.words })
+    }
+    // 1: Enter in a field
+    if w.gems && (id == SEARCH_GEM || id == 1) { return w.search(pb, league) }
+    if id == SITE && w.asked != "" { return .Open(w.asked.clone()) }
     .None
 }

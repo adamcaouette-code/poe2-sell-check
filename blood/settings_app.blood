@@ -1,0 +1,34 @@
+/// Settings, the App settings tab: what's the same for every character.
+/// Its own controls have ids 215 to 219, 315 to 319 and 750 to 754.
+namespace sellcheck
+
+const ANIMATE: i32 = 215
+
+pub fn Settings.app_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    f.words("StashSage key (optional)", TAB_L, TAB_TOP, TAB_W, false)
+    let _ = f.edit(s.key, SAGE, p.at(TAB_L, TAB_TOP + 24.0, TAB_W, 34.0), true)
+    f.words("Adds prices for rares. Sends the item's text to StashSage.", TAB_L, TAB_TOP + 62.0, TAB_W, true)
+    let _ = f.link("How to get a free key", GET_KEY, Box { x: p.px(TAB_L) - 3, y: p.px(TAB_TOP + 82.0), w: p.px(140.0), h: p.px(18.0) })
+    f.words("Lowest price worth selling", TAB_L, TAB_TOP + 120.0, TAB_W, false)
+    let floor = f.combo(FLOOR, p.at(TAB_L, TAB_TOP + 144.0, TAB_W, 34.0), false)
+    let near: u64 = 0
+    for i in 0..FLOORS.len() {
+        combo_add(floor, "${FLOORS[i].to_i64()} exalted")
+        if (FLOORS[i] - s.c.min).abs() < (FLOORS[near] - s.c.min).abs() { near = i }
+    }
+    combo_choose(floor, near)
+    f.words("Card text size", TAB_R, TAB_TOP, TAB_W, false)
+    let size = f.combo(SIZE, p.at(TAB_R, TAB_TOP + 24.0, TAB_W, 34.0), false)
+    for x in ["Normal", "Large", "Larger"] { combo_add(size, x) }
+    combo_choose(size, std.num.min(2, s.c.text_size))
+    let _ = f.check("Start with Windows", BOOT, p.at(TAB_R, TAB_TOP + 76.0, TAB_W, 34.0), s.boot)
+    let _ = f.check("Animations", ANIMATE, p.at(TAB_R, TAB_TOP + 116.0, TAB_W, 34.0), s.c.animations)
+    f.words("Nothing is animated yet. This is for later.", TAB_R, TAB_TOP + 150.0, TAB_W, true)
+}
+
+/// Takes what this tab holds into `s.c`, besides what Settings read before there were tabs. What's wrong with it, or "".
+pub fn Settings.app_read(mut s: Settings) -> str needs { WinUi } {
+    s.c.animations = WinUi.send(s.child(ANIMATE), 0xF0, 0, 0) == 1
+    ""
+}

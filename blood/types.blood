@@ -69,6 +69,7 @@ pub struct Money {
 
 /// What the card says about an item. `Result` in the C#.
 pub struct Answer {
+    pub crest: str = ""
     pub tone: Tone = Tone.Low
     pub ex: f64 = 0.0
     /// Rates the price was made with, when they aren't the book's. 0 otherwise.
@@ -123,6 +124,11 @@ pub struct Answer {
     pub looked: i64 = 0
     /// The trade site hasn't been asked yet: a click on the card's listings row does it.
     pub unasked: bool = false
+    /// A line about you rather than the item, shown on the small card and the open one: what a leveling character should
+    /// do with it, or the wanted mod a waystone has. Nothing that redraws the card clears it. Empty otherwise.
+    pub mine: str = ""
+    /// Leveling up: you'd wear it, now or within a few levels, so it's never broken down. See `keep_for_you`.
+    pub wear: bool = false
     /// Something is still being asked for.
     pub loading: bool = false
     /// StashSage's own price, kept apart from whatever price the card ends up with.

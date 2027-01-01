@@ -68,6 +68,7 @@ pub fn decide(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         }
     }
     explain(mut r)
+    keep_for_you(mut r)
     final_check(mut r, pb, min)
 }
 

@@ -49,10 +49,25 @@ const SAGE: i32 = 350
 const LOOKS_FOR: i32 = 710
 const PROBLEM: i32 = 800
 const HIDE: i32 = 360
+const CHAR_RENAME: i32 = 105
+const CHAR_PICK: i32 = 305
+const CHAR_NEW: i32 = 103
+const CHAR_DELETE: i32 = 104
 /// Four totals, then four caps.
 const RES: i32 = 351
 const RES_SAID: i32 = 711
 const MOD_SEARCH: i32 = 359
+// The tabs. Places are unscaled: a tab has two columns, each TAB_W wide, or one of TAB_ALL.
+const TABS: [str; 6] = ["Keybindings", "Player settings", "Build", "App settings", "Resistances", "Waystones"]
+/// The first tab's button. The rest follow it.
+const TAB_BUTTON: i32 = 110
+const TAB_L: f64 = 24.0
+const TAB_R: f64 = 444.0
+const TAB_W: f64 = 392.0
+const TAB_ALL: f64 = 812.0
+/// Where a tab's own part starts, and how tall it may be.
+const TAB_TOP: f64 = 164.0
+const TAB_TALL: f64 = 380.0
 const RES_HOW: str = "Type all four and Compare warns when a swap drops one under its cap. Empty boxes leave it off."
 const FLOORS: [f64; 7] = [1.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0]
 /// Keys that can't check an item: the ones that go with others, Esc, Enter, C, Space and Tab.
@@ -65,7 +80,21 @@ pub enum SettingsAsk {
     Used
     Open(str)
     Saved
+    /// Only the character's name changed, and the window stays.
+    Renamed
+    /// Yes to deleting the character shown, with something on screen that can't be saved.
+    Delete
     Closed
+}
+
+/// What to do with the characters once what's on screen is saved.
+@derive(Copy, Eq, Show)
+pub enum CharEdit {
+    Keep
+    New
+    /// The place of the character picked from the list.
+    Pick(u64)
+    Delete
 }
 
 /// What Save should do about the typed resistances.
@@ -113,81 +142,238 @@ pub struct Settings {
     pub key: str
     pub boot: bool
     pub res: ResEdit = ResEdit.None
+    /// The place of the character shown.
+    priv on: u64 = 0
+    /// The character's name, and what was asked for besides saving.
+    pub name: str = ""
+    pub edit: CharEdit = CharEdit.Keep
+    /// What a new character is to be called.
+    pub new_name: str = ""
+    /// The small window for New character and Rename while it's open: none or one.
+    priv namer: Vec<NameWin> = []
+    /// Names the other characters have.
+    priv others: Vec<str> = []
     /// What the resistance boxes held when the window opened.
     priv shown: [str; 8] = ["", "", "", "", "75", "75", "75", "75"]
     priv names: Vec<str> = []
     priv wait: bool = false
+    /// Waiting for a level key: 1 for up, 2 for down, 0 for neither.
+    priv level_wait: u64 = 0
+    /// The tab showing, a place in TABS.
+    pub tab: u64 = 0
+    /// The lists: saved gear, the build's stats, the waystone mods you want, and the ones that kill you.
+    priv gear_list: u64 = 0
+    priv stat_list: u64 = 0
+    priv want_list: u64 = 0
     priv mod_list: u64 = 0
+    /// What the Build tab's removed stats belong to.
+    priv cut_for: CutFor = CutFor {}
     priv mods: Vec<WayMod> = []
     /// The mod on each row of the list.
     priv listed: Vec<str> = []
 }
 
+/// A character row, a tab for each kind, and Save at the bottom right. Each tab is built by its own file.
 pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Sell Check $VERSION", 1288.0, 624.0, false, 1288.0, 624.0, icon)
-    let (l, w) = (24.0f64, 382.0f64)
-    let r = l + w + 28.0
-    f.words("Button that checks an item (click it to change)", l, 62.0, w, false)
-    let _ = f.button("", KEY_BUTTON, p.at(l, 88.0, w, 36.0))
-    f.words("Pick one the game doesn't use, like a mouse side button.", l, 129.0, w, true)
-    f.words("League", l, 162.0, w, false)
-    let league = f.combo(LEAGUE, p.at(l, 186.0, w, 34.0), true)
-    let _ = WinUi.set_text(league, wide(c.league))
-    f.words("Lowest price worth selling", l, 232.0, w, false)
-    let floor = f.combo(FLOOR, p.at(l, 256.0, w, 34.0), false)
-    let near: u64 = 0
-    for i in 0..FLOORS.len() {
-        combo_add(floor, "${FLOORS[i].to_i64()} exalted")
-        if (FLOORS[i] - c.min).abs() < (FLOORS[near] - c.min).abs() { near = i }
+    let f = Frame.open(p, "Sell Check $VERSION", 860.0, 616.0, false, 860.0, 616.0, icon)
+    f.words("Character", TAB_L, 69.0, 84.0, false)
+    let _ = f.combo(CHAR_PICK, p.at(TAB_L + 88.0, 62.0, 250.0, 34.0), false)
+    let _ = f.button("New character", CHAR_NEW, p.at(376.0, 61.0, 160.0, 36.0))
+    let _ = f.button("Rename", CHAR_RENAME, p.at(544.0, 61.0, 120.0, 36.0))
+    let _ = f.button("Delete", CHAR_DELETE, p.at(672.0, 61.0, 110.0, 36.0))
+    let widths: [f64; 6] = [128.0, 156.0, 104.0, 140.0, 134.0, 130.0]
+    let x = TAB_L
+    for i in 0..TABS.len() {
+        let _ = f.button(TABS[i], TAB_BUTTON + i.to_i64().to_i32(), p.at(x, 112.0, widths[i], 34.0))
+        x += widths[i] + 4.0
     }
-    combo_choose(floor, near)
-    f.words("StashSage key (optional)", l, 302.0, w, false)
-    let _ = f.edit(key, SAGE, p.at(l, 326.0, w, 34.0), true)
-    f.words("Adds prices for rares. Sends the item's text to StashSage.", l, 364.0, w, true)
-    let _ = f.link("How to get a free key", GET_KEY, Box { x: p.px(l) - 3, y: p.px(384.0), w: p.px(140.0), h: p.px(18.0) })
-    // the right side: comparing gear
-    f.words("Build to compare your gear with", r, 62.0, w, false)
-    let _ = f.combo(BUILD, p.at(r, 88.0, w - 122.0, 34.0), false)
-    let _ = f.button("Import", IMPORT, p.at(r + w - 112.0, 87.0, 112.0, 36.0))
-    f.words("Import a guide's .build file, or a zip with several.", r, 129.0, w, true)
-    f.words("Stats it looks for, most important first", r, 162.0, w, false)
-    let _ = f.say("", LOOKS_FOR, p.at(r - 3.0, 188.0, w, 104.0), true)
-    f.words("What matters most to you", r, 302.0, w, false)
-    let focus = f.combo(FOCUS, p.at(r, 326.0, w, 34.0), false)
-    for x in ["What my build asks for", "More damage", "Staying alive"] { combo_add(focus, x) }
-    combo_choose(focus, match c.focus { .Build => 0, .Damage => 1, .Defence => 2 })
-    f.words("In the game, hold Ctrl and press your button to compare.", r, 364.0, w, true)
-    f.words("Your first of each is saved. For jewels, save your weakest.", r, 384.0, w, true)
-    // a third column: the character's resistances
-    let third = r + w + 28.0
-    f.words("Resistances on your sheet, before the cap", third, 62.0, 360.0, false)
-    for i in 0..4 {
-        let x = third + i.to_f64() * 92.0
-        f.words(["Fire", "Cold", "Lightning", "Chaos"][i], x, 88.0, 84.0, true)
-        let _ = f.edit("", RES + i.to_i32(), p.at(x, 108.0, 84.0, 34.0), false)
+    let _ = f.say("", PROBLEM, p.at(TAB_L - 3.0, 560.0, 640.0, 40.0), true)
+    let _ = f.button("Save", SAVE, p.at(TAB_L + TAB_ALL - 120.0, 562.0, 120.0, 36.0))
+    let s = Settings { f, c: c.clone(), key: key.clone(), boot }
+    for i in 0..TABS.len() {
+        s.f.start_page(i.to_i64())
+        match i {
+            0 => s.keys_tab()
+            1 => s.player_tab()
+            2 => s.build_tab()
+            3 => s.app_tab()
+            4 => s.resist_tab()
+            _ => s.way_tab()
+        }
     }
-    f.words("Your caps", third, 150.0, 360.0, true)
-    for i in 0..4 { let _ = f.edit("75", RES + 4 + i.to_i32(), p.at(third + i.to_f64() * 92.0, 170.0, 84.0, 34.0), false) }
-    let _ = f.say(RES_HOW, RES_SAID, p.at(third - 3.0, 210.0, 360.0, 57.0), true)
-    f.words("Waystone mods that kill your build. Click to tick.", third, 273.0, 420.0, false)
-    f.words("Search", third, 304.0, 56.0, true)
-    let _ = f.edit("", MOD_SEARCH, p.at(third + 60.0, 298.0, 360.0, 34.0), false)
-    let mod_list = f.list(p.at(third, 338.0, 420.0, 202.0), ["Kills me", "Waystone mod"], [21, 79], 99, false)
-    // a row for the app itself, under both sides
-    f.words("Card text size", l, 423.0, 140.0, false)
-    let size = f.combo(SIZE, p.at(l + 150.0, 416.0, w - 150.0, 34.0), false)
-    for x in ["Normal", "Large", "Larger"] { combo_add(size, x) }
-    combo_choose(size, std.num.min(2, c.text_size))
-    let _ = f.check("Start with Windows", BOOT, p.at(r, 416.0, w, 34.0), boot)
-    let _ = f.say("", PROBLEM, p.at(l - 3.0, 458.0, w, 44.0), true)
-    let _ = f.button("Save", SAVE, p.at(r + w - 120.0, 462.0, 120.0, 36.0))
-    f.words("Sellers to leave out of listings: your account name, and any others, separated by commas", l, 550.0, 800.0, false)
-    let _ = f.edit(c.hide, HIDE, p.at(l, 576.0, w * 2.0 + 28.0, 34.0), false)
-    let s = Settings { f, c: c.clone(), key: key.clone(), boot, mod_list }
+    s.f.start_page(-1)
     s.list_builds(builds, c.build)
     s.name_key()
+    s.show_tab(0)
     let _ = WinUi.focus(s.child(KEY_BUTTON))
     s
+}
+
+/// For a window opened again: the tab that was showing, with the keyboard on its button.
+pub fn Settings.back_to(mut s: Settings, n: u64) needs { WinUi, WinCard } {
+    if n == 0 { return }
+    s.show_tab(n)
+    let _ = WinUi.focus(s.child(TAB_BUTTON + n.to_i64().to_i32()))
+}
+
+/// Brought to the front, with the name window over it if that's open.
+pub fn Settings.front(s: Settings) needs { WinUi, WinCard } {
+    s.f.show()
+    if !s.namer.is_empty() { s.namer[0].f.show() }
+}
+
+/// Closes the window, and the name window with it.
+pub fn Settings.close(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    s.close_name()
+    s.f.close()
+}
+
+priv fn Settings.close_name(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    if s.namer.is_empty() { return }
+    // first, so Windows brings Settings back to the front
+    let _ = WinUi.enable(s.f.h, 1)
+    s.namer[0].f.close()
+    s.namer = []
+}
+
+priv fn Settings.ask_name(mut s: Settings, renaming: bool) needs { Gdi, WinUi, WinCard } {
+    if !renaming {
+        if s.others.len() + 1 >= CHARACTERS { return s.write(PROBLEM, "No room for more characters.") }
+        // Create saves this window too, so what's wrong with it is said before a name is typed
+        if !s.ready() { return }
+    }
+    s.write(PROBLEM, "")
+    s.namer = [NameWin.open(s.f.p, s.f.h, renaming, if renaming { s.name.clone() } else { "" })]
+}
+
+/// A message for the name window.
+priv fn Settings.name_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    match s.namer[0].hear(m) {
+        .None => {}
+        .Cancel => s.close_name(),
+        .Ok(typed) => {
+            let renaming = s.namer[0].renaming
+            if renaming && typed == s.name {
+                s.close_name()
+                return .Used
+            }
+            let taken = s.others.clone()
+            if !renaming { taken.push(s.name.clone()) }
+            let wrong = name_wrong(taken, typed)
+            if wrong != "" {
+                s.namer[0].wrong(wrong)
+                return .Used
+            }
+            s.close_name()
+            if !renaming {
+                s.new_name = typed.clone()
+                return s.done(CharEdit.New)
+            }
+            let all: Vec<str> = []
+            for i in 0..=s.others.len() {
+                if i == s.on { all.push(typed.clone()) }
+                if i < s.others.len() { all.push(s.others[i].clone()) }
+            }
+            s.show_character(all, s.on)
+            s.write(PROBLEM, "Renamed to $typed.")
+            return .Renamed
+        }
+    }
+    .Used
+}
+
+pub fn Settings.show_tab(mut s: Settings, n: u64) needs { WinUi, WinCard } {
+    s.tab = n
+    // what's typed on another tab mustn't become the check button
+    if s.wait && n != 0 { s.stop_check_wait() }
+    s.f.show_page(n.to_i64(), s.child(TAB_BUTTON + n.to_i64().to_i32()))
+}
+
+/// Takes what each tab holds. The first thing that's wrong, with its tab shown, or "".
+priv fn Settings.read_tabs(mut s: Settings) -> str needs { WinUi, WinCard } {
+    let said: [(u64, str); 3] = [(0, s.keys_read()), (1, s.player_read()), (3, s.app_read())]
+    for x in said {
+        if x.1 == "" { continue }
+        s.show_tab(x.0)
+        return x.1.clone()
+    }
+    ""
+}
+
+/// Each tab's own file hears the message first.
+priv fn Settings.tabs_hear(mut s: Settings, m: Msg, builds: Builds) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if m.what == UI_COMMAND && m.w >> 16 == 0 {
+        let n = (m.w & 65535).to_i32() - TAB_BUTTON
+        if n >= 0 && n < TABS.len().to_i64().to_i32() {
+            s.show_tab(n.to_u64())
+            // its words may depend on what the other tabs hold
+            let _ = s.player_hear(m)
+            return .Used
+        }
+    }
+    for i in 0..TABS.len() {
+        let said = match i {
+            0 => s.keys_hear(m)
+            1 => s.player_hear(m)
+            2 => s.build_hear(m, builds)
+            5 => s.way_hear(m)
+            _ => SettingsAsk.None
+        }
+        if said != SettingsAsk.None { return said }
+    }
+    .None
+}
+
+/// Whose settings these are.
+pub fn Settings.show_character(mut s: Settings, names: Vec<str>, on: u64) needs { WinUi, WinCard } {
+    let others: Vec<str> = []
+    for i in 0..names.len() { if i != on { others.push(names[i].clone()) } }
+    s.others = others
+    s.on = on
+    s.name = names[on].clone()
+    let pick = s.child(CHAR_PICK)
+    combo_clear(pick)
+    for x in names { combo_add(pick, x) }
+    combo_choose(pick, on)
+}
+
+/// Takes what's on screen. False, and says so, if something has to be fixed first.
+priv fn Settings.ready(mut s: Settings) -> bool needs { WinUi, WinCard } {
+    let p = s.problem()
+    if p == "" { p = s.read_tabs() }
+    s.write(PROBLEM, p)
+    p == ""
+}
+
+/// Saves what's on screen and closes, unless something has to be fixed first.
+priv fn Settings.done(mut s: Settings, edit: CharEdit) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    s.edit = edit
+    if !s.ready() {
+        combo_choose(s.child(CHAR_PICK), s.on)
+        return .None
+    }
+    s.f.close()
+    .Saved
+}
+
+/// Another character, picked here or in the menu by the clock. Nothing happens while a name is being typed.
+pub fn Settings.pick(mut s: Settings, at: u64) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if at == s.on || !s.namer.is_empty() { .None } else { s.done(CharEdit.Pick(at)) }
+}
+
+/// Keys that would change a closed list: arrows, Page Up and the like, and what names are typed with.
+priv fn opens_list(key: u64) -> bool { (key >= 32 && key <= 40) || (key >= 48 && key <= 90) || (key >= 96 && key <= 111) || (key >= 186 && key <= 226) }
+
+/// Picking a character saves and switches, so a key only opens the list and the wheel does nothing until it's open.
+/// True if this message was about that.
+priv fn Settings.hold_pick(s: Settings, m: Msg) -> bool needs { WinUi } {
+    let pick = s.child(CHAR_PICK)
+    if m.window != pick || WinUi.send(pick, 0x157, 0, 0) != 0 { return false }
+    if m.what == 0x100 && opens_list(m.w) {
+        let _ = WinUi.send(pick, 0x14F, 1, 0)
+        return true
+    }
+    m.what == 0x20A
 }
 
 /// A swap made while the window is open: the boxes you haven't touched follow it, so Save doesn't put old numbers back.
@@ -221,23 +407,23 @@ pub fn Settings.show_totals(mut s: Settings, now: Option<[f64; 4]>, kept: Option
     s.write(RES_SAID, "Entered ${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}. Enter them again if your passives change. Gear you save or swap is worked in.")
 }
 
-priv fn Paint.at(p: Paint, x: f64, y: f64, w: f64, h: f64) -> Box { Box { x: p.px(x), y: p.px(y), w: p.px(w), h: p.px(h) } }
+pub fn Paint.at(p: Paint, x: f64, y: f64, w: f64, h: f64) -> Box { Box { x: p.px(x), y: p.px(y), w: p.px(w), h: p.px(h) } }
 /// Dim words are small print.
-priv fn Frame.words(f: Frame, text: str, x: f64, y: f64, w: f64, small: bool) needs { WinUi, WinCard, Gdi } {
+pub fn Frame.words(f: Frame, text: str, x: f64, y: f64, w: f64, small: bool) needs { WinUi, WinCard, Gdi } {
     let _ = f.say(text, if small { ID_DIM } else { ID_WORDS }, Box { x: f.p.px(x) - 3, y: f.p.px(y), w: f.p.px(w) + 3, h: f.p.px(if small { 19.0 } else { 23.0 }) }, small)
 }
-priv fn Settings.child(s: Settings, id: i32) -> u64 needs { WinUi } { WinUi.child(s.f.h, id) }
-priv fn Settings.write(s: Settings, id: i32, text: str) needs { WinUi } {
+pub fn Settings.child(s: Settings, id: i32) -> u64 needs { WinUi } { WinUi.child(s.f.h, id) }
+pub fn Settings.write(s: Settings, id: i32, text: str) needs { WinUi } {
     let _ = WinUi.set_text(s.child(id), wide(text))
     let _ = WinUi.redraw(s.child(id), 0, 1)
 }
 
-priv fn Settings.name_key(s: Settings) needs { WinUi } {
+pub fn Settings.name_key(s: Settings) needs { WinUi } {
     s.write(KEY_BUTTON, if s.wait { "Press a key or mouse button now..." } else if s.c.trigger == "" { "Click here, then press your button" } else { nice_trigger(s.c.trigger) })
     s.write(PROBLEM, "")
 }
 
-priv fn Settings.list_builds(s: Settings, b: Builds, pick: str) needs { WinUi, WinCard } {
+pub fn Settings.list_builds(mut s: Settings, b: Builds, pick: str) needs { WinUi, WinCard } {
     let h = s.child(BUILD)
     combo_clear(h)
     combo_add(h, "None")
@@ -247,14 +433,7 @@ priv fn Settings.list_builds(s: Settings, b: Builds, pick: str) needs { WinUi, W
         if at == 0 && b.all[i].name == pick { at = i + 1 }
     }
     combo_choose(h, at)
-    s.show_stats(b)
-}
-
-priv fn Settings.show_stats(s: Settings, b: Builds) needs { WinUi } {
-    let i = combo_at(s.child(BUILD))
-    if i <= 0 { return s.write(LOOKS_FOR, "Pick or import a build to see its stats here. Without one, all useful stats count the same.") }
-    let top = b.all[i.to_u64() - 1].top()
-    s.write(LOOKS_FOR, std.text.join(top[..std.num.min(16, top.len())].to_vec(), ", "))
+    s.fill_stats(b)
 }
 
 /// The list of leagues came in, or it didn't and `names` is empty.
@@ -274,20 +453,20 @@ pub fn Settings.leagues(mut s: Settings, names: Vec<str>) needs { WinUi, WinCard
 }
 
 /// What still has to be fixed before saving, or "".
-priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
+pub fn Settings.problem(mut s: Settings) -> str needs { WinUi, WinCard } {
     let league = trim_blanks(window_words(s.child(LEAGUE)))
     let key = trim_blanks(window_words(s.child(SAGE)))
-    if s.c.trigger == "" { return "Choose a button first." }
-    if league == "" || !league_ok(league) { return "Choose your league." }
-    if key != "" && !key_ok(key) { return "That StashSage key doesn't look right. Paste it again." }
+    if s.c.trigger == "" { return s.wrong_on(0, "Choose a button first.") }
+    if league == "" || !league_ok(league) { return s.wrong_on(1, "Choose your league.") }
+    if key != "" && !key_ok(key) { return s.wrong_on(3, "That StashSage key doesn't look right. Paste it again.") }
     // if the list couldn't be loaded, there's nothing to compare with
     if !s.names.is_empty() {
-        let .Some(hit) = s.names.find({ x => std.text.lower(x) == std.text.lower(league) }) else { return "That league isn't on poe.ninja. Pick yours from the list." }
+        let .Some(hit) = s.names.find({ x => std.text.lower(x) == std.text.lower(league) }) else { return s.wrong_on(1, "That league isn't on poe.ninja. Pick yours from the list.") }
         league = hit.clone()
     }
     s.c.league = league
     let hide = trim_blanks(window_words(s.child(HIDE)))
-    if !names_ok(hide) { return "That list of sellers is too long." }
+    if !names_ok(hide) { return s.wrong_on(2, "That list of sellers is too long.") }
     s.c.hide = hide
     s.key = key
     s.c.min = FLOORS[std.num.max(0, combo_at(s.child(FLOOR))).to_u64()]
@@ -297,10 +476,17 @@ priv fn Settings.problem(mut s: Settings) -> str needs { WinUi } {
     s.boot = WinUi.send(s.child(BOOT), 0xF0, 0, 0) == 1
     let (wrong, edit) = read_res(s.shown, s.typed())
     s.res = edit
+    if wrong != "" { s.show_tab(4) }
     wrong
 }
 
-priv fn Settings.caught(mut s: Settings, trigger: str) needs { WinUi } {
+/// The tab the problem is on, shown before it's said.
+priv fn Settings.wrong_on(mut s: Settings, tab: u64, text: str) -> str needs { WinUi, WinCard } {
+    s.show_tab(tab)
+    text.clone()
+}
+
+pub fn Settings.caught(mut s: Settings, trigger: str) needs { WinUi } {
     s.c.trigger = trigger.clone()
     s.wait = false
     s.name_key()
@@ -325,51 +511,25 @@ priv fn Settings.catch_button(mut s: Settings, m: Msg) -> bool needs { WinUi, Wi
 }
 
 /// Takes a message meant for this window.
-/// The waystone mods there are to tick.
-pub fn Settings.show_mods(mut s: Settings, move mods: Vec<WayMod>) needs { WinUi } {
-    s.mods = mods
-    s.find_mods()
-}
-
-/// The mods that match what's typed, ticked ones first.
-priv fn Settings.find_mods(mut s: Settings) needs { WinUi } {
-    let want = std.text.lower(trim_blanks(window_words(s.child(MOD_SEARCH))))
-    let on = ticked_ids(s.c.danger)
-    let ids: Vec<str> = []
-    for first in [true, false] {
-        for m in s.mods { if on.contains(m.id) == first && std.text.lower(m.label).contains(want) { ids.push(m.id.clone()) } }
-    }
-    s.listed = ids
-    s.draw_mods([])
-}
-
-priv fn Settings.draw_mods(s: Settings, keep: Vec<u64>) needs { WinUi } {
-    let on = ticked_ids(s.c.danger)
-    let rows: Vec<Vec<Cell>> = []
-    for id in s.listed {
-        let label = s.mods.find({ m => m.id == id })
-        rows.push([Cell { text: if on.contains(id) { "✓ yes" } else { "" }, color: FG }, Cell { text: if label is .Some(m) { m.label.clone() } else { "" }, color: FG }])
-    }
-    s.f.fill(s.mod_list, move rows, keep, 99, false)
-}
-
 pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> SettingsAsk needs { Gdi, WinUi, WinCard, WinFiles, std.sys.Fs } {
+    if !s.namer.is_empty() && (m.window == s.namer[0].f.h || WinUi.root(m.window, 2) == s.namer[0].f.h) { return s.name_hear(m) }
     if WinUi.root(m.window, 2) != s.f.h { return .None }
     if s.wait && s.catch_button(m) { return .Used }
+    if s.level_wait != 0 && s.catch_level(m) { return .Used }
+    if s.hold_pick(m) { return .Used }
     if m.window != s.f.h { return .None }
     if m.what == UI_CLOSE {
-        s.f.close()
+        s.close()
         return .Closed
     }
-    if m.what == UI_LIST && m.w == LIST_CLICKED && m.l < s.listed.len() {
-        // the rows stay where they are, so the next click lands where it looks
-        s.c.danger = toggle_mod(s.c.danger, s.listed[m.l], s.mods)
-        s.draw_mods([m.l])
-    }
+    let said = s.tabs_hear(m, builds)
+    if said != SettingsAsk.None { return said }
     if m.what != UI_COMMAND { return .None }
     let what = (m.w & 65535).to_i32()
-    if what == MOD_SEARCH && m.w >> 16 == 0x300 { s.find_mods() }
-    if what == BUILD && m.w >> 16 == 1 { s.show_stats(builds) }
+    if what == BUILD && m.w >> 16 == 1 { s.fill_stats(builds) }
+    // 9: a name was chosen. 10: the list was left without choosing. Moving through it does nothing.
+    if what == CHAR_PICK && m.w >> 16 == 9 { return s.pick(std.num.max(0, combo_at(s.child(CHAR_PICK))).to_u64()) }
+    if what == CHAR_PICK && m.w >> 16 == 10 { combo_choose(s.child(CHAR_PICK), s.on) }
     if what >= ID_COMBO || m.w >> 16 != 0 { return .None }
     match what {
         100 => {
@@ -379,20 +539,26 @@ pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> 
         101 => s.import(mut builds, t),
         250 => return .Open(SAGE_HELP),
         // Enter saves too: Windows calls that button 1
-        102 | 1 => {
-            let p = s.problem()
-            s.write(PROBLEM, p)
-            if p == "" {
-                s.f.close()
-                return .Saved
+        102 | 1 => return s.done(CharEdit.Keep),
+        103 => s.ask_name(false),
+        // what's on screen is saved first, as the key and league aren't only this character's. Half-typed fields don't stop it.
+        104 => {
+            if s.others.is_empty() { s.write(PROBLEM, "You need at least one character.") }
+            // Yes and No, with No chosen
+            else if WinUi.ask(s.f.h, wide("Are you sure?\nDelete ${s.name}"), wide("PoE2 Sell Check"), 0x134) == 6 {
+                let tab = s.tab
+                if s.done(CharEdit.Delete) == SettingsAsk.Saved { return .Saved }
+                s.tab = tab
+                return .Delete
             }
         }
+        105 => s.ask_name(true),
         _ => {}
     }
     .None
 }
 
-priv fn Settings.import(s: Settings, mut b: Builds, t: Tables) needs { WinUi, WinCard, WinFiles, std.sys.Fs } {
+priv fn Settings.import(mut s: Settings, mut b: Builds, t: Tables) needs { WinUi, WinCard, WinFiles, std.sys.Fs } {
     let files = pick_files(s.f.h)
     if files.is_empty() { return }
     let (got, problem) = b.import_files(t, files)
@@ -471,4 +637,9 @@ test "typed resistances are read, and only what changed is saved" {
     for bad in [["75", "", "", "", "75", "75", "75", "75"], ["75", "x", "40", "0", "75", "75", "75", "75"], ["75", "7.5", "40", "0", "75", "75", "75", "75"], ["75", "70", "40", "0", "95", "75", "75", "75"]] {
         assert read_res(shown, bad).0 != ""
     }
+}
+
+test "keys that would change the character open the list instead, and Tab, Enter, Esc and F4 are left alone" {
+    for key in [38u64, 40, 33, 36, 77, 49, 97, 188] { assert opens_list(key) }
+    for key in [9u64, 13, 27, 16, 17, 18, 115] { assert !opens_list(key) }
 }

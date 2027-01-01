@@ -1,0 +1,125 @@
+/// Keys you can change: what has to be held, and a key or a turn of the mouse wheel.
+namespace sellcheck
+
+// Windows' own numbers for what's held with a key.
+pub const WITH_ALT: u32 = 1
+pub const WITH_CTRL: u32 = 2
+pub const WITH_SHIFT: u32 = 4
+
+/// Saved as "Ctrl+WheelUp", "Ctrl+Shift+WheelDown" or "Ctrl+Key:F5".
+@derive(Copy, Eq, Show)
+pub struct Bind {
+    pub mods: u32 = 0
+    /// 1 for up, -1 for down, 0 if it's a key.
+    pub wheel: i64 = 0
+    /// Windows' number for the key, or 0.
+    pub key: i64 = 0
+}
+
+/// Nothing for what this program wouldn't have written itself. The wheel alone belongs to the game.
+pub fn Bind.read(s: str) -> Option<Bind> {
+    let b = Bind {}
+    let rest = s.clone()
+    for m in [("Ctrl+", WITH_CTRL), ("Alt+", WITH_ALT), ("Shift+", WITH_SHIFT)] {
+        if rest.starts_with(m.0) {
+            b.mods |= m.1
+            rest = rest[m.0.len()..].clone()
+        }
+    }
+    if rest == "WheelUp" || rest == "WheelDown" {
+        if b.mods == 0 { return .None }
+        b.wheel = if rest == "WheelUp" { 1 } else { -1 }
+        return .Some(b)
+    }
+    if rest.len() >= 40 { return .None }
+    b.key = key_code(rest)
+    if b.key > 0 { .Some(b) } else { .None }
+}
+
+priv fn Bind.held(b: Bind, between: str) -> str {
+    let s = ""
+    for m in [("Ctrl", WITH_CTRL), ("Alt", WITH_ALT), ("Shift", WITH_SHIFT)] { if b.mods & m.1 != 0 { s.push("${m.0}$between") } }
+    s
+}
+
+/// The way settings files have it. `read` takes it back.
+pub fn Bind.text(b: Bind) -> str { "${b.held("+")}${if b.wheel > 0 { "WheelUp" } else if b.wheel < 0 { "WheelDown" } else { "Key:${key_name(b.key)}" }}" }
+
+/// For people: "Ctrl + scroll up".
+pub fn Bind.nice(b: Bind) -> str { "${b.held(" + ")}${if b.wheel > 0 { "scroll up" } else if b.wheel < 0 { "scroll down" } else { key_words(key_name(b.key)) }}" }
+
+/// Why these can't be used together, or "". The check button alone and with Ctrl is taken already.
+pub fn keys_clash(trigger: str, up: str, down: str) -> str {
+    let code = key_code(trigger)
+    let all: Vec<Bind> = []
+    for s in [up.clone(), down.clone()] {
+        let b = Bind.read(s) ?? { return "Choose the keys that change your level." }
+        if b.key > 0 && b.key == code && (b.mods == 0 || b.mods == WITH_CTRL) { return "Your check button already uses ${b.nice()}." }
+        all.push(b)
+    }
+    if all[0] == all[1] { "Level up and level down need different keys." } else { "" }
+}
+
+/// What came of a key or a turn of the wheel while a level key was awaited.
+@derive(Eq, Show)
+pub enum Heard {
+    Wait
+    Cancel
+    Take(Bind)
+    No(str)
+}
+
+/// `what` and `w` are the message's (0x20A is the wheel), `mods` what is held, `which` 1 for level up and 2 for down.
+pub fn level_heard(what: u32, w: u64, mods: u32, which: u64, trigger: str, up: str, down: str) -> Heard {
+    let b = Bind { mods }
+    if what == 0x20A {
+        // the turn is signed, and Ctrl and Shift come with it
+        let turn = (w >> 16) & 65535
+        if turn == 0 { return .Wait }
+        b.wheel = if turn < 32768 { 1 } else { -1 }
+        b.mods = (mods & WITH_ALT) | (if w & 8 != 0 { WITH_CTRL } else { 0 }) | (if w & 4 != 0 { WITH_SHIFT } else { 0 })
+        if b.mods == 0 { return .No("The wheel alone is the game's. Hold Ctrl, Alt or Shift with it.") }
+    } else {
+        if w == 27 { return .Cancel }
+        if w >= 16 && w <= 18 { return .Wait }
+        b.key = (w & 65535).to_i64()
+        if std.slice.any(BAD_KEYS, { k => k == w }) || key_name(b.key) == "" { return .No("That key can't be used. Try another.") }
+        if w == 115 && mods & WITH_ALT != 0 { return .No("Alt + F4 closes windows. Try another.") }
+        // a level key is taken from the whole game, so what you type a chat message with has to stay free: Backspace, the
+        // arrows, Delete, digits, letters, the number pad and the signs. Shift types too.
+        let typed = w == 8 || (w >= 37 && w <= 40) || w == 46 || (w >= 48 && w <= 57) || (w >= 65 && w <= 90) || (w >= 96 && w <= 111) || (w >= 186 && w <= 192) || (w >= 219 && w <= 226)
+        if typed && mods & (WITH_CTRL | WITH_ALT) == 0 { return .No("You need that key to type. Hold Ctrl or Alt with it.") }
+    }
+    let wrong = keys_clash(trigger, if which == 1 { b.text() } else { up.clone() }, if which == 2 { b.text() } else { down.clone() })
+    if wrong == "" { .Take(b) } else { .No(wrong) }
+}
+
+test "a pressed key or a turned wheel becomes a level key, or says why not" {
+    let (u, d) = ("Ctrl+WheelUp", "Ctrl+WheelDown")
+    let (away, toward) = (120u64 << 16, 65416u64 << 16)
+    assert level_heard(0x20A, away | 8, 0, 1, "Key:F5", "Key:F6", d) == Heard.Take(Bind { mods: WITH_CTRL, wheel: 1 })
+    assert level_heard(0x20A, toward | 8, 0, 2, "Key:F5", u, "Key:F6") == Heard.Take(Bind { mods: WITH_CTRL, wheel: -1 })
+    assert level_heard(0x20A, away, 0, 1, "Key:F5", u, d) is .No(_)
+    assert level_heard(0x100, 65, 0, 1, "Key:F5", u, d) is .No(_)
+    for w in [65u64, 188, 37, 8, 111] {
+        for mods in [0u32, WITH_SHIFT] { assert level_heard(0x100, w, mods, 1, "Key:F5", u, d) is .No(_) }
+        assert level_heard(0x104, w, WITH_ALT, 1, "Key:F5", u, d) == Heard.Take(Bind { mods: WITH_ALT, key: w.to_i64() })
+    }
+    assert level_heard(0x104, 115, WITH_ALT, 1, "Key:F5", u, d) is .No(_)
+    assert level_heard(0x100, 34, WITH_CTRL, 1, "Key:F5", u, d) == Heard.Take(Bind { mods: WITH_CTRL, key: 34 })
+    assert level_heard(0x100, 116, 0, 1, "Key:F8", u, d) == Heard.Take(Bind { key: 116 })
+    assert level_heard(0x100, 116, WITH_CTRL, 1, "Key:F5", u, d) == Heard.No("Your check button already uses Ctrl + F5.")
+    assert level_heard(0x20A, away | 8, 0, 2, "Key:F5", u, d) is .No(_)
+    assert level_heard(0x100, 27, 0, 1, "Key:F5", u, d) == Heard.Cancel && level_heard(0x100, 17, WITH_CTRL, 1, "Key:F5", u, d) == Heard.Wait
+    assert level_heard(0x100, 13, 0, 1, "Key:F5", u, d) is .No(_)
+}
+
+test "level keys are read, written and named, and the wheel alone is refused" {
+    for s in ["Ctrl+WheelUp", "Ctrl+Shift+WheelDown", "Ctrl+Alt+Shift+Key:F5", "Key:PageUp"] { assert Bind.read(s).get()?.text() == s }
+    for bad in ["", "WheelUp", "Ctrl+", "Ctrl+Key:C", "Shift+Ctrl+WheelUp", "Ctrl+Mouse:1", "Ctrl+Key:nope"] { assert Bind.read(bad).is_none() }
+    assert Bind.read("Ctrl+WheelUp").get()? == Bind { mods: 2, wheel: 1, key: 0 } && Bind.read("Ctrl+WheelDown").get()?.nice() == "Ctrl + scroll down"
+    assert Bind { mods: WITH_CTRL, key: 34 }.nice() == "Ctrl + Page Down" && Bind { mods: WITH_CTRL, key: 49 }.nice() == "Ctrl + 1"
+    assert keys_clash("Key:F5", "Ctrl+WheelUp", "Ctrl+WheelDown") == ""
+    assert keys_clash("Key:F5", "Ctrl+Key:F5", "Ctrl+WheelDown") != "" && keys_clash("Key:F5", "Alt+Key:F5", "Ctrl+WheelDown") == ""
+    assert keys_clash("Mouse:1", "Ctrl+WheelUp", "Ctrl+WheelUp") != ""
+}

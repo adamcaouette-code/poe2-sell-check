@@ -28,7 +28,32 @@ pub struct Config {
     pub danger: str = ""
     /// Sellers whose listings are ignored, your own among them, separated by commas.
     pub hide: str = ""
+    /// The keys that change your level, as `Bind.read` takes them.
+    pub level_up: str = "Ctrl+WheelUp"
+    pub level_down: str = "Ctrl+WheelDown"
+    /// Nothing moves yet: for when there are animations.
+    pub animations: bool = true
+    // ---- These belong to the character being played, as build, focus and danger do. Roster keeps everyone's. ----
+    /// One of CLASSES, or "" if not picked.
+    pub class: str = ""
+    /// 1 to 100.
+    pub level: i64 = 1
+    /// "Leveling up": judge gear by what this level needs.
+    pub leveling: bool = false
+    /// Stats taken off the build's list, by the names `Build.top` gives them, separated by commas.
+    pub cut: str = ""
+    /// Ids of the waystone mods you want, separated by commas. One is never in `danger` too.
+    pub prefer: str = ""
 }
+
+pub const MAX_LEVEL: i64 = 100
+/// A level a file or a box may hold, or nothing.
+pub fn read_level(s: str) -> Option<i64> {
+    let n = whole_number(s) ?? { return .None }
+    if n < 1 || n > MAX_LEVEL { .None } else { .Some(n) }
+}
+/// Every stat of a guide fits.
+pub fn cut_ok(s: str) -> bool { s.len() <= 4000 && !has_control(s) }
 
 /// Windows' number for a key a setting names, or 0.
 pub fn key_code(trigger: str) -> i64 {
@@ -78,6 +103,14 @@ pub fn Config.read(l: Vec<str>) -> Config {
             "budget" => if float(v) is .Some(n) { if n >= 0.0 && n <= 1000000.0 { c.budget = n } }
             "danger" => c.danger = v.clone()
             "hide" => if names_ok(v) { c.hide = v }
+            "levelup" => if Bind.read(v).is_some() { c.level_up = v }
+            "leveldown" => if Bind.read(v).is_some() { c.level_down = v }
+            "animations" => if v == "off" { c.animations = false }
+            "class" => if class_ok(v) { c.class = v }
+            "level" => c.level = read_level(v) ?? c.level
+            "leveling" => if v == "on" { c.leveling = true }
+            "cut" => if cut_ok(v) { c.cut = v }
+            "prefer" => c.prefer = v.clone()
             "budgetunit" => if v == "divine" { c.budget_unit = v }
             "textsize" => if v == "1" { c.text_size = 1 } else if v == "2" { c.text_size = 2 }
             "focus" => if v == "Damage" { c.focus = Focus.Damage } else if v == "Defence" { c.focus = Focus.Defence }
@@ -85,6 +118,7 @@ pub fn Config.read(l: Vec<str>) -> Config {
             _ => {}
         }
     }
+    c.prefer = without_ids(c.prefer, c.danger)
     c
 }
 
@@ -92,10 +126,27 @@ pub fn Config.load(path: str) -> Config needs { std.sys.Fs } { Config.read(lines
 
 pub fn Config.lines_out(c: Config) -> Vec<str> {
     let focus = match c.focus { .Build => "Build", .Damage => "Damage", .Defence => "Defence" }
-    ["trigger=${c.trigger}", "league=${c.league}", "stashsage=${c.locked}", "min=${fmt(c.min, 15, false)}", "build=${c.build}", "focus=$focus", "textsize=${c.text_size}", "budget=${fmt(c.budget, 15, false)}", "budgetunit=${c.budget_unit}", "danger=${c.danger}", "hide=${c.hide}"]
+    ["trigger=${c.trigger}", "league=${c.league}", "stashsage=${c.locked}", "min=${fmt(c.min, 15, false)}", "build=${c.build}", "focus=$focus", "textsize=${c.text_size}", "budget=${fmt(c.budget, 15, false)}", "budgetunit=${c.budget_unit}", "danger=${c.danger}", "hide=${c.hide}",
+        "levelup=${c.level_up}", "leveldown=${c.level_down}", "animations=${if c.animations { "on" } else { "off" }}", "class=${c.class}", "level=${c.level}", "leveling=${if c.leveling { "on" } else { "off" }}",
+        "cut=${c.cut}", "prefer=${c.prefer}"]
 }
 
 pub fn Config.save(c: Config, path: str) -> bool needs { std.sys.Fs } { save_lines(path, c.lines_out()) }
+
+/// A key's name for people. Settings files keep .NET's.
+/// ponytail: Oem1 to Oem8 differ by keyboard, so they keep their code names. GetKeyNameText would know them.
+pub fn key_words(name: str) -> str {
+    match name {
+        "Next" => "Page Down"
+        "PageUp" => "Page Up"
+        "Back" => "Backspace"
+        "Oemcomma" => "Comma"
+        "OemPeriod" => "Period"
+        "OemMinus" => "Minus"
+        "Oemplus" => "Plus"
+        _ => if name.len() == 2 && name.starts_with("D") { name[1..].clone() } else { name.clone() }
+    }
+}
 
 /// The button's name for people.
 pub fn nice_trigger(s: str) -> str {
@@ -103,13 +154,14 @@ pub fn nice_trigger(s: str) -> str {
         "Mouse:1" => "Mouse side button (back)"
         "Mouse:2" => "Mouse side button (forward)"
         "Mouse:M" => "Middle mouse button"
-        _ => if s.starts_with("Key:") { s[4..].clone() } else { "none" }
+        _ => if s.starts_with("Key:") { key_words(s[4..].clone()) } else { "none" }
     }
 }
 
 test "only settings this program could have written are used" {
     for good in ["Mouse:1", "Mouse:2", "Mouse:M", "Key:F5", "Key:Insert", "Key:NumPad0", "Key:OemMinus", "Key:D5"] { assert trigger_ok(good) }
     for bad in ["", "Mouse:3", "Key:", "Key:C", "Key:ControlKey", "Key:Escape", "Key:65", "Key:F5, Shift", "Key:nope", "x"] { assert !trigger_ok(bad) }
+    assert nice_trigger("Key:Next") == "Page Down" && nice_trigger("Key:D1") == "1" && nice_trigger("Key:D") == "D" && nice_trigger("Key:F5") == "F5"
     assert key_code("Key:F5") == 116 && key_name(116) == "F5" && key_name(9999) == ""
     let old = Config.read(["trigger=Key:F5", "league=Conquerors of Wraeclast", "stashsage=abc", "min=25"])
     assert old.trigger == "Key:F5" && old.league == "Conquerors of Wraeclast" && old.locked == "abc" && old.min == 25.0
@@ -117,4 +169,16 @@ test "only settings this program could have written are used" {
     assert junk.trigger == "" && junk.league == "" && junk.min == 10.0 && junk.text_size == 0
     let again = Config.read(old.lines_out())
     assert again.lines_out() == old.lines_out()
+}
+
+test "leveling settings are kept, and an old or damaged file gets the usual ones" {
+    let old = Config.read(["trigger=Key:F5", "danger=1,4"])
+    assert old.level == 1 && old.class == "" && !old.leveling && old.animations && old.level_up == "Ctrl+WheelUp" && old.level_down == "Ctrl+WheelDown"
+    let c = Config { class: "Witch", level: 24, leveling: true, animations: false, cut: "mana,life", prefer: "7", level_up: "Ctrl+Key:PageUp" }
+    let again = Config.read(c.lines_out())
+    assert again.lines_out() == c.lines_out() && again.level == 24 && again.class == "Witch" && again.leveling && !again.animations
+    let junk = Config.read(["class=Wizard", "level=0", "level=101", "level=x", "levelup=WheelUp", "danger=1,4", "prefer=4,7"])
+    assert junk.class == "" && junk.level == 1 && junk.level_up == "Ctrl+WheelUp"
+    // a mod in both lists kills you
+    assert junk.prefer == "7"
 }

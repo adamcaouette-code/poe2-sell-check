@@ -1,11 +1,15 @@
-/// MouseWatch.cs. Only the configured button goes to the app.
+/// MouseWatch.cs. Only the configured button goes to the app, and the wheel while your level keys are held in the game.
 namespace sellcheck
 
 pub const MOUSE_PRESS: u32 = 0x801f
 pub const MOUSE_RELEASE: u32 = 0x8020
+/// One notch of the wheel with your level keys held. `w`: 1 for up, 2 for down.
+pub const MOUSE_LEVEL: u32 = 0x8022
 priv const MOUSE_CONTEXT: u32 = 0x8021
 /// Below the other two, so the thread can ask for this and WM_QUIT and leave its context queued.
 priv const MOUSE_REFRESH: u32 = 0x8000
+/// No button to watch: the check button is a key, and the hook is only there for the wheel.
+priv const NO_BUTTON: u64 = 99
 
 pub extern service WinMouse {
     @c_symbol("sellcheck_hook") fn hook_address() -> std.ffi.CFn<fn(i32, u64, u64) -> i64>
@@ -35,6 +39,40 @@ priv struct MouseState {
     button: u64
     ready: u64
     down: bool = false
+    /// The game's window, and the level binds. One that isn't a turn of the wheel is never matched.
+    game: u64
+    up: Bind
+    level_down: Bind
+    /// Turns smaller than a notch, added up.
+    turned: i64 = 0
+}
+
+/// The level binds the hook looks for. Nothing while "Leveling up" is off.
+pub fn wheel_binds(leveling: bool, up: str, down: str) -> (Bind, Bind) {
+    if !leveling { return (Bind {}, Bind {}) }
+    (Bind.read(up) ?? Bind {}, Bind.read(down) ?? Bind {})
+}
+
+/// One turn of the wheel, 120 to a notch. Gives back 0 to leave it to the game, or 1 for level up and 2 for down with
+/// how many whole notches that made (0 while still counting), and then the game doesn't get it.
+priv fn wheel_action(up: Bind, down: Bind, held: u32, front: bool, turn: i64, mut sum: i64) -> (u64, i64) {
+    let way: i64 = if turn > 0 { 1 } else if turn < 0 { -1 } else { 0 }
+    let which: u64 = if !front || way == 0 { 0 } else if up.wheel == way && up.mods == held { 1 } else if down.wheel == way && down.mods == held { 2 } else { 0 }
+    // started again when it isn't ours, or turns the other way
+    if which == 0 || sum * way < 0 { sum = 0 }
+    if which == 0 { return (0, 0) }
+    sum += turn
+    let notches = sum * way / 120
+    sum -= notches * 120 * way
+    (which, notches)
+}
+
+priv fn held_mods() -> u32 needs { WinNative } {
+    let held: u32 = 0
+    if WinNative.key_state(17) < 0 { held |= WITH_CTRL }
+    if WinNative.key_state(18) < 0 { held |= WITH_ALT }
+    if WinNative.key_state(16) < 0 { held |= WITH_SHIFT }
+    held
 }
 
 priv fn mouse_action(w: u64, data: u64, want: u64, down: bool) -> u32 {
@@ -47,13 +85,21 @@ priv fn mouse_action(w: u64, data: u64, want: u64, down: bool) -> u32 {
 
 @c_fn("sellcheck_hook")
 priv fn mouse_hook(code: i32, w: u64, l: u64) -> i64 needs { WinNative, WinMouse } {
-    if code >= 0 && w >= 0x207 && w <= 0x20c && w != 0x20a && l != 0 {
+    if code >= 0 && w >= 0x207 && w <= 0x20c && l != 0 {
         let msg: [u64; 6] = [0, 0, 0, 0, 0, 0]
         if WinNative.peek_message(mut msg, 0, MOUSE_CONTEXT, MOUSE_CONTEXT, 0) != 0 && (msg[1] & 0xffffffff) == MOUSE_CONTEXT.to_u64() {
             let id = msg[2]
             if std.hot.try_box_take<MouseState>(id) is .Some(state) {
                 let data: u64 = 0
-                if w >= 0x20b { WinNative.read_word(mut data, l + 8, 8) }
+                if w >= 0x20b || (w == 0x20a && (state.up.wheel != 0 || state.level_down.wheel != 0)) { WinNative.read_word(mut data, l + 8, 8) }
+                let swallow = false
+                if w == 0x20a && data != 0 {
+                    let high = ((data >> 16) & 65535).to_i64()
+                    let turn = if high > 32767 { high - 65536 } else { high }
+                    let (which, notches) = wheel_action(state.up, state.level_down, held_mods(), WinNative.foreground() == state.game, turn, mut state.turned)
+                    swallow = which != 0
+                    for _ in 0..notches { swallow = WinMouse.post(state.hwnd, MOUSE_LEVEL, which, 0) != 0 && swallow }
+                }
                 let action = mouse_action(w, data, state.button, state.down)
                 let hide = action != 0
                 if action == MOUSE_PRESS {
@@ -65,7 +111,7 @@ priv fn mouse_hook(code: i32, w: u64, l: u64) -> i64 needs { WinNative, WinMouse
                     let _ = WinMouse.post(state.hwnd, action, 0, 0)
                 }
                 std.hot.box_put(id, move state)
-                if hide { return 1 }
+                if hide || swallow { return 1 }
             }
         }
     }
@@ -103,14 +149,15 @@ priv fn mouse_worker(arg: u64) -> u32 needs { WinNative, WinMouse } {
 
 pub fn MouseWatch.on(m: MouseWatch) -> bool { m.thread != 0 }
 
-pub fn MouseWatch.start(mut m: MouseWatch, hwnd: u64, trigger: str) -> bool needs { WinMouse, WinNative } {
+/// `game`, `up` and `down` are for the level wheel. False when there's neither a button nor a wheel to watch.
+pub fn MouseWatch.start(mut m: MouseWatch, hwnd: u64, trigger: str, game: u64, up: Bind, down: Bind) -> bool needs { WinMouse, WinNative } {
     if m.on() { return true }
-    let button: u64 = match trigger { "Mouse:M" => 0, "Mouse:1" => 1, "Mouse:2" => 2, _ => return false }
-    if hwnd == 0 { return false }
+    let button: u64 = match trigger { "Mouse:M" => 0, "Mouse:1" => 1, "Mouse:2" => 2, _ => NO_BUTTON }
+    if hwnd == 0 || (button == NO_BUTTON && up.wheel == 0 && down.wheel == 0) { return false }
     let ready = WinMouse.event(0, 1, 0, 0)
     if ready == 0 { return false }
     defer { let _ = WinNative.close(ready) }
-    let arg = std.hot.box_new_shared(MouseState { hwnd, button, ready })
+    let arg = std.hot.box_new_shared(MouseState { hwnd, button, ready, game, up, level_down: down })
     let thread = WinMouse.thread(0, 0, WinMouse.worker_address().raw(), arg, 0, mut m.tid)
     if thread == 0 {
         std.hot.box_drop<MouseState>(arg)
@@ -160,4 +207,27 @@ test "mouse routing never eats an unmatched release or wheel" {
     assert mouse_action(0x20b, 65536, 2, false) == 0
     assert mouse_action(0x20b, 131072, 2, false) == MOUSE_PRESS
     assert mouse_action(0x20c, 131072, 2, true) == MOUSE_RELEASE
+}
+
+test "the level wheel acts only in the game with exactly its keys held, a notch at a time" {
+    let (up, down) = wheel_binds(true, "Ctrl+WheelUp", "Ctrl+WheelDown")
+    let sum: i64 = 0
+    assert wheel_action(up, down, WITH_CTRL, true, 120, mut sum) == (1, 1) && sum == 0
+    assert wheel_action(up, down, WITH_CTRL, true, -240, mut sum) == (2, 2)
+    // no modifier, an extra one, another window in front
+    assert wheel_action(up, down, 0, true, 120, mut sum) == (0, 0)
+    assert wheel_action(up, down, WITH_CTRL | WITH_SHIFT, true, 120, mut sum) == (0, 0)
+    assert wheel_action(up, down, WITH_CTRL, false, 120, mut sum) == (0, 0)
+    // half notches add up, and a change of direction or letting go starts again
+    assert wheel_action(up, down, WITH_CTRL, true, 60, mut sum) == (1, 0)
+    assert wheel_action(up, down, WITH_CTRL, true, 60, mut sum) == (1, 1) && sum == 0
+    assert wheel_action(up, down, WITH_CTRL, true, 90, mut sum) == (1, 0)
+    assert wheel_action(up, down, WITH_CTRL, true, -60, mut sum) == (2, 0) && sum == -60
+    assert wheel_action(up, down, 0, true, -60, mut sum) == (0, 0) && sum == 0
+    // a bind for the other turn, a key, and "Leveling up" off
+    let (a, b) = wheel_binds(true, "Alt+WheelDown", "Ctrl+Key:F5")
+    assert wheel_action(a, b, WITH_ALT, true, -120, mut sum) == (1, 1)
+    assert wheel_action(a, b, WITH_CTRL, true, -120, mut sum) == (0, 0)
+    let (x, y) = wheel_binds(false, "Ctrl+WheelUp", "Ctrl+WheelDown")
+    assert wheel_action(x, y, WITH_CTRL, true, 120, mut sum) == (0, 0)
 }
