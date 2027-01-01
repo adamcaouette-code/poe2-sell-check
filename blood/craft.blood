@@ -45,6 +45,11 @@ priv fn rolls_on(m: Affix, base: Set<str>) -> bool {
     false
 }
 
+priv fn breach_only(m: Affix, base: Set<str>) -> bool {
+    for x in m.tags { if base.contains(x.0) { return x.0.starts_with("genesis_tree") } }
+    false
+}
+
 /// A mod's line with each range at its middle.
 priv fn middle_roll(t: Tables, line: str) -> str {
     t.rx.replace(ROLL, line, { g =>
@@ -214,6 +219,8 @@ pub fn craft_for_me(t: Tables, affixes: Affixes, gear: Gear, build: Option<Build
     for a in affixes.mods {
         if !rolls_on(a, base) { continue }
         if a.texts.any({ x => keys.contains(read_mod(t, middle_roll(t, x)).key) }) { let _ = taken.insert(a.group.clone()) }
+        // Breach-only mods can't be rolled onto an ordinary item
+        if breach_only(a, base) { continue }
         if (if a.prefix { open_prefix } else { open_suffix }) && seen.insert("${a.prefix}${a.group}") { groups.push((a.prefix, a.group.clone())) }
     }
 

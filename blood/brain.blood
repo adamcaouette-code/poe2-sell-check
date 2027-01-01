@@ -97,6 +97,9 @@ pub fn no_prices(pb: PriceBook, other: str) -> str {
 /// Which of its mods the card rates Good, noted before anything judges the item.
 priv fn mark_prized(t: Tables, it: Item, mut r: Answer) {
     for i in 0..it.mods.len() {
+        // +2 to skill levels or more sells whatever else the item is, so it is never one to destroy
+        let m = it.mods[i]
+        if m.explicit() && m.key.starts_with("# to level of all ") && m.v.len() == 1 && m.v[0] >= 2.0 { r.prized = true }
         if !it.mods[i].explicit() || rate(t, it, slot_for(it.class), i) != "Good" { continue }
         r.prized = true
         let k = it.mods[i].key
@@ -226,4 +229,13 @@ pub fn trend(p: Price) -> str {
     if c.abs() < 10.0 { return "Price is steady this week." }
     let end = if c < 0.0 && p.recent <= -5.0 { " and still falling." } else if c > 0.0 && p.recent >= 5.0 { " and still rising." } else { "." }
     "${if c > 0.0 { "Up " } else { "Down " }}${commas(c.abs())}% this week$end"
+}
+
+test "an item with +2 skill levels is prized" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Daggers", rarity: "Rare" }
+    it.mods.push(Mod { key: "# to level of all attack skills", kind: "suffix", v: [2.0] })
+    let r = Answer {}
+    mark_prized(t, it, mut r)
+    assert r.prized
 }

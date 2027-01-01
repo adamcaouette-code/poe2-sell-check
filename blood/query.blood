@@ -50,13 +50,21 @@ pub fn trade_url(league: str, move q: std.json.Value) -> str {
 
 priv fn corruption(it: Item, mut misc: std.json.ObjectBuilder) {
     misc.push("corrupted", option_filter(if it.corrupted { "true" } else { "false" }))
-    if it.corrupted { misc.push("twice_corrupted", option_filter(if it.twice { "true" } else { "false" })) }
+    // corrupted once leaves it at Any: a twice corrupted one is still a fair comparison
+    if it.twice { misc.push("twice_corrupted", option_filter("true")) }
 }
 
 pub fn same_corruption(it: Item, mut f: std.json.ObjectBuilder) {
     let misc = std.json.object()
     corruption(it, mut misc)
     if misc.keys.len() > 0 { f.push("misc_filters", filters(misc.finish())) }
+}
+
+/// The site's filters for a mod: an ordinary one, or what corrupting the item added (copied as an enchant line).
+priv fn site_ids(t: Tables, it: Item, m: Mod) -> Option<str> {
+    if m.explicit() { return t.trade_ids.get_cloned(m.key) }
+    if it.corrupted && m.kind == "enchant" { return t.trade_ids.get_cloned("enchant:${m.key}") }
+    .None
 }
 
 priv fn decimals(m: Mod) -> bool { m.v.len() == 1 && std.f64.floor(m.v[0]) != m.v[0] }
@@ -104,14 +112,14 @@ priv fn finish_query(mut search: SearchMods, t: Tables, it: Item, tick: Set<u64>
     let n: u64 = 0
     for i in 0..it.mods.len() {
         let m = it.mods[i]
-        if !m.explicit() || n >= 8 { continue }
-        let .Some(ids) = t.trade_ids.get_cloned(m.key) else { continue }
+        if n >= 8 { continue }
+        let .Some(ids) = site_ids(t, it, m) else { continue }
         let a = ids.split(",")
         if a.any({ id => search.have.contains(id) }) { continue }
         let _ = search.have.insert(a[0].clone())
         let v = if m.v.len() == 1 && positive_mod(m) { m.v[0] * 0.85 } else { 0.0 }
         // the site knows some stats two ways, and a ticked one must accept either
-        if tick.contains(i) { add_stat(mut search, ids, v, decimals(m)) } else { search.required.push(stat_filter(a[0], v, decimals(m), true)) }
+        if tick.contains(i) || !m.explicit() { add_stat(mut search, ids, v, decimals(m)) } else { search.required.push(stat_filter(a[0], v, decimals(m), true)) }
         n += 1
     }
     let groups: Vec<std.json.Value> = [group("and", 0, search.required.clone())]
@@ -319,17 +327,26 @@ priv fn one_id(it: Item, key: str, ids: str) -> str {
 /// Stats buyers count on any piece, whatever their tier.
 /// Part of a weapon's DPS, but buyers filter on it by name, so it's asked for as well.
 const PHYS_PCT: str = "#% increased physical damage"
-priv fn counted(key: str) -> bool { key == PHYS_PCT || key == "# to maximum life" || key.ends_with("resistance") || key.ends_with("resistances") }
+/// Stats buyers filter on whatever the item is, so a search asks for them even where the slot's own list doesn't.
+priv fn counted(t: Tables, m: Mod) -> bool {
+    let key = m.key
+    // a bottom resistance roll isn't something to match listings on
+    if t.rx.is(r"^#% to (fire|cold|lightning) resistance$", key) && (m.v.get(0) ?? 0.0) <= LOW_RES { return false }
+    key == PHYS_PCT || key == "# to maximum life" || key == "#% increased maximum life" || key == "# to spirit" ||
+        key == "#% increased movement speed" || key.starts_with("# to level of all ") ||
+        key.ends_with("resistance") || key.ends_with("resistances")
+}
 
 /// What the card rates Good or Mid, and any life or resistances. A weapon's damage mods are left to its DPS.
 priv fn sought(t: Tables, it: Item, sl: Slot, weapon: bool) -> Vec<Sought> {
     let out: Vec<Sought> = []
     for i in 0..it.mods.len() {
         let m = it.mods[i]
-        if !m.explicit() || (weapon && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT) { continue }
+        if weapon && m.explicit() && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT { continue }
         let rating = rate(t, it, .Some(sl.clone()), i)
-        if rating != "Good" && rating != "Mid" && !counted(m.key) { continue }
-        let ids = one_id(it, m.key, t.trade_ids.get_cloned(m.key) ?? continue)
+        // a corruption's added stat is asked for however it rates
+        if m.explicit() && rating != "Good" && rating != "Mid" && !counted(t, m) { continue }
+        let ids = one_id(it, m.key, site_ids(t, it, m) ?? continue)
         let value = if positive_mod(m) { mod_value(m) } else { 0.0 }
         // the same stat twice on an item is one total on the site
         let same = false
@@ -411,10 +428,10 @@ pub fn price_searches(t: Tables, it: Item, sl: Slot, league: str) -> Vec<str> {
     let both: Vec<Sought> = []
     for i in 0..it.mods.len() {
         let m = it.mods[i]
-        if !m.explicit() || (weapon && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT) || (!weapon && t.rx.is(IN_DEF, m.key)) { continue }
+        if m.explicit() && ((weapon && t.rx.is(IN_DPS, m.key) && m.key != PHYS_PCT) || (!weapon && t.rx.is(IN_DEF, m.key))) { continue }
         let rating = rate(t, it, .Some(sl.clone()), i)
-        if rating != "Good" && rating != "Mid" && !counted(m.key) { continue }
-        let ids = one_id(it, m.key, t.trade_ids.get_cloned(m.key) ?? continue)
+        if m.explicit() && rating != "Good" && rating != "Mid" && !counted(t, m) { continue }
+        let ids = one_id(it, m.key, site_ids(t, it, m) ?? continue)
         let value = if positive_mod(m) { mod_value(m) } else { 0.0 }
         both.push(Sought { ids: ids.clone(), value, exact: decimals(m) })
         if rating == "Good" { good.push(Sought { ids: move ids, value, exact: decimals(m) }) }
@@ -510,10 +527,13 @@ test "a shield is searched by its Good, Mid and resistance stats at about 90%, t
 
 test "a corrupted helm is compared with corrupted rares that have its sockets, life and resistances" {
     let t = search_tables()
-    let it = Item.parse(t, "Item Class: Helmets\nRarity: Rare\nDoom Crown\nHood\n--------\nEvasion Rating: 400\n--------\nSockets: S S\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"a\" (Tier: 1) }\n+150(140-160) to Evasion Rating\n{ Prefix Modifier \"b\" (Tier: 6) }\n+50(40-59) to maximum Life\n{ Suffix Modifier \"c\" (Tier: 7) }\n+12(11-15)% to Fire Resistance\n--------\nCorrupted") ?? Item {}
+    let it = Item.parse(t, "Item Class: Helmets\nRarity: Rare\nDoom Crown\nHood\n--------\nEvasion Rating: 400\n--------\nSockets: S S\n--------\nItem Level: 80\n--------\n{ Prefix Modifier \"a\" (Tier: 1) }\n+150(140-160) to Evasion Rating\n{ Prefix Modifier \"b\" (Tier: 6) }\n+50(40-59) to maximum Life\n{ Suffix Modifier \"c\" (Tier: 7) }\n+32(31-35)% to Fire Resistance\n--------\nCorrupted") ?? Item {}
     let u = match_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test", 0).map({ x => decoded(x) })
     assert u[0].contains("explicit.ev") && u[0].contains("explicit.life") && u[0].contains("explicit.fire")
     assert u[0].contains(r#""rarity":{"option":"rare"}"#) && u[0].contains(r#""corrupted":{"option":"true"}"#) && u[0].contains(r#""rune_sockets":{"min":2}"#)
+    assert !u[0].contains("twice_corrupted")
+    it.twice = true
+    assert decoded(match_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test", 0)[0].clone()).contains(r#""twice_corrupted":{"option":"true"}"#)
 }
 
 test "a defence stat is searched once, by the ID that fits the item" {
@@ -615,6 +635,17 @@ test "a weapon search names increased physical damage beside the DPS" {
     assert decoded(price_searches(t, it, sl, "Test")[0]).contains("explicit.phys")
 }
 
+test "a search names the stats buyers filter on, on a slot that doesn't list them" {
+    let t = search_tables()
+    let it = Item { class: "Daggers", rarity: "Rare", base: "Midnight Dirk" }
+    let keys = ["#% increased maximum life", "# to spirit", "# to level of all melee skills"]
+    let ids = ["explicit.pctlife", "explicit.spirit", "explicit.lvl"]
+    for i in 0..keys.len() { t.trade_ids.insert(keys[i].clone(), ids[i].clone()) }
+    for k in keys { it.mods.push(Mod { key: k.clone(), kind: "suffix", v: [10.0] }) }
+    let u = decoded(match_searches(t, it, slot_for(it.class) ?? Slot { cat: "" }, "Test", 0)[0].clone())
+    for id in ids { assert u.contains(id) }
+}
+
 test "a unique search asks for its sockets" {
     let t = Tables.load("", "", "", "", "")?
     let it = Item.parse(t, "Item Class: Body Armours\nRarity: Unique\nBig Coat\nPlate\n--------\nSockets: S S S\n--------\nItem Level: 80") ?? Item {}
@@ -653,4 +684,27 @@ test "an elemental total doesn't swallow the chaos half of a roll" {
     tot.insert("res", 80.0)
     let u = decoded(rare_url(t, it, .Some(sl.clone()), tot, move hits, "Test", false, "", [], 0))
     assert u.contains(r#"{"id":"explicit.firechaos","value":{"min":17},"disabled":false}"#)
+}
+
+test "a corrupted item's added stat is in the search" {
+    let t = search_tables()
+    t.trade_ids.insert("enchant:# to maximum life", "enchant.life")
+    let it = Item { class: "Daggers", rarity: "Rare", base: "Midnight Dirk", corrupted: true }
+    it.mods.push(Mod { key: "# to maximum life", kind: "enchant", v: [40.0] })
+    it.mods.push(Mod { key: "# to maximum life", kind: "prefix", v: [90.0] })
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    assert decoded(match_searches(t, it, sl, "Test", 0)[0].clone()).contains("enchant.life")
+    it.corrupted = false
+    assert !decoded(match_searches(t, it, sl, "Test", 0)[0].clone()).contains("enchant.life")
+}
+
+test "a bottom resistance roll is left out of the search, and two good ones are both in" {
+    let t = search_tables()
+    let it = Item { class: "Rings", rarity: "Rare", base: "Gold Ring", mods: [
+        Mod { key: "#% to fire resistance", kind: "suffix", v: [6.0] }, Mod { key: "#% to lightning resistance", kind: "suffix", v: [38.0] }] }
+    let sl = slot_for(it.class) ?? Slot { cat: "" }
+    let u = decoded(match_searches(t, it, sl, "Test", 0)[0].clone())
+    assert u.contains("explicit.light") && !u.contains(r#""explicit.fire","value":{"min""#)
+    it.mods[0].v = [42.0]
+    assert decoded(match_searches(t, it, sl, "Test", 0)[0].clone()).contains("explicit.fire")
 }

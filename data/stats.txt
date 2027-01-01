@@ -3966,3 +3966,132 @@ zarokh, the temporal drops sekhema's resolve	sanctum.stat_2821715641
 zarokh, the temporal drops temporalis	sanctum.stat_2469854926
 zarokh, the temporal takes #% more damage	sanctum.stat_2226900052
 zealot's oath	explicit.stat_3831171903|33,explicit.stat_1315418254
+enchant:# life gained when you block	enchant.stat_762600725
+enchant:# mana gained when you block	enchant.stat_2122183138
+enchant:# to accuracy rating	enchant.stat_803737631
+enchant:# to dexterity	enchant.stat_3261801346
+enchant:# to intelligence	enchant.stat_328541901
+enchant:# to level of all chaos spell skills	enchant.stat_4226189338
+enchant:# to level of all cold spell skills	enchant.stat_2254480358
+enchant:# to level of all fire spell skills	enchant.stat_591105508
+enchant:# to level of all lightning spell skills	enchant.stat_1545858329
+enchant:# to level of all melee skills	enchant.stat_9187492
+enchant:# to level of all minion skills	enchant.stat_2162097452
+enchant:# to level of all physical spell skills	enchant.stat_1600707273
+enchant:# to level of all skills	enchant.stat_4283407333
+enchant:# to maximum endurance charges	enchant.stat_1515657623
+enchant:# to maximum frenzy charges	enchant.stat_4078695
+enchant:# to maximum life	enchant.stat_3299347043
+enchant:# to maximum mana	enchant.stat_1050105434
+enchant:# to maximum power charges	enchant.stat_227523295
+enchant:# to spirit	enchant.stat_3981240776
+enchant:# to strength	enchant.stat_4080418644
+enchant:#% additional physical damage reduction	enchant.stat_3771516363
+enchant:#% chance to blind enemies on hit	enchant.stat_2301191210
+enchant:#% chance to inflict bleeding on hit	enchant.stat_1519615863
+enchant:#% chance to maim on hit	enchant.stat_2763429652
+enchant:#% chance to poison on hit with this weapon	enchant.stat_3885634897
+enchant:#% faster start of energy shield recharge	enchant.stat_1782086450
+enchant:#% increased area of effect	enchant.stat_280731498
+enchant:#% increased armour	enchant.stat_1062208444,enchant.stat_2866361420
+enchant:#% increased armour and energy shield	enchant.stat_3321629045
+enchant:#% increased armour and evasion	enchant.stat_2451402625
+enchant:#% increased attack speed	enchant.stat_210067635
+enchant:#% increased attribute requirements	enchant.stat_3639275092
+enchant:#% increased block chance	enchant.stat_2481353198
+enchant:#% increased cast speed	enchant.stat_2891184298
+enchant:#% increased chance to shock	enchant.stat_293638271
+enchant:#% increased cooldown recovery rate	enchant.stat_1004011302
+enchant:#% increased critical damage bonus	enchant.stat_3556824919
+enchant:#% increased critical hit chance for spells	enchant.stat_737908626
+enchant:#% increased curse magnitudes	enchant.stat_2353576063
+enchant:#% increased damage	enchant.stat_2154246560
+enchant:#% increased elemental damage with attacks	enchant.stat_387439868
+enchant:#% increased energy shield	enchant.stat_4015621042
+enchant:#% increased evasion and energy shield	enchant.stat_1999113824
+enchant:#% increased evasion rating	enchant.stat_124859000,enchant.stat_2106365538
+enchant:#% increased flammability magnitude	enchant.stat_2968503605
+enchant:#% increased freeze buildup	enchant.stat_473429811
+enchant:#% increased freeze threshold	enchant.stat_3780644166
+enchant:#% increased ignite magnitude	enchant.stat_3791899485
+enchant:#% increased life regeneration rate	enchant.stat_44972811
+enchant:#% increased magnitude of shock you inflict	enchant.stat_2527686725
+enchant:#% increased mana regeneration rate	enchant.stat_789117908
+enchant:#% increased maximum energy shield	enchant.stat_2482852589
+enchant:#% increased melee strike range with this weapon	enchant.stat_548198834
+enchant:#% increased movement speed	enchant.stat_2250533757
+enchant:#% increased pack size in map	enchant.stat_2017682521
+enchant:#% increased physical damage	enchant.stat_1509134228
+enchant:#% increased presence area of effect	enchant.stat_101878827
+enchant:#% increased quantity of gold dropped by slain enemies	enchant.stat_3175163625
+enchant:#% increased rarity of items found	enchant.stat_3917489142
+enchant:#% increased rarity of items found in map	enchant.stat_2306002879
+enchant:#% increased skill effect duration	enchant.stat_3377888098
+enchant:#% increased skill speed	enchant.stat_970213192
+enchant:#% increased slowing potency of debuffs on you	enchant.stat_924253255
+enchant:#% increased spell damage	enchant.stat_2974417149
+enchant:#% increased spirit	enchant.stat_3984865854
+enchant:#% increased stack size of simulacrum splinters found in area	enchant.stat_3836551197
+enchant:#% increased stack size of simulacrum splinters found in map	enchant.stat_3836551197
+enchant:#% increased stun threshold	enchant.stat_680068163
+enchant:#% increased tablets found in area	enchant.stat_3138466258
+enchant:#% increased thorns damage	enchant.stat_1315743832
+enchant:#% increased warcry speed	enchant.stat_1316278494
+enchant:#% increased weapon swap speed	enchant.stat_3233599707
+enchant:#% of damage taken recouped as life	enchant.stat_1444556985
+enchant:#% of damage taken recouped as mana	enchant.stat_472520716
+enchant:#% surpassing chance to pierce a target	enchant.stat_2321178454
+enchant:#% to all elemental resistances	enchant.stat_2901986750
+enchant:#% to all maximum elemental resistances	enchant.stat_1978899297
+enchant:#% to chaos resistance	enchant.stat_2923486259
+enchant:#% to cold resistance	enchant.stat_4220027924
+enchant:#% to critical damage bonus	enchant.stat_2694482655
+enchant:#% to fire resistance	enchant.stat_3372524247
+enchant:#% to lightning resistance	enchant.stat_1671376347
+enchant:#% to maximum block chance	enchant.stat_480796730
+enchant:#% to maximum cold resistance	enchant.stat_3676141501
+enchant:#% to maximum fire resistance	enchant.stat_4095671657
+enchant:#% to maximum lightning resistance	enchant.stat_1011760251
+enchant:adds # to # chaos damage	enchant.stat_2223678961
+enchant:adds # to # cold damage	enchant.stat_1037193709
+enchant:adds # to # fire damage	enchant.stat_709508406
+enchant:adds # to # lightning damage	enchant.stat_3336890334
+enchant:allies in your presence deal #% increased damage	enchant.stat_1798257884
+enchant:allies in your presence have #% increased attack speed	enchant.stat_1998951374
+enchant:allies in your presence have #% increased cast speed	enchant.stat_289128254
+enchant:allies in your presence have #% increased critical damage bonus	enchant.stat_3057012405
+enchant:bow attacks fire # additional arrows	enchant.stat_3885405204
+enchant:break #% increased armour	enchant.stat_1776411443
+enchant:cannot be blinded	enchant.stat_1436284579
+enchant:causes #% increased stun buildup	enchant.stat_791928121
+enchant:charms gain # charge per second	enchant.stat_185580205
+enchant:corrupted blood cannot be inflicted on you	enchant.stat_1658498488
+enchant:damage penetrates #% cold resistance	enchant.stat_3417711605
+enchant:damage penetrates #% fire resistance	enchant.stat_2653955271
+enchant:damage penetrates #% lightning resistance	enchant.stat_818778753
+enchant:debuffs you inflict have #% increased slow magnitude	enchant.stat_3650992555
+enchant:gain # life per enemy killed	enchant.stat_3695891184
+enchant:gain # mana per enemy killed	enchant.stat_1368271171
+enchant:gain #% of damage as extra chaos damage	enchant.stat_3398787959
+enchant:grants # rage on hit	enchant.stat_1725749947
+enchant:immune to maim	enchant.stat_3429557654
+enchant:leech #% of physical attack damage as life	enchant.stat_2557965901
+enchant:leech #% of physical attack damage as mana	enchant.stat_707457662
+enchant:life flasks gain # charges per second	enchant.stat_1102738251
+enchant:loads an additional bolt	enchant.stat_1967051901
+enchant:mana flasks gain # charges per second	enchant.stat_2200293569
+enchant:map has #% increased magic monsters	enchant.stat_3873704640
+enchant:map has #% increased number of rare monsters	enchant.stat_3793155082
+enchant:meta skills gain #% increased energy	enchant.stat_4236566306
+enchant:players in area are #% delirious	enchant.stat_1715784068
+enchant:projectiles have #% chance to chain an additional time from terrain	enchant.stat_4081947835
+enchant:rare monsters have a #% surpassing chance to have an additional modifier	enchant.stat_3732878551
+enchant:rare monsters in map have a #% surpassing chance to have an additional modifier	enchant.stat_3732878551
+enchant:regenerate #% of maximum life per second	enchant.stat_836936635
+enchant:unique monsters have # additional rare modifier	enchant.stat_3371085671
+enchant:when stealing #, instead become possessed by a random azmerian spirit for 20 seconds	enchant.stat_4029996157
+enchant:when stealing #, instead gain a random abyss modifier for 20 seconds	enchant.stat_3139889462
+enchant:when stealing #, instead gain a random rare monster modifier for 20 seconds	enchant.stat_1030618737
+enchant:when stealing #, instead gain a random runic modifier for 20 seconds	enchant.stat_507999380
+enchant:when stealing #, instead gain a random shrine buff for 20 seconds	enchant.stat_1263439668
+enchant:you cannot be hindered	enchant.stat_721014846

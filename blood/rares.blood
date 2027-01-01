@@ -3,9 +3,11 @@ namespace sellcheck
 const SPELL_THEME: str = r"^#% increased (spell|cold|chaos|lightning|fire|elemental) damage$|^#% increased cast speed$|^damage penetrates|magnitude of shock|^herald skills deal|^triggered spells deal|curse magnitudes"
 const ATTACK_THEME: str = r"^#% increased (attack|melee|projectile|global physical|cold|lightning|fire|elemental|trap) damage$|^#% increased damage with (bows|crossbows|spears|quarterstaves|maces|swords|daggers)$|^#% increased attack speed$|^damage penetrates|magnitude of (poison|bleeding)|(ignite|impale) magnitude|equipped quiver|rage on melee hit|^empowered attacks deal|^herald skills deal"
 const MINION_THEME: str = r"^(minions|companions) (deal|have) #% increased (damage|critical damage bonus|attack and cast speed|critical hit chance)$"
-const ANY_BUILD: str = r"^#% increased critical damage bonus$|rare and unique enemies|^#% increased movement speed$|^recover #% of maximum (life|mana) on kill|^#% increased (maximum energy shield|armour|evasion rating|area of effect|cooldown recovery rate)$|damage taken recouped as life|magnitude of (damaging )?ailments|^upgrades radius to large|increased effect of (notable|small) passive skills in radius"
+const ANY_BUILD: str = r"^#% increased critical damage bonus$|^#% increased (strength|dexterity|intelligence|attributes)$|rare and unique enemies|^#% increased movement speed$|^recover #% of maximum (life|mana) on kill|^#% increased (maximum energy shield|armour|evasion rating|area of effect|cooldown recovery rate)$|damage taken recouped as life|magnitude of (damaging )?ailments|^upgrades radius to large|increased effect of (notable|small) passive skills in radius"
 const RADIUS: str = r"^(notable |small )?passive skills in radius also grant "
 const ODD_JEWEL: str = r"effect of (prefixes|suffixes)"
+/// The stats a wand or staff is bought for.
+const CASTER: Vec<str> = ["lvl", "spellmore", "spell", "extra", "cs", "crit", "critd"]
 const LEVEL_MOD: str = r"^# to level of all (.*?) ?skills$"
 
 priv fn rares_patterns() -> Vec<str> { [SPELL_THEME, ATTACK_THEME, MINION_THEME, ANY_BUILD, RADIUS, ODD_JEWEL, LEVEL_MOD] }
@@ -47,7 +49,7 @@ priv fn grade(t: Tables, it: Item, id: str) -> str {
     let text = ""
     for i in 0..it.mods.len() {
         let m = it.mods[i]
-        if m.kind == "rune" || m.kind == "enchant" || !feeds(t, it, i, id) { continue }
+        if m.kind == "rune" || (m.kind == "enchant" && !it.corrupted) || !feeds(t, it, i, id) { continue }
         if text != "" || m.tier == 0 { return "" }
         let roll = if m.roll < 0.0 { "" } else if m.roll <= 0.34 { ", low roll" } else if m.roll >= 0.67 { ", high roll" } else { "" }
         text = " (tier ${m.tier}$roll)"
@@ -120,8 +122,10 @@ pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
     if it.rarity == "Magic" {
         if it.fixed() { return }
         let base = r.top_mods > 0 && it.ilvl >= 80
-        if !base && !(r.damage_roll && (it.ilvl == 0 || it.ilvl >= 65)) { return }
-        let lead = if base { "Good base" } else { "Worth a try" }
+        // life is what a belt sells on, so a blue one with plenty is worth finishing
+        let life = high_life_belt(it)
+        if !base && !life && !(r.damage_roll && (it.ilvl == 0 || it.ilvl >= 65)) { return }
+        let lead = if life { "High life" } else if base { "Good base" } else { "Worth a try" }
         // an Augmentation needs a free place on the other side, which some items don't have
         let (p, s) = it.room(1)
         let open = it.prefixes < p || it.suffixes < s
@@ -167,6 +171,12 @@ pub fn craft(t: Tables, mut r: Answer, it: Item, pb: PriceBook) {
     r.craft_sub.push(cost(pb, ["Exalted Orb"]))
 }
 
+/// A belt whose life is high enough to rate Good.
+pub fn high_life_belt(it: Item) -> bool {
+    let want = cutoff(slot_for(it.class) ?? Slot { cat: "" }, "life")
+    it.class == "Belts" && it.mods.any({ m => m.explicit() && m.key == "# to maximum life" && m.v.len() == 1 && m.v[0] >= want })
+}
+
 priv fn cutoff(sl: Slot, id: str) -> f64 {
     for x in sl.stats { if x.id == id { return x.good } }
     0.0
@@ -208,14 +218,27 @@ priv fn insert_good(mut r: Answer, at: u64, text: str) {
     }
 }
 
+priv fn jewel_wanted(t: Tables, key: str) -> bool {
+    t.rx.is(SPELL_THEME, key) || t.rx.is(ATTACK_THEME, key) || t.rx.is(MINION_THEME, key) || t.rx.is(ANY_BUILD, key)
+}
+
 priv fn jewel(t: Tables, it: Item, mut r: Answer) -> Vec<u64> {
     let mods: Vec<u64> = []
     let keys: Vec<str> = []
     for i in 0..it.mods.len() {
-        if it.mods[i].explicit() {
-            mods.push(i)
-            keys.push(t.rx.replace(RADIUS, it.mods[i].key, { _ => "" }))
+        if !it.mods[i].explicit() { continue }
+        let key = t.rx.replace(RADIUS, it.mods[i].key, { _ => "" })
+        // a second line of one affix isn't a second mod: whichever line buyers look for stands for both
+        if it.mods[i].joined && !mods.is_empty() {
+            let last = mods.len() - 1
+            if !jewel_wanted(t, keys[last]) && jewel_wanted(t, key) {
+                keys[last] = key
+                mods[last] = i
+            }
+            continue
         }
+        mods.push(i)
+        keys.push(key)
     }
     let fit: u64 = 0
     let who = "most builds"
@@ -296,7 +319,7 @@ priv fn skill_levels(t: Tables, it: Item, mut tot: Map<str, f64>) -> str {
     if !tot.contains("lvl") { return "" }
     let levels: Vec<(str, f64)> = []
     for m in it.mods {
-        if m.kind == "rune" || m.kind == "enchant" || m.v.is_empty() { continue }
+        if m.kind == "rune" || (m.kind == "enchant" && !it.corrupted) || m.v.is_empty() { continue }
         if t.rx.groups(LEVEL_MOD, m.key) is .Some(g) { levels.push((g[1].clone(), m.v[0])) }
     }
     if levels.is_empty() { return "" }
@@ -447,7 +470,8 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let used: Set<u64> = Set.new()
     for i in 0..it.mods.len() {
         let k = it.mods[i].kind
-        if k != "rune" && k != "enchant" { add_mod_to(t, it, i, mut tot, mut used) }
+        // what corrupting it added is part of the item; other enchants (an amulet's passive) aren't stats
+        if k != "rune" && (k != "enchant" || it.corrupted) { add_mod_to(t, it, i, mut tot, mut used) }
     }
     let label = skill_levels(t, it, mut tot)
     let dps = it.dps(true)
@@ -594,7 +618,9 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     if must && eff >= 5 && !bare && !early && end_eff >= (if young.is_empty() { 5 } else { 4 }) {
         verdict(mut r, .High, "DON'T SELL THIS CHEAP")
     } else if must && eff >= 3 && !bare { verdict(mut r, .Maybe, "PROBABLY WORTH SELLING") }
-    else if end_eff >= 5 || odd.len() >= 2 || (!sl.must.is_empty() && must) { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
+    // a great amulet sells without skill levels, Spirit or life, just not for top currency
+    else if it.class == "Amulets" && eff >= 3 && !bare && hits.any({ h => points(h, tot) == 2 }) { verdict(mut r, .Maybe, "PROBABLY WORTH SELLING") }
+    else if end_eff >= 5 || odd.len() >= 2 || (!sl.must.is_empty() && must) || high_life_belt(it) { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
     else { verdict(mut r, .Low, "PROBABLY LOW VALUE") }
     if !tops.is_empty() {
         for i in tops {
@@ -607,6 +633,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
         r.note('i', "Blue items with a top mod can sell as crafting bases.")
         if r.tone == .Low && it.ilvl >= 75 { verdict(mut r, .Maybe, "CHECK BEFORE SELLING") }
     }
+    for m in it.mods { if m.text.starts_with("Allocates ") { r.note('+', "Adds the passive ${m.text[10..]}") } }
     add_locked_notes(it, mut r)
     name_hits(t, it, sl, tot, hits.clone(), mut r)
     if extra { r.good.push("extra socket") }
@@ -630,7 +657,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     let carried = (it.class == "Boots" || it.class == "Gloves" || it.class == "Foci") && hits.len() >= 3
     r.weak = if it.rarity != "Rare" || !strong.is_empty() { "" }
         else if wep && dps > 0.0 && dps < (if end_game { sl.stats[0].good } else { ok_dps }) { "low DPS" }
-        else if (it.class == "Wands" || it.class == "Staves") && !must { "no caster stats" }
+        else if (it.class == "Wands" || it.class == "Staves") && !must && !hits.any({ h => CASTER.contains(h.id) }) { "no caster stats" }
         else if no_ms { "no movement speed" }
         else if it.class == "Boots" && !must { "low movement speed" }
         else if junk { "low rolls" }
@@ -838,4 +865,43 @@ test "low DPS is judged against end-game only on an end-game item" {
     assert it.compare_level(t) == 64 && it.compare_level(t) < END_GAME
     it.props.insert("Requires", "Level 65")
     assert it.compare_level(t) == 80 && it.compare_level(t) >= END_GAME
+}
+
+test "a belt with high life says craft it when blue, and isn't low value when rare" {
+    let t = Tables.load("", "", "", "", "")?
+    let blue = Item { class: "Belts", rarity: "Magic", ilvl: 70, prefixes: 1, mods: [Mod { key: "# to maximum life", kind: "prefix", tier: 2, v: [150.0] }] }
+    let r = Answer {}
+    rare(t, blue, PriceBook {}, "Test", mut r)
+    decide(mut r, blue, PriceBook {}, 25.0)
+    assert r.craft_yes && r.act == "Craft"
+    let gold = Item { class: "Belts", rarity: "Rare", ilvl: 70, prefixes: 1, mods: [Mod { key: "# to maximum life", kind: "prefix", tier: 2, v: [150.0] }] }
+    let q = Answer {}
+    rare(t, gold, PriceBook {}, "Test", mut q)
+    assert q.verdict != "PROBABLY LOW VALUE"
+    gold.mods[0].v = [90.0]
+    assert !high_life_belt(gold)
+}
+
+test "what corrupting boots added counts as movement speed" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Boots", rarity: "Rare", ilvl: 82, corrupted: true, prefixes: 1, mods: [
+        Mod { key: "#% increased movement speed", kind: "prefix", tier: 3, v: [20.0] },
+        Mod { key: "#% increased movement speed", kind: "enchant", v: [5.0] }] }
+    let r = Answer {}
+    rare(t, it, PriceBook {}, "Test", mut r)
+    assert !r.lines.any({ l => l.text.starts_with("Only 20%") })
+    it.corrupted = false
+    let q = Answer {}
+    rare(t, it, PriceBook {}, "Test", mut q)
+    assert q.lines.any({ l => l.text.starts_with("Only 20%") })
+}
+
+test "a jewel's two-line mod counts once, and attributes are wanted" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Jewels", rarity: "Rare", mods: [
+        Mod { key: "#% increased dexterity", kind: "suffix", v: [5.0] },
+        Mod { key: "#% increased light radius", kind: "suffix", v: [5.0] },
+        Mod { key: "#% increased strength", kind: "suffix", v: [5.0], joined: true }] }
+    let r = Answer {}
+    assert jewel(t, it, mut r).len() == 2
 }
