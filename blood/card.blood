@@ -193,14 +193,24 @@ priv fn CardLook.metal(c: CardLook, p: Paint, g: u64) needs { Gdi } {
         put_pic(g, head, 0, 0, 0, 0, head.w, std.num.min(head.h, h))
         return
     }
-    // taller: a thin strip from under the side ornaments is repeated, so nothing is stretched
+    // taller: the frame's two sides are drawn out from one row, and the plate between them is filled with plain plate
+    // from its own middle. A repeated strip of whole rows smeared the corner's shadow into ribbed blocks.
     let cut = p.px(82.0)
-    let strip = std.num.max(1, p.px(2.0))
+    let side = p.px(27.0)
+    let clear = p.px(56.0)
     put_pic(g, head, 0, 0, 0, 0, head.w, cut)
+    for row in 0..c.extra {
+        put_pic(g, head, 0, cut + row, 0, cut - 1, side, 1)
+        put_pic(g, head, head.w - side, cut + row, head.w - side, cut - 1, side, 1)
+    }
     let at: i32 = 0
     while at < c.extra {
-        put_pic(g, head, 0, cut + at, 0, cut - strip, head.w, std.num.min(strip, c.extra - at))
-        at += strip
+        let n = std.num.min(p.px(13.0), c.extra - at)
+        let from = p.px(84.0)
+        put_pic(g, head, side, cut + at, clear, from, clear - side, n)
+        put_pic(g, head, clear, cut + at, clear, from, head.w - clear * 2, n)
+        put_pic(g, head, head.w - clear, cut + at, head.w - clear * 2 + side, from, clear - side, n)
+        at += n
     }
     put_pic(g, head, 0, cut + c.extra, 0, cut, head.w, head.h - cut)
 }
@@ -1158,6 +1168,37 @@ test "the opened card gives the reason to wear a piece once, and a card with no 
                     assert warned > plain && c.tall > warned
                     assert c.widest_gap(mut p) <= 15
                 }
+            }
+        }
+    }
+}
+
+test "a taller banner is filled with plate, not one strip drawn again and again" {
+    provide { std.sys.Host } {
+        // needs the pictures, which only the project folder has
+        if !(std.sys.Fs.exists("../art/baked/head2_100.png") ?? false) { return }
+        provide { std.Unsafe } {
+            provide { Gdi } {
+                let p = Paint.new("..", 1.0)
+                let c = CardLook.new(p)
+                c.r = Answer { title: "Dread Trail", rarity: "Rare", act: "Sell", facts: .Some(Facts { base: "Tasalian Greaves", no_slots: true }) }
+                c.more = true
+                c.measure(mut p)
+                let (w, h) = c.size(p)
+                let s = Sheet.new(w, h)
+                c.paint(mut p, s)
+                let px = s.pixels()
+                s.drop()
+                assert c.extra > 6
+                // beside the ornaments, where no words are: a strip drawn again makes each row the same as the one two above
+                let same: i32 = 0
+                let left: i32 = 30
+                for y in 84..(82 + c.extra) {
+                    let copy = true
+                    for x in left..(left + 26) { if px[(y * w + x).to_u64()] != px[((y - 2) * w + x).to_u64()] { copy = false } }
+                    if copy { same += 1 }
+                }
+                assert same == 0
             }
         }
     }
