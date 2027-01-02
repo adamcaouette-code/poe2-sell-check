@@ -77,7 +77,7 @@ pub fn PriceBook.arrived(mut pb: PriceBook, mut run: Refresh, dir: str, move got
     }
     if why == "" {
         let _ = save(std.path.join(dir, price_file(run.league, list)), got.body)
-        pb.put(list, got.part.clone())
+        pb.put(list, move got.part)
         let _ = pb.failed.remove(list)
         if list == "Currency" { pb.build() }
     } else {

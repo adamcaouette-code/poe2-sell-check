@@ -1,34 +1,107 @@
-/// Settings, the App settings tab: what's the same for every character.
-/// Its own controls have ids 215 to 219, 315 to 319 and 750 to 754.
+/// Settings, the App tab: what's the same for every character.
+/// Its own controls have ids 162, 163, 215 to 219, 315 to 319 and 750 to 759.
 namespace sellcheck
 
+const SHOW_KEY: i32 = 162
+const LEAGUE_RETRY: i32 = 163
 const ANIMATE: i32 = 215
+const PRICES_CAPTION: i32 = 750
+const RARES_CAPTION: i32 = 751
+const APP_CAPTION: i32 = 752
+const KEY_NAME: i32 = 753
+const LEAGUE_SAID: i32 = 754
+const LEAGUE_CUE: i32 = 765
+const HIDE_CUE: i32 = 766
+const KEY_CUE: i32 = 767
+const KEY_SAID: i32 = 219
+const KEY_UNREADABLE: str = "Your saved key couldn't be read. Paste it again."
+const LEAGUE_LOADING: str = "Loading leagues…"
+const HIDE_WORDS: str = "Your account name, then any others"
+const KEY_WORDS: str = "Paste your key"
+
+/// Dim words in an empty field, drawn over it. `x`, `y` and `w` are its box's.
+pub fn Settings.cue(s: Settings, id: i32, text: str, x: f64, y: f64, w: f64) needs { Gdi, WinUi, WinCard } {
+    let _ = s.f.bits_line(id, cue_box(s.f.p, x, y, w))
+    s.f.write_bits(id, text, [Bit.Words(text.clone(), IDLE_GREY, FONT_HELP)])
+    s.f.backed(id, FIELD)
+}
+// clear of the arrow of a list, and of the caret
+priv fn cue_box(p: Paint, x: f64, y: f64, w: f64) -> Box { p.at(x + 10.0, y + 8.0, if x == TAB_R { w - 70.0 } else { w - 44.0 }, 18.0) }
+
+/// Shows each field's dim words only while it has nothing in it.
+pub fn Settings.show_cues(s: Settings) needs { WinUi, WinCard } {
+    let p = s.f.p.clone()
+    for x in [(WAY_CUE, MOD_SEARCH, TAB_L, TAB_TOP, 300.0f64), (HIDE_CUE, HIDE, TAB_L, 370.0, TAB_W), (KEY_CUE, SAGE, TAB_R, 214.0, TAB_W), (LEAGUE_CUE, LEAGUE, TAB_L, 214.0, TAB_W)] {
+        let on = window_words(s.child(x.1)) == "" && (x.0 != LEAGUE_CUE || (s.names.is_empty() && !s.league_failed))
+        size_to(s.child(x.0), cue_box(p, x.2, x.3, x.4), on)
+    }
+}
 
 pub fn Settings.app_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let (f, p) = (s.f.clone(), s.f.p.clone())
-    f.words("StashSage key (optional)", TAB_L, TAB_TOP, TAB_W, false)
-    let _ = f.edit(s.key, SAGE, p.at(TAB_L, TAB_TOP + 24.0, TAB_W, 34.0), true)
-    f.words("Adds prices for rares. Sends the item's text to StashSage.", TAB_L, TAB_TOP + 62.0, TAB_W, true)
-    let _ = f.link("How to get a free key", GET_KEY, Box { x: p.px(TAB_L) - 3, y: p.px(TAB_TOP + 82.0), w: p.px(140.0), h: p.px(18.0) })
-    f.words("Lowest price worth selling", TAB_L, TAB_TOP + 120.0, TAB_W, false)
-    let floor = f.combo(FLOOR, p.at(TAB_L, TAB_TOP + 144.0, TAB_W, 34.0), false)
+    let _ = f.caption("PRICES", PRICES_CAPTION, p.at(TAB_L, TAB_TOP, TAB_W, 16.0), true)
+    let _ = f.label("League", TAB_L, 190.0, 200.0)
+    let _ = f.quiet("Try again", LEAGUE_RETRY, p.px(TAB_L + TAB_W), p.px(190.0), true, false)
+    s.cue(LEAGUE_CUE, LEAGUE_LOADING, TAB_L, 214.0, TAB_W)
+    let league = f.combo(LEAGUE, p.at(TAB_L, 214.0, TAB_W, 34.0), true)
+    let _ = WinUi.set_text(league, wide(s.c.league))
+    let _ = f.note(LEAGUE_SAID, p.at(TAB_L, 250.0, 420.0, 18.0))
+    let _ = f.label("Lowest price worth selling", TAB_L, 268.0, TAB_W)
+    let floor = f.combo(FLOOR, p.at(TAB_L, 292.0, TAB_W, 34.0), false)
     let near: u64 = 0
     for i in 0..FLOORS.len() {
         combo_add(floor, "${FLOORS[i].to_i64()} exalted")
         if (FLOORS[i] - s.c.min).abs() < (FLOORS[near] - s.c.min).abs() { near = i }
     }
     combo_choose(floor, near)
-    f.words("Card text size", TAB_R, TAB_TOP, TAB_W, false)
-    let size = f.combo(SIZE, p.at(TAB_R, TAB_TOP + 24.0, TAB_W, 34.0), false)
+    s.cue(HIDE_CUE, HIDE_WORDS, TAB_L, 370.0, TAB_W)
+    let _ = f.label("Sellers to leave out of listings", TAB_L, 346.0, TAB_W)
+    let _ = f.edit(s.c.hide, HIDE, p.at(TAB_L, 370.0, TAB_W, 34.0), false)
+    let _ = f.say("Separate names with commas.", ID_DIM, p.at(TAB_L - 3.0, 410.0, TAB_W, 19.0), true)
+    let _ = f.caption("RARE PRICES", RARES_CAPTION, p.at(TAB_R, TAB_TOP, TAB_W, 16.0), true)
+    s.cue(KEY_CUE, KEY_WORDS, TAB_R, 214.0, TAB_W)
+    let _ = f.bits_line(KEY_NAME, p.at(TAB_R - 3.0, 190.0, TAB_W, 20.0))
+    f.write_bits(KEY_NAME, "StashSage key (optional)", [Bit.Words("StashSage key", FG, FONT_LABEL), Bit.Words("(optional)", DIM, FONT_HELP)])
+    // room at the right for "Show"
+    let key = f.edit_styled(s.key, SAGE, p.at(TAB_R, 214.0, TAB_W, 34.0), 0x20, 44.0)
+    s.dot = WinUi.send(key, 0xD2, 0, 0).to_u64()
+    let _ = f.quiet("Show", SHOW_KEY, p.px(TAB_R + TAB_W - 10.0), p.px(221.0), true, false)
+    f.backed(SHOW_KEY, FIELD)
+    let _ = f.say("Adds prices for rares by sending the item's text to StashSage.", ID_DIM, p.at(TAB_R - 3.0, 254.0, TAB_W, 19.0), true)
+    let _ = f.link("How to get a free key", GET_KEY, Box { x: p.px(TAB_R) - 3, y: p.px(272.0), w: p.px(140.0), h: p.px(18.0) })
+    let _ = f.caption("THE APP", APP_CAPTION, p.at(TAB_R, 311.0, TAB_W, 16.0), true)
+    let _ = f.label("Card text size", TAB_R, 337.0, TAB_W)
+    let size = f.combo(SIZE, p.at(TAB_R, 361.0, TAB_W, 34.0), false)
     for x in ["Normal", "Large", "Larger"] { combo_add(size, x) }
     combo_choose(size, std.num.min(2, s.c.text_size))
-    let _ = f.check("Start with Windows", BOOT, p.at(TAB_R, TAB_TOP + 76.0, TAB_W, 34.0), s.boot)
-    let _ = f.check("Animations", ANIMATE, p.at(TAB_R, TAB_TOP + 116.0, TAB_W, 34.0), s.c.animations)
-    f.words("Nothing is animated yet. This is for later.", TAB_R, TAB_TOP + 150.0, TAB_W, true)
+    let _ = f.check("Start with Windows", BOOT, p.at(TAB_R, 405.0, TAB_W, 34.0), s.boot)
+    let _ = f.check("Animations", ANIMATE, p.at(TAB_R, 439.0, TAB_W, 34.0), s.c.animations)
+    let _ = f.say("Small motion in windows. Cards always appear at once.", ID_DIM, p.at(474.0 - 3.0, 473.0, 362.0, 19.0), true)
+    let _ = f.note(KEY_SAID, p.at(TAB_R, 292.0, TAB_W, 18.0))
+    s.league_trouble(false)
 }
 
-/// Takes what this tab holds into `s.c`, besides what Settings read before there were tabs. What's wrong with it, or "".
-pub fn Settings.app_read(mut s: Settings) -> str needs { WinUi } {
+/// Windows couldn't unlock the saved key: said on the App tab, not left looking like there was never one.
+pub fn Settings.key_unreadable(s: Settings) needs { WinUi, WinCard } { s.f.tell(KEY_SAID, NOTE_ERROR, KEY_UNREADABLE) }
+
+/// The league list couldn't be loaded: said under the field, with a way to ask again.
+pub fn Settings.league_trouble(mut s: Settings, failed: bool) needs { Gdi, WinUi, WinCard } {
+    s.league_failed = failed
+    s.f.tell(LEAGUE_SAID, NOTE_ERROR, if failed { NO_LEAGUES } else { "" })
+    s.f.fit_right(LEAGUE_RETRY, s.f.p.px(TAB_L + TAB_W), s.f.p.px(190.0), failed)
+}
+
+/// Shows the key as typed, or hides it again.
+pub fn Settings.flip_key(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let h = s.child(SAGE)
+    let shown = WinUi.send(h, 0xD2, 0, 0) == 0
+    let _ = WinUi.send(h, 0xCC, if shown { s.dot } else { 0 }, 0)
+    let _ = WinUi.redraw(h, 0, 1)
+    s.write(SHOW_KEY, if shown { "Show" } else { "Hide" })
+    s.f.fit_right(SHOW_KEY, s.f.p.px(TAB_R + TAB_W - 10.0), s.f.p.px(221.0), true)
+}
+
+/// Takes what this tab holds into `s.c`, besides what `take` reads itself.
+pub fn Settings.app_read(mut s: Settings) needs { WinUi } {
     s.c.animations = WinUi.send(s.child(ANIMATE), 0xF0, 0, 0) == 1
-    ""
 }

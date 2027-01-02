@@ -36,7 +36,7 @@ priv fn price_rare(t: Tables, mut r: Answer, it: Item, text: str, pb: PriceBook,
     if key == "" {
         // poe.ninja may already have priced it
         if it.class == "Waystones" || r.ask.is_some() { return false }
-        r.no_price = "Needs a StashSage key for a price"
+        r.no_price = "No StashSage key. Add one in Settings"
         r.lines.push(Line { kind: 'i', text: "Want a price here? Add a free StashSage key in Settings." })
         return false
     }
@@ -44,13 +44,20 @@ priv fn price_rare(t: Tables, mut r: Answer, it: Item, text: str, pb: PriceBook,
         apply(t, mut r, known, it, pb)
         return false
     }
-    if !asked.can(it, now) {
+    // the same words the refusal itself puts on the card, without asking again
+    if asked.key_refused() {
         if it.class == "Waystones" { return false }
-        r.no_price = "StashSage can't price this type yet"
-        r.lines.push(Line { kind: 'i', text: "StashSage doesn't price this type of item yet." })
+        r.no_price = "StashSage key not accepted. Check Settings"
+        r.lines.push(Line { kind: 'i', text: "StashSage key not accepted. Check it in Settings." })
         return false
     }
-    r.lines.push(Line { kind: 'w', text: "Asking StashSage for a price..." })
+    if !asked.can(it, now) {
+        if it.class == "Waystones" { return false }
+        r.no_price = "StashSage can't price this type"
+        r.lines.push(Line { kind: 'i', text: "StashSage can't price this type" })
+        return false
+    }
+    r.lines.push(Line { kind: 'w', text: "Asking StashSage…" })
     r.wait = true
     true
 }
@@ -170,7 +177,7 @@ test "a rare without a key says so, and with one it waits once" {
     let pb = PriceBook {}
     let c = Config { league: "L", min: 10.0 }
     let j = judge_item(t, it, text, pb, c, "", Asked {}, 0)
-    assert !j.ask && j.r.no_price == "Needs a StashSage key for a price"
+    assert !j.ask && j.r.no_price == "No StashSage key. Add one in Settings"
     let k = judge_item(t, it, text, pb, c, "key", Asked {}, 100000)
     assert k.ask && k.r.wait
 }
@@ -292,7 +299,7 @@ test "a card for an ended league says so under its headline" {
     assert r.why == "Sure" && r.lines.is_empty()
     league_ended(mut r, ["New"], "Old")
     assert r.why.contains("has ended") && r.low && r.lines[0].text == "Sure"
-    let compared = Answer { gear: true, act: "Keep", why: "Fire res drops to 61%" }
+    let compared = Answer { gear: true, act: "Keep yours", why: "Fire res drops to 61%" }
     league_ended(mut compared, ["New"], "Old")
     assert compared.why == "Fire res drops to 61%" && compared.lines.is_empty()
     let deadly = Answer { act: "Skip", why: "Don't run this: Monsters are Evasive", mine: "Has a mod you want: Monsters are Armoured", low: true }

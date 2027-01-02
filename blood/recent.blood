@@ -10,6 +10,15 @@ const OPEN_LISTINGS: i32 = 100
 const MARK: i32 = 101
 const REMOVE: i32 = 102
 const CLEAR: i32 = 103
+const UNDO: i32 = 104
+const KEEP: i32 = 105
+const CLEAR_YES: i32 = 106
+const STATUS: i32 = 610
+const ROW_RULE: i32 = 611
+/// The window's own timers: the list refills after a removed row's flash, and a message goes after six seconds.
+const REFILL: u64 = 20
+const QUIET_AGAIN: u64 = 21
+const EMPTY: str = "Nothing checked yet. Press your check button on an item in the game and it shows up here."
 
 @derive(Eq, Show)
 pub enum RecentAsk { None, Open(str), Closed }
@@ -21,25 +30,98 @@ pub struct Recent {
     priv none: u64
     /// Which check each row shows.
     pub order: Vec<u64> = []
-    priv by: u64 = 2
+    priv by: u64 = 3
     priv down: bool = true
+    /// What Undo would put back, for six seconds after a Remove or a Clear all.
+    priv undo: Vec<(u64, Seen)> = []
+    /// The status line is asking whether to clear the list.
+    priv asking: bool = false
+    /// Rows are flashing before the list is filled again.
+    priv refill_due: bool = false
+}
+
+/// What the status line says when there's nothing else to say.
+priv fn idle_words(n: u64) -> str { if n == 0 { "" } else if n == 1 { "1 check from the last two weeks" } else { "$n checks from the last two weeks" } }
+
+/// "Removed Dread Trail." for one, "Removed 3 checks." for several, "Cleared 6 checks." for the lot.
+priv fn gone_words(names: Vec<str>, cleared: bool) -> str {
+    if cleared { return "Cleared ${names.len()} check${if names.len() == 1 { "" } else { "s" }}." }
+    if names.len() == 1 { "Removed ${names[0]}." } else { "Removed ${names.len()} checks." }
 }
 
 /// A button's place along the bottom.
 priv fn Paint.button_row(p: Paint, x: f64, w: f64, bottom: i32) -> Box { Box { x: p.px(x), y: bottom - p.px(50.0), w: p.px(w), h: p.px(36.0) } }
 
-pub fn Recent.open(p: Paint, icon: u64) -> Recent needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Recent checks", 900.0, 540.0, true, 700.0, 340.0, icon)
+pub fn Recent.open(p: Paint, icon: u64, animate: bool) -> Recent needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, .Recent, "Recent checks", 900.0, 540.0, true, 700.0, 340.0, icon)
+    f.motion(animate)
     let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(900.0), p.px(540.0))
-    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: h - top - p.px(70.0) }, ["Item", "Price", "What to do", "How sure", "Checked", "In shop"], [27, 23, 16, 14, 10, 10], 2, true)
-    let none = f.add("STATIC", "Items you check in the game show up here.", ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(46.0), w: p.px(500.0), h: p.px(24.0) }, f.font())
+    let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: h - top - p.px(82.0) }, ["Item", "Type", "Price", "What to do", "How sure", "Checked", "In shop"], [23, 9, 18, 15, 15, 11, 9], 3, true)
+    let none = f.add("STATIC", EMPTY, ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(46.0), w: p.px(640.0), h: p.px(24.0) }, f.font())
+    let _ = f.rule(ROW_RULE, Box { x: pad, y: h - p.px(62.0), w: w - pad * 2, h: 1 })
     let _ = f.button("See listings", OPEN_LISTINGS, p.button_row(14.0, 136.0, h))
+    f.weigh(OPEN_LISTINGS, PRIMARY)
     let mark = f.button("Mark as in shop", MARK, p.button_row(160.0, 176.0, h))
-    let _ = f.button("Remove", REMOVE, p.button_row(346.0, 112.0, h))
-    let _ = f.button("Clear all", CLEAR, p.button_row(766.0, 120.0, h))
-    f.follow([Follow { id: ID_LIST, wider: true, taller: true }, Follow { id: OPEN_LISTINGS, bottom: true }, Follow { id: MARK, bottom: true }, Follow { id: REMOVE, bottom: true }, Follow { id: CLEAR, right: true, bottom: true }])
+    let words = h - p.px(42.0)
+    let _ = f.quiet("Remove", REMOVE, p.px(348.0), words, false, true)
+    let _ = f.note(STATUS, Box { x: p.px(416.0), y: words - p.px(1.0), w: p.px(384.0), h: p.px(22.0) })
+    // these stand after the status line's words when it has something to offer
+    let _ = f.quiet("Undo", UNDO, p.px(416.0), words, false, false)
+    let _ = f.quiet("Keep them", KEEP, p.px(416.0), words, false, false)
+    let _ = f.quiet("Clear all", CLEAR_YES, p.px(416.0), words, false, true)
+    let _ = f.quiet("Clear all", CLEAR, w - pad, words, true, true)
+    f.follow([Follow { id: ID_LIST, wider: true, taller: true }, Follow { id: ROW_RULE, bottom: true, wider: true }, Follow { id: OPEN_LISTINGS, bottom: true }, Follow { id: MARK, bottom: true },
+        Follow { id: REMOVE, bottom: true }, Follow { id: STATUS, bottom: true, wider: true }, Follow { id: UNDO, bottom: true }, Follow { id: KEEP, bottom: true }, Follow { id: CLEAR_YES, bottom: true },
+        Follow { id: CLEAR, right: true, bottom: true }])
     let _ = WinUi.focus(list)
-    Recent { f, list, mark, none }
+    let r = Recent { f, list, mark, none }
+    r.offer([])
+    r.f.fade_in()
+    r
+}
+
+/// Puts these quiet buttons straight after the status line's words, and hides the others.
+priv fn Recent.offer(w: Recent, ids: Vec<i32>) needs { Gdi, WinUi, WinCard } {
+    let line = WinUi.child(w.f.h, STATUS)
+    let at = spot_of(w.f.h, line)
+    let dc = WinUi.dc(w.f.h)
+    let x = at.x + w.f.p.px(26.0) + gdi_text(dc, window_words(line), std.hot.try_with_box(w.f.looks, { u: Looks => u.small_font }) ?? 0, 0, 0, 0, 0, 0, 0x400)
+    let _ = WinUi.drop_dc(w.f.h, dc)
+    for id in [UNDO, KEEP, CLEAR_YES] {
+        let b = WinUi.child(w.f.h, id)
+        if !ids.contains(id) {
+            let _ = WinCard.show(b, 0)
+            continue
+        }
+        let _ = WinCard.place(b, 0, x, at.y + w.f.p.px(1.0), 0, 0, 0x1 | 0x10)
+        let _ = WinCard.show(b, 5)
+        x += spot_of(w.f.h, b).w + w.f.p.px(14.0)
+    }
+}
+
+/// The status line when nothing is being said: how many checks there are.
+priv fn Recent.idle(mut w: Recent, h: History) needs { Gdi, WinUi, WinCard } {
+    w.asking = false
+    w.undo = []
+    let _ = WinCard.stop_timer(w.f.h, QUIET_AGAIN)
+    w.f.tell(STATUS, NOTE_IDLE, idle_words(h.all.len()))
+    w.offer([])
+}
+
+/// Says what was taken out, with Undo after it for six seconds.
+priv fn Recent.say_gone(mut w: Recent, move gone: Vec<(u64, Seen)>, cleared: bool) needs { Gdi, WinUi, WinCard } {
+    w.asking = false
+    w.f.tell(STATUS, NOTE_OK, gone_words(gone.map({ x => x.1.name.clone() }), cleared))
+    w.undo = move gone
+    w.offer([UNDO])
+    let _ = WinCard.timer(w.f.h, QUIET_AGAIN, 6000, 0)
+}
+
+/// A check has just landed, or landed again: its row is lit for a moment.
+pub fn Recent.landed(w: Recent, h: History, key: str) needs { WinUi, WinCard } {
+    for i in 0..w.order.len() {
+        if w.order[i] < h.all.len() && h.all[w.order[i]].key == key { w.f.flash(w.list, [i], ROW_NEW, 175, 525) }
+    }
 }
 
 priv fn when(t: i64, now: i64) -> str {
@@ -59,7 +141,7 @@ priv fn shade(shop: bool, c: u32) -> u32 { if shop { DIM } else { c } }
 priv fn verdict_color(v: str) -> u32 {
     match v {
         "VALUABLE" | "DON'T SELL THIS CHEAP" | "GOOD SALE" => GOOD,
-        "Sell" | "Worth" | "Equip" | "Later" | "Salvage" | "Disenchant" | "Check" | "Craft" => action_color(v),
+        "Sell" | "Worth" | "Equip" | "Later" | "Salvage" | "Disenchant" | "Check" | "Craft" | "Keep yours" | "Your call" => action_color(v),
         "DECENT SALE" | "PROBABLY WORTH SELLING" => FAIR,
         "CHECK THE LISTINGS" | "CHECK BEFORE SELLING" => CARE,
         _ => DIM,
@@ -88,8 +170,8 @@ priv fn in_order(h: History, t: Tables, pb: PriceBook, by: u64, down: bool) -> V
     let v: Vec<SortRow> = []
     for i in 0..h.all.len() {
         let s = h.all[i].clone()
-        let words = if by == 0 { sort_key(std.text.lower(s.name)) } else if by == 3 { sort_key(s.sure) } else { [] }
-        let number = if by == 1 { s.asked(t, pb) } else if by == 4 { s.t.to_f64() } else if by == 5 { s.listed.to_f64() } else if by == 2 { s.rank() } else { 0.0 }
+        let words = if by == 0 { sort_key(std.text.lower(s.name)) } else if by == 1 { sort_key(s.rarity) } else if by == 4 { sort_key(s.sure) } else { [] }
+        let number = if by == 2 { s.asked(t, pb) } else if by == 5 { s.t.to_f64() } else if by == 6 { s.listed.to_f64() } else if by == 3 { s.rank() } else { 0.0 }
         v.push(SortRow { i, t: s.t, words, number })
     }
     v.sort_by { a, b =>
@@ -100,7 +182,7 @@ priv fn in_order(h: History, t: Tables, pb: PriceBook, by: u64, down: bool) -> V
 }
 
 /// Shows the list as it is now. Call it after every change.
-pub fn Recent.fill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64) needs { WinUi, WinSort, WinCard } {
+pub fn Recent.fill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64) needs { Gdi, WinUi, WinSort, WinCard } {
     w.refill(h, t, pb, now, w.keys_of(h))
 }
 
@@ -111,7 +193,9 @@ pub fn Recent.keys_of(w: Recent, h: History) -> Vec<str> needs { WinUi } {
     v
 }
 
-pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64, keep: Vec<str>) needs { WinUi, WinSort, WinCard } {
+pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i64, keep: Vec<str>) needs { Gdi, WinUi, WinSort, WinCard } {
+    w.refill_due = false
+    let _ = WinCard.stop_timer(w.f.h, REFILL)
     w.order = in_order(h, t, pb, w.by, w.down)
     let rows: Vec<Vec<Cell>> = []
     let on: Vec<u64> = []
@@ -120,6 +204,7 @@ pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i
         if keep.contains(s.key) { on.push(i) }
         let shop = s.listed != 0
         rows.push([Cell { text: s.name.clone(), color: shade(shop, if s.rarity == "" { FG } else { rarity_color(s.rarity) }) },
+            Cell { text: s.rarity.clone(), color: DIM },
             Cell { text: if s.price != "" { s.price.clone() } else { "No price" }, color: shade(shop, if s.price != "" { FG } else { DIM }) },
             Cell { text: sentence(s.verdict), color: shade(shop, verdict_color(s.verdict)) }, Cell { text: s.sure.clone(), color: shade(shop, sure_color(s.sure)) },
             Cell { text: when(s.t, now), color: DIM }, Cell { text: when(s.listed, now), color: LINK_COLOR }])
@@ -128,7 +213,14 @@ pub fn Recent.refill(mut w: Recent, h: History, t: Tables, pb: PriceBook, now: i
     let _ = WinCard.show(w.none, if w.order.is_empty() { 5 } else { 0 })
     // on top of the empty list
     let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+    // nothing along the bottom works on an empty list
+    for id in [MARK, REMOVE, CLEAR] {
+        let _ = WinUi.enable(WinUi.child(w.f.h, id), if w.order.is_empty() { 0 } else { 1 })
+        let _ = WinUi.redraw(WinUi.child(w.f.h, id), 0, 0)
+    }
     w.name_mark(h)
+    // the count, unless the line is busy with something else
+    if !w.asking && w.undo.is_empty() { w.f.tell(STATUS, NOTE_IDLE, idle_words(h.all.len())) }
 }
 
 /// Which checks are picked, as places in the history.
@@ -144,7 +236,7 @@ priv fn no_link(h: History, chosen: Vec<u64>) -> bool { !chosen.is_empty() && h.
 priv fn Recent.name_mark(w: Recent, h: History) needs { WinUi } {
     let x = w.chosen(h)
     let open = WinUi.child(w.f.h, OPEN_LISTINGS)
-    let _ = WinUi.enable(open, if no_link(h, x) { 0 } else { 1 })
+    let _ = WinUi.enable(open, if h.all.is_empty() || no_link(h, x) { 0 } else { 1 })
     let _ = WinUi.redraw(open, 0, 0)
     let all = !x.is_empty() && x.all({ i => h.all[i].listed != 0 })
     let _ = WinUi.set_text(w.mark, wide(if all { "Not in shop" } else { "Mark as in shop" }))
@@ -156,9 +248,17 @@ pub fn Recent.hear(mut w: Recent, m: Msg, mut h: History, t: Tables, pb: PriceBo
     let what: i32 = if m.window == w.f.h && m.what == UI_COMMAND { (m.w & 65535).to_i32() } else { 0 }
     let list = if m.window == w.f.h && m.what == UI_LIST { m.w } else { 0 }
     if m.window == w.f.h && m.what == UI_CLOSE {
+        // Esc answers the question first
+        if w.asking {
+            w.idle(h)
+            let _ = WinUi.focus(w.list)
+            return .None
+        }
         w.f.close()
         return .Closed
     }
+    if m.window == w.f.h && m.what == 0x113 && m.w == REFILL && w.refill_due { w.refill(h, t, pb, now, []) }
+    if m.window == w.f.h && m.what == 0x113 && m.w == QUIET_AGAIN { w.idle(h) }
     if what == OPEN_LISTINGS || list == LIST_OPEN {
         let x = w.chosen(h)
         return if x.is_empty() || no_link(h, x) { .None } else { .Open(h.all[x[0]].url.clone()) }
@@ -167,23 +267,66 @@ pub fn Recent.hear(mut w: Recent, m: Msg, mut h: History, t: Tables, pb: PriceBo
     if list == LIST_TITLE {
         if m.l == w.by { w.down = !w.down } else {
             w.by = m.l
-            w.down = m.l != 0
+            w.down = m.l > 1
         }
         w.fill(h, t, pb, now)
     }
     let remove = what == REMOVE || (m.window == w.list && m.what == 0x100 && m.w == 46)
     if what == MARK || remove {
+        // the rows on screen are a moment behind while some flash
+        if w.refill_due { w.refill(h, t, pb, now, []) }
         let x = w.chosen(h)
         if x.is_empty() { return .None }
-        let keep = if remove { [] } else { w.keys_of(h) }
-        if remove { h.remove(x) } else { h.mark(x, now) }
-        w.refill(h, t, pb, now, keep)
+        if !remove {
+            let keep = w.keys_of(h)
+            h.mark(x, now)
+            w.refill(h, t, pb, now, keep)
+            return .None
+        }
+        // gone from the list at once; its rows flash, and then the picture catches up
+        let rows = picked(w.list)
+        w.say_gone(h.remove(x), false)
+        let moves = std.hot.try_with_box(w.f.looks, { u: Looks => u.animate }) ?? false
+        if !moves { w.refill(h, t, pb, now, []) } else {
+            w.f.flash(w.list, rows, ROW_GONE, 120, 0)
+            w.order = []
+            w.refill_due = true
+            let _ = WinCard.timer(w.f.h, REFILL, 120, 0)
+        }
     }
-    if what == CLEAR && !h.all.is_empty() && WinUi.ask(w.f.h, wide("Remove all ${h.all.len()} checks from this list?"), wide("Recent checks"), 1) == 1 {
-        h.clear()
+    if what == CLEAR && !h.all.is_empty() {
+        w.undo = []
+        w.asking = true
+        let _ = WinCard.stop_timer(w.f.h, QUIET_AGAIN)
+        w.f.tell(STATUS, NOTE_INFO, "Remove all ${h.all.len()} checks from this list?")
+        w.offer([KEEP, CLEAR_YES])
+        let _ = WinUi.focus(WinUi.child(w.f.h, KEEP))
+    }
+    if what == KEEP {
+        w.idle(h)
+        let _ = WinUi.focus(w.list)
+    }
+    if what == CLEAR_YES && w.asking {
+        let gone = h.clear()
+        w.say_gone(move gone, true)
         w.refill(h, t, pb, now, [])
+        let _ = WinUi.focus(w.list)
+    }
+    if what == UNDO && !w.undo.is_empty() {
+        let keys: Vec<str> = w.undo.map({ x => x.1.key.clone() })
+        h.put_back(w.undo.clone())
+        w.idle(h)
+        // back where they were, and picked so they're easy to see
+        w.refill(h, t, pb, now, keys)
+        let _ = WinUi.focus(w.list)
     }
     .None
+}
+
+test "the status line counts the checks, and says what was taken out" {
+    assert idle_words(0) == "" && idle_words(1) == "1 check from the last two weeks" && idle_words(6) == "6 checks from the last two weeks"
+    assert gone_words(["Dread Trail"], false) == "Removed Dread Trail." && gone_words(["A", "B", "C"], false) == "Removed 3 checks."
+    assert gone_words(["A", "B"], true) == "Cleared 2 checks." && gone_words(["A"], true) == "Cleared 1 check."
 }
 
 test "times read like a clock today and like a date before" {
@@ -199,5 +342,5 @@ test "only a picked check without a link greys out See listings" {
 }
 
 test "an action has the same color in the list as on the card" {
-    for act in ["Sell", "Worth", "Salvage", "Disenchant", "Check", "Craft"] { assert verdict_color(act) == action_color(act) }
+    for act in ["Sell", "Worth", "Salvage", "Disenchant", "Check", "Craft", "Keep yours", "Your call"] { assert verdict_color(act) == action_color(act) }
 }

@@ -55,13 +55,20 @@ pub extern service Gdi {
     fn stretching(g: u64, mode: i32) = "GdipSetInterpolationMode"
     fn text_hint(g: u64, mode: i32) = "GdipSetTextRenderingHint"
     fn zoom(g: u64, x: f32, y: f32, order: i32) = "GdipScaleWorldTransform"
+    fn shift(g: u64, x: f32, y: f32, order: i32) = "GdipTranslateWorldTransform"
     fn flush(g: u64, how: i32) = "GdipFlush"
     fn part(g: u64, image: u64, x: i32, y: i32, w: i32, h: i32, sx: i32, sy: i32, sw: i32, sh: i32, unit: i32, look: u64, stop: u64, data: u64) = "GdipDrawImageRectRectI"
     fn brush(color: u32, mut out: u64) -> i32 = "GdipCreateSolidFill"
     fn drop_brush(b: u64) = "GdipDeleteBrush"
     fn fill(g: u64, brush: u64, x: f32, y: f32, w: f32, h: f32) = "GdipFillRectangle"
+    fn fill_round(g: u64, brush: u64, x: f32, y: f32, w: f32, h: f32) = "GdipFillEllipse"
     fn fill_whole(g: u64, brush: u64, x: i32, y: i32, w: i32, h: i32) = "GdipFillRectangleI"
     fn polygon(g: u64, brush: u64, @ptr points: [PointF], n: i32, how: i32) = "GdipFillPolygon"
+    fn pen(color: u32, width: f32, unit: i32, mut out: u64) -> i32 = "GdipCreatePen1"
+    fn drop_pen(pen: u64) = "GdipDeletePen"
+    fn arc(g: u64, pen: u64, x: f32, y: f32, w: f32, h: f32, from: f32, sweep: f32) = "GdipDrawArc"
+    fn clip(g: u64, x: i32, y: i32, w: i32, h: i32, how: i32) = "GdipSetClipRectI"
+    fn unclip(g: u64) = "GdipResetClip"
     fn collection(mut out: u64) -> i32 = "GdipNewPrivateFontCollection"
     fn add_font(c: u64, data: u64, n: i32) -> i32 = "GdipPrivateAddMemoryFont"
     fn family(@ptr name: [u16], c: u64, mut out: u64) -> i32 = "GdipCreateFontFamilyFromName"
@@ -81,6 +88,9 @@ pub extern service Gdi {
     fn picture(dc: u64, info: BitmapInfo, how: u32, mut bits: u64, section: u64, from: u32) -> u64 = "CreateDIBSection"
     fn choose(dc: u64, what: u64) -> u64 = "SelectObject"
     fn drop_object(what: u64) -> i32 = "DeleteObject"
+    fn copy(to: u64, x: i32, y: i32, w: i32, h: i32, from: u64, sx: i32, sy: i32, how: u32) -> i32 = "BitBlt"
+    /// `how` is the four bytes Windows calls a blend function: 0, 0, the opacity, 1.
+    fn blend(to: u64, x: i32, y: i32, w: i32, h: i32, from: u64, sx: i32, sy: i32, sw: i32, sh: i32, how: u32) -> i32 = "GdiAlphaBlend"
     fn shared_font(data: u64, n: u32, zero: u64, mut count: u32) -> u64 = "AddFontMemResourceEx"
     fn alloc(flags: u32, size: u64) -> u64 = "LocalAlloc"
     fn put(to: u64, @ptr from: [u8], size: u64) = "RtlMoveMemory"
@@ -108,20 +118,63 @@ pub const GOOD: u32 = 0xFF7FBF74
 pub const FAIR: u32 = 0xFFB4C79A
 pub const CARE: u32 = 0xFFE0AD4C
 pub const BAD: u32 = 0xFFD6624A
+/// Words that only say nothing is there.
+pub const IDLE_GREY: u32 = 0xFF8A8274
 pub const SALVAGE: u32 = 0xFFE29648
 pub const DISENCHANT: u32 = 0xFF78AAD7
 pub const DIVINE: u32 = 0xFFE6D9A8
 pub const CHAOS: u32 = 0xFFC98A4B
 pub const EXALTED: u32 = 0xFFB0A080
+/// The four elements, the same everywhere they are told apart by colour. The name always says which.
+pub const EL_FIRE: u32 = 0xFFD6624A
+pub const EL_COLD: u32 = 0xFF78AAD7
+pub const EL_LIGHTNING: u32 = 0xFFE6D34A
+pub const EL_CHAOS: u32 = 0xFFE09AD0
+
+// Surfaces and lines the windows and the card draw with. The values are the theme's own; only the names are new.
+/// Every second row of a list.
+pub const ROW_ALT: u32 = 0xFF17181B
+pub const FILL_HOVER: u32 = 0xFF2C2214
+/// The picked row and the chosen line. The gold bar marks the row; this only backs it.
+pub const FILL_PICKED: u32 = 0xFF382D22
+pub const FILL_CHOSEN: u32 = 0xFF2A231B
+pub const VEIL_HOVER: u32 = 0x22FFCD78
+pub const VEIL_LIT: u32 = 0x30FFCD78
+pub const VEIL_PRESS: u32 = 0x5A000000
+pub const VEIL_PANEL: u32 = 0x6E09090A
+/// The scroll knob at rest.
+pub const KNOB: u32 = 0xFF86704C
+pub const SPIN_TRACK: u32 = 0xFF6A5F4D
+pub const SPIN_ARC: u32 = 0xFFFFFFFF
+pub const CARVE_DARK: u32 = 0xFF000000
+pub const CARVE_LIGHT: u32 = 0xFF604A2C
+pub const INK_ON_BRONZE: u32 = 0xFF2B1D12
+/// The fallback tray icon, when the raven can't be loaded.
+pub const COIN_GOLD: u32 = 0xFFC89B46
+/// The line round a window.
+pub const EDGE: u32 = 0xFF050403
+pub const CLOSE_REST: u32 = 0xFF281413
+pub const CLOSE_HOT: u32 = 0xFF60231C
+pub const GOOD_TEXT: u32 = 0xFFA5D49B
+pub const RATE_GOOD: u32 = 0xFFC4FFA8
+pub const RATE_BAD: u32 = 0xFFDC4B37
+pub const KEYCAP: u32 = 0xFF1D1B19
+pub const HAIRLINE: u32 = 0xFF2B2620
+/// The key row that waits for a key, and the other end of its pulse.
+pub const ROW_WAIT: u32 = 0xFF1F1A13
+pub const ROW_WAIT_LIT: u32 = 0xFF2B2318
+/// A list row that just landed, and one that is about to go.
+pub const ROW_NEW: u32 = 0xFF3A2F1C
+pub const ROW_GONE: u32 = 0xFF5A2A20
 
 /// Each action on the card has its own colour.
 pub fn action_color(act: str) -> u32 {
     match act {
         "Sell" | "Swap" | "Saved" | "Worth" | "Equip" => GOOD,
-        "Keep" | "Identify" => LINK_COLOR,
+        "Keep yours" | "Identify" => LINK_COLOR,
         "Salvage" => SALVAGE,
         "Disenchant" => DISENCHANT,
-        "Check" | "Craft" => CARE,
+        "Check" | "Craft" | "Your call" => CARE,
         _ => DIM, // Vendor, Run it
     }
 }
@@ -135,12 +188,12 @@ pub fn rarity_color(rarity: str) -> u32 {
         "Unique" => 0xFFD9814A,
         "Gem" => 0xFF3CBEB4,
         "Currency" => 0xFFBEAF8C,
-        _ => 0xFF697076,
+        _ => 0xFF858D93,
     }
 }
 
 /// The files the exe carries, in the order the packing step numbers them, from 1.
-pub const PACKED: [str; 162] = [
+pub const PACKED: [str; 159] = [
     "stats.txt", "weapons.txt", "gear.txt", "coins.txt", "bases.txt", "Barlow_400Regular.ttf", "Barlow_600SemiBold.ttf",
     "AlegreyaSC_700Bold.ttf", "barl_100.png", "barl_125.png", "barl_150.png", "barl_200.png", "barm_100.png", "barm_125.png",
     "barm_150.png", "barm_200.png", "barr_100.png", "barr_125.png", "barr_150.png", "barr_200.png", "btnl_100.png",
@@ -152,7 +205,6 @@ pub const PACKED: [str; 162] = [
     "railh_100.png", "railh_125.png", "railh_150.png", "railh_200.png", "railv_100.png", "railv_125.png", "railv_150.png",
     "railv_200.png", "affixes.txt", "waystone.txt",
     "anvil_100.png", "anvil_125.png", "anvil_150.png", "anvil_200.png",
-    "balance_100.png", "balance_125.png", "balance_150.png", "balance_200.png",
     "gothcharm_100.png", "gothcharm_125.png", "gothcharm_150.png", "gothcharm_200.png",
     "gothessence_100.png", "gothessence_125.png", "gothessence_150.png", "gothessence_200.png",
     "gothfragment_100.png", "gothfragment_125.png", "gothfragment_150.png", "gothfragment_200.png",
@@ -174,10 +226,12 @@ pub const PACKED: [str; 162] = [
     "mechanism_100.png", "mechanism_125.png", "mechanism_150.png", "mechanism_200.png",
     "raven_100.png", "raven_125.png", "raven_150.png", "raven_200.png",
     "settingsbar_100.png", "settingsbar_125.png", "settingsbar_150.png", "settingsbar_200.png",
-    "upgradebar_100.png", "upgradebar_125.png", "upgradebar_150.png", "upgradebar_200.png"]
+    "upgradebar_100.png", "upgradebar_125.png", "upgradebar_150.png", "upgradebar_200.png",
+    "Uninstall.cmd"]
 
 /// Where one of them is in the project folder.
 pub fn packed_path(dir: str, name: str) -> str {
+    if name.ends_with(".cmd") { return "$dir/$name" }
     "$dir/${if name.ends_with(".ttf") { "fonts" } else if name.ends_with(".png") { "art/baked" } else { "data" }}/$name"
 }
 
@@ -287,11 +341,45 @@ pub fn Paint.body(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Barlow", 0, 
 pub fn Paint.semi(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Barlow SemiBold", 0, "Segoe UI Semibold", px) }
 pub fn Paint.title(p: Paint, px: f32) -> u64 needs { Gdi } { p.font("Alegreya SC", 1, "Segoe UI Semibold", px) }
 
+/// The largest scale, no more than `k`, at which a window `w` by `h` (unscaled) fits a work area.
+pub fn fit_k(k: f32, w: f64, h: f64, across: i32, down: i32) -> f32 {
+    std.num.min(k.to_f64(), std.num.min(across.to_f64() / w, down.to_f64() / h)).to_f32()
+}
+
+/// The same paint at a smaller scale. The pictures are shrunk from the ones already loaded.
+pub fn Paint.smaller(p: Paint, k: f32) -> Paint needs { Gdi } {
+    let z = k / p.k
+    let q = p.clone()
+    q.k = k
+    q.sizes = Map.new()
+    q.art = Map.new()
+    for name in PICTURES {
+        let b = p.get(name)
+        let w = std.num.max(1, std.f64.round_ties_even((b.w.to_f32() * z).to_f64()).to_i32())
+        let h = std.num.max(1, std.f64.round_ties_even((b.h.to_f32() * z).to_f64()).to_i32())
+        let (to, g) = (0u64, 0u64)
+        if b.image == 0 || Gdi.bitmap(w, h, 0, PARGB, 0, mut to) != 0 || Gdi.graphics(to, mut g) != 0 { continue }
+        Gdi.stretching(g, 7)
+        Gdi.offset(g, 2)
+        Gdi.part(g, b.image, 0, 0, w, h, 0, 0, b.w, b.h, 2, 0, 0, 0)
+        Gdi.drop_graphics(g)
+        q.art.insert(name.clone(), Pic { image: to, w, h })
+    }
+    q
+}
+
+test "a window that doesn't fit the screen is drawn smaller, and one that does is left alone" {
+    assert fit_k(1.0, 860.0, 616.0, 1920, 1040) == 1.0 && fit_k(1.5, 860.0, 616.0, 2560, 1400) == 1.5
+    // 125% on 1366x768: the height is what's short
+    assert fit_k(1.25, 860.0, 616.0, 1366, 728) == (728.0f64 / 616.0f64).to_f32()
+    assert fit_k(1.75, 860.0, 616.0, 1200, 1040) == (1200.0f64 / 860.0f64).to_f32()
+}
+
 pub fn Paint.px(p: Paint, v: f64) -> i32 { std.f64.round_ties_even(v * p.k.to_f64()).to_i32() }
 
 /// The names of the pictures. Loaded at the start, at the size this screen needs, so drawing never reads a file.
-const PICTURES: [str; 38] = ["barl", "barm", "barr", "btnl", "btnr", "railh", "railv", "head0", "head1", "head2", "head3", "head4", "head5", "head6",
-    "anvil", "balance", "gothcharm", "gothessence", "gothfragment", "gothjewel", "gothlifeflask", "gothload", "gothmanaflask", "gothpanel", "gothrelic", "gothrune", "gothsoulcore", "gothtablet", "gothtrialkey", "gothwaystone", "historybar", "hourglass", "lens", "lookupbar", "mechanism", "raven", "settingsbar", "upgradebar"]
+const PICTURES: [str; 37] = ["barl", "barm", "barr", "btnl", "btnr", "railh", "railv", "head0", "head1", "head2", "head3", "head4", "head5", "head6",
+    "anvil", "gothcharm", "gothessence", "gothfragment", "gothjewel", "gothlifeflask", "gothload", "gothmanaflask", "gothpanel", "gothrelic", "gothrune", "gothsoulcore", "gothtablet", "gothtrialkey", "gothwaystone", "historybar", "hourglass", "lens", "lookupbar", "mechanism", "raven", "settingsbar", "upgradebar"]
 
 /// One that couldn't be loaded is empty, and simply isn't drawn.
 pub fn Paint.get(p: Paint, name: str) -> Pic { p.art.get_cloned(name) ?? Pic {} }
@@ -301,7 +389,7 @@ priv fn load_pic(dir: str, name: str, k: f32) -> Pic needs { Gdi, std.sys.Fs } {
     let z = k * 100.0 / num(tag).to_f32()
     let f = carried(dir, "${name}_$tag.png")
     let from: u64 = 0
-    // ponytail: the stream isn't released, about 1 MB once. Needs a COM call if that ever matters.
+    // ponytail: the stream isn't released, about 1 MB once. Releasing it needs an @indirect call, which a service the window procedures use can't have.
     if f.at == 0 || Gdi.load(Gdi.mem_stream(f.at, f.size), mut from) != 0 { return Pic {} }
     let w0: u32 = 0
     let h0: u32 = 0
@@ -388,8 +476,8 @@ pub fn Paint.carved(p: Paint, g: u64, s: str, font: u64, c: u32, r: RectF, wrap:
     let how = if wrap { p.mid } else { p.line }
     let d = if p.k > 1.0 { p.k } else { 1.0 }
     Gdi.text_hint(g, 3)
-    draw_text(g, s, font, 0xFF000000, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, how)
-    draw_text(g, s, font, 0xFF604A2C, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, CARVE_DARK, RectF { x: r.x, y: r.y - d, w: r.w, h: r.h }, how)
+    draw_text(g, s, font, CARVE_LIGHT, RectF { x: r.x, y: r.y + d, w: r.w, h: r.h }, how)
     draw_text(g, s, font, c, r, how)
     Gdi.text_hint(g, 5)
 }
@@ -403,7 +491,7 @@ pub fn Paint.text_size(mut p: Paint, g: u64, s: str, font: u64, room: f32) -> Re
     let out = RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
     let u = std.utf16.utf8_to_utf16(s)
     let _ = Gdi.measure(g, u, u.len().to_i32(), font, RectF { x: 0.0, y: 0.0, w: across.to_f32(), h: 999999.0 }, p.tight, mut out, 0, 0)
-    if p.sizes.len() > 400 { p.sizes = Map.new() }
+    if p.sizes.len() > 4000 { p.sizes = Map.new() }
     p.sizes.insert(key, out)
     out
 }
@@ -438,6 +526,21 @@ pub fn Sheet.drop(mut s: Sheet) needs { Gdi } {
     if s.bmp != 0 { let _ = Gdi.drop_object(s.bmp) }
     if s.dc != 0 { let _ = Gdi.drop_dc(s.dc) }
     s = Sheet {}
+}
+
+/// Copies a rectangle of another sheet onto this one, see-through parts and all. `sx`, `sy`: where it is on the other.
+pub fn Sheet.take(to: Sheet, from: Sheet, x: i32, y: i32, w: i32, h: i32, sx: i32, sy: i32) needs { Gdi } {
+    if w > 0 && h > 0 { let _ = Gdi.copy(to.dc, x, y, w, h, from.dc, sx, sy, 0x00CC0020) }
+}
+
+/// Makes rows of this sheet see-through again.
+pub fn Sheet.wipe(to: Sheet, y: i32, h: i32) needs { Gdi } {
+    if h > 0 { let _ = Gdi.copy(to.dc, 0, y, to.w, h, 0, 0, 0, 0x00000042) }
+}
+
+/// Draws the top-left of another sheet over this one, as see-through as `alpha` says.
+pub fn Sheet.cover(to: Sheet, from: Sheet, w: i32, h: i32, alpha: u8) needs { Gdi } {
+    if w > 0 && h > 0 && alpha > 0 { let _ = Gdi.blend(to.dc, 0, 0, w, h, from.dc, 0, 0, w, h, alpha.to_u32() << 16 | 1 << 24) }
 }
 
 pub fn Sheet.pixels(s: Sheet) -> Vec<u32> needs { Gdi } {

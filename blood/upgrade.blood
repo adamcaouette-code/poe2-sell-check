@@ -370,6 +370,8 @@ const UP_UNIT: i32 = 310
 const UP_BUDGET: i32 = 360
 const UP_WHICH: i32 = 712
 const UP_SAID: i32 = 801
+const UP_HINT: i32 = 713
+const ANY_PRICE: str = "Empty: any price."
 const UP_NOTE: str = "Flasks, charms and jewels aren't listed: a build says nothing to measure them by."
 
 pub enum UpgradeAsk { None, Closed, Search(str) }
@@ -387,12 +389,20 @@ pub struct UpgradeWindow {
     priv league: str = ""
 }
 
-pub fn UpgradeWindow.open(p: Paint, budget: f64, unit: str, icon: u64) -> UpgradeWindow needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Find an upgrade", 620.0, 500.0, false, 620.0, 500.0, icon)
+/// The most you'd pay, as typed: 0 for an empty box, which is any price. None if it isn't a price.
+priv fn budget_typed(text: str) -> Option<f64> {
+    let s = trim_blanks(text)
+    let n = if s == "" { 0.0 } else { float(s) ?? -1.0 }
+    if n < 0.0 || n > 1000000.0 { .None } else { .Some(n) }
+}
+
+pub fn UpgradeWindow.open(p: Paint, budget: f64, unit: str, icon: u64, animate: bool) -> UpgradeWindow needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, .Upgrade, "Find an upgrade", 620.0, 500.0, false, 620.0, 500.0, icon)
+    f.motion(animate)
     let (top, pad, w, h) = (p.bar(), p.px(14.0), p.px(620.0), p.px(500.0))
     let list = f.list(Box { x: pad, y: top + p.px(8.0), w: w - pad * 2, h: p.px(190.0) }, ["Slot", "Your item", "Why"], [18, 34, 48], 99, false)
     let none = f.add("STATIC", "", ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(48.0), w: p.px(560.0), h: p.px(80.0) }, f.font())
-    let _ = f.say("Click a slot to see what to search for.", UP_WHICH, Box { x: p.px(16.0), y: top + p.px(206.0), w: p.px(588.0), h: p.px(23.0) }, false)
+    let _ = f.note(UP_WHICH, Box { x: p.px(18.0), y: top + p.px(204.0), w: p.px(586.0), h: p.px(27.0) })
     for i in 0..3 {
         let _ = f.check("", UP_TICK + i.to_i32(), Box { x: p.px(16.0), y: top + p.px(234.0 + i.to_f64() * 28.0), w: p.px(588.0), h: p.px(26.0) }, true)
     }
@@ -402,13 +412,16 @@ pub fn UpgradeWindow.open(p: Paint, budget: f64, unit: str, icon: u64) -> Upgrad
     combo_add(units, "exalted")
     combo_add(units, "divine")
     combo_choose(units, if unit == "divine" { 1 } else { 0 })
-    let _ = f.say("Empty: any price.", ID_DIM, Box { x: p.px(364.0), y: top + p.px(327.0), w: p.px(230.0), h: p.px(19.0) }, true)
+    let _ = f.note(UP_HINT, Box { x: p.px(364.0), y: top + p.px(324.0), w: p.px(230.0), h: p.px(25.0) })
+    f.tell(UP_HINT, NOTE_IDLE, ANY_PRICE)
     let _ = f.button("Open search", UP_OPEN, Box { x: pad, y: top + p.px(364.0), w: p.px(170.0), h: p.px(36.0) })
+    f.weigh(UP_OPEN, PRIMARY)
     let _ = f.button("", UP_UNIQUE, Box { x: p.px(196.0), y: top + p.px(364.0), w: p.px(382.0), h: p.px(36.0) })
     let _ = f.say("", UP_SAID, Box { x: p.px(16.0), y: top + p.px(404.0), w: p.px(588.0), h: p.px(19.0) }, true)
     let _ = f.add("STATIC", UP_NOTE, ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(26.0), w: p.px(590.0), h: p.px(20.0) }, std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0)
     let w = UpgradeWindow { f, list, none, budget, unit: unit.clone() }
     w.show_slot("", [])
+    w.f.fade_in()
     w
 }
 
@@ -457,12 +470,15 @@ priv fn UpgradeWindow.show_slot(mut w: UpgradeWindow, slot: str, off: Vec<str>) 
     w.slot = slot.clone()
     let u = w.picked_row()
     let stats: Vec<UpStat> = if u is .Some(x) { x.stats.clone() } else { [] }
-    w.write(UP_WHICH, if u is .Some(x) { "New ${if x.slot.starts_with("Ring") { "ring" } else { gear_name(x.slot) }} should have (untick any to loosen):" } else { "Click a slot to see what to search for." })
+    // the heading rises into place, and the ticks under it are drawn one after another
+    w.f.tell(UP_WHICH, NOTE_HEAD, if u is .Some(x) { "New ${if x.slot.starts_with("Ring") { "ring" } else { gear_name(x.slot) }} should have (untick any to loosen):" } else { "Click a slot to see what to search for." })
+    let drawn: Vec<i32> = []
     for i in 0..3 {
         let id = UP_TICK + i.to_i32()
         if i < stats.len() {
             w.write(id, stats[i].label)
             let _ = WinUi.send(w.child(id), 0xF1, if off.contains(stats[i].id) { 0 } else { 1 }, 0)
+            if !off.contains(stats[i].id) { drawn.push(id) }
         }
         w.visible(id, i < stats.len())
     }
@@ -471,16 +487,16 @@ priv fn UpgradeWindow.show_slot(mut w: UpgradeWindow, slot: str, off: Vec<str>) 
     if unique != "" { w.write(UP_UNIQUE, "Search for $unique") }
     w.visible(UP_UNIQUE, unique != "")
     w.write(UP_SAID, "")
+    w.f.tick_in_turn(drawn, 40)
 }
 
 /// Reads the budget boxes. False, with a word about it, if that isn't a price.
-priv fn UpgradeWindow.read_budget(mut w: UpgradeWindow) -> bool needs { WinUi } {
-    let text = trim_blanks(window_words(w.child(UP_BUDGET)))
-    let n = if text == "" { 0.0 } else { float(text) ?? -1.0 }
-    if n < 0.0 || n > 1000000.0 {
-        w.write(UP_SAID, "The most you'd pay is a number, such as 5.")
-        return false
-    }
+priv fn UpgradeWindow.read_budget(mut w: UpgradeWindow) -> bool needs { WinUi, WinCard } {
+    let typed = budget_typed(window_words(w.child(UP_BUDGET)))
+    // said right beside the box, as it's typed, with the box marked
+    w.f.mark_wrong(UP_BUDGET, typed.is_none())
+    if typed.is_none() { w.f.tell(UP_HINT, NOTE_ERROR, "A number, such as 5.") } else { w.f.tell(UP_HINT, NOTE_IDLE, ANY_PRICE) }
+    let .Some(n) = typed else { return false }
     w.budget = n
     w.unit = if combo_at(w.child(UP_UNIT)) == 1 { "divine" } else { "exalted" }
     true
@@ -502,11 +518,19 @@ pub fn UpgradeWindow.hear(mut w: UpgradeWindow, m: Msg) -> UpgradeAsk needs { Gd
             if slot != w.slot { w.show_slot(slot, []) }
         }
     }
+    // 0x300: the typed words changed
+    if m.what == UI_COMMAND && m.w >> 16 == 0x300 && (m.w & 65535).to_i32() == UP_BUDGET { let _ = w.read_budget() }
     if m.what != UI_COMMAND || m.w >> 16 != 0 { return .None }
     let what = (m.w & 65535).to_i32()
     if what != UP_OPEN && what != UP_UNIQUE { return .None }
     let u = w.picked_row() ?? { return .None }
-    if !w.read_budget() { return .None }
+    if !w.read_budget() {
+        // back to the box that has to be put right
+        w.f.shake(UP_BUDGET)
+        let _ = WinUi.focus(w.child(UP_BUDGET))
+        let _ = WinUi.send(w.child(UP_BUDGET), 0xB1, 0, std.u64.MAX)
+        return .None
+    }
     w.write(UP_SAID, "")
     if what == UP_UNIQUE {
         let name = u.uniques.get(0) ?? { return .None }
@@ -698,6 +722,11 @@ test "without a build or gear it says what to do first" {
     assert upgrade_first(false, 3).contains("build") && !upgrade_first(false, 3).contains("Ctrl")
     assert upgrade_first(true, 0).contains("Ctrl") && !upgrade_first(true, 0).contains("build")
     assert upgrade_first(false, 0).contains("build") && upgrade_first(false, 0).contains("Ctrl")
+}
+
+test "a budget is a number or nothing, and anything else is refused" {
+    assert budget_typed("") == .Some(0.0) && budget_typed("  ") == .Some(0.0) && budget_typed(" 5 ") == .Some(5.0) && budget_typed("2.5") == .Some(2.5)
+    assert budget_typed("five").is_none() && budget_typed("-1").is_none() && budget_typed("9999999").is_none() && budget_typed("5 div").is_none()
 }
 
 test "the budget is remembered, and old settings files have none" {

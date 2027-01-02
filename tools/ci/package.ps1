@@ -34,7 +34,7 @@ foreach ($marker in 'SELLCHECK_TEST_API', '127.0.0.1', '--audit') {
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("sellcheck-zip-" + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $stage
 Copy-Item -LiteralPath $exePath -Destination "$stage/PoE2SellCheck.exe"
-Copy-Item -LiteralPath "$root/LICENSE", "$root/licenses" -Destination $stage -Recurse
+Copy-Item -LiteralPath "$root/LICENSE", "$root/licenses", "$root/Install.cmd", "$root/Uninstall.cmd" -Destination $stage -Recurse
 # Both locked packages (pkg/regex and pkg/zip) come from the same Blood release.
 $notices = New-Item -ItemType Directory -Path "$stage/licenses/Blood"
 foreach ($file in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'UNICODE-LICENSE.txt') {

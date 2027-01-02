@@ -77,6 +77,8 @@ pub extern service WinCard {
     fn show(h: u64, how: i32) -> i32 = "ShowWindow"
     fn place(h: u64, after: u64, x: i32, y: i32, w: i32, hh: i32, flags: u32) -> i32 = "SetWindowPos"
     fn picture(h: u64, screen: u64, at: PointL, size: PointL, from: u64, start: PointL, key: u32, how: Blend, flags: u32) -> i32 = "UpdateLayeredWindow"
+    /// With no picture, place or size: only how see-through the window is changes.
+    fn opacity(h: u64, screen: u64, at: u64, size: u64, from: u64, start: u64, key: u32, how: Blend, flags: u32) -> i32 = "UpdateLayeredWindow"
     fn timer(h: u64, id: u64, ms: u32, call: u64) -> u64 = "SetTimer"
     fn stop_timer(h: u64, id: u64) -> i32 = "KillTimer"
     fn cursor(mut at: PointL) -> i32 = "GetCursorPos"
@@ -85,16 +87,30 @@ pub extern service WinCard {
     fn use_cursor(c: u64) -> u64 = "SetCursor"
     fn monitor(at: u64, how: u32) -> u64 = "MonitorFromPoint"
     fn monitor_info(m: u64, mut info: Monitor) -> i32 = "GetMonitorInfoW"
+    fn set_style(h: u64, which: i32, to: u64) -> u64 = "SetWindowLongPtrW"
+    fn setting(what: u32, n: u32, mut out: i32, how: u32) -> i32 = "SystemParametersInfoW"
 }
 
 const DRIFT: u64 = 2
 const AWAY: u64 = 3
 /// Timers of the app itself start here.
 pub const APP_TIMERS: u64 = 100
+/// Never takes the focus, see-through edges, not in Alt+Tab, always on top.
+const CARD_STYLE: u64 = 0x08000000 | 0x80000 | 0x80 | 0x8
+/// And clicks go through it to what is underneath.
+const GHOST: u64 = 0x20
 
 /// What a click on the card asks for. The card has already closed by then.
 @derive(Copy, Eq, Show)
 pub enum CardClick { None, Listings, Link }
+
+/// False when Windows has been told to show no animations. Then nothing moves here either.
+pub fn windows_animates() -> bool needs { WinCard } {
+    let on: i32 = 1
+    // SPI_GETCLIENTAREAANIMATION
+    if WinCard.setting(0x1042, 0, mut on, 0) == 0 { return true }
+    on != 0
+}
 
 pub struct CardWindow {
     pub look: CardLook
@@ -105,6 +121,8 @@ pub struct CardWindow {
     pub text_scale: f64 = 1.0
     /// Goes up with every new card, so a late answer can tell whether its card is still the one on screen.
     pub number: u64 = 0
+    /// Off when the setting is, or Windows' own. Everything is then at its end at once; only the loading ring still turns.
+    pub animate: bool = true
     priv full: Box = Box {}
     priv anchor: PointL
     priv home: i32 = 0
@@ -113,8 +131,47 @@ pub struct CardWindow {
     priv left_at: u64 = 0
     priv hold_until: u64 = 0
     priv pressed: bool = false
-    priv ticks: u64 = 0
+    /// The card as it is now, finished, with nothing moving on it.
     priv sheet: Sheet = Sheet {}
+    /// The picture before this one: what a late price blends out of, and what a closing card is cut from.
+    priv old: Sheet = Sheet {}
+    /// The frame on screen while something moves, put together from those two. Nothing is laid out or written for it.
+    priv out: Sheet = Sheet {}
+    /// `out` holds all of `sheet`, so only what moved has to be put back.
+    priv out_whole: bool = false
+    /// What was put on screen last, and how much of it.
+    priv last: Sheet = Sheet {}
+    priv shown_h: i32 = 0
+    priv shown_y: i32 = 0
+    /// The time of the last frame, so one tick puts one.
+    priv framed: u64 = 0
+    /// The bottom edge of each picture, which rides along as the height changes.
+    priv hem: i32 = 0
+    priv old_hem: i32 = 0
+    // What is moving. Each is the time it began, and 0 when it isn't.
+    priv slide_at: u64 = 0
+    priv slide_ns: u64 = 0
+    priv slide_open: bool = true
+    priv from_h: i32 = 0
+    priv from_y: i32 = 0
+    priv blend_at: u64 = 0
+    priv roll_at: u64 = 0
+    priv glint_at: u64 = 0
+    /// The number of the card that has had its glint: once a card, whatever happens to it.
+    priv glinted: u64 = 0
+    /// The next card glints whatever it says: a milestone reached.
+    priv glint_next: bool = false
+    /// Fading away. It begins at the next tick, so closing a card needs no clock.
+    priv fading: bool = false
+    /// How often the card's timer ticks now, in ms: 15 while something moves, 25 otherwise.
+    priv pace: u32 = 25
+    priv fade_at: u64 = 0
+    /// The working dot: its own small window, shown when a press is slow to be answered.
+    priv dot: u64 = 0
+    priv dot_sheet: Sheet = Sheet {}
+    priv dot_on: bool = false
+    priv dot_since: u64 = 0
+    priv dot_at: PointL = PointL { x: 0, y: 0 }
     priv arrow: u64 = 0
     priv hand: u64 = 0
 }
@@ -126,10 +183,29 @@ pub fn CardWindow.new(move p: Paint) -> CardWindow needs { Gdi, WinCard } {
     let answer = WinCard.address(WinCard.library(wide("user32.dll")), c"DefWindowProcW")
     let name = kept_name("PoE2SellCheck.Card")
     let kind = WinCard.kind(WindowKind { size: 80, style: 0, answer, extra: 0, extra2: 0, module: me, icon: 0, cursor: 0, back: 0, menu: 0, name, small_icon: 0 })
-    // never takes the focus, see-through edges, not in Alt+Tab, always on top
-    let window = WinCard.create(0x08000000 | 0x80000 | 0x80 | 0x8, kind.to_u64(), 0, 0x80000000, 0, 0, 1, 1, 0, 0, me, 0)
-    CardWindow { look, p, window, anchor: PointL { x: 0, y: 0 }, work: RectL { left: 0, top: 0, right: 0, bottom: 0 },
+    let window = WinCard.create(CARD_STYLE.to_u32(), kind.to_u64(), 0, 0x80000000, 0, 0, 1, 1, 0, 0, me, 0)
+    let dot = WinCard.create((CARD_STYLE | GHOST).to_u32(), kind.to_u64(), 0, 0x80000000, 0, 0, 1, 1, 0, 0, me, 0)
+    CardWindow { look, dot_sheet: dot_picture(p), p, window, dot, anchor: PointL { x: 0, y: 0 }, work: RectL { left: 0, top: 0, right: 0, bottom: 0 },
         arrow: WinCard.load_cursor(0, 32512), hand: WinCard.load_cursor(0, 32649) }
+}
+
+/// A small gold diamond.
+priv fn dot_picture(p: Paint) -> Sheet needs { Gdi } {
+    let n = p.px(13.0)
+    let s = Sheet.new(n, n)
+    let g: u64 = 0
+    if s.image == 0 || Gdi.graphics(s.image, mut g) != 0 { return s }
+    Gdi.clear(g, 0x00FFFFFF)
+    Gdi.smoothing(g, 4)
+    let (half, b) = (n.to_f32() / 2.0, 0u64)
+    if Gdi.brush(GOLD, mut b) == 0 {
+        let at: [PointF; 4] = [PointF { x: half, y: 0.0 }, PointF { x: n.to_f32(), y: half }, PointF { x: half, y: n.to_f32() }, PointF { x: 0.0, y: half }]
+        Gdi.polygon(g, b, at, 4, 0)
+        Gdi.drop_brush(b)
+    }
+    Gdi.flush(g, 1)
+    Gdi.drop_graphics(g)
+    s
 }
 
 /// Windows looks at a class's name through its address, so it has to stay in one place. Kept as long as the app runs.
@@ -161,26 +237,131 @@ priv fn mouse_at() -> PointL needs { WinCard } {
     p
 }
 
-priv fn CardWindow.put(c: CardWindow, s: Sheet, x: i32, y: i32, w: i32, h: i32, alpha: u8) needs { WinCard } {
-    let _ = WinCard.picture(c.window, 0, PointL { x, y }, PointL { x: w, y: h }, s.dc, PointL { x: 0, y: 0 }, 0, Blend { op: 0, flags: 0, alpha, format: 1 }, 2)
+priv fn put_on(window: u64, s: Sheet, x: i32, y: i32, w: i32, h: i32, alpha: u8) needs { WinCard } {
+    let _ = WinCard.picture(window, 0, PointL { x, y }, PointL { x: w, y: h }, s.dc, PointL { x: 0, y: 0 }, 0, Blend { op: 0, flags: 0, alpha, format: 1 }, 2)
 }
 
+/// Paints the card as it is now, whole. Done once when what it says changes, never for a frame of something moving.
 priv fn CardWindow.paint(mut c: CardWindow) needs { Gdi } {
     if c.sheet.w != c.full.w || c.sheet.h != c.full.h {
         c.sheet.drop()
         c.sheet = Sheet.new(c.full.w, c.full.h)
     }
     c.look.paint(mut c.p, c.sheet)
+    c.hem = c.look.hem(c.p)
+    c.out_whole = false
 }
 
-priv fn CardWindow.redraw(mut c: CardWindow) needs { Gdi, WinCard } {
-    c.paint()
-    c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
+/// Keeps the picture there is, for the next one to come out of.
+priv fn CardWindow.turn(mut c: CardWindow) {
+    let was = c.sheet
+    c.sheet = c.old
+    c.old = was
+    c.old_hem = c.hem
 }
+
+priv fn CardWindow.redraw(mut c: CardWindow, now: u64) needs { Gdi, WinCard } {
+    c.paint()
+    c.frame(now)
+}
+
+/// Windows rounds 25 ms up to about 31, which is two or three frames of a short animation. 15 gives it twice as many.
+priv fn CardWindow.set_pace(mut c: CardWindow, quick: bool) needs { WinCard } {
+    let ms: u32 = if quick { 15 } else { 25 }
+    if ms == c.pace { return }
+    c.pace = ms
+    let _ = WinCard.timer(c.window, AWAY, ms, 0)
+}
+
+priv fn CardWindow.ringing(c: CardWindow) -> bool { c.open && c.look.r.loading && !c.look.rings.is_empty() }
+
+/// Something on the card is moving at this time, so a frame is due.
+priv fn CardWindow.moving(c: CardWindow, now: u64) -> bool {
+    c.slide_at != 0 || c.blend_at != 0 || c.roll_at != 0 || (c.glint_at != 0 && now >= c.glint_at) || c.ringing()
+}
+
+/// Puts the card on screen as it is at this time. Only pictures that are already painted are used: rectangles are
+/// copied between them, the ring and the glint are drawn over the copy, and that is all.
+priv fn CardWindow.frame(mut c: CardWindow, now: u64) needs { Gdi, WinCard } {
+    c.framed = now
+    let t = if c.slide_at == 0 { 1.0 } else { progress(c.slide_at, now, c.slide_ns) }
+    if t >= 1.0 { c.slide_at = 0 }
+    let e = if c.slide_open { ease_out(t) } else { ease_in(t) }
+    let h = between(c.from_h, c.full.h, e)
+    let y = between(c.from_y, c.full.y, e)
+    // a closing card is cut from the tall picture until it has shut
+    let closing = c.slide_at != 0 && !c.slide_open
+    let blend = if c.blend_at == 0 { 1.0 } else { progress(c.blend_at, now, BLEND_NS) }
+    if blend >= 1.0 { c.blend_at = 0 }
+    let roll = if c.roll_at == 0 { 1.0 } else { progress(c.roll_at, now, ROLL_NS) }
+    if roll >= 1.0 { c.roll_at = 0 }
+    let turn = if !closing && c.ringing() { (now % RING_NS).to_f64() / RING_NS.to_f64() } else { -1.0 }
+    let glint = if !closing && c.glint_at != 0 && now >= c.glint_at { progress(c.glint_at, now, GLINT_NS) } else { -1.0 }
+    if glint >= 1.0 {
+        c.glint_at = 0
+        glint = -1.0
+    }
+    c.shown_h = h
+    c.shown_y = y
+    let still = c.slide_at == 0 && c.blend_at == 0 && c.roll_at == 0
+    if still && turn < 0.0 && glint < 0.0 {
+        c.out_whole = false
+        c.last = c.sheet
+        return put_on(c.window, c.sheet, c.full.x, y, c.full.w, h, 255)
+    }
+    let tall = std.num.max(c.sheet.h, c.old.h)
+    if c.out.w != c.full.w || c.out.h < tall {
+        c.out.drop()
+        c.out = Sheet.new(c.full.w, tall)
+        c.out_whole = false
+    }
+    let from = if closing { c.old } else { c.sheet }
+    let seen = std.num.min(h, from.h)
+    let hem = std.num.min(seen, if closing { c.old_hem } else { c.hem })
+    if still && c.out_whole {
+        // only what moved is put back
+        for b in c.look.rings {
+            let r = c.look.on_sheet(b)
+            c.out.take(c.sheet, r.x, r.y, r.w, r.h, r.x, r.y)
+        }
+        if glint >= 0.0 {
+            let r = c.look.on_sheet(c.look.plate)
+            c.out.take(c.sheet, r.x, r.y, r.w, r.h, r.x, r.y)
+        }
+    } else {
+        // the top of the picture, and its bottom edge straight under that: the text is uncovered from the top
+        c.out.take(from, 0, 0, c.full.w, seen - hem, 0, 0)
+        c.out.take(from, 0, seen - hem, c.full.w, hem, 0, from.h - hem)
+        c.out.wipe(seen, h - seen)
+        // a late price comes up through the card there was
+        if c.blend_at != 0 { c.out.cover(c.old, c.full.w, std.num.min(h, c.old.h), between(255, 0, blend).to_u8()) }
+        if c.roll_at != 0 {
+            // the old number leaves upwards and the new one follows it in
+            let r = c.look.on_sheet(c.look.roll)
+            let up = between(0, r.h, ease_out(roll))
+            c.out.take(c.old, r.x, r.y, r.w, r.h - up, r.x, r.y + up)
+            c.out.take(c.sheet, r.x, r.y + r.h - up, r.w, up, r.x, r.y)
+        }
+        c.out_whole = still
+    }
+    if turn >= 0.0 || glint >= 0.0 { c.look.lights(c.p, c.out, turn, glint, seen - hem) }
+    c.last = c.out
+    put_on(c.window, c.out, c.full.x, y, c.full.w, h, 255)
+}
+
+/// Whether this card is one not to undersell: its price is a divine or more.
+priv fn CardWindow.worth_a_glint(c: CardWindow) -> bool {
+    let book = if c.look.rates is .Some(x) { x.div_ex } else { 0.0 }
+    glints(shown_divines(c.look.r, book), c.look.r.loading, card_kind(c.look.r))
+}
+
+/// The next card glints whatever it says.
+pub fn CardWindow.glint_soon(mut c: CardWindow) { c.glint_next = true }
 
 pub fn CardWindow.show(mut c: CardWindow, move r: Answer, x: i32, y: i32) needs { Gdi, WinCard, std.sys.Clock } {
     let at = PointL { x, y }
-    c.hold_until = if r.loading || std.slice.any(r.lines, { l => l.kind == 'w' }) { std.sys.Clock.now() + 10000000000 } else { 0 }
+    let now = std.sys.Clock.now()
+    c.hold_until = if r.loading || std.slice.any(r.lines, { l => l.kind == 'w' }) { now + 10000000000 } else { 0 }
     c.number += 1
     c.left_at = 0
     c.pressed = false
@@ -202,15 +383,36 @@ pub fn CardWindow.show(mut c: CardWindow, move r: Answer, x: i32, y: i32) needs 
     let (w, h) = c.look.size(c.p)
     c.full = card_place(at, w, h, c.p.zoom(14.0), c.work)
     c.home = c.full.y
-    // on screen at once: no entry animation between you and the answer
+    // whatever the last card was doing is over, a fade included
+    c.slide_at = 0
+    c.blend_at = 0
+    c.roll_at = 0
+    c.glint_at = 0
+    if c.fading {
+        c.fading = false
+        let _ = WinCard.set_style(c.window, -20, CARD_STYLE)
+    }
+    if c.animate && (c.glint_next || c.worth_a_glint()) {
+        c.glint_at = now + GLINT_WAIT
+        c.glinted = c.number
+    }
+    c.glint_next = false
+    // the dot and the card are never on screen together
+    c.dot_hide()
+    // on screen at once: no entry animation between you and the answer. A loading ring joins it at the next tick.
     c.paint()
-    c.put(c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
+    c.shown_h = c.full.h
+    c.shown_y = c.full.y
+    c.last = c.sheet
+    put_on(c.window, c.sheet, c.full.x, c.full.y, c.full.w, c.full.h, 255)
     if !c.open { let _ = WinCard.show(c.window, 4) }
     c.open = true
     let _ = WinCard.place(c.window, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
     let _ = WinCard.timer(c.window, DRIFT, 150, 0)
     let _ = clicked()
     let _ = WinCard.timer(c.window, AWAY, 25, 0)
+    c.pace = 25
+    c.set_pace(c.moving(now))
 }
 
 /// Beside the mouse, on its right if there's room, and always on the screen.
@@ -219,34 +421,99 @@ priv fn card_place(at: PointL, w: i32, h: i32, gap: i32, a: RectL) -> Box {
     Box { x: std.num.max(a.left, x), y: std.num.max(a.top, std.num.min(at.y - h / 2, a.bottom - h)), w, h }
 }
 
+/// The card is closed from this moment: nothing waits for it to fade. While it fades it catches no clicks.
 pub fn CardWindow.dismiss(mut c: CardWindow) needs { WinCard } {
     if !c.open { return }
-    for id in [DRIFT, AWAY] { let _ = WinCard.stop_timer(c.window, id) }
+    let _ = WinCard.stop_timer(c.window, DRIFT)
     c.open = false
+    if !c.animate { return c.hide() }
+    // the click that closed it went through to the game, and the next one must too
+    let _ = WinCard.set_style(c.window, -20, CARD_STYLE | GHOST)
+    c.fading = true
+    c.fade_at = 0
+    c.set_pace(true)
+}
+
+priv fn CardWindow.hide(mut c: CardWindow) needs { WinCard } {
+    let _ = WinCard.stop_timer(c.window, AWAY)
     let _ = WinCard.show(c.window, 0)
+    if c.fading { let _ = WinCard.set_style(c.window, -20, CARD_STYLE) }
+    c.fading = false
+    c.pace = 25
+}
+
+/// One step of fading away: the frame that was on screen, a little fainter.
+priv fn CardWindow.fade(mut c: CardWindow, now: u64) needs { WinCard } {
+    if c.fade_at == 0 { c.fade_at = now }
+    let t = progress(c.fade_at, now, FADE_NS)
+    if t >= 1.0 { return c.hide() }
+    // the picture on screen stays as it is: only its opacity is sent
+    let _ = WinCard.opacity(c.window, 0, 0, 0, 0, 0, 0, Blend { op: 0, flags: 0, alpha: between(255, 0, t).to_u8(), format: 1 }, 2)
 }
 
 /// Opens or closes the details. The card keeps its place and only grows downwards, unless the screen ends first.
-priv fn CardWindow.details(mut c: CardWindow, on: bool) needs { Gdi, WinCard } {
+/// What it says and where it can be clicked change at once; the picture slides after them.
+priv fn CardWindow.details(mut c: CardWindow, on: bool, now: u64) needs { Gdi, WinCard } {
     c.look.more = on
     c.left_at = 0
+    c.turn()
     c.fit(if on { c.full.y } else { c.home })
+    // from what is showing now, which is part of the way if the mouse came straight back
+    c.blend_at = 0
+    c.roll_at = 0
+    c.slide_at = 0
+    if c.animate {
+        c.slide_at = now
+        c.slide_ns = if on { OPEN_NS } else { CLOSE_NS }
+        c.slide_open = on
+        c.from_h = c.shown_h
+        c.from_y = c.shown_y
+        c.set_pace(true)
+    }
+    c.frame(now)
 }
 
-priv fn CardWindow.fit(mut c: CardWindow, y: i32) needs { Gdi, WinCard } {
+/// Measures the card as it is now and paints it. Its top stays at `y` if the screen allows.
+priv fn CardWindow.fit(mut c: CardWindow, y: i32) needs { Gdi } {
     c.look.measure(mut c.p)
     let (_, h) = c.look.size(c.p)
     c.full.h = h
     c.full.y = std.num.max(c.work.top, std.num.min(y, c.work.bottom - h))
-    c.redraw()
+    c.paint()
 }
+
+/// A level card whose number changed rolls it over.
+priv fn rolls(was: str, now: str) -> bool { was != now && was.starts_with("Level ") && now.starts_with("Level ") }
 
 /// The price came in for the card with this number. Too late if another card is up, or none.
 pub fn CardWindow.answer(mut c: CardWindow, number: u64, move r: Answer) needs { Gdi, WinCard, std.sys.Clock } {
     if !c.open || c.number != number { return }
-    c.hold_until = std.sys.Clock.now() + 5000000000
+    let now = std.sys.Clock.now()
+    c.hold_until = now + 5000000000
+    let roll = rolls(c.look.r.act, r.act)
     c.look.r = move r
+    c.turn()
     c.fit(c.full.y)
+    c.slide_at = 0
+    c.blend_at = 0
+    c.roll_at = 0
+    if c.animate {
+        // the new card comes up through the old one, and the height follows
+        c.blend_at = now
+        c.slide_at = now
+        c.slide_ns = BLEND_NS
+        c.slide_open = true
+        c.from_h = c.shown_h
+        c.from_y = c.shown_y
+        if roll { c.roll_at = now }
+        if c.glint_next || (c.glinted != c.number && c.worth_a_glint()) {
+            c.glint_at = now + BLEND_NS
+            c.glinted = c.number
+        }
+    }
+    c.glint_next = false
+    c.set_pace(c.moving(now))
+    c.frame(now)
 }
 
 /// A place in the picture before it was scaled up.
@@ -267,7 +534,12 @@ priv fn CardWindow.drifted(c: CardWindow, at: PointL) -> bool {
 
 /// Takes a message meant for the card's window. Call it for each one from the message loop.
 pub fn CardWindow.hear(mut c: CardWindow, m: Msg) -> CardClick needs { Gdi, WinCard, std.sys.Clock } {
-    if m.window != c.window || !c.open { return .None }
+    if m.window != c.window { return .None }
+    if !c.open {
+        // closed already, and only fading from view
+        if c.fading && m.what == 0x113 && m.w == AWAY { c.fade(std.sys.Clock.now()) }
+        return .None
+    }
     match m.what {
         0x113 => c.tick(m.w),
         0x200 => {
@@ -286,21 +558,18 @@ pub fn CardWindow.hear(mut c: CardWindow, m: Msg) -> CardClick needs { Gdi, WinC
     .None
 }
 
+/// Everything that moves on the card is driven from here, by the clock: a late tick skips ahead.
 priv fn CardWindow.tick(mut c: CardWindow, id: u64) needs { Gdi, WinCard, std.sys.Clock } {
-    if id == DRIFT && std.sys.Clock.now() >= c.hold_until && c.drifted(mouse_at()) { c.dismiss() }
-    if id == AWAY { c.look_around(mouse_at(), clicked()) }
-    // the loading ring turns about ten times a second
-    if id == AWAY && c.open && c.look.more && c.look.r.loading && !c.look.r.unasked {
-        c.ticks += 1
-        if c.ticks % 4 == 0 {
-            c.look.spin += 1
-            c.redraw()
-        }
-    }
+    let now = std.sys.Clock.now()
+    if id == DRIFT && now >= c.hold_until && c.drifted(mouse_at()) { c.dismiss() }
+    if id != AWAY { return }
+    c.look_around(mouse_at(), clicked(), now)
+    if c.open && c.framed != now && c.moving(now) { c.frame(now) }
+    c.set_pace(c.open && c.moving(now))
 }
 
 /// A left or right click anywhere else closes the card. This only looks at the buttons, so the click still reaches the game or the browser.
-priv fn CardWindow.look_around(mut c: CardWindow, at: PointL, click: bool) needs { Gdi, WinCard, std.sys.Clock } {
+priv fn CardWindow.look_around(mut c: CardWindow, at: PointL, click: bool, now: u64) needs { Gdi, WinCard } {
     let on = c.on_card(at)
     if click && !on {
         c.dismiss()
@@ -310,14 +579,13 @@ priv fn CardWindow.look_around(mut c: CardWindow, at: PointL, click: bool) needs
     // details while the mouse is on the card
     if on {
         c.left_at = 0
-        if !c.look.more { c.details(true) }
+        if !c.look.more { c.details(true, now) }
     } else if c.look.more {
-        let now = std.sys.Clock.now()
-        if c.left_at == 0 { c.left_at = now } else if now - c.left_at > 250000000 { c.details(false) }
+        if c.left_at == 0 { c.left_at = now } else if now - c.left_at > 250000000 { c.details(false, now) }
     }
 }
 
-priv fn CardWindow.over(mut c: CardWindow, x0: i32, y0: i32) needs { Gdi, WinCard } {
+priv fn CardWindow.over(mut c: CardWindow, x0: i32, y0: i32) needs { Gdi, WinCard, std.sys.Clock } {
     let (x, y) = c.unscaled(x0, y0)
     let a = c.look.listings_row.has(x, y)
     let b = c.look.recent_link.has(x, y)
@@ -325,7 +593,7 @@ priv fn CardWindow.over(mut c: CardWindow, x0: i32, y0: i32) needs { Gdi, WinCar
     if a == c.look.over_listings && b == c.look.over_recent { return }
     c.look.over_listings = a
     c.look.over_recent = b
-    c.redraw()
+    c.redraw(std.sys.Clock.now())
 }
 
 priv fn CardWindow.click(mut c: CardWindow, x0: i32, y0: i32) -> CardClick needs { WinCard } {
@@ -337,6 +605,27 @@ priv fn CardWindow.click(mut c: CardWindow, x0: i32, y0: i32) -> CardClick needs
     }
     c.dismiss()
     if c.look.recent_link.has(x, y) { .Link } else { .None }
+}
+
+/// A press has gone unanswered for a moment: a small gold dot beside where the mouse was says it took. Call it again
+/// to let it breathe.
+pub fn CardWindow.working(mut c: CardWindow, at: PointL, now: u64) needs { WinCard } {
+    if !c.dot_on {
+        c.dot_on = true
+        c.dot_since = now
+        c.dot_at = PointL { x: at.x + c.p.zoom(14.5) - c.dot_sheet.w / 2, y: at.y - c.dot_sheet.h / 2 }
+        put_on(c.dot, c.dot_sheet, c.dot_at.x, c.dot_at.y, c.dot_sheet.w, c.dot_sheet.h, 255)
+        let _ = WinCard.show(c.dot, 4)
+        let _ = WinCard.place(c.dot, std.u64.MAX, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)
+        return
+    }
+    if c.animate { put_on(c.dot, c.dot_sheet, c.dot_at.x, c.dot_at.y, c.dot_sheet.w, c.dot_sheet.h, dot_alpha(c.dot_since, now)) }
+}
+
+pub fn CardWindow.dot_hide(mut c: CardWindow) needs { WinCard } {
+    if !c.dot_on { return }
+    c.dot_on = false
+    let _ = WinCard.show(c.dot, 0)
 }
 
 /// Draws one card out of sight when the app starts, so the first real check is as quick as the rest.
@@ -356,4 +645,8 @@ test "the card stays on the screen and beside the mouse" {
     assert card_place(PointL { x: 1900, y: 10 }, 312, 400, 14, a) == Box { x: 1574, y: 0, w: 312, h: 400 }
     assert card_place(PointL { x: 100, y: 1035 }, 312, 1200, 14, a) == Box { x: 114, y: 0, w: 312, h: 1200 }
     assert signed16(0xFFFF) == 0 - 1 && signed16(0x10005) == 5
+}
+
+test "only a level card's number rolls, and only when it changes" {
+    assert rolls("Level 9", "Level 10") && !rolls("Level 9", "Level 9") && !rolls("Sell", "Level 9") && !rolls("Level 9", "Keep")
 }

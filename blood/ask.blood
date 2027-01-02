@@ -69,21 +69,22 @@ priv fn refusal_code(body: str) -> str {
 }
 
 priv fn sage_trouble(why: str) -> str {
-    if why == "key not usable" { "That StashSage key doesn't look right. Paste it again in Settings." } else { "Couldn't use StashSage's answer ($why)." }
+    if why == "key not usable" { "StashSage key not accepted. Check Settings" } else { "Couldn't use StashSage's answer." }
 }
 
 priv fn refused(r: Reply) -> Estimate {
-    if r.ours { return Estimate { code: "NetProblem", error: sage_trouble(r.why) } }
+    // Windows' own words go to the log, by way of `code`, and never onto a card
+    if r.ours { return Estimate { code: "NetProblem ${r.why}", error: sage_trouble(r.why) } }
     let c = r.status
     let code = if c == 0 { "" } else { refusal_code(r.body) }
     Estimate {
         code: "$c $code${if c == 0 { r.why.clone() } else { "" }}"
-        error: if c == 401 || c == 403 { "StashSage didn't accept your key. Check it in Settings." }
-            else if code == "no_model" { "StashSage doesn't price this type of item yet." }
-            else if code == "invalid_league" { "StashSage doesn't cover your league." }
+        error: if c == 401 || c == 403 { "StashSage key not accepted. Check Settings" }
+            else if code == "no_model" { "StashSage can't price this type" }
+            else if code == "invalid_league" { "StashSage doesn't cover this league." }
             else if c == 429 { "Too many StashSage checks in a minute. Wait a moment and try again." }
-            else if c == 0 { "Couldn't reach StashSage (${r.why})." }
-            else { "StashSage had a problem ($c $code)." }
+            else if c == 0 { "Couldn't reach StashSage." }
+            else { "StashSage had a problem." }
     }
 }
 
@@ -161,6 +162,8 @@ priv fn key_verdict(r: Reply, league: str) -> (bool, str) {
 pub struct Asked {
     priv saved: Map<str, (i64, Estimate)> = Map.new()
     priv cant: Map<str, i64> = Map.new()
+    /// StashSage turned the key down. It isn't sent again until it's changed.
+    priv refused: bool = false
 }
 const HALF_HOUR: i64 = 1800
 
@@ -176,7 +179,10 @@ pub fn Asked.can(a: Asked, it: Item, now: i64) -> bool {
     now - (a.cant.get("${it.class}|${it.base}") ?? 0) >= HALF_HOUR
 }
 
+pub fn Asked.key_refused(a: Asked) -> bool { a.refused }
+
 pub fn Asked.add(mut a: Asked, t: Tables, item: str, league: str, it: Item, e: Estimate, now: i64) {
+    if e.code.starts_with("401") || e.code.starts_with("403") { a.refused = true }
     if e.code.ends_with("no_model") { a.cant.insert("${it.class}|${it.base}", now) }
     if e.error != "" { return }
     if a.saved.len() > 500 { a.saved = Map.new() }
@@ -205,7 +211,7 @@ test "only the item is sent, and a server can't put words in our mouth" {
         assert outgoing(t, "${short}${tail}") == short
     }
     assert refused(Reply { status: 404, why: "error 404", body: "{\"error\":{\"code\":\"no_model\"}}" }).code == "404 no_model"
-    assert refused(Reply { status: 500, why: "error 500", body: "{\"error\":{\"code\":\"Pay me!\"}}" }).error == "StashSage had a problem (500 )."
+    assert refused(Reply { status: 500, why: "error 500", body: "{\"error\":{\"code\":\"Pay me!\"}}" }).error == "StashSage had a problem."
     assert refused(Reply { why: "Timeout" }).code == "0 Timeout"
     assert key_verdict(Reply { status: 200, body: "{\"leagues\":[{\"id\":\"x\",\"label\":\"My League\"}]}" }, "my league").0
     assert !key_verdict(Reply { status: 200, body: "{\"leagues\":7}" }, "my league").0

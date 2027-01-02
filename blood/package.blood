@@ -31,9 +31,9 @@ Package {
             "SetDCBrushColor", "SetFocus", "SetForegroundWindow", "SetTextColor", "SetWindowLongPtrW", "SetWindowTextW", "TrackMouseEvent",
             "Shell_NotifyIconW", "CreatePopupMenu", "AppendMenuW", "GetMenuStringW", "TrackPopupMenu", "DestroyMenu", "RegisterWindowMessageW", "DestroyIcon", "sellcheck_tray",
             "ShellExecuteW", "GetDeviceCaps", "CreateMutexW", "ReleaseMutex",
-            "DispatchMessageW", "TranslateMessage",
-            "GetExitCodeProcess",
-            "lstrlenW", "sellcheck_child", "sellcheck_frame", "sellcheck_scroll"]
-        windows: Link { libs: ["version", "ole32", "kernel32", "winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32"] }
+            "DispatchMessageW", "TranslateMessage", "GdiAlphaBlend", "SystemParametersInfoW", "RedrawWindow", "SetLayeredWindowAttributes",
+            "GetExitCodeProcess", "SetTextCharacterExtra", "RegSetKeyValueW",
+            "lstrlenW", "ImageList_Create", "sellcheck_child", "sellcheck_frame", "sellcheck_scroll"]
+        windows: Link { libs: ["version", "ole32", "kernel32", "winhttp", "crypt32", "gdiplus", "shlwapi", "gdi32", "user32", "comctl32", "comdlg32", "shell32", "advapi32"] }
     }
 }

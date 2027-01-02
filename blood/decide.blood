@@ -32,7 +32,7 @@ priv fn scrap(it: Item, pb: PriceBook) -> Scrapped {
     if c == "Waystones" { shards = 0 }
 
     if orbs + sockets > 0 && (salvage >= disenchant || shards == 0) {
-        let big = if salvage >= 0.95 { "${short(salvage)} exalted" } else if orbs > 0 { "under 1 ex" } else { many(sockets, "shard") }
+        let big = if salvage >= 0.95 { "${short(salvage)} exalted" } else if orbs > 0 { "under 1 exalted" } else { many(sockets, "shard") }
         let parts: Vec<str> = []
         if orbs > 0 { parts.push(many(orbs, orb_short)) }
         if sockets > 0 { parts.push(many(sockets, "socket shard")) }
@@ -67,9 +67,20 @@ pub fn decide(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
             r.low = true
         }
     }
+    offline(mut r, pb)
     explain(mut r)
     keep_for_you(mut r)
     final_check(mut r, pb, min)
+}
+
+/// No price list yet isn't the same as an item without a price.
+priv fn offline(mut r: Answer, pb: PriceBook) {
+    if r.why != "No price" || !pb.is_empty() { return }
+    if pb.busy { r.why = "Prices still loading. Try again in a moment" }
+    else if pb.error != "" {
+        r.why = "Can't reach poe.ninja"
+        r.low = true
+    }
 }
 
 priv fn only_sells(ex: f64, min: f64, price: str, other: str) -> str {
@@ -79,9 +90,10 @@ priv fn only_sells(ex: f64, min: f64, price: str, other: str) -> str {
 priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     say(mut r, "", "", "")
     r.low = false
+    r.one_high = false
     // First, the cases where there's nothing to weigh up.
     if r.wait {
-        say(mut r, "Pricing", "", "Asking StashSage for a price...")
+        say(mut r, "Pricing", "", "Asking StashSage…")
         return
     }
     if r.verdict == "IDENTIFY IT FIRST" {
@@ -96,7 +108,7 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     // its mods or base say it's worth a look
     let look = r.verdict.starts_with("CHECK") || r.verdict.starts_with("DON'T") || r.verdict == "PROBABLY WORTH SELLING" || r.verdict == "NO PRICE FOUND"
     if it.class == "Waystones" && !look {
-        say(mut r, "Run it", "", "Too low to sell for much")
+        say(mut r, "Run it", "", "Not worth listing")
         return
     }
     let scrap = scrap(it, pb)
@@ -116,7 +128,7 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         if it.hidden > 0 { say(mut r, "Check", price, "It has a hidden mod") }
         else if sources_apart(r, min) {
             let both = evidence(r, pb)
-            say(mut r, "Check", both, "Price sources disagree")
+            say(mut r, "Check", both, "Prices disagree")
         }
         else if m.ex < min { say(mut r, "Check", price, "Items as good are listed below your minimum") }
         else { say(mut r, "Sell", price, "Recommended from live listings") }
@@ -128,7 +140,7 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
         // a source said something, or a mod is good: not ours to destroy
         if destroys(r.act) && (top_price(r) > min || r.prized) {
             let both = evidence(r, pb)
-            say(mut r, "Check", both, if r.prized { "Good stats, and no price to go by" } else { "Prices say it may sell" })
+            say(mut r, "Check", both, if r.prized { "Good stats, no price" } else { "It may still sell" })
         }
         return
     }
@@ -140,17 +152,18 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     let both = if two { span(r.lo, r.hi, div_ex, chaos_ex, ' ', false).0 } else { "" }
     let doubt = if !r.doubt.is_empty() { r.doubt.clone() } else if r.varies { "Yours has its own mods" } else { "" }
     // an average isn't what this one is worth, so it never looks like a price
-    let shown = if r.price.starts_with("Average") { "avg. $price" } else { price.clone() }
+    let shown = if r.price.starts_with("Average") { "Average $price" } else { price.clone() }
     // Nothing is scrapped because of rounding: the estimate as it came has to be under the line too.
     if ex.max(r.ex) < floor {
         if top_price(r) > min {
             let all = evidence(r, pb)
-            say(mut r, "Check", all, "Price sources disagree")
+            say(mut r, "Check", all, "Prices disagree")
             return
         }
         // Breaking an item can't be undone, so any real doubt comes first.
         if two && r.hi >= floor {
-            say(mut r, "Check", both, "Estimates disagree")
+            r.one_high = true
+            say(mut r, "Check", both, "Prices disagree")
             return
         }
         if doubt.is_empty() {
@@ -171,16 +184,16 @@ priv fn choose(mut r: Answer, it: Item, pb: PriceBook, min: f64) {
     if !doubt.is_empty() {
         say(mut r, "Check", shown, doubt)
     } else if two && r.hi > r.lo * (if r.hi >= half_divine { 3.0 } else { 4.0 }) {
-        say(mut r, "Check", both, "Estimates are far apart")
+        say(mut r, "Check", both, "Prices disagree")
     } else if sources_apart(r, min) {
         let all = evidence(r, pb)
-        say(mut r, "Check", all, "Price sources disagree")
+        say(mut r, "Check", all, "Prices disagree")
     } else if look || r.sure == "Check first" || !r.miss.is_empty() {
         let why = if r.miss.is_empty() { "Its mods are worth a closer look" } else { "Missing ${r.miss}" }
         say(mut r, "Check", price, why)
     } else {
         let why = if r.drop.is_empty() { r.sure.clone() }
-            else if r.shaky { "Rough guess. ${r.drop.replace(" in a day? Drop to ", "? Try ")}" }
+            else if r.sure == "Rough guess" { "Rough guess. ${r.drop.replace(" in a day? Drop to ", "? Try ")}" }
             else { r.drop.clone() }
         say(mut r, "Sell", price, why)
     }
@@ -207,17 +220,17 @@ priv fn skip(mut r: Answer, pb: PriceBook, min: f64, scrap: Scrapped) {
         r.tone = Tone.Maybe
         r.verdict = "CHECK BEFORE SELLING"
         // low defences only lower confidence, so the sources' figure stands; anything buyers skip shows no price
-        say(mut r, "Check", if r.low_def { all.clone() } else { "" }, "$flaw, but prices say it may sell")
+        say(mut r, "Check", if r.low_def { all.clone() } else { "" }, "$flaw, but it may still sell")
     } else if r.special {
         say(mut r, "Check", "", "$flaw. Only its special mod could sell it")
     } else if top <= 0.0 && (r.prized || r.low_def) {
-        say(mut r, "Check", "", "$flaw, and no price to go by")
+        say(mut r, "Check", "", "$flaw, no price")
     } else {
         say(mut r, scrap.act, scrap.big, "$flaw. Not worth listing")
     }
 }
 
-fn two_estimates(l: Line) -> bool { l.text.starts_with("Two estimates disagree") || l.text.starts_with("Middle of two estimates") }
+fn two_estimates(l: Line) -> bool { l.text.starts_with("Prices disagree (") || l.text.starts_with("Middle of two estimates") }
 
 /// The explanation behind the card's reason comes first when it's opened, and says nothing the card already says.
 priv fn explain(mut r: Answer) {
@@ -234,7 +247,7 @@ priv fn explain(mut r: Answer) {
     let why = r.lines.remove(i) ?? Line { kind: 'i', text: "" }
     // the card shows both ends then, not one price
     if both {
-        let end = if r.why == "Estimates disagree" { ". Only one is high enough to sell." } else { ", too far apart to pick one price." }
+        let end = if r.one_high { ". Only one is high enough to sell." } else { ", too far apart to pick one price." }
         why = Line { kind: 'i', text: "StashSage's two estimates are ${r.big.replace(" to ", " and ")}$end" }
     }
     let at: u64 = if !r.lines.is_empty() && r.lines[0].text.starts_with("You're asking ") { 1 } else { 0 }
@@ -249,11 +262,11 @@ priv fn without_price(mut r: Answer, it: Item, look: bool, scrap: Scrapped) {
         let why = r.no_price.clone()
         say(mut r, "Check", "", why)
     } else if look {
-        say(mut r, "Check", "", "No set price")
+        say(mut r, "Check", "", "No price")
     } else if it.rarity == "Rare" {
-        say(mut r, "Check", "", "No price found")
+        say(mut r, "Check", "", "No price")
     } else {
-        say(mut r, scrap.act, scrap.big, if scrap.gives.is_empty() { "Not worth selling" } else { "Gives ${scrap.gives}. Not worth selling" })
+        say(mut r, scrap.act, scrap.big, if scrap.gives.is_empty() { "Not worth listing" } else { "Gives ${scrap.gives}. Not worth listing" })
     }
 }
 
@@ -266,5 +279,17 @@ test "an average under 1 exalted isn't shown as 1 exalted" {
     let it = Item { class: "Rings", rarity: "Unique", name: "Cheap Thing", base: "Ring" }
     let r = check(t, it, pb, "L")
     decide(mut r, it, pb, 10.0)
-    assert r.price == "Average: under 1 exalted" && r.big == "avg. under 1 exalted"
+    assert r.price == "Average: under 1 exalted" && r.big == "Average under 1 exalted"
+}
+
+test "with no price list the card says so, and never looks like an item without a price" {
+    let t = Tables.load("", "", "", "", "")?
+    let it = Item { class: "Rings", rarity: "Unique", name: "Cheap Thing", base: "Ring" }
+    for (busy, error, why) in [(true, "", "Prices still loading. Try again in a moment"), (false, "Could not reach poe.ninja: NameResolutionFailure", "Can't reach poe.ninja"), (false, "", "No price")] {
+        let pb = PriceBook { busy, error: error.clone() }
+        let r = check(t, it, pb, "L")
+        decide(mut r, it, pb, 10.0)
+        assert r.why == why && r.act == "Check"
+        assert !r.lines.any({ l => l.text.contains("NameResolution") })
+    }
 }

@@ -101,6 +101,8 @@ priv fn mouse_hook(code: i32, w: u64, l: u64) -> i64 needs { WinNative, WinMouse
                     for _ in 0..notches { swallow = WinMouse.post(state.hwnd, MOUSE_LEVEL, which, 0) != 0 && swallow }
                 }
                 let action = mouse_action(w, data, state.button, state.down)
+                // a press is ours only while the game is the window in front. The release of one we took always is.
+                if action == MOUSE_PRESS && WinNative.foreground() != state.game { action = 0 }
                 let hide = action != 0
                 if action == MOUSE_PRESS {
                     let ctrl: u64 = if WinNative.key_state(17) < 0 { 1 } else { 0 }
@@ -124,7 +126,8 @@ priv fn mouse_worker(arg: u64) -> u32 needs { WinNative, WinMouse } {
     let ready = state.ready
     let id = std.hot.box_new(move state)
     defer { std.hot.box_drop<MouseState>(id) }
-    let _ = WinMouse.priority(WinMouse.current(), 1)
+    // 2 is "highest": the game's input waits on this thread, so it mustn't queue behind the game's own work
+    let _ = WinMouse.priority(WinMouse.current(), 2)
     let msg: [u64; 6] = [0, 0, 0, 0, 0, 0]
     let _ = WinNative.peek_message(mut msg, 0, 0, 0, 0)
     // Keep the thread-local box token queued. The pump dispatches sent hooks and takes only WM_QUIT.

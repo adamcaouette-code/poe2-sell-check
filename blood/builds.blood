@@ -453,6 +453,6 @@ test "removing life changes which ring wins" {
     let nu = Item.parse(t, ring.replace("+100", "+20").replace("+10%", "+35%")).get()?
     let with = compare_best(t, nu, ["Ring1"], gear, .Some(b.clone()), .Build).get()?
     let without = compare_best(t, nu, ["Ring1"], gear, .Some(b.without("life")), .Build).get()?
-    assert with.card.act == "Keep" && without.card.act == "Swap"
+    assert with.card.act == "Keep yours" && without.card.act == "Swap"
     assert without.points > with.points
 }

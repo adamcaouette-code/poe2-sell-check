@@ -28,6 +28,9 @@ pub enum TrayPick {
     Settings
     Lookup, Upgrade
     TakeOut(str)
+    /// The piece taken out last goes back.
+    PutBack
+    HowTo
     Play(u64)
     Pause
     About
@@ -44,12 +47,12 @@ pub fn make_icon() -> u64 needs { Gdi, WinUi, WinTray } {
         Gdi.smoothing(g, 4)
         Gdi.clear(g, 0)
         let brush: u64 = 0
-        if Gdi.brush(0xFFC89B46, mut brush) == 0 {
+        if Gdi.brush(COIN_GOLD, mut brush) == 0 {
             WinTray.ellipse(g, brush, 2, 2, 28, 28)
             Gdi.drop_brush(brush)
         }
         let pen: u64 = 0
-        if WinUi.pen(0xFF281E0F, 4.0, 0, mut pen) == 0 {
+        if WinUi.pen(INK_ON_BRONZE, 4.0, 0, mut pen) == 0 {
             let points: [PointF; 3] = [PointF { x: 9.0, y: 16.0 }, PointF { x: 14.0, y: 22.0 }, PointF { x: 23.0, y: 10.0 }]
             WinUi.lines(g, pen, points, 3)
             WinUi.drop_pen(pen)
@@ -59,6 +62,91 @@ pub fn make_icon() -> u64 needs { Gdi, WinUi, WinTray } {
     }
     Gdi.drop_image(image)
     icon
+}
+
+/// What the icon and the menu's first line have to tell.
+pub struct TrayState {
+    /// A check button, and a league, have been chosen.
+    pub button: bool = true
+    pub league: bool = true
+    pub paused: bool = false
+    pub settings: bool = false
+    /// The check button's name if another program holds it, or "".
+    pub taken: str = ""
+    /// The saved StashSage key couldn't be unlocked.
+    pub unreadable: bool = false
+    /// StashSage turned the key down.
+    pub refused: bool = false
+    /// poe.ninja couldn't be reached.
+    pub offline: bool = false
+}
+
+/// The state in words, what stops the button first.
+pub fn state_words(s: TrayState) -> str {
+    if !s.button { "Needs a check button" }
+    else if !s.league { "Needs a league" }
+    else if s.paused { "Paused" }
+    else if s.settings { "Settings is open" }
+    else if s.taken != "" { "${s.taken} is taken by another program" }
+    else if s.unreadable { "Your saved key couldn't be read. Paste it again." }
+    else if s.refused { "StashSage didn't accept your key. Check it in Settings." }
+    else if s.offline { "Can't reach poe.ninja. Check your internet." }
+    else { "Working" }
+}
+
+/// What is drawn over the raven: by shape, so it doesn't lean on colour.
+@derive(Copy, Eq, Show)
+pub enum Badge { Plain, Paused, Needs }
+
+pub fn badge_for(words: str) -> Badge { if words == "Working" { .Plain } else if words == "Paused" { .Paused } else { .Needs } }
+
+/// The tooltip: the name, and the state when there is something to say.
+pub fn tray_tip(words: str) -> str {
+    let name = "PoE2 Sell Check $VERSION"
+    if words == "Working" { name } else if words == "Paused" { "$name (paused)" } else { "$name ($words)" }
+}
+
+/// The raven with its badge, as a picture the size of the raven: two bars when paused, a "!" when something needs you.
+/// Gold with a near-black line round it, to read on a light taskbar and a dark one. Drop it with `Gdi.drop_image`.
+pub fn badge_image(raven: Pic, badge: Badge) -> u64 needs { Gdi } {
+    let (image, g) = (0u64, 0u64)
+    if raven.image == 0 || Gdi.bitmap(raven.w, raven.h, 0, PARGB, 0, mut image) != 0 || Gdi.graphics(image, mut g) != 0 { return 0 }
+    Gdi.part(g, raven.image, 0, 0, raven.w, raven.h, 0, 0, raven.w, raven.h, 2, 0, 0, 0)
+    // in sixteenths of the icon, which is what it shrinks to by the clock
+    let (w, h) = (raven.w, raven.h)
+    let parts: Vec<(i32, i32, i32, i32)> = match badge {
+        .Plain => []
+        .Paused => [(w * 6 / 16, h - w * 10 / 16, w * 3 / 16, w * 9 / 16), (w * 12 / 16, h - w * 10 / 16, w * 3 / 16, w * 9 / 16)]
+        .Needs => [(w * 11 / 16, h - w * 13 / 16, w * 4 / 16, w * 6 / 16), (w * 11 / 16, h - w * 4 / 16, w * 4 / 16, w * 3 / 16)]
+    }
+    let e = std.num.max(1, w / 16)
+    for r in parts { fill_box(g, EDGE, r.0 - e, r.1 - e, r.2 + e * 2, r.3 + e * 2) }
+    for r in parts { fill_box(g, GOLD, r.0, r.1, r.2, r.3) }
+    Gdi.drop_graphics(g)
+    image
+}
+
+/// The three icons by the clock, in `Badge`'s order. The coin stands in where the raven can't be loaded.
+pub fn tray_icons(raven: Pic) -> Vec<u64> needs { Gdi, WinUi, WinTray } {
+    let out: Vec<u64> = []
+    for badge in [Badge.Plain, Badge.Paused, Badge.Needs] {
+        let icon: u64 = 0
+        let image = badge_image(raven, badge)
+        if image != 0 {
+            let _ = WinTray.icon_of(image, mut icon)
+            Gdi.drop_image(image)
+        }
+        out.push(if icon == 0 { make_icon() } else { icon })
+    }
+    out
+}
+
+/// Another icon or tooltip for the one that is there.
+pub fn tray_set(window: u64, icon: u64, tip: str) needs { WinTray } {
+    let d = icon_data(window, 2 | 4)
+    put(mut d, 32, icon)
+    put_words(mut d, 40, 128, tip)
+    let _ = WinTray.notify(1, d)
 }
 
 /// Makes the hidden window everything else reports to.
@@ -130,30 +218,62 @@ priv fn menu_line(menu: u64, flags: u32, id: u64, text: str) needs { WinTray, Wi
     let _ = WinUi.free(words)
 }
 
-/// "My gear": how to use it, then the pieces. `button` is the check button's name for people.
-priv fn gear_menu(rows: [(str, str, bool)], button: str) -> u64 needs { WinTray, WinCard, WinUi } {
+/// What the menu by the clock holds.
+pub struct TrayMenu {
+    /// The gear lines, from `gear_rows`.
+    pub rows: Vec<(str, str, bool)>
+    /// The characters, and which one is played.
+    pub names: Vec<str>
+    pub on: u64 = 0
+    pub paused: bool = false
+    /// The check button's name for people.
+    pub button: str = ""
+    /// The state in words, from `state_words`.
+    pub status: str = "Working"
+    /// How many pieces are saved.
+    pub saved: u64 = 0
+    /// "Put back: ..." for the piece taken out last, or "".
+    pub back: str = ""
+}
+
+/// "Put back: Ring 1 (Doom Loop)".
+pub fn put_back_words(slot: str, name: str) -> str {
+    let what = gear_name(slot)
+    "Put back: ${std.text.upper(what[..1])}${what[1..]} ($name)"
+}
+
+/// "My gear": the piece to put back, how to use it, then the pieces.
+priv fn gear_menu(m: TrayMenu) -> u64 needs { WinTray, WinCard, WinUi } {
     let gear = WinTray.menu()
+    if m.back != "" { menu_line(gear, 0, 9, m.back.replace("&", "&&")) }
     // greyed, with no id of its own, then a line across
-    menu_line(gear, 1, 0, "Click to remove. Ctrl + $button on an item to add")
+    menu_line(gear, 1, 0, "Click a piece to take it out. Ctrl + ${m.button} on an item adds one.")
     menu_line(gear, 0x800, 0, "")
-    for i in 0..rows.len() { menu_line(gear, if rows[i].2 { 0 } else { 1 }, 100 + i, rows[i].1) }
+    for i in 0..m.rows.len() { menu_line(gear, if m.rows[i].2 { 0 } else { 1 }, 100 + i, m.rows[i].1) }
     gear
 }
 
-/// The menu, with the gear lines from `gear_rows` and the characters, `on` being the one played.
-priv fn tray_menu(rows: [(str, str, bool)], names: Vec<str>, on: u64, paused: bool, button: str) -> u64 needs { WinTray, WinCard, WinUi } {
+/// The menu: the state, what you open, who is played, help and settings, pause, and the way out.
+priv fn tray_menu(m: TrayMenu) -> u64 needs { WinTray, WinCard, WinUi } {
     let who = WinTray.menu()
     // a single & would underline the next letter instead of showing
-    for i in 0..names.len() { menu_line(who, if i == on { 8 } else { 0 }, 200 + i, names[i].replace("&", "&&")) }
-    let gear = gear_menu(rows, button)
+    for i in 0..m.names.len() { menu_line(who, if i == m.on { 8 } else { 0 }, 200 + i, m.names[i].replace("&", "&&")) }
+    let gear = gear_menu(m)
     let menu = WinTray.menu()
+    menu_line(menu, 1, 0, m.status.replace("&", "&&"))
+    menu_line(menu, 0x800, 0, "")
     menu_line(menu, 0, 1, "Recent checks")
-    menu_line(menu, 0, 2, "Settings")
     menu_line(menu, 0, 4, "Price lookup")
     menu_line(menu, 0, 8, "Find an upgrade")
-    menu_line(menu, 0x10, who, "Character: ${(names.get(on) ?? "").replace("&", "&&")}")
-    menu_line(menu, 0x10, gear, "My gear")
-    menu_line(menu, if paused { 8 } else { 0 }, 5, "Pause")
+    menu_line(menu, 0x800, 0, "")
+    menu_line(menu, 0x10, who, "Character: ${(m.names.get(m.on) ?? "").replace("&", "&&")}")
+    menu_line(menu, 0x10, gear, "My gear (${m.saved} saved)")
+    menu_line(menu, 0x800, 0, "")
+    menu_line(menu, 0, 3, "How to use")
+    menu_line(menu, 0, 2, "Settings")
+    menu_line(menu, 0x800, 0, "")
+    menu_line(menu, 0, 5, if m.paused { "Resume checks" } else { "Pause checks" })
+    menu_line(menu, 0x800, 0, "")
     menu_line(menu, 0, 6, "About")
     menu_line(menu, 0, 7, "Exit")
     menu
@@ -165,6 +285,8 @@ priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
     match id {
         1 => .Recent
         2 => .Settings
+        3 => .HowTo
+        9 => .PutBack
         4 => .Lookup
         8 => .Upgrade
         5 => .Pause
@@ -175,18 +297,63 @@ priv fn pick_of(id: i32, rows: [(str, str, bool)]) -> TrayPick {
 }
 
 /// Shows the menu at the mouse and waits for a choice.
-pub fn tray_pick(window: u64, rows: [(str, str, bool)], names: Vec<str>, on: u64, paused: bool, button: str, x: i32, y: i32) -> TrayPick needs { WinTray, WinCard, WinUi } {
-    let menu = tray_menu(rows, names, on, paused, button)
+pub fn tray_pick(window: u64, m: TrayMenu, x: i32, y: i32) -> TrayPick needs { WinTray, WinCard, WinUi } {
+    let menu = tray_menu(m)
     // without this the menu stays when you click elsewhere
     let _ = WinUi.front(window)
     let id = WinTray.show_menu(menu, 0x100 | 0x2, x, y, 0, window, 0)
     let _ = WinUi.post(window, 0, 0, 0)
     let _ = WinTray.drop_menu(menu)
-    pick_of(id, rows)
+    pick_of(id, m.rows)
 }
 
-pub fn about_box(window: u64) needs { WinUi } {
-    let _ = WinUi.ask(window, std.sys.utf8_to_utf16_nul("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.\n\nPrices: poe.ninja\nRare estimates: StashSage\nTier data: Path of Building Community\nTrade stat list: Exiled Exchange 2 (MIT License, (c) 2020 Alexander Drozdov)"), std.sys.utf8_to_utf16_nul("PoE2 Sell Check $VERSION"), 0)
+const ABOUT_CLOSE: i32 = 100
+const ABOUT_NEWEST: i32 = 260
+/// Whose work the app stands on.
+const CREDITS: [(str, str); 4] = [("Prices", "poe.ninja"), ("Rare estimates", "StashSage"), ("Tier data", "Path of Building Community"),
+    ("Trade stat list", "Exiled Exchange 2 (MIT License, (c) 2020 Alexander Drozdov)")]
+
+/// The small window that says what this is and whose data it uses.
+pub struct About { pub f: Frame }
+
+pub fn About.open(p: Paint, icon: u64, animate: bool) -> About needs { Gdi, WinUi, WinCard } {
+    let tall = (p.bar().to_f32() / p.k).to_f64() + 292.0
+    let f = Frame.open(p, .Small, "About", 420.0, tall, false, 420.0, tall, icon)
+    f.motion(animate)
+    let (top, small) = (p.bar() + p.px(18.0), std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0)
+    f.emblem("raven", Box { x: p.px(24.0), y: top, w: p.px(32.0), h: p.px(32.0) })
+    let _ = f.add("STATIC", "PoE2 Sell Check", ID_GOLD, 0, Box { x: p.px(66.0), y: top - p.px(4.0), w: p.px(330.0), h: p.px(24.0) }, gdi_font("Alegreya SC", 19.0 * p.k))
+    let _ = f.add("STATIC", "Version $VERSION", ID_DIM, 0, Box { x: p.px(67.0), y: top + p.px(19.0), w: p.px(330.0), h: p.px(18.0) }, small)
+    let _ = f.add("STATIC", "This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", ID_WORDS, 0, Box { x: p.px(24.0), y: top + p.px(50.0), w: p.px(372.0), h: p.px(40.0) }, f.font())
+    let _ = f.rule(611, Box { x: p.px(24.0), y: top + p.px(100.0), w: p.px(372.0), h: 1 })
+    for i in 0..4 {
+        let y = top + p.px(110.0 + i.to_f64() * 24.0)
+        let _ = f.add("STATIC", CREDITS[i].0, ID_DIM, 0, Box { x: p.px(24.0), y, w: p.px(120.0), h: p.px(20.0) }, small)
+        let _ = f.add("STATIC", CREDITS[i].1, ID_WORDS, 0, Box { x: p.px(150.0), y, w: p.px(246.0), h: p.px(if i == 3 { 38.0 } else { 20.0 }) }, small)
+    }
+    let close = f.button("Close", ABOUT_CLOSE, Box { x: p.px(286.0), y: top + p.px(226.0), w: p.px(110.0), h: p.px(36.0) })
+    f.weigh(ABOUT_CLOSE, PRIMARY)
+    let _ = f.link("Get the newest version", ABOUT_NEWEST, Box { x: p.px(21.0), y: top + p.px(236.0), w: p.px(180.0), h: p.px(20.0) })
+    f.fade_in()
+    f.show()
+    let _ = WinUi.focus(close)
+    About { f }
+}
+
+/// What the About window was asked.
+@derive(Eq, Show)
+pub enum AboutSaid { None, Closed, Newest }
+
+/// Closed by Esc, Enter, the X or its button. The link opens the releases page.
+pub fn About.hear(mut w: About, m: Msg) -> AboutSaid needs { Gdi, WinUi, WinCard } {
+    if m.window != w.f.h { return .None }
+    let what = m.w & 65535
+    if m.what == UI_COMMAND && m.w >> 16 == 0 && what == ABOUT_NEWEST.to_i64().to_u64() { return .Newest }
+    if m.what == UI_CLOSE || (m.what == UI_COMMAND && m.w >> 16 == 0 && (what == 100 || what == 1)) {
+        w.f.close()
+        return .Closed
+    }
+    .None
 }
 
 test "the icon's details sit where Windows looks for them" {
@@ -199,42 +366,65 @@ test "the icon's details sit where Windows looks for them" {
     assert d[118] >> 32 == 2
 }
 
-test "the menu has the same lines, and each id says what was chosen" {
-    let rows: Vec<(str, str, bool)> = [("Weapon1", "weapon: empty", false), ("Ring1", "ring 1: Doom Loop", true)]
+priv fn lines_of(menu: u64, n: u32) -> Vec<str> needs { WinTray, WinCard, WinUi } {
+    let seen: Vec<str> = []
+    // by place (0x400)
+    for i in 0..n {
+        let buf: Vec<u16> = Vec.filled(128, 0)
+        let got = WinTray.words(menu, i, mut buf, 128, 0x400)
+        seen.push(std.utf16.utf16_to_utf8_lossy(buf[..got.to_u64()]))
+    }
+    seen
+}
+
+test "the menu is grouped, says the state first and keeps Exit last" {
+    let rows: Vec<(str, str, bool)> = [("Weapon1", "Weapon: empty", false), ("Ring1", "Ring 1: Doom Loop", true)]
+    let m = TrayMenu { rows: rows.clone(), names: ["Witch", "Monk"], on: 1, button: "F5", saved: 1 }
     provide { std.Unsafe } {
         provide { WinTray, WinCard, WinUi } {
-            let menu = tray_menu(rows, ["Witch", "Monk"], 1, true, "F5")
-            let seen: Vec<str> = []
-            for i in 0..9u32 {
-                let buf: Vec<u16> = Vec.filled(64, 0)
-                let n = WinTray.words(menu, i, mut buf, 64, 0x400)
-                seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
-            }
+            let menu = tray_menu(m)
+            let seen = lines_of(menu, 18)
             let _ = WinTray.drop_menu(menu)
-            assert seen == ["Recent checks", "Settings", "Price lookup", "Find an upgrade", "Character: Monk", "My gear", "Pause", "About", "Exit"]
+            assert seen == ["Working", "", "Recent checks", "Price lookup", "Find an upgrade", "", "Character: Monk", "My gear (1 saved)", "", "How to use", "Settings", "", "Pause checks", "", "About", "Exit", "", ""]
+            let paused = tray_menu(TrayMenu { rows: rows.clone(), names: ["Witch"], paused: true, status: "Paused" })
+            let seen = lines_of(paused, 13)
+            let _ = WinTray.drop_menu(paused)
+            assert seen[0] == "Paused" && seen[12] == "Resume checks"
             assert pick_of(201, rows) == TrayPick.Play(1)
-            assert pick_of(8, rows) == TrayPick.Upgrade
+            assert pick_of(8, rows) == TrayPick.Upgrade && pick_of(3, rows) == TrayPick.HowTo && pick_of(9, rows) == TrayPick.PutBack
         }
     }
     assert pick_of(101, rows) == TrayPick.TakeOut("Ring1") && pick_of(7, rows) == TrayPick.Exit && pick_of(0, rows) == TrayPick.None
 }
 
-test "my gear starts with a note, and the gear lines keep their ids" {
-    let rows: Vec<(str, str, bool)> = [("Weapon1", "weapon: empty", false), ("Ring1", "ring 1: Doom Loop", true)]
+test "my gear offers the last piece back first, then the note, and the gear lines keep their ids" {
+    let rows: Vec<(str, str, bool)> = [("Weapon1", "Weapon: empty", false), ("Ring1", "Ring 1: empty", false)]
     provide { std.Unsafe } {
         provide { WinTray, WinCard, WinUi } {
-            let menu = gear_menu(rows, "Mouse side button (back)")
-            // by place (0x400): the note and the line under it, then the pieces. By id (0): each piece still has its own.
-            let seen: Vec<str> = []
-            for at in [(0u32, 0x400u32), (1, 0x400), (2, 0x400), (3, 0x400), (100, 0), (101, 0)] {
-                let buf: Vec<u16> = Vec.filled(96, 0)
-                let n = WinTray.words(menu, at.0, mut buf, 96, at.1)
-                seen.push(std.utf16.utf16_to_utf8_lossy(buf[..n.to_u64()]))
-            }
+            let menu = gear_menu(TrayMenu { rows: rows.clone(), names: [], button: "F5", back: put_back_words("Ring1", "Doom Loop") })
+            let seen = lines_of(menu, 5)
             let _ = WinTray.drop_menu(menu)
-            assert seen == ["Click to remove. Ctrl + Mouse side button (back) on an item to add", "", "weapon: empty", "ring 1: Doom Loop", "weapon: empty", "ring 1: Doom Loop"]
+            assert seen == ["Put back: Ring 1 (Doom Loop)", "Click a piece to take it out. Ctrl + F5 on an item adds one.", "", "Weapon: empty", "Ring 1: empty"]
+            let menu = gear_menu(TrayMenu { rows: rows.clone(), names: [], button: "F5" })
+            let seen = lines_of(menu, 1)
+            let _ = WinTray.drop_menu(menu)
+            assert seen[0].starts_with("Click a piece")
         }
     }
     // the note's id, 0, takes nothing out
     assert pick_of(0, rows) == TrayPick.None && pick_of(100, rows) == TrayPick.TakeOut("Weapon1")
+}
+
+test "the state is said in words, and the icon shows it by shape" {
+    assert state_words(TrayState {}) == "Working" && badge_for("Working") == Badge.Plain && tray_tip("Working") == "PoE2 Sell Check $VERSION"
+    let paused = state_words(TrayState { paused: true, taken: "F5" })
+    assert paused == "Paused" && badge_for(paused) == Badge.Paused && tray_tip(paused) == "PoE2 Sell Check $VERSION (paused)"
+    // nothing works without a button, paused or not
+    assert state_words(TrayState { button: false, paused: true }) == "Needs a check button" && state_words(TrayState { league: false }) == "Needs a league"
+    for s in [TrayState { button: false }, TrayState { settings: true }, TrayState { taken: "F5" }, TrayState { unreadable: true }, TrayState { refused: true }, TrayState { offline: true }] {
+        assert badge_for(state_words(s)) == Badge.Needs
+    }
+    assert state_words(TrayState { settings: true }) == "Settings is open" && state_words(TrayState { taken: "F5" }) == "F5 is taken by another program"
+    assert state_words(TrayState { unreadable: true }) == "Your saved key couldn't be read. Paste it again."
+    assert tray_tip("Settings is open") == "PoE2 Sell Check $VERSION (Settings is open)"
 }

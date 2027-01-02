@@ -32,6 +32,8 @@ pub const ID_SCROLL: i32 = 500
 pub const ID_WORDS: i32 = 600
 pub const ID_DIM: i32 = 700
 pub const ID_WARN: i32 = 800
+/// Gold words, for a name.
+pub const ID_GOLD: i32 = 900
 
 @repr(C) @derive(Copy)
 pub struct DrawControl {
@@ -84,6 +86,16 @@ pub struct ListItem {
     room: i32
     image: i32
     data: u64
+}
+/// Which row of a list is at a point.
+@repr(C) @derive(Copy)
+pub struct ListHit {
+    x: i32
+    y: i32
+    flags: u32
+    item: i32
+    column: i32
+    group: i32
 }
 @repr(C) @derive(Copy)
 pub struct ListColumn {
@@ -144,6 +156,7 @@ pub extern service WinUi {
     fn send_column(h: u64, m: u32, w: u64, c: ListColumn) -> i64 = "SendMessageW"
     fn words(h: u64, m: u32, w: u64, @ptr mut s: [u16]) -> i64 = "SendMessageW"
     fn controls() = "InitCommonControls"
+    fn image_list(wide: i32, tall: i32, flags: u32, first: i32, more: i32) -> u64 = "ImageList_Create"
     fn post(h: u64, m: u32, w: u64, l: u64) -> i32 = "PostMessageW"
     fn parent(h: u64) -> u64 = "GetParent"
     fn child(h: u64, id: i32) -> u64 = "GetDlgItem"
@@ -187,6 +200,8 @@ pub extern service WinUi {
     fn read_custom(mut to: CustomDraw, from: u64, size: u64) = "RtlMoveMemory"
     fn read_item(mut to: ListItem, from: u64, size: u64) = "RtlMoveMemory"
     fn lines(g: u64, p: u64, @ptr points: [PointF], n: i32) = "GdipDrawLines"
+    fn spacing(dc: u64, extra: i32) -> i32 = "SetTextCharacterExtra"
+    fn send_hit(h: u64, m: u32, w: u64, mut hit: ListHit) -> i64 = "SendMessageW"
     fn fill(dc: u64, r: RectL, brush: u64) -> i32 = "FillRect"
     fn caps(dc: u64, what: i32) -> i32 = "GetDeviceCaps"
     fn root(h: u64, how: u32) -> u64 = "GetAncestor"
@@ -197,7 +212,151 @@ pub extern service WinUi {
     fn length(s: u64) -> i32 = "lstrlenW"
     fn read_text(@ptr mut to: [u16], from: u64, size: u64) = "RtlMoveMemory"
     fn free(p: u64) -> u64 = "LocalFree"
+    /// Milliseconds since Windows started: the clock everything that moves in a window goes by.
+    fn ticks() -> u64 = "GetTickCount64"
+    fn redraw_part(h: u64, r: RectL, erase: i32) -> i32 = "InvalidateRect"
+    fn redraw_all(h: u64, r: u64, shape: u64, how: u32) -> i32 = "RedrawWindow"
+    fn layer(h: u64, key: u32, alpha: u8, how: u32) -> i32 = "SetLayeredWindowAttributes"
 }
+
+// How a button looks. Normal is the plate with quieter words.
+pub const PRIMARY: i32 = 1
+/// No plate: small words, underlined under the mouse.
+pub const QUIET: i32 = 2
+/// A quiet one that destroys something.
+pub const DANGER: i32 = 3
+/// Carved words on the window itself. The chosen one has the marker under it.
+pub const TAB: i32 = 4
+pub const DANGER_COLOR: u32 = 0xFFE58C78
+/// A plate button with the smaller carved words.
+pub const SMALL: i32 = 5
+/// A small square button drawn as a field, for stepping a number.
+pub const STEP: i32 = 6
+/// A plate with red words: it destroys something.
+pub const DANGER_PLATE: i32 = 7
+/// One of several joined choices. The chosen one is marked with `Frame.choose`.
+pub const SEGMENT: i32 = 8
+/// A small plate that says only the words before the first comma. The rest is for screen readers.
+pub const CHANGE: i32 = 9
+/// The resting edge of a field or tick box. Lines keep RULE.
+pub const FIELD_EDGE: u32 = 0xFF77664A
+/// A list row under the mouse.
+pub const ROW_OVER: u32 = 0xFF221D17
+
+// What an inline message is. Each has its own sign as well as its colour, so it's never told by colour alone.
+pub const NOTE_PLAIN: i32 = 0
+pub const NOTE_ERROR: i32 = 1
+pub const NOTE_OK: i32 = 2
+pub const NOTE_INFO: i32 = 3
+/// Nothing to say: the quietest words.
+pub const NOTE_IDLE: i32 = 4
+/// Not a message at all: a thin dividing line.
+pub const NOTE_RULE: i32 = 5
+/// A heading, in the normal size.
+pub const NOTE_HEAD: i32 = 6
+/// A small gold diamond: something on screen isn't saved yet.
+pub const NOTE_UNSAVED: i32 = 7
+/// A group's heading in small spaced capitals with a line after it, and one without the line.
+pub const NOTE_CAPTION: i32 = 8
+pub const NOTE_GROUP: i32 = 9
+
+/// Which art a window has on its bar. About and the name window are small ones.
+@derive(Copy, Eq, Show)
+pub enum WinArt { Small, Settings, Recent, Upgrade, Lookup }
+
+/// The one timer a window has for everything that moves in it. It runs only while something does.
+const ANIM: u64 = 7
+const T_HOVER: i32 = 1
+const T_PRESS: i32 = 2
+const T_FOCUS: i32 = 3
+const T_TICK: i32 = 4
+const T_MARK_X: i32 = 5
+const T_MARK_W: i32 = 6
+const T_RISE: i32 = 7
+const T_SHAKE: i32 = 8
+const T_ROW: i32 = 9
+const T_BUSY: i32 = 10
+const T_BUSY_OUT: i32 = 11
+const T_FADE: i32 = 12
+const T_CLOSE: i32 = 13
+const T_OVER: i32 = 14
+const T_PULSE: i32 = 15
+const T_SCRIM: i32 = 16
+/// How dark the window behind a small one goes: 55% black.
+const SCRIM_ALPHA: u8 = 140
+
+/// One piece of a drawn line of words.
+pub enum Bit {
+    /// Goes on from this place, unscaled, from the left of the line.
+    At(f64)
+    /// Words in a colour and a font: FONT_HELP, FONT_LABEL, FONT_CAP or FONT_BOLD.
+    Words(str, u32, i32)
+    /// Words that wrap over the whole box.
+    Wrap(str, u32, i32)
+    /// A key's name in a little box, its letters in a colour.
+    Cap(str, u32)
+    /// A small shape: SHAPE_DIAMOND and so on.
+    Shape(i32, u32)
+    /// A thin line along the bottom.
+    Under(u32)
+    /// A bar down the left edge.
+    Bar(u32)
+}
+
+pub const FONT_HELP: i32 = 0
+pub const FONT_LABEL: i32 = 1
+pub const FONT_CAP: i32 = 2
+pub const FONT_BOLD: i32 = 3
+pub const SHAPE_DIAMOND: i32 = 0
+pub const SHAPE_UP: i32 = 1
+pub const SHAPE_DOT: i32 = 2
+pub const SHAPE_DOWN: i32 = 3
+
+/// A waiting row's background, `into` milliseconds after it began: there and back every 1200.
+pub fn pulse_color(into: u64) -> u32 {
+    let t = (into % 1200).to_f64() / 600.0
+    mix(ROW_WAIT, ROW_WAIT_LIT, ease_in_out(if t > 1.0 { 2.0 - t } else { t }))
+}
+
+/// One thing on its way from one state to another. The real state has changed already; this only lets the picture
+/// catch up, and when it's over it is forgotten. Times are in milliseconds here.
+@derive(Copy)
+pub struct Tween {
+    /// Whose it is: a control's window or its number, and which of its looks.
+    pub who: u64
+    pub what: i32
+    pub at: u64 = 0
+    /// 0: until it is stopped.
+    pub ms: u64 = 0
+    pub from: f64 = 0.0
+    pub to: f64 = 1.0
+    /// Eases out. Tints and colours go evenly instead.
+    pub out: bool = false
+    /// What has to be drawn again for each frame: a control, or a part of the window itself.
+    pub win: u64 = 0
+    pub area: Box = Box {}
+    pub color: u32 = 0
+}
+
+pub fn Tween.value(t: Tween, now: u64) -> f64 {
+    let p = progress(t.at, now, t.ms)
+    t.from + (t.to - t.from) * (if t.out { ease_out(p) } else { p })
+}
+
+/// How far a refused field is pushed sideways, in unscaled pixels: left, right, left, home.
+pub fn shake_at(t: f64) -> f64 {
+    let stops: [(f64, f64); 5] = [(0.0, 0.0), (0.17, -6.0), (0.5, 5.0), (0.83, -3.0), (1.0, 0.0)]
+    for i in 1..5 {
+        if t <= stops[i].0 { return stops[i - 1].1 + (stops[i].1 - stops[i - 1].1) * (t - stops[i - 1].0) / (stops[i].0 - stops[i - 1].0) }
+    }
+    0.0
+}
+
+/// A row's background while it is lit: the colour held for the first `hold` of the time, then fading to the row's own.
+pub fn row_tint(color: u32, own: u32, hold: f64, t: f64) -> u32 { if t <= hold || hold >= 1.0 { color } else { mix(color, own, (t - hold) / (1.0 - hold)) } }
+
+/// Where the search line's band starts, as a share of the box's width: it enters from the left and leaves on the right.
+pub fn sweep_at(since: u64, now: u64) -> f64 { ((now - std.num.min(now, since)) % 900).to_f64() / 900.0 * (4.0 / 3.0) - 1.0 / 3.0 }
 
 /// A control that keeps its distance to the right or bottom edge, by moving or by growing.
 @derive(Copy)
@@ -212,6 +371,10 @@ pub struct Follow {
 pub struct Cell {
     pub text: str
     pub color: u32
+    /// A tick box in the middle of the cell. The text is its mark: "✓", "✕" or nothing.
+    pub tick: bool = false
+    /// Shown only on the row under the mouse or the picked one.
+    pub ghost: bool = false
 }
 
 /// One list's titles, its rows and how it's sorted.
@@ -225,6 +388,12 @@ pub struct ListLook {
     /// Where the scroll bar's knob is held, or -1.
     priv grab: i32 = -1
     priv scroll: ScrollInfo
+    /// The column typing a name looks in, and the one Space (and Delete, if `delete`) stands for a click on.
+    priv find: u64 = 0
+    priv space: u64 = 0
+    priv delete: bool = false
+    /// How many columns from the left have their titles in the middle.
+    priv center: u64 = 0
 }
 
 /// What the drawing needs to know about one window.
@@ -256,6 +425,128 @@ pub struct Looks {
     priv page: i64 = -1
     priv paged: Vec<(i64, u64)> = []
     priv page_boxes: Vec<(i64, i32, Box)> = []
+    /// Off when the setting is, or Windows' own: then nothing is ever put in `tweens`, and everything is at its end at once.
+    pub animate: bool = true
+    priv tweens: Vec<Tween> = []
+    /// The buttons that aren't normal ones, and the inline messages, each with its kind.
+    priv weights: Vec<(i32, i32)> = []
+    priv notes: Vec<(i32, i32)> = []
+    /// The fields holding something that can't be used.
+    priv wrong: Vec<i32> = []
+    /// The line the tabs stand on. Empty if the window has no carved tabs.
+    priv tab_line: Box = Box {}
+    /// The field a search is running for, which shows it along its bottom edge.
+    priv busy: i32 = 0
+    /// One of the pictures, drawn in the window at this size. Empty for none.
+    priv emblem: str = ""
+    priv emblem_at: Box = Box {}
+    pub art: WinArt = WinArt.Small
+    priv caption_font: u64 = 0
+    priv small_button_font: u64 = 0
+    /// Whether list rows light up under the mouse, and the row that is.
+    priv rows_light: bool = false
+    priv row_over: u64 = 0
+    /// The drawn lines of words, by their control's number.
+    priv bits: Vec<(i32, Vec<Bit>)> = []
+    /// What is behind a control that isn't the window's own colour, and controls that go with a drawn line behind them.
+    priv backs: Vec<(i32, u32)> = []
+    priv under: Vec<(i32, i32)> = []
+    /// Dim words at the right end of a field's box.
+    priv suffix: Vec<(i32, str, u32)> = []
+    /// The chosen segments.
+    priv chosen: Vec<i32> = []
+    /// This window is only the dark over another one.
+    priv scrim: bool = false
+    priv cap_font: u64 = 0
+    priv bold_font: u64 = 0
+}
+
+priv fn Looks.level(u: Looks, who: u64, what: i32, rest: f64, now: u64) -> f64 {
+    for t in u.tweens { if t.who == who && t.what == what { return t.value(now) } }
+    rest
+}
+priv fn Looks.weight(u: Looks, id: i32) -> i32 {
+    for x in u.weights { if x.0 == id { return x.1 } }
+    0
+}
+priv fn Looks.note_kind(u: Looks, id: i32) -> i32 {
+    for x in u.notes { if x.0 == id { return x.1 } }
+    0
+}
+/// The colour behind a control.
+priv fn Looks.back(u: Looks, id: i32, now: u64) -> u32 {
+    let row = id
+    for x in u.under { if x.0 == id { row = x.1 } }
+    for t in u.tweens { if t.what == T_PULSE && t.who == as_word(row) { return pulse_color(now - std.num.min(now, t.at)) } }
+    for x in u.backs { if x.0 == row { return x.1 } }
+    BG
+}
+priv fn Looks.shake_x(u: Looks, id: i32, now: u64) -> i32 {
+    for t in u.tweens { if t.what == T_SHAKE && t.who == as_word(id) { return u.p.px(shake_at(progress(t.at, now, t.ms))) } }
+    0
+}
+
+/// Starts something moving, and the window's timer with it. With animations off it is only drawn again, as it now is.
+priv fn set_off(frame: u64, raw: u64, t: Tween) needs { WinUi, WinCard } {
+    let on = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        if u.animate {
+            u.tweens.retain({ x => !(x.who == t.who && x.what == t.what) })
+            u.tweens.push(t)
+        }
+        u.animate
+    }) ?? false
+    if on { let _ = WinCard.timer(frame, ANIM, 15, 0) }
+    smudge(frame, t)
+}
+
+/// From wherever it is now to `to`, which is 0 or 1.
+priv fn toward(frame: u64, raw: u64, who: u64, what: i32, to: f64, ms: u64, win: u64, area: Box) needs { WinUi, WinCard } {
+    let now = WinUi.ticks()
+    let from = std.hot.try_with_box(raw, { u: Looks => u.level(who, what, 1.0 - to, now) }) ?? (1.0 - to)
+    set_off(frame, raw, Tween { who, what, at: now, ms, from, to, win, area })
+}
+
+/// Has what a tween changes drawn again.
+priv fn smudge(frame: u64, t: Tween) needs { WinUi } {
+    if t.win != 0 { let _ = WinUi.redraw(t.win, 0, 0) } else if t.area.w > 0 {
+        let _ = WinUi.redraw_part(frame, RectL { left: t.area.x, top: t.area.y, right: t.area.x + t.area.w, bottom: t.area.y + t.area.h }, 0)
+    }
+}
+
+/// One tick of the window's timer: whatever is moving is drawn again, what has arrived is forgotten, and the timer
+/// stops with the last of them.
+priv fn step(h: u64, raw: u64) needs { WinUi, WinCard } {
+    let now = WinUi.ticks()
+    let all: Vec<Tween> = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        let all = u.tweens.clone()
+        u.tweens.retain({ t => t.ms == 0 || now < t.at + t.ms })
+        all
+    }) ?? []
+    let k = std.hot.try_with_box(raw, { u: Looks => u.p.k }) ?? 1.0
+    let live = false
+    for t in all {
+        let done = t.ms != 0 && now >= t.at + t.ms
+        if !done { live = true }
+        if t.what == T_SHAKE {
+            // the one thing that moves a real control: a single field, for a quarter of a second
+            let dx = std.f64.round_ties_even(shake_at(progress(t.at, now, t.ms)) * k.to_f64()).to_i32()
+            let _ = WinCard.place(WinUi.child(h, t.who.to_i64().to_i32()), 0, t.area.x + dx, t.area.y, 0, 0, 0x1 | 0x4 | 0x10)
+            // out past the box, also one with room for a suffix at its end
+            let far = std.f64.ceil(40.0 * k.to_f64()).to_i32()
+            let _ = WinUi.redraw_part(h, RectL { left: t.area.x - far, top: t.area.y - far, right: t.area.x + t.area.w + far, bottom: t.area.y + t.area.h + far }, 0)
+        } else if t.what == T_SCRIM {
+            let _ = WinUi.layer(t.win, 0, std.f64.round_ties_even(t.value(now)).to_u8(), 2)
+        } else if t.what == T_FADE {
+            if done { unlayer(h) } else { let _ = WinUi.layer(h, 0, between(0, 255, t.value(now)).to_u8(), 2) }
+        } else { smudge(h, t) }
+    }
+    if !live { let _ = WinCard.stop_timer(h, ANIM) }
+}
+
+/// The window is an ordinary one again, and everything in it is drawn afresh.
+priv fn unlayer(h: u64) needs { WinUi } {
+    let _ = WinUi.set_value(h, -20, WinUi.value(h, -20) & 0xFFFFFFFFFFF7FFFF)
+    let _ = WinUi.redraw_all(h, 0, 0, 0x1 | 0x4 | 0x80)
 }
 
 /// A number that may be below zero, the way Windows takes it.
@@ -278,9 +569,9 @@ pub struct Frame {
     pub p: Paint
 }
 
-pub fn Frame.open(p: Paint, title: str, w: f64, h: f64, can_size: bool, least_w: f64, least_h: f64, icon: u64) -> Frame needs { Gdi, WinUi, WinCard } {
-    let look = Looks { p: p.clone(), title: title.clone(), can_size, least: PointL { x: p.px(least_w), y: p.px(least_h) }, size: PointL { x: p.px(w), y: p.px(h) }, title_font: p.title((if title == "Price lookup" { 28.0 } else { 20.0 }) * p.k), button_font: p.title(17.0 * p.k),
-        text_font: gdi_font("Barlow", 15.0 * p.k), head_font: gdi_font("Barlow SemiBold", 14.0 * p.k), small_font: gdi_font("Barlow", 13.0 * p.k), row_font: gdi_font("Segoe UI", 15.0 * p.k) }
+pub fn Frame.open(p: Paint, art: WinArt, title: str, w: f64, h: f64, can_size: bool, least_w: f64, least_h: f64, icon: u64) -> Frame needs { Gdi, WinUi, WinCard } {
+    let look = Looks { p: p.clone(), title: title.clone(), art, can_size, least: PointL { x: p.px(least_w), y: p.px(least_h) }, size: PointL { x: p.px(w), y: p.px(h) }, title_font: p.title((if art == .Lookup { 28.0 } else { 20.0 }) * p.k), button_font: p.title(17.0 * p.k),
+        text_font: gdi_font("Barlow", 15.0 * p.k), head_font: gdi_font("Barlow SemiBold", 14.0 * p.k), small_font: gdi_font("Barlow", 13.0 * p.k), caption_font: gdi_font("Barlow SemiBold", 11.0 * p.k), small_button_font: p.title(15.0 * p.k), row_font: gdi_font("Segoe UI", 15.0 * p.k), cap_font: gdi_font("Barlow SemiBold", 13.0 * p.k), bold_font: gdi_font("Barlow SemiBold", 15.0 * p.k) }
     let looks = std.hot.box_new(move look)
     // a window of this kind has a shadow
     let kind = ui_class("PoE2SellCheck.Window", WinUi.frame_address().raw(), 0x20000)
@@ -300,8 +591,8 @@ pub fn Frame.alive(f: Frame) -> bool needs { WinUi } { f.h != 0 && WinUi.exists(
 pub fn Frame.close(mut f: Frame) needs { WinCard, Gdi } {
     let _ = WinCard.destroy(f.h)
     if std.hot.try_box_into_inner<Looks>(f.looks) is .Some(u) {
-        for font in [u.text_font, u.head_font, u.small_font, u.row_font] { let _ = Gdi.drop_object(font) }
-        for font in [u.title_font, u.button_font] { Gdi.drop_font(font) }
+        for font in [u.text_font, u.head_font, u.small_font, u.row_font, u.caption_font, u.cap_font, u.bold_font] { let _ = Gdi.drop_object(font) }
+        for font in [u.title_font, u.button_font, u.small_button_font] { Gdi.drop_font(font) }
     }
     f.h = 0
 }
@@ -330,6 +621,317 @@ pub fn Frame.show_page(f: Frame, n: i64, lit: u64) needs { WinUi, WinCard } {
 
 /// The font for normal words.
 pub fn Frame.font(f: Frame) -> u64 { std.hot.try_with_box(f.looks, { u: Looks => u.text_font }) ?? 0 }
+
+/// Whether anything in this window moves. Ask `windows_animates` too before saying yes.
+pub fn Frame.motion(f: Frame, on: bool) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.animate = on }) }
+
+pub fn Frame.weigh(f: Frame, id: i32, weight: i32) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+    u.weights.retain({ x => x.0 != id })
+    u.weights.push((id, weight))
+}) }
+
+/// A tab: carved words, as wide as they are, at `x`.
+pub fn Frame.tab(f: Frame, text: str, id: i32, x: i32, y: i32, h: i32) -> u64 needs { Gdi, WinUi, WinCard } {
+    let font = std.hot.try_with_box(f.looks, { u: Looks => u.button_font }) ?? 0
+    let (probe, g) = (0u64, 0u64)
+    let across = f.p.px(90.0)
+    if Gdi.bitmap(1, 1, 0, PARGB, 0, mut probe) == 0 && Gdi.graphics(probe, mut g) == 0 {
+        let out = RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        let u = std.utf16.utf8_to_utf16(text)
+        if Gdi.measure(g, u, u.len().to_i32(), font, RectF { x: 0.0, y: 0.0, w: 9999.0, h: 999.0 }, f.p.tight, mut out, 0, 0) == 0 { across = std.f32.ceil(out.w).to_i32() + f.p.px(4.0) }
+        Gdi.drop_graphics(g)
+    }
+    if probe != 0 { Gdi.drop_image(probe) }
+    let b = f.button(text, id, Box { x, y, w: across, h })
+    f.weigh(id, TAB)
+    b
+}
+
+/// The line the tabs stand on, in the window's own pixels.
+pub fn Frame.tab_row(f: Frame, line: Box) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.tab_line = line }) }
+
+/// A control's place in its window.
+priv fn spot_of(frame: u64, c: u64) -> Box needs { WinUi } {
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.rect(c, mut r)
+    let at = PointL { x: r.left, y: r.top }
+    let _ = WinUi.to_client(frame, mut at)
+    Box { x: at.x, y: at.y, w: r.right - r.left, h: r.bottom - r.top }
+}
+
+/// Another tab is chosen: the marker slides over to it. The page itself has changed already.
+pub fn Frame.light(f: Frame, lit: u64) needs { WinUi, WinCard } {
+    let (was, line) = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        let was = u.lit
+        u.lit = lit
+        (was, u.tab_line)
+    }) ?? (0, Box {})
+    if was == 0 || was == lit || line.w == 0 { return }
+    let (a, b, now) = (spot_of(f.h, was), spot_of(f.h, lit), WinUi.ticks())
+    let tall = f.p.px(6.0)
+    let area = Box { x: line.x, y: line.y - tall, w: line.w, h: tall * 2 + 1 }
+    set_off(f.h, f.looks, Tween { who: f.h, what: T_MARK_X, at: now, ms: 160, from: a.x.to_f64(), to: b.x.to_f64(), out: true, area })
+    set_off(f.h, f.looks, Tween { who: f.h, what: T_MARK_W, at: now, ms: 160, from: a.w.to_f64(), to: b.w.to_f64(), out: true, area })
+    for t in [was, lit] { let _ = WinUi.redraw(t, 0, 0) }
+}
+
+/// A quiet button, as wide as its words. `right`: `x` is where it ends instead of where it starts.
+pub fn Frame.quiet(f: Frame, text: str, id: i32, x: i32, y: i32, right: bool, danger: bool) -> u64 needs { Gdi, WinUi, WinCard } {
+    let font = std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0
+    let dc = WinUi.dc(f.h)
+    let w = gdi_text(dc, text, font, 0, 0, 0, 0, 0, 0x400) + f.p.px(2.0)
+    let _ = WinUi.drop_dc(f.h, dc)
+    let b = f.button(text, id, Box { x: if right { x - w } else { x }, y, w, h: f.p.px(20.0) })
+    f.weigh(id, if danger { DANGER } else { QUIET })
+    b
+}
+
+/// A line for a message with its sign in front of it: see NOTE_ERROR and the others. Empty until `tell`.
+pub fn Frame.note(f: Frame, id: i32, at: Box) -> u64 needs { WinUi, WinCard } {
+    f.add("STATIC", "", id, 0xD, at, std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0)
+}
+
+/// A thin line across the window, which can follow an edge like any control.
+pub fn Frame.rule(f: Frame, id: i32, at: Box) -> u64 needs { WinUi, WinCard } {
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.notes.push((id, NOTE_RULE)) })
+    f.add("STATIC", "", id, 0xD, at, 0)
+}
+
+/// A picture drawn in the window itself.
+pub fn Frame.emblem(f: Frame, name: str, at: Box) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+    u.emblem = name.clone()
+    u.emblem_at = at
+}) }
+
+/// A field's name, in the label font.
+pub fn Frame.label(f: Frame, text: str, x: f64, y: f64, w: f64) -> u64 needs { WinUi, WinCard } {
+    let font = std.hot.try_with_box(f.looks, { u: Looks => u.head_font }) ?? 0
+    f.add("STATIC", text, ID_WORDS, 0x80, Box { x: f.p.px(x), y: f.p.px(y), w: f.p.px(w), h: f.p.px(20.0) }, font)
+}
+
+/// A group's heading. With `line`, a thin one runs from after the words to the right edge of the box.
+pub fn Frame.caption(f: Frame, text: str, id: i32, at: Box, line: bool) -> u64 needs { WinUi, WinCard } {
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.notes.push((id, if line { NOTE_CAPTION } else { NOTE_GROUP })) })
+    f.add("STATIC", text, id, 0xD, at, 0)
+}
+
+/// List rows in this window light up under the mouse.
+pub fn Frame.light_rows(f: Frame) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.rows_light = true }) }
+
+/// Says something on a message line. It rises into place, unless it's only the idle words coming back.
+pub fn Frame.tell(f: Frame, id: i32, kind: i32, text: str) needs { WinUi, WinCard } {
+    let c = WinUi.child(f.h, id)
+    let same = window_words(c) == text
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.notes.retain({ x => x.0 != id })
+        u.notes.push((id, kind))
+    })
+    if !same { let _ = WinUi.set_text(c, wide(text)) }
+    if same || kind == NOTE_IDLE || text == "" {
+        let _ = WinUi.redraw(c, 0, 0)
+        return
+    }
+    set_off(f.h, f.looks, Tween { who: as_word(id), what: T_RISE, at: WinUi.ticks(), ms: 160, from: 0.0, to: 1.0, out: true, win: c })
+}
+
+/// Marks a field's box as holding something that can't be used, or takes the mark off.
+pub fn Frame.mark_wrong(f: Frame, id: i32, on: bool) needs { WinUi } {
+    let changed = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        let was = u.wrong.contains(id)
+        u.wrong.retain({ x => x != id })
+        if on { u.wrong.push(id) }
+        was != on
+    }) ?? false
+    if changed { let _ = WinUi.redraw(f.h, 0, 0) }
+}
+
+/// Shakes a field once: what was typed in it was refused.
+pub fn Frame.shake(f: Frame, id: i32) needs { WinUi, WinCard } {
+    let busy = std.hot.try_with_box(f.looks, { u: Looks => u.tweens.any({ t => t.what == T_SHAKE && t.who == as_word(id) }) }) ?? true
+    if busy { return }
+    set_off(f.h, f.looks, Tween { who: as_word(id), what: T_SHAKE, at: WinUi.ticks(), ms: 240, area: spot_of(f.h, WinUi.child(f.h, id)) })
+}
+
+/// A search is running for this field, or has stopped: a gold line sweeps along its bottom edge meanwhile.
+pub fn Frame.busy(f: Frame, id: i32, on: bool) needs { WinUi, WinCard } {
+    let now = WinUi.ticks()
+    let (was, box, since) = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        let was = u.busy
+        u.busy = if on { id } else { 0 }
+        let box = Box {}
+        for b in u.boxes { if b.0 == (if on { id } else { was }) { box = b.1 } }
+        let since = now
+        for t in u.tweens { if t.what == T_BUSY { since = t.at } }
+        if !on { u.tweens.retain({ t => t.what != T_BUSY }) }
+        (was, box, since)
+    }) ?? (0, Box {}, now)
+    if on == (was != 0) { return }
+    let area = Box { x: box.x, y: box.y + box.h - 4, w: box.w, h: 4 }
+    if on { set_off(f.h, f.looks, Tween { who: as_word(id), what: T_BUSY, at: now, area }) } else {
+        // it keeps sweeping from where it was while it fades
+        set_off(f.h, f.looks, Tween { who: as_word(was), what: T_BUSY_OUT, at: now, ms: 120, from: 1.0, to: 0.0, area, color: (since & 0xFFFFFFFF).to_u32() })
+    }
+}
+
+/// A drawn line of words, keycaps and shapes. `text` is the whole of it in words, for screen readers. Empty until `write_bits`.
+pub fn Frame.bits_line(f: Frame, id: i32, at: Box) -> u64 needs { WinUi, WinCard } {
+    f.add("STATIC", "", id, 0xD, at, std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0)
+}
+
+pub fn Frame.write_bits(f: Frame, id: i32, text: str, bits: Vec<Bit>) needs { WinUi } {
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.bits.retain({ x => x.0 != id })
+        u.bits.push((id, bits.clone()))
+    })
+    let c = WinUi.child(f.h, id)
+    let _ = WinUi.set_text(c, wide(text))
+    let _ = WinUi.redraw(c, 0, 0)
+}
+
+/// What is behind a control, when it isn't the window's own colour.
+pub fn Frame.backed(f: Frame, id: i32, color: u32) needs { WinUi } {
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.backs.retain({ x => x.0 != id })
+        u.backs.push((id, color))
+    })
+    let _ = WinUi.redraw(WinUi.child(f.h, id), 0, 0)
+}
+
+/// A control that lies on a drawn line takes that line's colour behind it.
+pub fn Frame.lies_on(f: Frame, id: i32, line: i32) { let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.under.push((id, line)) }) }
+
+/// Dim words at the right end of a field's box. The field itself has to be made short enough.
+pub fn Frame.suffix(f: Frame, id: i32, text: str, color: u32) needs { WinUi } {
+    let box = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.suffix.retain({ x => x.0 != id })
+        u.suffix.push((id, text.clone(), color))
+        let box = Box {}
+        for b in u.boxes { if b.0 == id { box = b.1 } }
+        box
+    }) ?? Box {}
+    if box.w > 0 { let _ = WinUi.redraw_part(f.h, RectL { left: box.x, top: box.y, right: box.x + box.w, bottom: box.y + box.h }, 0) }
+}
+
+/// A drawn line's background breathes while it waits for something. `others` are controls lying on it.
+/// With animations off it keeps the first colour.
+pub fn Frame.pulse(f: Frame, id: i32, others: Vec<i32>, on: bool) needs { WinUi, WinCard } {
+    let now = WinUi.ticks()
+    let ids = others.clone()
+    ids.push(id)
+    if !on {
+        let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks => u.tweens.retain({ t => !(t.what == T_PULSE && t.who == as_word(id)) }) })
+        for x in ids { let _ = WinUi.redraw(WinUi.child(f.h, x), 0, 0) }
+        return
+    }
+    let running = std.hot.try_with_box(f.looks, { u: Looks => u.tweens.any({ t => t.what == T_PULSE && t.who == as_word(id) }) }) ?? false
+    if running { return }
+    for x in ids { set_off(f.h, f.looks, Tween { who: as_word(x), what: T_PULSE, at: now, win: WinUi.child(f.h, x) }) }
+}
+
+/// Marks one of some joined choices as the chosen one.
+pub fn Frame.choose(f: Frame, ids: Vec<i32>, on: i32) needs { WinUi } {
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.chosen.retain({ x => !ids.contains(x) })
+        u.chosen.push(on)
+    })
+    for x in ids { let _ = WinUi.redraw(WinUi.child(f.h, x), 0, 0) }
+}
+
+/// Sets what typing, Space and Delete do in a list, and how many of its titles are centred.
+pub fn Frame.list_keys(f: Frame, list: u64, find: u64, space: u64, delete: bool, center: u64) needs { WinUi } {
+    let n = list_number(list)
+    let _ = std.hot.try_with_box_mut(f.looks, { mut u: Looks =>
+        u.lists[n].find = find
+        u.lists[n].space = space
+        u.lists[n].delete = delete
+        u.lists[n].center = center
+    })
+}
+
+/// A frame around a list, drawn with the field boxes.
+pub fn Frame.frame_list(f: Frame, list: u64, box: Box) needs { WinUi } { f.sink(WinUi.value(list, -12).to_i32(), box) }
+
+/// Whether anything in this window moves.
+pub fn Frame.moves(f: Frame) -> bool { std.hot.try_with_box(f.looks, { u: Looks => u.animate }) ?? false }
+
+/// Draws the tick of one list cell from its start to its end.
+pub fn Frame.tick_cell(f: Frame, list: u64, row: u64, column: u64) needs { WinUi, WinCard } {
+    set_off(f.h, f.looks, Tween { who: tick_who(list_number(list), row, column), what: T_TICK, at: WinUi.ticks(), ms: 140, from: 0.0, to: 1.0, out: true, win: list })
+}
+priv fn tick_who(list: u64, row: u64, column: u64) -> u64 { (list + 1) << 48 | column << 32 | row }
+
+/// How wide words come out in the help font.
+pub fn Frame.words_wide(f: Frame, text: str) -> i32 needs { Gdi, WinUi } {
+    let font = std.hot.try_with_box(f.looks, { u: Looks => u.small_font }) ?? 0
+    let dc = WinUi.dc(f.h)
+    let w = gdi_text(dc, text, font, 0, 0, 0, 0, 0, 0x400)
+    let _ = WinUi.drop_dc(f.h, dc)
+    w
+}
+
+/// A new button as wide as its words, its right end at `right`.
+pub fn Frame.fit_right(f: Frame, id: i32, right: i32, y: i32, on: bool) needs { Gdi, WinUi, WinCard } {
+    let c = WinUi.child(f.h, id)
+    let w = f.words_wide(window_words(c)) + f.p.px(2.0)
+    size_to(c, Box { x: right - w, y, w, h: f.p.px(20.0) }, on)
+}
+
+/// Puts a control at `at`, or hides it by giving it no size: changing tabs shows every control of a tab again.
+pub fn size_to(h: u64, at: Box, on: bool) needs { WinUi, WinCard } {
+    let _ = WinCard.place(h, 0, at.x, at.y, if on { at.w } else { 0 }, if on { at.h } else { 0 }, 0x4 | 0x10)
+    let _ = WinUi.enable(h, if on { 1 } else { 0 })
+}
+
+/// A dark layer over the whole of a window, and everything in it, while a small one asks something. The small one belongs
+/// to it, so it stays on top.
+pub fn Frame.scrim(over: Frame) -> Frame needs { Gdi, WinUi, WinCard } {
+    let look = Looks { p: over.p.clone(), least: PointL { x: 0, y: 0 }, size: PointL { x: 0, y: 0 }, scrim: true, animate: over.moves() }
+    let looks = std.hot.box_new(move look)
+    let kind = ui_class("PoE2SellCheck.Window", WinUi.frame_address().raw(), 0x20000)
+    let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
+    let _ = WinUi.rect(over.h, mut r)
+    // layered, not in the taskbar, never the front window
+    let h = WinCard.create(0x80000 | 0x80 | 0x08000000, kind, 0, 0x80000000 | 0x08000000, r.left, r.top, r.right - r.left, r.bottom - r.top, over.h, 0, WinCard.module(0), looks)
+    let dark = Frame { h, looks, p: over.p.clone() }
+    let _ = WinUi.layer(h, 0, if over.moves() { 0 } else { SCRIM_ALPHA }, 2)
+    let _ = WinCard.show(h, 8)
+    set_off(over.h, over.looks, Tween { who: h, what: T_SCRIM, at: WinUi.ticks(), ms: 120, from: 0.0, to: SCRIM_ALPHA.to_f64(), win: h })
+    dark
+}
+
+/// Moves a window to the middle of another.
+pub fn Frame.center_over(f: Frame, over: u64) needs { WinUi, WinCard } {
+    let (a, b) = (RectL { left: 0, top: 0, right: 0, bottom: 0 }, RectL { left: 0, top: 0, right: 0, bottom: 0 })
+    let _ = WinUi.rect(over, mut a)
+    let _ = WinUi.rect(f.h, mut b)
+    let _ = WinCard.place(f.h, 0, (a.left + a.right - (b.right - b.left)) / 2, (a.top + a.bottom - (b.bottom - b.top)) / 2, 0, 0, 0x1 | 0x4 | 0x10)
+}
+
+/// Lights rows of a list in a colour, which is held for `hold` milliseconds and then fades away over `fade` more.
+pub fn Frame.flash(f: Frame, list: u64, rows: Vec<u64>, color: u32, hold: u64, fade: u64) needs { WinUi, WinCard } {
+    let (n, now) = (list_number(list), WinUi.ticks())
+    for r in rows {
+        set_off(f.h, f.looks, Tween { who: (n + 1) << 32 | r, what: T_ROW, at: now, ms: hold + fade, from: hold.to_f64() / std.num.max(1, hold + fade).to_f64(), win: list, color })
+    }
+}
+
+/// Draws the ticks of these boxes one after another, `gap` milliseconds apart. Their boxes don't move.
+pub fn Frame.tick_in_turn(f: Frame, ids: Vec<i32>, gap: u64) needs { WinUi, WinCard } {
+    let now = WinUi.ticks()
+    for i in 0..ids.len() {
+        let c = WinUi.child(f.h, ids[i])
+        set_off(f.h, f.looks, Tween { who: c, what: T_TICK, at: now + gap * i, ms: 140, from: 0.0, to: 1.0, out: true, win: c })
+    }
+}
+
+/// Lets the window come into view over a moment instead of all at once. Call it before the first `show`.
+pub fn Frame.fade_in(f: Frame) needs { WinUi, WinCard } {
+    let on = std.hot.try_with_box(f.looks, { u: Looks => u.animate }) ?? false
+    if !on || WinUi.shown(f.h) != 0 { return }
+    let _ = WinUi.set_value(f.h, -20, WinUi.value(f.h, -20) | 0x80000)
+    let _ = WinUi.layer(f.h, 0, 0, 2)
+    set_off(f.h, f.looks, Tween { who: f.h, what: T_FADE, at: WinUi.ticks(), ms: 120, from: 0.0, to: 1.0, out: true })
+}
 
 pub fn Frame.show(f: Frame) needs { WinUi, WinCard } {
     // where the keyboard is only shows once a key is used
@@ -393,8 +995,13 @@ pub fn Frame.check(f: Frame, text: str, id: i32, at: Box, on: bool) -> u64 needs
 
 /// A text field in a dark box. `box` is the box.
 pub fn Frame.edit(f: Frame, text: str, id: i32, box: Box, secret: bool) -> u64 needs { WinUi, WinCard } {
+    f.edit_styled(text, id, box, if secret { 0x20 } else { 0 }, 0.0)
+}
+
+/// With more of Windows' own edit styles (1 centred, 2 right-aligned, 0x2000 digits only) and room left at its right.
+pub fn Frame.edit_styled(f: Frame, text: str, id: i32, box: Box, extra: u32, room: f64) -> u64 needs { WinUi, WinCard } {
     let tall = std.f64.ceil(18.0 * f.p.k.to_f64()).to_i32()
-    let h = f.add("EDIT", text, id, 0x10000 | 0x80 | (if secret { 0x20 } else { 0 }), Box { x: box.x + f.p.px(9.0), y: box.y + (box.h - tall) / 2, w: box.w - f.p.px(18.0), h: tall }, f.font())
+    let h = f.add("EDIT", text, id, 0x10000 | 0x80 | extra, Box { x: box.x + f.p.px(9.0), y: box.y + (box.h - tall) / 2, w: box.w - f.p.px(18.0 + room), h: tall }, f.font())
     let _ = WinUi.send(h, 0xD3, 3, 0) // no room at the sides
     f.sink(id, box)
     h
@@ -404,11 +1011,13 @@ pub fn Frame.edit(f: Frame, text: str, id: i32, box: Box, secret: bool) -> u64 n
 pub fn Frame.combo(f: Frame, id: i32, box: Box, free: bool) -> u64 needs { WinUi, WinCard } {
     let row = f.p.px(24.0)
     // the height is with the list open
-    let h = f.add("COMBOBOX", "", id, 0x10000 | 0x200000 | 0x40 | 0x10 | 0x200 | (if free { 2 } else { 3 }), Box { x: box.x + 1, y: box.y, w: box.w - 2, h: row * 11 }, f.font())
+    // clear of the two-unit edge
+    let edge = std.num.max(2, f.p.px(2.0))
+    let h = f.add("COMBOBOX", "", id, 0x10000 | 0x200000 | 0x40 | 0x10 | 0x200 | (if free { 2 } else { 3 }), Box { x: box.x + edge, y: box.y, w: box.w - 2 * edge, h: row * 11 }, f.font())
     for part in [std.u64.MAX, 0] { let _ = WinUi.send(h, 0x153, part, row.to_u64()) }
     let r = RectL { left: 0, top: 0, right: 0, bottom: 0 }
     let _ = WinUi.rect(h, mut r)
-    let _ = WinCard.place(h, 0, box.x + 1, box.y + (box.h - (r.bottom - r.top)) / 2, 0, 0, 0x1 | 0x4 | 0x10)
+    let _ = WinCard.place(h, 0, box.x + edge, box.y + (box.h - (r.bottom - r.top)) / 2, 0, 0, 0x1 | 0x4 | 0x10)
     if free { let _ = WinUi.send(WinUi.child(h, 1001), 0xD3, 3, 0) }
     dress(h, f.looks)
     f.sink(id, box)
@@ -464,6 +1073,8 @@ pub fn Frame.list(f: Frame, at: Box, heads: Vec<str>, shares: Vec<i32>, by: u64,
     WinUi.controls()
     let h = f.add("SysListView32", "", ID_LIST + n, 0x10000 | 1 | 8 | 0x1000, at, f.font())
     let _ = WinUi.send(h, 0x1036, 0x20, 0x20) // the whole row is picked
+    // rows 26 units tall: a list takes its row height from its small pictures, and these are empty ones. It drops them itself.
+    let _ = WinUi.send(h, 0x1003, 1, WinUi.image_list(1, f.p.px(26.0), 0x20, 1, 1))
     let _ = WinUi.send(h, 0x1001, 0, win_color(BG).to_u64())
     for i in 0..heads.len() {
         let words = kept_name(heads[i])
@@ -543,6 +1154,9 @@ pub fn Frame.fill(f: Frame, list: u64, move rows: Vec<Vec<Cell>>, keep: Vec<u64>
     let _ = WinUi.redraw(WinUi.send(list, 0x101F, 0, 0).to_u64(), 0, 0)
 }
 
+/// The tab Ctrl+Tab goes to from `at`, or back from it with Shift, going round at the ends.
+pub fn next_tab(at: u64, n: u64, back: bool) -> u64 { if n == 0 { 0 } else if back { (at + n - 1) % n } else { (at + 1) % n } }
+
 /// Keys that work the same in every window. True if there's nothing left to do with this message.
 pub fn Frame.keys(f: Frame, m: Msg) -> bool needs { WinUi } {
     // both windows can be open: only this one's keys, and those of what's in it (2: the outermost window)
@@ -558,13 +1172,27 @@ pub fn Frame.keys(f: Frame, m: Msg) -> bool needs { WinUi } {
             let _ = WinUi.post(f.h, UI_CLOSE, 0, 0)
             return true
         }
+        // Left and Right go from tab to tab
+        if m.w == 37 || m.w == 39 {
+            let tabs: Vec<i32> = std.hot.try_with_box(f.looks, { u: Looks => [x.0 for x in u.weights if x.1 == TAB] }) ?? []
+            for i in 0..tabs.len() {
+                if tabs[i] != id { continue }
+                let to = if m.w == 39 { (i + 1) % tabs.len() } else { (i + tabs.len() - 1) % tabs.len() }
+                let next = WinUi.child(f.h, tabs[to])
+                let _ = WinUi.focus(next)
+                let _ = WinUi.post(next, 0xF5, 0, 0)
+                return true
+            }
+        }
         if m.w == 13 && (id >= ID_BUTTON && id < ID_CHECK || id >= ID_LINK && id < ID_COMBO) {
             let _ = WinUi.post(on, 0xF5, 0, 0)
             return true
         }
-        if is_list(id) && m.w == 32 {
+        if is_list(id) && (m.w == 32 || m.w == 46) {
+            let (column, delete) = std.hot.try_with_box(f.looks, { u: Looks => (u.lists[list_at(id)].space, u.lists[list_at(id)].delete) }) ?? (0, false)
+            if m.w == 46 && !delete { return true }
             let on_rows = picked(on)
-            if on_rows.len() > 0 { let _ = WinUi.post(f.h, UI_LIST, LIST_CLICKED | list_at(id) << 16, on_rows[0]) }
+            if on_rows.len() > 0 { let _ = WinUi.post(f.h, UI_LIST, LIST_CLICKED | list_at(id) << 16, on_rows[0] | column << 32) }
             return true
         }
         if is_list(id) && m.w == 13 {
@@ -585,6 +1213,48 @@ priv fn client(h: u64) -> (i32, i32) needs { WinUi } {
     (r.right, r.bottom)
 }
 
+/// Draws the part of a window's own picture that starts at (`left`, `top`) and is as big as `s`. `id`: the field the keyboard is in.
+priv fn paint_part(raw: u64, h: u64, s: Sheet, left: i32, top: i32, id: i32, now: u64) -> bool needs { WinUi, Gdi } {
+    let g: u64 = 0
+    if s.image == 0 || Gdi.graphics(s.image, mut g) != 0 { return false }
+    let (cw, ch) = client(h)
+    if std.hot.try_with_box(raw, { u: Looks => u.scrim }) ?? false {
+        Gdi.clear(g, 0xFF000000)
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        return true
+    }
+    Gdi.shift(g, (0 - left).to_f32(), (0 - top).to_f32(), 0)
+    let _ = std.hot.try_with_box(raw, { u: Looks =>
+        u.frame(g, cw, ch, h, now)
+        for b in u.boxes {
+            // a list's frame is only a line
+            if is_list(b.0) {
+                outline(g, RULE, b.1.x, b.1.y, b.1.w - 1, b.1.h - 1)
+                continue
+            }
+            let x = b.1.x + u.shake_x(b.0, now)
+            fill_box(g, FIELD, x, b.1.y, b.1.w, b.1.h)
+            // gold and thicker with the keyboard in it, red when what it holds can't be used
+            let lit = u.level(as_word(b.0), T_FOCUS, if b.0 == id { 1.0 } else { 0.0 }, now)
+            let edge = if u.wrong.contains(b.0) { BAD } else { mix(FIELD_EDGE, GOLD, lit) }
+            for i in 0..(if lit > 0.5 { std.num.max(2, u.p.px(2.0)) } else { 1 }) { outline(g, edge, x + i, b.1.y + i, b.1.w - 1 - 2 * i, b.1.h - 1 - 2 * i) }
+            u.search_line(g, b.0, b.1, now)
+        }
+        Gdi.flush(g, 1)
+        for b in u.boxes {
+            for x in u.suffix {
+                if x.0 != b.0 { continue }
+                let w = gdi_text(s.dc, x.1, u.text_font, 0, 0, 0, 0, 0, 0x400)
+                let _ = gdi_text(s.dc, x.1, u.text_font, x.2, b.1.x + b.1.w - w - u.p.px(6.0) - left, b.1.y - top, w, b.1.h, 4)
+            }
+        }
+    })
+    Gdi.flush(g, 1)
+    Gdi.drop_graphics(g)
+    true
+}
+
 @c_fn("sellcheck_frame")
 priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, WinCard } {
     let raw = looks_of(h)
@@ -596,27 +1266,25 @@ priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
             let _ = WinUi.set_value(h, -21, looks)
         }
         0x14 => return 1,
+        0x113 => {
+            if w == ANIM {
+                step(h, raw)
+                return 0
+            }
+        }
         0xF => {
             let ps: Vec<u64> = Vec.filled(9, 0)
             let dc = WinUi.begin(h, mut ps)
-            let (cw, ch) = client(h)
-            let s = Sheet.new(cw, ch)
-            let g: u64 = 0
-            if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+            // only the part Windows asked for: its left is the high half of ps[1], then top, right and bottom
+            let (rl, rt) = ((ps[1] >> 32).to_u32().to_i32(), (ps[2] & 0xFFFFFFFF).to_u32().to_i32())
+            let (rw, rh) = ((ps[2] >> 32).to_u32().to_i32() - rl, (ps[3] & 0xFFFFFFFF).to_u32().to_i32() - rt)
+            if rw > 0 && rh > 0 {
+                let s = Sheet.new(rw, rh)
                 let on = WinUi.focused()
                 let id = WinUi.value(if WinUi.parent(on) == h { on } else { WinUi.parent(on) }, -12).to_i32()
-                let _ = std.hot.try_with_box(raw, { u: Looks =>
-                    u.frame(g, cw, ch)
-                    for b in u.boxes {
-                        fill_box(g, FIELD, b.1.x, b.1.y, b.1.w, b.1.h)
-                        outline(g, if b.0 == id { BRONZE } else { RULE }, b.1.x, b.1.y, b.1.w - 1, b.1.h - 1)
-                    }
-                })
-                Gdi.flush(g, 1)
-                Gdi.drop_graphics(g)
-                let _ = WinUi.copy(dc, 0, 0, cw, ch, s.dc, 0, 0, 0xCC0020)
+                if paint_part(raw, h, s, rl, rt, id, WinUi.ticks()) { let _ = WinUi.copy(dc, rl, rt, rw, rh, s.dc, 0, 0, 0xCC0020) }
+                s.drop()
             }
-            s.drop()
             let _ = WinUi.end(h, ps)
             return 0
         }
@@ -640,12 +1308,12 @@ priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
                 let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 })
                 let _ = WinCard.use_cursor(WinCard.load_cursor(0, if on { 32649 } else { 32512 }))
             }
-            let changed = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+            let (changed, x) = std.hot.try_with_box_mut(raw, { mut u: Looks =>
                 let was = u.over_x
                 u.over_x = on
-                was != on
-            }) ?? false
-            if changed { let _ = WinUi.redraw(h, 0, 0) }
+                (was != on, u.cross(cw))
+            }) ?? (false, Box {})
+            if changed { toward(h, raw, h, T_CLOSE, if on { 1.0 } else { 0.0 }, 90, 0, x) }
         }
         0x202 => {
             let (cw, _) = client(h)
@@ -659,14 +1327,23 @@ priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
             let _ = WinUi.post(h, UI_COMMAND, w, 0)
             // the box around a field shows that the keyboard is on it
             let (id, what) = ((w & 65535).to_i32(), w >> 16)
-            if id >= ID_COMBO && id < ID_LIST && (what == 3 || what == 4 || what == 0x100 || what == 0x200) { let _ = WinUi.redraw(h, 0, 0) }
+            if id >= ID_COMBO && id < ID_LIST && (what == 3 || what == 4 || what == 0x100 || what == 0x200) {
+                let box = std.hot.try_with_box(raw, { u: Looks =>
+                    let box = Box {}
+                    for b in u.boxes { if b.0 == id { box = b.1 } }
+                    box
+                }) ?? Box {}
+                toward(h, raw, as_word(id), T_FOCUS, if what == 3 || what == 0x100 { 1.0 } else { 0.0 }, 120, 0, box)
+            }
             return 0
         }
         0x4E => return listen(h, raw, l),
         0x2B => {
             let d = DrawControl { kind: 0, id: 0, item: 0, action: 0, state: 0, pad: 0, window: 0, dc: 0, at: RectL { left: 0, top: 0, right: 0, bottom: 0 }, data: 0 }
             WinUi.read_drawing(mut d, l, 64)
-            if d.kind == 4 && d.id.to_i32() >= ID_LINK { draw_link(raw, d) } else if d.kind == 4 { draw_button(raw, d) } else if d.kind == 3 && d.item < 100000 { draw_choice(raw, d) }
+            let weight = std.hot.try_with_box(raw, { u: Looks => u.weight(d.id.to_i32()) }) ?? 0
+            if d.kind == 5 { draw_note(raw, d) } else if d.kind == 4 && (d.id.to_i32() >= ID_LINK || weight == QUIET || weight == DANGER) { draw_link(raw, d, weight == DANGER) }
+            else if d.kind == 4 { draw_button(raw, d, weight) } else if d.kind == 3 && d.item < 100000 { draw_choice(raw, d) }
             return 1
         }
         0x133 | 0x134 => {
@@ -678,7 +1355,7 @@ priv fn frame_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
         }
         0x138 => {
             let id = WinUi.value(l, -12).to_i32()
-            let _ = WinUi.text_color(w, win_color(if id >= ID_WARN { BAD } else if id >= ID_DIM { DIM } else { FG }))
+            let _ = WinUi.text_color(w, win_color(if id >= ID_GOLD { GOLD } else if id >= ID_WARN { BAD } else if id >= ID_DIM { DIM } else { FG }))
             let _ = WinUi.back_color(w, win_color(BG))
             let _ = WinUi.brush(w, win_color(BG))
             return WinUi.stock(18).to_i64()
@@ -717,9 +1394,14 @@ priv fn Looks.cross(u: Looks, w: i32) -> Box {
     let s = u.p.px(24.0)
     Box { x: w - s - u.p.px(8.0), y: (u.p.bar() - s) / 2, w: s, h: s }
 }
+/// Where a click counts as the X: a little bigger all round than what is drawn.
+priv fn Looks.cross_room(u: Looks, w: i32) -> Box {
+    let (b, e) = (u.cross(w), u.p.px(7.0))
+    Box { x: b.x - e, y: b.y - e, w: b.w + e * 2, h: b.h + e * 2 }
+}
 pub fn Paint.bar(p: Paint) -> i32 { p.get("barl").h }
 
-priv fn over_x(raw: u64, w: i32, x: i32, y: i32) -> bool { std.hot.try_with_box(raw, { u: Looks => u.cross(w).has(x, y) }) ?? false }
+priv fn over_x(raw: u64, w: i32, x: i32, y: i32) -> bool { std.hot.try_with_box(raw, { u: Looks => u.cross_room(w).has(x, y) }) ?? false }
 
 /// Which part of a frame this is: an edge to size it by, the bar to move it by, or just the inside.
 priv fn Looks.part_at(u: Looks, p: PointL, w: i32, h: i32) -> i64 {
@@ -729,12 +1411,12 @@ priv fn Looks.part_at(u: Looks, p: PointL, w: i32, h: i32) -> i64 {
         let r: i64 = if p.y < u.p.px(4.0) { if le { 13 } else if ri { 14 } else { 12 } } else if p.y >= h - e { if le { 16 } else if ri { 17 } else { 15 } } else if le { 10 } else if ri { 11 } else { 0 }
         if r != 0 { return r }
     }
-    let bar = if u.title == "Price lookup" { u.p.px(102.0) } else { u.p.bar() }
-    if p.y < bar && !u.cross(w).has(p.x, p.y) { 2 } else { 1 }
+    let bar = if u.art == .Lookup { u.p.px(102.0) } else { u.p.bar() }
+    if p.y < bar && !u.cross_room(w).has(p.x, p.y) { 2 } else { 1 }
 }
 
-priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32) needs { Gdi, WinUi } {
-    let lookup = u.title == "Price lookup"
+priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32, window: u64, now: u64) needs { Gdi, WinUi } {
+    let lookup = u.art == .Lookup
     let bar = if lookup { u.p.px(102.0) } else { u.p.bar() }
     Gdi.clear(g, BG)
     Gdi.text_hint(g, 5)
@@ -757,17 +1439,46 @@ priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32) needs { Gdi, WinUi } {
         }
     } else {
         u.p.plate(g, "bar", w)
-        let key = if u.title == "Recent checks" { "historybar" } else if u.title == "Find an upgrade" { "upgradebar" } else { "settingsbar" }
+        let key = match u.art { .Recent => "historybar", .Upgrade => "upgradebar", _ => "settingsbar" }
         let art = u.p.get(key)
         let side = art.w / 2
         put_pic(g, art, 0, 0, 0, 0, side, art.h)
         put_pic(g, art, w - side, 0, art.w - side, 0, side, art.h)
         let seal = u.p.get(if key == "historybar" { "hourglass" } else if key == "upgradebar" { "anvil" } else { "mechanism" })
-        put_pic(g, seal, w / 2 - u.p.px(143.0), (bar - seal.h) / 2, 0, 0, seal.w, seal.h)
+        // "Settings" is a short word, so its seal stands by it rather than where a longer title would end
+        let left = w / 2 - u.p.px(143.0)
+        if u.art == .Settings {
+            let (words, out) = (std.utf16.utf8_to_utf16(u.title), RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 })
+            if Gdi.measure(g, words, words.len().to_i32(), u.title_font, RectF { x: 0.0, y: 0.0, w: 9999.0, h: 999.0 }, u.p.tight, mut out, 0, 0) == 0 { left = w / 2 - std.f32.ceil(out.w / 2.0).to_i32() - u.p.px(10.0) - seal.w }
+        }
+        put_pic(g, seal, left, (bar - seal.h) / 2, 0, 0, seal.w, seal.h)
     }
     u.p.carved(g, u.title, u.title_font, GOLD, RectF { x: u.p.px(80.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(160.0)).to_f32(), h: bar.to_f32() }, false)
+    if u.emblem != "" {
+        let (pic, at) = (u.p.get(u.emblem), u.emblem_at)
+        if pic.w > 0 {
+            Gdi.stretching(g, 7)
+            Gdi.part(g, pic.image, at.x, at.y, at.w, at.h, 0, 0, pic.w, pic.h, 2, 0, 0, 0)
+        }
+    }
+    if u.tab_line.w > 0 {
+        let line = u.tab_line
+        fill_box(g, RULE, line.x, line.y, line.w, 1)
+        if u.lit != 0 {
+            // under the chosen tab, or on its way there
+            let tab = spot_of(window, u.lit)
+            let mx = std.f64.round_ties_even(u.level(window, T_MARK_X, tab.x.to_f64(), now)).to_i32()
+            let mw = std.f64.round_ties_even(u.level(window, T_MARK_W, tab.w.to_f64(), now)).to_i32()
+            fill_box(g, GOLD, mx, line.y - 1, mw, u.p.px(2.0))
+            let d = u.p.px(3.0)
+            for j in 0..d {
+                fill_box(g, GOLD, mx + mw / 2 - j, line.y - d + j + 1, j * 2 + 1, 1)
+                fill_box(g, GOLD, mx + mw / 2 - j, line.y + d - j - 1, j * 2 + 1, 1)
+            }
+        }
+    }
     let x = u.cross(w)
-    fill_box(g, if u.over_x { 0xFF60231C } else { 0xFF281413 }, x.x, x.y, x.w, x.h)
+    fill_box(g, mix(CLOSE_REST, CLOSE_HOT, u.level(window, T_CLOSE, if u.over_x { 1.0 } else { 0.0 }, now)), x.x, x.y, x.w, x.h)
     outline(g, BRONZE, x.x, x.y, x.w - 1, x.h - 1)
     let m = 7.5 * u.p.k
     let (l, t, r, b) = (x.x.to_f32() + m, x.y.to_f32() + m, (x.x + x.w).to_f32() - m, (x.y + x.h).to_f32() - m)
@@ -779,7 +1490,39 @@ priv fn Looks.frame(u: Looks, g: u64, w: i32, h: i32) needs { Gdi, WinUi } {
         WinUi.drop_pen(pen)
     }
     Gdi.smoothing(g, 3)
-    outline(g, 0xFF050403, 0, 0, w - 1, h - 1)
+    outline(g, EDGE, 0, 0, w - 1, h - 1)
+}
+
+/// While a search runs: a soft gold band, a third of the box wide, going along its bottom edge. With animations off,
+/// a steady line.
+priv fn Looks.search_line(u: Looks, g: u64, id: i32, b: Box, now: u64) needs { Gdi } {
+    let since = now
+    let strength: f64 = 0.0
+    for t in u.tweens {
+        if t.who != as_word(id) { continue }
+        if t.what == T_BUSY {
+            since = t.at
+            strength = progress(t.at, now, 120)
+        }
+        if t.what == T_BUSY_OUT {
+            since = now & 0xFFFFFFFF00000000 | t.color.to_u64()
+            strength = t.value(now)
+        }
+    }
+    let (tall, y) = (std.num.max(2, u.p.px(2.0)), b.y + b.h - 1 - std.num.max(2, u.p.px(2.0)))
+    if strength <= 0.0 {
+        if u.busy == id && !u.animate { fill_box(g, GOLD, b.x + 1, y, b.w - 2, tall) }
+        return
+    }
+    let band = b.w.to_f64() / 3.0
+    let left = b.x.to_f64() + sweep_at(since, now) * b.w.to_f64()
+    Gdi.clip(g, b.x + 1, y, b.w - 2, tall, 0)
+    // three bands inside one another, brightest in the middle
+    for i in 0..3 {
+        let part = band * (1.0 - i.to_f64() * 0.3)
+        fill_box(g, mix(0x00F1D598, 0x66F1D598, strength), std.f64.round_ties_even(left + (band - part) / 2.0).to_i32(), y, std.f64.round_ties_even(part).to_i32(), tall)
+    }
+    Gdi.unclip(g)
 }
 
 priv fn outline(g: u64, color: u32, x: i32, y: i32, w: i32, h: i32) needs { WinUi } {
@@ -789,6 +1532,12 @@ priv fn outline(g: u64, color: u32, x: i32, y: i32, w: i32, h: i32) needs { WinU
     WinUi.drop_pen(pen)
 }
 
+/// Where the keyboard is: a gold line with a black one just inside it, so one of the two shows on any plate.
+priv fn focus_ring(g: u64, unit: i32, x: i32, y: i32, w: i32, h: i32) needs { WinUi } {
+    let t = std.num.max(1, unit)
+    for i in 0..2 * t { outline(g, if i < t { GOLD } else { 0xFF000000 }, x + i, y + i, w - 1 - 2 * i, h - 1 - 2 * i) }
+}
+
 pub fn window_words(h: u64) -> str needs { WinUi } {
     let n = WinUi.send(h, 0xE, 0, 0).to_u64()
     let v: Vec<u16> = Vec.filled(n + 1, 0)
@@ -796,24 +1545,53 @@ pub fn window_words(h: u64) -> str needs { WinUi } {
     std.utf16.utf16_to_utf8_lossy(v[..n])
 }
 
-priv fn draw_button(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+priv fn draw_button(raw: u64, d: DrawControl, weight: i32) needs { Gdi, WinUi } {
     let (w, h) = (d.at.right, d.at.bottom)
     let words = window_words(d.window)
+    let now = WinUi.ticks()
     let s = Sheet.new(w, h)
     let g: u64 = 0
     if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
         let _ = std.hot.try_with_box(raw, { u: Looks =>
-            Gdi.clear(g, BG)
+            Gdi.clear(g, u.back(d.id.to_i32(), now))
             Gdi.text_hint(g, 5)
-            u.p.plate(g, "btn", w)
             let held = d.state & 1 != 0
-            if held || u.over == d.window { fill_box(g, if held { 0x5A000000 } else { 0x22FFCD78 }, 0, 0, w, h) }
-            if u.lit == d.window {
-                fill_box(g, 0x30FFCD78, 0, 0, w, h)
-                fill_box(g, GOLD, u.p.px(8.0), h - u.p.px(3.0), w - 2 * u.p.px(8.0), u.p.px(2.0))
+            let off = d.state & 4 != 0
+            let hover = u.level(d.window, T_HOVER, if u.over == d.window { 1.0 } else { 0.0 }, now)
+            let keyboard = d.state & 0x10 != 0 && d.state & 0x200 == 0
+            let room = RectF { x: u.p.px(8.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(16.0)).to_f32(), h: h.to_f32() }
+            if weight == STEP || weight == SEGMENT {
+                // drawn as a field, not a plate
+                let picked = weight == SEGMENT && u.chosen.contains(d.id.to_i32())
+                fill_box(g, if picked { FILL_CHOSEN } else { FIELD }, 0, 0, w, h)
+                if !off { fill_box(g, mix(0x00FFCD78, VEIL_HOVER, hover), 0, 0, w, h) }
+                fill_box(g, mix(0x00000000, VEIL_PRESS, if held { 1.0 } else { u.level(d.window, T_PRESS, 0.0, now) }), 0, 0, w, h)
+                outline(g, if picked { BRONZE } else { RULE }, 0, 0, w - 1, h - 1)
+                if keyboard { focus_ring(g, u.p.px(1.0), 1, 1, w - 2, h - 2) }
+                Gdi.flush(g, 1)
+                let face = if weight == STEP { u.bold_font } else { u.small_font }
+                let long = gdi_text(s.dc, words, face, 0, 0, 0, 0, 0, 0x400)
+                let _ = gdi_text(s.dc, words, face, if weight == STEP { LINK_COLOR } else if picked { GOLD } else { DIM }, (w - long) / 2, 0, long, h, 4)
+                let _ = WinUi.finish()
+            } else if weight == TAB {
+                // a tab is only its words: dim, brighter under the mouse, gold when chosen
+                if keyboard { focus_ring(g, u.p.px(1.0), 0, u.p.px(3.0), w, h - u.p.px(8.0)) }
+                u.p.carved(g, words, u.button_font, if u.lit == d.window { GOLD } else { mix(DIM, FG, hover) }, RectF { x: 0.0, y: 0.0 - u.p.k * 3.0, w: w.to_f32(), h: h.to_f32() }, false)
+            } else {
+                u.p.plate(g, "btn", w)
+                if weight == PRIMARY && !off { fill_box(g, VEIL_LIT, 0, 0, w, h) }
+                if !off { fill_box(g, mix(0x00FFCD78, VEIL_HOVER, hover), 0, 0, w, h) }
+                // the shade is there at once and lifts over a moment
+                fill_box(g, mix(0x00000000, VEIL_PRESS, if held { 1.0 } else { u.level(d.window, T_PRESS, 0.0, now) }), 0, 0, w, h)
+                if u.lit == d.window {
+                    fill_box(g, VEIL_LIT, 0, 0, w, h)
+                    fill_box(g, GOLD, u.p.px(8.0), h - u.p.px(3.0), w - 2 * u.p.px(8.0), u.p.px(2.0))
+                }
+                if keyboard { focus_ring(g, u.p.px(1.0), u.p.px(6.0), u.p.px(5.0), w - 2 * u.p.px(6.0), h - 2 * u.p.px(5.0)) }
+                let said = if weight == CHANGE { words.split(",")[0].clone() } else { words.clone() }
+                u.p.carved(g, said, if weight == SMALL || weight == CHANGE { u.small_button_font } else { u.button_font },
+                    if off { DIM } else if weight == DANGER_PLATE { DANGER_COLOR } else if weight == PRIMARY || u.lit == d.window { GOLD } else { LINK_COLOR }, room, false)
             }
-            if d.state & 0x10 != 0 && d.state & 0x200 == 0 { outline(g, GOLD, u.p.px(6.0), u.p.px(5.0), w - 1 - 2 * u.p.px(6.0), h - 1 - 2 * u.p.px(5.0)) }
-            u.p.carved(g, words, u.button_font, if d.state & 4 != 0 { DIM } else { GOLD }, RectF { x: u.p.px(8.0).to_f32(), y: 0.0 - u.p.k, w: (w - u.p.px(16.0)).to_f32(), h: h.to_f32() }, false)
         })
         Gdi.flush(g, 1)
         Gdi.drop_graphics(g)
@@ -822,18 +1600,193 @@ priv fn draw_button(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
     s.drop()
 }
 
-priv fn draw_link(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+priv fn draw_link(raw: u64, d: DrawControl, danger: bool) needs { Gdi, WinUi } {
     let words = window_words(d.window)
-    fill_dc(d.dc, BG, d.at.right, d.at.bottom)
+    fill_dc(d.dc, std.hot.try_with_box(raw, { u: Looks => u.back(d.id.to_i32(), WinUi.ticks()) }) ?? BG, d.at.right, d.at.bottom)
     let _ = std.hot.try_with_box(raw, { u: Looks =>
         let over = u.over == d.window
-        let c = if d.state & 1 != 0 { FG } else { LINK_COLOR }
+        let c = if d.state & 4 != 0 { IDLE_GREY } else if d.state & 1 != 0 { FG } else if danger { DANGER_COLOR } else { LINK_COLOR }
         let _ = gdi_text(d.dc, words, u.small_font, c, 0, 0, d.at.right, d.at.bottom, 0)
         let w = gdi_text(d.dc, words, u.small_font, c, 0, 0, 0, 0, 0x400)
         let pad = u.p.px(3.0)
         // underlined under the mouse, or when the keyboard is on it
-        if over || (d.state & 0x10 != 0 && d.state & 0x200 == 0) { line_dc(d.dc, c, pad, u.p.px(15.0), w - pad * 2) }
+        if d.state & 4 == 0 && (over || (d.state & 0x10 != 0 && d.state & 0x200 == 0)) { line_dc(d.dc, c, pad, u.p.px(15.0), w - pad * 2) }
     })
+}
+
+/// An inline message: a small filled circle with its sign, then the words. It rises 6 pixels into place as it fades in.
+priv fn draw_note(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+    if std.hot.try_with_box(raw, { u: Looks => u.bits.any({ x => x.0 == d.id.to_i32() }) }) ?? false { return draw_bits(raw, d) }
+    let (w, h) = (d.at.right, d.at.bottom)
+    let words = window_words(d.window)
+    let now = WinUi.ticks()
+    let s = Sheet.new(w, h)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        Gdi.clear(g, BG)
+        let _ = std.hot.try_with_box(raw, { u: Looks =>
+            let heading = u.note_kind(d.id.to_i32())
+            if heading == NOTE_RULE { Gdi.clear(g, RULE) } else if heading == NOTE_CAPTION || heading == NOTE_GROUP {
+                Gdi.flush(g, 1)
+                let _ = WinUi.spacing(s.dc, std.num.max(1, u.p.px(1.0)))
+                let long = gdi_text(s.dc, words, u.caption_font, BRONZE, 0, 0, 0, 0, 0x400)
+                let _ = gdi_text(s.dc, words, u.caption_font, BRONZE, 0, 0, w, h, 4)
+                let _ = WinUi.spacing(s.dc, 0)
+                // the measure comes out short of the spaced letters, by most of the spacing each
+                let gap = u.p.px(10.0) + std.utf16.utf8_to_utf16(words).len().to_i64().to_i32() * std.num.max(1, u.p.px(1.0)) * 3 / 4
+                if heading == NOTE_CAPTION { line_dc(s.dc, RULE, long + gap, h / 2, w - long - gap) }
+                let _ = WinUi.finish()
+            } else if words != "" {
+                let kind = u.note_kind(d.id.to_i32())
+                let t = u.level(d.id.to_u64(), T_RISE, 1.0, now)
+                let dy = u.p.px((1.0 - t) * 6.0)
+                let (sign, ink) = note_colors(kind)
+                let z = u.p.px(if kind == NOTE_UNSAVED { 7.0 } else { 14.0 })
+                let x = if sign == 0 { 0 } else { z + u.p.px(6.0) }
+                if sign != 0 { note_sign(g, kind, mix(BG, sign, t), 0, (h - z) / 2 + dy, z, u.p.k) }
+                Gdi.flush(g, 1)
+                let _ = gdi_text(s.dc, words, if kind == NOTE_HEAD { u.text_font } else { u.small_font }, mix(BG, ink, t), x, dy, w - x, h, 0x8004)
+                let _ = WinUi.finish()
+            }
+        })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = WinUi.copy(d.dc, 0, 0, w, h, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+}
+
+priv fn Looks.bit_font(u: Looks, which: i32) -> u64 {
+    if which == FONT_LABEL { u.head_font } else if which == FONT_CAP { u.cap_font } else if which == FONT_BOLD { u.bold_font } else { u.small_font }
+}
+
+/// A line of words, keycaps and shapes.
+priv fn draw_bits(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
+    let (w, h) = (d.at.right, d.at.bottom)
+    let s = Sheet.new(w, h)
+    let g: u64 = 0
+    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
+        let now = WinUi.ticks()
+        let _ = std.hot.try_with_box(raw, { u: Looks =>
+            Gdi.clear(g, u.back(d.id.to_i32(), now))
+            let bits: Vec<Bit> = []
+            for x in u.bits { if x.0 == d.id.to_i32() { bits = x.1.clone() } }
+            let x: i32 = 0
+            let gap = u.p.px(6.0)
+            // each drawn word has room at both ends, which two in a row don't both need
+            let after = false
+            for bit in bits {
+                if bit is .Words(_, _, _) {
+                    if after { x -= u.p.px(5.0) }
+                    after = true
+                } else { after = false }
+                match bit {
+                    .At(at) => x = u.p.px(at),
+                    .Words(text, color, font) => {
+                        Gdi.flush(g, 1)
+                        let face = u.bit_font(font)
+                        let long = gdi_text(s.dc, text, face, color, 0, 0, 0, 0, 0x400)
+                        let _ = gdi_text(s.dc, text, face, color, x, 0, long, h, 4)
+                        let _ = WinUi.finish()
+                        x += long
+                    }
+                    .Wrap(text, color, font) => {
+                        Gdi.flush(g, 1)
+                        let _ = gdi_text(s.dc, text, u.bit_font(font), color, x, 0, w - x, h, 0x10)
+                        let _ = WinUi.finish()
+                    }
+                    .Cap(text, ink) => {
+                        Gdi.flush(g, 1)
+                        let long = gdi_text(s.dc, text, u.cap_font, ink, 0, 0, 0, 0, 0x400)
+                        let (box, tall) = (long + u.p.px(10.0), u.p.px(24.0))
+                        let y = (h - tall) / 2
+                        fill_box(g, RULE, x, y, box, tall)
+                        fill_box(g, KEYCAP, x + 1, y + 1, box - 2, tall - 1 - std.num.max(2, u.p.px(2.0)))
+                        Gdi.flush(g, 1)
+                        let _ = gdi_text(s.dc, text, u.cap_font, ink, x + u.p.px(5.0), y - 1, long, tall, 4)
+                        let _ = WinUi.finish()
+                        x += box + gap
+                    }
+                    .Shape(which, color) => {
+                        let z = u.p.px(if which == SHAPE_DIAMOND { 9.0 } else { 8.0 })
+                        draw_shape(g, which, color, x + u.p.px(2.0), (h - z) / 2, z)
+                        x += z + gap
+                    }
+                    .Under(color) => fill_box(g, color, 0, h - 1, w, 1),
+                    .Bar(color) => fill_box(g, color, 0, 0, std.num.max(2, u.p.px(2.0)), h),
+                }
+            }
+        })
+        Gdi.flush(g, 1)
+        Gdi.drop_graphics(g)
+        let _ = WinUi.copy(d.dc, 0, 0, w, h, s.dc, 0, 0, 0xCC0020)
+    }
+    s.drop()
+}
+
+priv fn draw_shape(g: u64, which: i32, color: u32, x: i32, y: i32, z: i32) needs { Gdi } {
+    let b: u64 = 0
+    if Gdi.brush(color, mut b) != 0 { return }
+    Gdi.smoothing(g, 4)
+    let (l, t, s) = (x.to_f32(), y.to_f32(), z.to_f32())
+    if which == SHAPE_DOT { Gdi.fill_round(g, b, l, t, s, s) }
+    else if which == SHAPE_DIAMOND {
+        let points: [PointF; 4] = [PointF { x: l + s / 2.0, y: t }, PointF { x: l + s, y: t + s / 2.0 }, PointF { x: l + s / 2.0, y: t + s }, PointF { x: l, y: t + s / 2.0 }]
+        Gdi.polygon(g, b, points, 4, 0)
+    } else {
+        let (top, low) = if which == SHAPE_UP { (t, t + s) } else { (t + s, t) }
+        let points: [PointF; 3] = [PointF { x: l + s / 2.0, y: top }, PointF { x: l + s, y: low }, PointF { x: l, y: low }]
+        Gdi.polygon(g, b, points, 3, 0)
+    }
+    Gdi.smoothing(g, 3)
+    Gdi.drop_brush(b)
+}
+
+/// The circle's colour, 0 for none, and the words' colour.
+pub fn note_colors(kind: i32) -> (u32, u32) {
+    match kind {
+        NOTE_ERROR => (BAD, DANGER_COLOR),
+        NOTE_OK => (GOOD, GOOD_TEXT),
+        NOTE_INFO => (BRONZE, DIM),
+        NOTE_IDLE => (0, IDLE_GREY),
+        NOTE_UNSAVED => (GOLD, DIM),
+        _ => (0, DIM),
+    }
+}
+
+/// The circle, and in it "!" for an error, a tick for good news or "i" for a note, drawn as shapes so no font has to have them.
+priv fn note_sign(g: u64, kind: i32, color: u32, x: i32, y: i32, z: i32, k: f32) needs { Gdi, WinUi } {
+    Gdi.smoothing(g, 4)
+    let (b, zf) = (0u64, z.to_f32())
+    if kind == NOTE_UNSAVED {
+        let (mx, my, half) = (x.to_f32() + zf / 2.0, y.to_f32() + zf / 2.0, zf / 2.0)
+        if Gdi.brush(color, mut b) == 0 {
+            let points: [PointF; 4] = [PointF { x: mx, y: my - half }, PointF { x: mx + half, y: my }, PointF { x: mx, y: my + half }, PointF { x: mx - half, y: my }]
+            Gdi.polygon(g, b, points, 4, 0)
+            Gdi.drop_brush(b)
+        }
+        Gdi.smoothing(g, 3)
+        return
+    }
+    if Gdi.brush(color, mut b) == 0 {
+        Gdi.fill_round(g, b, x.to_f32(), y.to_f32(), zf, zf)
+        Gdi.drop_brush(b)
+    }
+    let pen: u64 = 0
+    if WinUi.pen(BG, 1.8 * k, 0, mut pen) == 0 {
+        let (cx, top) = (x.to_f32() + zf / 2.0, y.to_f32())
+        if kind == NOTE_OK {
+            let points: [PointF; 3] = [PointF { x: cx - zf * 0.24, y: top + zf * 0.52 }, PointF { x: cx - zf * 0.06, y: top + zf * 0.7 }, PointF { x: cx + zf * 0.26, y: top + zf * 0.32 }]
+            WinUi.lines(g, pen, points, 3)
+        } else {
+            // a bar and a dot: the dot under it for "!", over it for "i"
+            let up = kind == NOTE_INFO
+            WinUi.line(g, pen, cx, top + zf * (if up { 0.44 } else { 0.22 }), cx, top + zf * (if up { 0.78 } else { 0.56 }))
+            WinUi.line(g, pen, cx, top + zf * (if up { 0.22 } else { 0.70 }), cx, top + zf * (if up { 0.30 } else { 0.78 }))
+        }
+        WinUi.drop_pen(pen)
+    }
+    Gdi.smoothing(g, 3)
 }
 
 priv fn fill_dc(dc: u64, c: u32, w: i32, h: i32) needs { WinUi } {
@@ -849,7 +1802,7 @@ priv fn line_dc(dc: u64, c: u32, x: i32, y: i32, w: i32) needs { WinUi } {
 priv fn draw_choice(raw: u64, d: DrawControl) needs { Gdi, WinUi } {
     let on = d.state & 1 != 0
     let words = combo_words(d.window, d.item.to_u64())
-    let _ = WinUi.brush(d.dc, win_color(if on { 0xFF403327 } else { FIELD }))
+    let _ = WinUi.brush(d.dc, win_color(if on { FILL_PICKED } else { FIELD }))
     let _ = WinUi.fill(d.dc, d.at, WinUi.stock(18))
     let font = std.hot.try_with_box(raw, { u: Looks => u.text_font }) ?? 0
     let _ = gdi_text(d.dc, words, font, if on { GOLD } else { FG }, d.at.left, d.at.top, d.at.right - d.at.left, d.at.bottom - d.at.top, 4)
@@ -898,12 +1851,13 @@ priv fn draw_check(h: u64, raw: u64) needs { Gdi, WinUi } {
             let z = u.p.px(20.0)
             let y = (tall - z) / 2
             fill_box(g, FIELD, 1, y, z, z)
-            outline(g, if focus { GOLD } else { BRONZE }, 1, y, z, z)
+            for i in 0..(if focus { std.num.max(2, u.p.px(2.0)) } else { 1 }) { outline(g, if focus { GOLD } else { FIELD_EDGE }, 1 + i, y + i, z - 2 * i, z - 2 * i) }
             let pen: u64 = 0
-            if ticked && WinUi.pen(GOLD, 2.4 * u.p.k, 0, mut pen) == 0 {
+            let drawn = u.level(h, T_TICK, 1.0, WinUi.ticks())
+            if ticked && drawn > 0.0 && WinUi.pen(GOLD, 2.4 * u.p.k, 0, mut pen) == 0 {
                 let (zf, yf) = (z.to_f32(), y.to_f32())
                 Gdi.smoothing(g, 4)
-                let points: [PointF; 3] = [PointF { x: 1.0 + zf * 0.2, y: yf + zf * 0.52 }, PointF { x: 1.0 + zf * 0.42, y: yf + zf * 0.74 }, PointF { x: 1.0 + zf * 0.82, y: yf + zf * 0.28 }]
+                let points = tick_stroke(drawn, [PointF { x: 1.0 + zf * 0.2, y: yf + zf * 0.52 }, PointF { x: 1.0 + zf * 0.42, y: yf + zf * 0.74 }, PointF { x: 1.0 + zf * 0.82, y: yf + zf * 0.28 }])
                 WinUi.lines(g, pen, points, 3)
                 Gdi.smoothing(g, 3)
                 WinUi.drop_pen(pen)
@@ -922,6 +1876,20 @@ priv fn draw_check(h: u64, raw: u64) needs { Gdi, WinUi } {
     }
     s.drop()
     let _ = WinUi.end(h, ps)
+}
+
+/// A tick drawn `t` of the way from its start to its end: down the short stroke first, then up the long one.
+pub fn tick_stroke(t: f64, full: [PointF; 3]) -> [PointF; 3] {
+    // the short stroke is about a third of the whole
+    let (a, b, c) = (full[0], full[1], full[2])
+    if t >= 1.0 { return full }
+    if t <= 0.36 {
+        let s = (t / 0.36).to_f32()
+        let end = PointF { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s }
+        return [a, end, end]
+    }
+    let s = ((t - 0.36) / 0.64).to_f32()
+    [a, b, PointF { x: b.x + (c.x - b.x) * s, y: b.y + (c.y - b.y) * s }]
 }
 
 /// Buttons that light up under the mouse, tick boxes, drop-downs, and the list's title row.
@@ -950,22 +1918,36 @@ priv fn child_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
     }
     if button && (m == 0x200 || m == 0x2A3) {
         let on = if m == 0x200 { h } else { 0 }
-        let changed = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        let was = std.hot.try_with_box_mut(raw, { mut u: Looks =>
             let was = u.over
             u.over = on
-            was != on
-        }) ?? false
+            was
+        }) ?? on
         if on != 0 { let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 }) }
-        if changed { let _ = WinUi.redraw(h, 0, 0) }
+        if was != on {
+            let frame = WinUi.parent(h)
+            if was != 0 { toward(frame, raw, was, T_HOVER, 0.0, 90, was, Box {}) }
+            if on != 0 { toward(frame, raw, on, T_HOVER, 1.0, 90, on, Box {}) }
+        }
     }
+    if is_list(id) && (m == 0x200 || m == 0x2A3) { row_under(h, raw, if m == 0x200 { l } else { std.u64.MAX }) }
+    // the press shade lifts over a moment once the button is let go
+    if button && !check && m == 0x202 { toward(WinUi.parent(h), raw, h, T_PRESS, 0.0, 90, h, Box {}) }
     if check && m == 0xF {
         draw_check(h, raw)
         return 0
     }
     // Windows draws a tick box at once when one of these comes in, so it's kept from drawing for a moment
-    let quiet = check && (m == 0xF1 || m == 0xF3 || m == 7 || m == 8)
+    // only a shown one: letting it draw again would also show a hidden one
+    let quiet = check && (m == 0xF1 || m == 0xF3 || m == 7 || m == 8 || m == 0x128) && WinUi.value(h, -16) & 0x10000000 != 0
+    // a box that this message ticks has its tick drawn, not just shown
+    let may_tick = check && (m == 0xF1 || m == 0xF5 || m == 0x202 || m == 0x101)
+    let unticked = may_tick && WinUi.original(WinUi.class_value(h, -24), h, 0xF0, 0, 0) != 1
     if quiet { let _ = WinUi.original(WinUi.class_value(h, -24), h, 0xB, 0, 0) }
     let r = WinUi.original(WinUi.class_value(h, -24), h, m, w, l)
+    if unticked && WinUi.original(WinUi.class_value(h, -24), h, 0xF0, 0, 0) == 1 {
+        set_off(WinUi.parent(h), raw, Tween { who: h, what: T_TICK, at: WinUi.ticks(), ms: 140, from: 0.0, to: 1.0, out: true, win: h })
+    }
     if quiet {
         let _ = WinUi.original(WinUi.class_value(h, -24), h, 0xB, 1, 0)
         let _ = WinUi.redraw(h, 0, 0)
@@ -974,6 +1956,27 @@ priv fn child_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, Wi
     // The list is still working out its scroll bars here, so its columns are fitted right after.
     if m == 0x5 && is_list(id) { let _ = WinUi.post(h, FIT, 0, 0) }
     r
+}
+
+/// The row under the mouse changed: the old one's tint fades out and the new one's in. `l`: where the mouse is, MAX once it left.
+priv fn row_under(h: u64, raw: u64, l: u64) needs { WinUi, WinCard } {
+    if !(std.hot.try_with_box(raw, { u: Looks => u.rows_light }) ?? false) { return }
+    let now: u64 = 0
+    if l != std.u64.MAX {
+        let hit = ListHit { x: signed16(l), y: signed16(l >> 16), flags: 0, item: -1, column: 0, group: 0 }
+        let row = WinUi.send_hit(h, 0x1012, 0, mut hit)
+        if row >= 0 { now = (list_number(h) + 1) << 32 | row.to_u64() }
+        let _ = WinUi.track(TrackMouse { size: 24, flags: 2, window: h, time: 0, pad: 0 })
+    }
+    let was = std.hot.try_with_box_mut(raw, { mut u: Looks =>
+        let was = u.row_over
+        u.row_over = now
+        was
+    }) ?? now
+    if was == now { return }
+    let frame = WinUi.parent(h)
+    if was != 0 { toward(frame, raw, was, T_OVER, 0.0, 90, h, Box {}) }
+    if now != 0 { toward(frame, raw, now, T_OVER, 1.0, 90, h, Box {}) }
 }
 
 priv fn custom(l: u64) -> CustomDraw needs { WinUi } {
@@ -1021,6 +2024,11 @@ priv fn Looks.title_cell(u: Looks, t: ListLook, g: u64, dc: u64, i: u64, r: Rect
     if i > 0 { fill_box(g, RULE, r.left, r.top + h / 4, 1, h / 2) }
     Gdi.flush(g, 1)
     let x = r.left + u.p.px(6.0)
+    if i < t.center {
+        let long = gdi_text(dc, t.heads[i], u.head_font, 0, 0, 0, 0, 0, 0x400)
+        let _ = gdi_text(dc, t.heads[i], u.head_font, LINK_COLOR, r.left + (w - long) / 2, r.top, long, h, 4)
+        return
+    }
     let _ = gdi_text(dc, t.heads[i], u.head_font, if i == t.by { GOLD } else { LINK_COLOR }, x, r.top, w - u.p.px(20.0), h, 0x8004)
     if i != t.by { return }
     // the little arrow behind the title it's sorted by
@@ -1074,7 +2082,7 @@ priv fn listen(h: u64, raw: u64, l: u64) -> i64 needs { WinUi, Gdi } {
             let v: Vec<u16> = Vec.filled(long, 0)
             WinUi.read_text(mut v, at, long * 2)
             let want = std.text.lower(std.utf16.utf16_to_utf8_lossy(v))
-            return std.hot.try_with_box(raw, { u: Looks => find_name(u.lists[which].rows, want, n.a) }) ?? (-1)
+            return std.hot.try_with_box(raw, { u: Looks => find_name(u.lists[which].rows, u.lists[which].find, want, n.a) }) ?? (-1)
         }
         -2 => {
             let row: u64 = 0
@@ -1096,12 +2104,12 @@ priv fn listen(h: u64, raw: u64, l: u64) -> i64 needs { WinUi, Gdi } {
 }
 
 /// The first row from `start` whose name begins with this, going round at the end. -1 if there's none.
-priv fn find_name(rows: Vec<Vec<Cell>>, want: str, start: i32) -> i64 {
+priv fn find_name(rows: Vec<Vec<Cell>>, column: u64, want: str, start: i32) -> i64 {
     let n = rows.len()
     let from = if start < 0 { 0 } else { start.to_u64() }
     for i in 0..n {
         let at = (from + i) % n
-        if std.text.lower(rows[at][0].text).starts_with(want) { return at.to_i64() }
+        if column < rows[at].len() && std.text.lower(rows[at][column].text).starts_with(want) { return at.to_i64() }
     }
     -1
 }
@@ -1119,19 +2127,38 @@ priv fn draw_row(raw: u64, c: CustomDraw, which: u64) needs { WinUi, Gdi } {
     let on = WinUi.send(c.window, 0x102C, c.item, 2) != 0
     let (w, h) = (row.right - row.left, row.bottom - row.top)
     let wide_cells: Vec<i32> = []
-    for i in 0..10u64 { wide_cells.push(WinUi.send(c.window, 0x101D, i, 0).to_i32()) }
+    // only the columns this list has
+    let columns = std.hot.try_with_box(raw, { u: Looks => if c.item < u.lists[which].rows.len() { u.lists[which].rows[c.item].len() } else { 0 } }) ?? 0
+    for i in 0..columns { wide_cells.push(WinUi.send(c.window, 0x101D, i, 0).to_i32()) }
     let s = Sheet.new(w, h)
-    let g: u64 = 0
-    if s.image != 0 && Gdi.graphics(s.image, mut g) == 0 {
-        Gdi.clear(g, if on { 0xFF403327 } else if c.item % 2 == 1 { 0xFF17181B } else { BG })
-        Gdi.flush(g, 1)
-        Gdi.drop_graphics(g)
+    if s.image != 0 {
+        let own: u32 = if on { FILL_PICKED } else if c.item % 2 == 1 { ROW_ALT } else { BG }
+        let now = WinUi.ticks()
+        fill_dc(s.dc, std.hot.try_with_box(raw, { u: Looks =>
+            let who = (which + 1) << 32 | c.item
+            let back = if on { own } else { mix(own, ROW_OVER, u.level(who, T_OVER, if u.row_over == who { 1.0 } else { 0.0 }, now)) }
+            for t in u.tweens { if t.what == T_ROW && t.who == ((which + 1) << 32 | c.item) { back = row_tint(t.color, own, t.from, progress(t.at, now, t.ms)) } }
+            back
+        }) ?? own, w, h)
+        // the picked row is told by a gold bar as well as its fill, and where the keyboard is by a gold outline
+        let bar = std.hot.try_with_box(raw, { u: Looks => u.p.px(3.0) }) ?? 3
+        let _ = WinUi.brush(s.dc, win_color(GOLD))
+        if on { let _ = WinUi.fill(s.dc, RectL { left: 0, top: 0, right: bar, bottom: h }, WinUi.stock(18)) }
+        if WinUi.focused() == c.window && WinUi.send(c.window, 0x102C, c.item, 1) != 0 {
+            for e in [RectL { left: 0, top: 0, right: w, bottom: 1 }, RectL { left: 0, top: h - 1, right: w, bottom: h }, RectL { left: 0, top: 0, right: 1, bottom: h }, RectL { left: w - 1, top: 0, right: w, bottom: h }] {
+                let _ = WinUi.fill(s.dc, e, WinUi.stock(18))
+            }
+        }
         let _ = std.hot.try_with_box(raw, { u: Looks =>
             if c.item < u.lists[which].rows.len() {
                 let x: i32 = 0
                 let cells = u.lists[which].rows[c.item]
                 for i in 0..cells.len() {
-                    let _ = gdi_text(s.dc, cells[i].text, u.text_font, cells[i].color, x + u.p.px(6.0), 0, wide_cells[i] - u.p.px(8.0), h, 0x8004)
+                    if cells[i].tick {
+                        u.tick_box(s.dc, cells[i], x, wide_cells[i], h, u.level(tick_who(which, c.item, i), T_TICK, 1.0, now))
+                    } else if !cells[i].ghost || on || u.row_over == (which + 1) << 32 | c.item {
+                        let _ = gdi_text(s.dc, cells[i].text, u.text_font, cells[i].color, x + u.p.px(6.0), 0, wide_cells[i] - u.p.px(8.0), h, 0x8004)
+                    }
                     x += wide_cells[i]
                 }
             }
@@ -1140,6 +2167,33 @@ priv fn draw_row(raw: u64, c: CustomDraw, which: u64) needs { WinUi, Gdi } {
         let _ = WinUi.copy(c.dc, row.left, row.top, w, h, s.dc, 0, 0, 0xCC0020)
     }
     s.drop()
+}
+
+/// An 18-pixel tick box in the middle of a cell, its mark drawn `drawn` of the way.
+priv fn Looks.tick_box(u: Looks, dc: u64, c: Cell, x: i32, w: i32, h: i32, drawn: f64) needs { WinUi, Gdi } {
+    let g: u64 = 0
+    if WinUi.graphics(dc, mut g) != 0 { return }
+    let z = u.p.px(18.0)
+    let (l, t) = (x + (w - z) / 2, (h - z) / 2)
+    fill_box(g, FIELD, l, t, z, z)
+    outline(g, if c.text == "" { FIELD_EDGE } else { GOLD }, l, t, z - 1, z - 1)
+    let pen: u64 = 0
+    if c.text != "" && drawn > 0.0 && WinUi.pen(c.color, 2.2 * u.p.k, 0, mut pen) == 0 {
+        let (lf, tf, zf) = (l.to_f32(), t.to_f32(), z.to_f32())
+        Gdi.smoothing(g, 4)
+        if c.text == "✓" {
+            let points = tick_stroke(drawn, [PointF { x: lf + zf * 0.2, y: tf + zf * 0.52 }, PointF { x: lf + zf * 0.42, y: tf + zf * 0.74 }, PointF { x: lf + zf * 0.8, y: tf + zf * 0.28 }])
+            WinUi.lines(g, pen, points, 3)
+        } else {
+            // one stroke, then the other
+            let (a, b) = (std.num.min(1.0, drawn * 2.0).to_f32(), std.num.max(0.0, drawn * 2.0 - 1.0).to_f32())
+            let (from, long) = (zf * 0.27, zf * 0.46)
+            WinUi.line(g, pen, lf + from, tf + from, lf + from + long * a, tf + from + long * a)
+            if b > 0.0 { WinUi.line(g, pen, lf + from + long, tf + from, lf + from + long - long * b, tf + from + long * b) }
+        }
+        WinUi.drop_pen(pen)
+    }
+    Gdi.drop_graphics(g)
 }
 
 // ---- The scroll bar: a slim bronze one laid over the list's own, which Windows can only draw in white or grey ----
@@ -1233,7 +2287,7 @@ priv fn scroll_proc(h: u64, m: u32, w: u64, l: u64) -> i64 needs { WinUi, Gdi, W
                     let (_, k, at) = u.knob(n, ch)
                     let bw = u.p.px(8.0)
                     fill_box(g, STRIP, (cw - bw) / 2, 0, bw, ch)
-                    fill_box(g, if u.over == h || u.lists[n].grab >= 0 { BRONZE } else { 0xFF776344 }, (cw - bw) / 2, at, bw, k)
+                    fill_box(g, if u.over == h || u.lists[n].grab >= 0 { BRONZE } else { KNOB }, (cw - bw) / 2, at, bw, k)
                 })
                 Gdi.flush(g, 1)
                 Gdi.drop_graphics(g)
@@ -1273,4 +2327,90 @@ priv fn follow(raw: u64, bar: u64, list: u64) needs { WinUi, WinCard } {
         was.pos != s.pos || was.most != s.most || was.page != s.page
     }) ?? false
     if changed { let _ = WinUi.redraw(bar, 0, 0) }
+}
+
+test "what moves in a window ends where it should" {
+    let t = Tween { who: 1, what: T_HOVER, at: 1000, ms: 90, from: 0.0, to: 1.0 }
+    assert t.value(1000) == 0.0 && t.value(1045) == 0.5 && t.value(1090) == 1.0 && t.value(99999) == 1.0
+    // one that turns back half way starts from where it was
+    let back = Tween { who: 1, what: T_HOVER, at: 1045, ms: 90, from: t.value(1045), to: 0.0 }
+    assert back.value(1045) == 0.5 && back.value(1135) == 0.0
+    let u = Tween { who: 1, what: T_MARK_X, at: 0, ms: 160, from: 24.0, to: 110.0, out: true }
+    assert u.value(0) == 24.0 && u.value(160) == 110.0 && u.value(80) > 67.0
+}
+
+test "a refused field goes left, right, left and comes home" {
+    assert shake_at(0.0) == 0.0 && shake_at(0.17) == -6.0 && shake_at(0.5) == 5.0 && shake_at(0.83) == -3.0 && shake_at(1.0) == 0.0
+    assert shake_at(0.085) == -3.0 && shake_at(2.0) == 0.0
+}
+
+test "a lit row holds its colour, then fades to its own, and a removed one only holds" {
+    assert row_tint(0xFF3A2F1C, 0xFF101113, 0.25, 0.1) == 0xFF3A2F1C && row_tint(0xFF3A2F1C, 0xFF101113, 0.25, 1.0) == 0xFF101113
+    assert row_tint(0xFF3A2F1C, 0xFF101113, 0.25, 0.625) == mix(0xFF3A2F1C, 0xFF101113, 0.5)
+    assert row_tint(0xFF5A2A20, 0xFF101113, 1.0, 0.99) == 0xFF5A2A20
+}
+
+test "a tick is drawn from its start to its end" {
+    let full: [PointF; 3] = [PointF { x: 0.0, y: 10.0 }, PointF { x: 4.0, y: 14.0 }, PointF { x: 12.0, y: 2.0 }]
+    let none = tick_stroke(0.0, full)
+    assert none[1].x == 0.0 && none[2].x == 0.0
+    let part = tick_stroke(0.68, full)
+    assert part[1].x == 4.0 && part[2].x == 8.0 && part[2].y == 8.0
+    assert tick_stroke(1.0, full)[2].x == 12.0
+}
+
+test "the search line's band comes in from the left and goes out on the right, every 900 ms" {
+    assert sweep_at(500, 500) < 0.0 && sweep_at(500, 500 + 899) > 0.99 && sweep_at(500, 500 + 900) == sweep_at(500, 500)
+    assert sweep_at(500, 100) == sweep_at(500, 500)
+}
+
+test "Ctrl+Tab goes round the tabs, and back with Shift" {
+    assert next_tab(0, 6, false) == 1 && next_tab(5, 6, false) == 0
+    assert next_tab(0, 6, true) == 5 && next_tab(3, 6, true) == 2
+}
+
+test "unsaved has its own sign, and errors are the one red" {
+    assert note_colors(NOTE_UNSAVED) == (GOLD, DIM) && note_colors(NOTE_ERROR).1 == DANGER_COLOR
+}
+
+test "every kind of message has its own sign and colours" {
+    assert note_colors(NOTE_ERROR).0 == BAD && note_colors(NOTE_OK).0 == GOOD && note_colors(NOTE_INFO).0 == BRONZE
+    assert note_colors(NOTE_IDLE).0 == 0 && note_colors(NOTE_PLAIN).0 == 0 && note_colors(NOTE_ERROR).1 != note_colors(NOTE_OK).1
+}
+
+test "a window painted in pieces is the same as one painted whole" {
+    provide { std.sys.Host } {
+        // needs the pictures, which only the project folder has
+        if !(std.sys.Fs.exists("../art/baked/raven_100.png") ?? false) { return }
+        provide { std.Unsafe } {
+            provide { Gdi, WinUi, WinCard } {
+                let p = Paint.new("..", 1.0)
+                let about = About.open(p, 0, false)
+                let (cw, ch) = client(about.f.h)
+                let whole = Sheet.new(cw, ch)
+                assert paint_part(about.f.looks, about.f.h, whole, 0, 0, 0, 1000)
+                let pieces = Sheet.new(cw, ch)
+                let (mx, my) = (cw / 3 + 1, ch / 2 + 3)
+                let zero: i32 = 0
+                let parts: Vec<(i32, i32, i32, i32)> = [(zero, zero, mx, my), (mx, zero, cw - mx, my), (zero, my, mx, ch - my), (mx, my, cw - mx, ch - my)]
+                for r in parts {
+                    let one = Sheet.new(r.2, r.3)
+                    assert paint_part(about.f.looks, about.f.h, one, r.0, r.1, 0, 1000)
+                    pieces.take(one, r.0, r.1, r.2, r.3, 0, 0)
+                    one.drop()
+                }
+                let (a, b) = (whole.pixels(), pieces.pixels())
+                let differ: u64 = 0
+                for i in 0..a.len() { if a[i] != b[i] { differ += 1 } }
+                assert a.len() > 10000 && differ == 0
+                whole.drop()
+                pieces.drop()
+                about.f.close()
+            }
+        }
+    }
+}
+
+test "a waiting line breathes between its two colours and back" {
+    assert pulse_color(0) == 0xFF1F1A13 && pulse_color(600) == 0xFF2B2318 && pulse_color(1200) == 0xFF1F1A13
 }

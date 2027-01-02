@@ -208,6 +208,6 @@ test "Fate Horn says CHECK, not SALVAGE, before and after its prices arrive" {
     decide(mut r, it, pb, MIN)
     add_facts(t, it, mut r)
     assert r.act == "Check" && r.broke == "" && r.low_def && r.prized
-    assert r.why == "Low base evasion, but prices say it may sell"
+    assert r.why == "Low base evasion, but it may still sell"
     assert r.big != "" && !r.big.contains("shard")
 }

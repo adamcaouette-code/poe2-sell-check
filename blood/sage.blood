@@ -76,7 +76,7 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
     r.no_price = ""
     r.lines.retain({ l => !(l.kind == 'w' || (e.error.is_empty() && l.text.starts_with("No scoring for "))) })
     if !e.error.is_empty() {
-        r.no_price = e.error.clone()
+        r.no_price = short_why(e.error)
         r.note('i', e.error)
         return
     }
@@ -126,7 +126,7 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
     if hi < 0.75 {
         r.ask = .Some(Money { count: 0.5, coin: "exalted", ex: 0.5 })
         r.price = "Under 1 exalted"
-        r.drop = "Not worth a slot in your shop"
+        r.drop = "Not worth listing"
         r.sure = if two { "Estimates agree" } else { "Rough guess" }
     } else if close {
         let even = hi <= lo * 1.4 || !both.contains(" to ")
@@ -139,7 +139,7 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
             else if !r.miss.is_empty() { "It's missing ${r.miss}, so this price is near the lower one." }
             else if r.good_mods == 1 { "It only has one strong mod, so this price is near the lower one." }
             else { "It has no strong mods, so this price is near the lower one." }
-        r.note('i', "Two estimates disagree ($both). $why")
+        r.note('i', "Prices disagree ($both). $why")
     } else {
         r.sure = "Rough guess"
         r.note('i', ONE_ESTIMATE)
@@ -171,6 +171,16 @@ pub fn apply(t: Tables, mut r: Answer, e: Estimate, it: Item, pb: PriceBook) {
     cap_verdict(mut r)
     check_ask(mut r, it, pb, lo, if split && !strong { price } else { hi })
     craft(t, mut r, it, pb)
+}
+
+/// StashSage's trouble in the few words the closed card has room for. The long form stays in the card's lines.
+pub fn short_why(error: str) -> str {
+    for x in [("Couldn't reach StashSage", "Can't reach StashSage"), ("StashSage had a problem", "StashSage error. Try again"), ("Too many StashSage", "Too many checks. Wait a minute"),
+        ("StashSage key not accepted", "StashSage key not accepted. Check Settings"), ("StashSage doesn't cover", "StashSage doesn't cover this league"),
+        ("StashSage can't price", "StashSage can't price this type"), ("StashSage had no price", "No price")] {
+        if error.starts_with(x.0) { return x.1.clone() }
+    }
+    if error.ends_with(".") { error[..error.len() - 1].clone() } else { error.clone() }
 }
 
 priv fn less_sure(mut r: Answer) {

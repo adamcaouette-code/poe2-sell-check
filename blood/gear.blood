@@ -132,6 +132,24 @@ priv fn Gear.save(gear: Gear) -> bool needs { std.sys.Fs } {
     save_lines(gear.file, rows)
 }
 
+/// A piece taken out from the menu, kept so it can go back.
+@derive(Eq, Show)
+pub struct Removed {
+    pub slot: str
+    pub text: str
+    pub name: str
+}
+
+/// Takes the piece off. `.None` if there was none.
+pub fn take_out(mut gear: Gear, t: Tables, slot: str) -> Option<Removed> needs { std.sys.Fs } {
+    let it = gear.at(slot)?
+    let text = gear.text_at(slot)?
+    let _ = gear.set(t, slot, "")
+    .Some(Removed { slot: slot.clone(), text, name: it.name.clone() })
+}
+
+pub fn put_back(mut gear: Gear, t: Tables, r: Removed) needs { std.sys.Fs } { let _ = gear.set(t, r.slot, r.text) }
+
 pub fn Gear.at(gear: Gear, slot: str) -> Option<Item> { gear.items.get_cloned(slot) }
 pub fn Gear.text_at(gear: Gear, slot: str) -> Option<str> { gear.text.get_cloned(slot) }
 pub fn Gear.count(gear: Gear) -> u64 { gear.items.len() }
@@ -282,3 +300,17 @@ test "gear round trip ignores notes, changed charges and corrupt rows" {
     }
 }
 
+
+test "put back remembers the one piece taken out last" {
+    let t = Tables.load("", "", "", "", "")?
+    provide { std.sys.MemFs } {
+        let gear = Gear { file: "gear.txt" }
+        assert take_out(mut gear, t, "Ring1") == .None
+        let ring = "Item Class: Rings\nRarity: Rare\nDoom Loop\nTopaz Ring\n--------\nItem Level: 70"
+        assert gear.set(t, "Ring1", ring)
+        let r = take_out(mut gear, t, "Ring1")
+        assert r is .Some(x) && x.name == "Doom Loop" && x.slot == "Ring1" && gear.count() == 0
+        if r is .Some(x) { put_back(mut gear, t, x) }
+        assert gear.count() == 1 && gear.text_at("Ring1") == .Some(ring)
+    }
+}

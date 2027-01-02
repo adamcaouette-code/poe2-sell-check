@@ -90,8 +90,9 @@ pub fn source_text(pb: PriceBook, p: Price) -> str {
 
 pub fn no_prices(pb: PriceBook, other: str) -> str {
     if !pb.is_empty() { other.clone() }
-    else if pb.busy { "Prices are still downloading. Try again in a few seconds." }
-    else { "No prices loaded yet. ${pb.error}" }
+    else if pb.busy { "Prices still loading. Try again in a moment" }
+    else if pb.error != "" { "No prices yet. Can't reach poe.ninja. Check your internet." }
+    else { "No prices loaded yet." }
 }
 
 /// Which of its mods the card rates Good, noted before anything judges the item.
@@ -219,7 +220,7 @@ priv fn currency_table(mut r: Answer, p: Price, stack: i64, pb: PriceBook) {
         rows.push(if stack > 1 { [cap_first(c), small(v), small(v * stack.to_f64()), move n] } else { [cap_first(c), small(v), move n] })
     }
     if rows.is_empty() { return }
-    r.table.push(if stack > 1 { ["", "1 is worth", "Your ${commas(stack.to_f64())}", "Cost of 1"] } else { ["", "1 is worth", "Cost of 1"] })
+    r.table.push(if stack > 1 { ["", "1 is worth", "Yours", "Cost of 1"] } else { ["", "1 is worth", "Cost of 1"] })
     for x in move rows { r.table.push(move x) }
 }
 priv fn small(v: f64) -> str { if v < 0.0001 { "<0.0001" } else { short(v) } }

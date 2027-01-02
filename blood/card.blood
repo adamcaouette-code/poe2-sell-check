@@ -36,7 +36,7 @@ priv struct CardFonts {
     priv text: u64
     priv small: u64
     /// Smaller still, for a line that has to fit.
-    priv tiny: [u64; 3]
+    priv tiny: u64
 }
 
 pub struct CardLook {
@@ -45,8 +45,12 @@ pub struct CardLook {
     pub more: bool = false
     pub over_listings: bool = false
     pub over_recent: bool = false
-    /// Where the loading ring's bright arc is, in twelfths of a turn.
-    pub spin: u64 = 0
+    /// Where a loading ring turns, and the name plate a glint crosses. Neither is in the picture itself: the window
+    /// draws them over it, so a frame of either costs no layout and no text.
+    pub rings: Vec<Box> = []
+    pub plate: Box = Box {}
+    /// The number on a level card, which rolls when it changes. Empty on every other card.
+    pub roll: Box = Box {}
     /// How much bigger than normal the card is drawn. The chosen text size, or less if it wouldn't fit on the screen.
     pub scale: f32 = 1.0
     pub rates: Option<CardRates> = .None
@@ -54,6 +58,9 @@ pub struct CardLook {
     pub tall: i32 = 0
     /// How much of that is the exchange rate tab, under the frame.
     priv foot: i32 = 0
+    /// The stretched metal of the last closed card and the last open one, kept between paints at a bigger text size.
+    priv metal_pic: Vec<u64> = [0, 0]
+    priv metal_key: Vec<str> = ["", ""]
     /// How much taller than the picture the banner is, to hold the base name too.
     priv extra: i32 = 0
     pub listings_row: Box = Box {}
@@ -80,7 +87,7 @@ pub struct CardLook {
 pub fn CardLook.new(p: Paint) -> CardLook needs { Gdi } {
     let k = p.k
     CardLook { fonts: CardFonts { name: [p.title(20.0 * k), p.title(17.0 * k), p.title(14.0 * k), p.title(13.0 * k)], action: p.title(27.0 * k),
-        price: p.semi(22.0 * k), price_small: p.semi(18.0 * k), label: p.semi(14.0 * k), text: p.body(14.0 * k), small: p.body(12.5 * k), tiny: [p.body(11.0 * k), p.body(10.0 * k), p.body(9.0 * k)] }, tight: p.tight, right: p.right }
+        price: p.semi(22.0 * k), price_small: p.semi(18.0 * k), label: p.semi(14.0 * k), text: p.body(14.0 * k), small: p.body(13.0 * k), tiny: p.body(11.0 * k) }, tight: p.tight, right: p.right }
 }
 
 /// Finds out how tall the card has to be.
@@ -106,16 +113,36 @@ pub fn CardLook.paint(mut c: CardLook, mut p: Paint, to: Sheet) needs { Gdi } {
     Gdi.clear(g, 0x00FFFFFF)
     let uw = p.px(ART_W)
     if c.scale == 1.0 { c.metal(p, g) } else {
-        let metal: u64 = 0
-        let m: u64 = 0
-        if Gdi.bitmap(uw, c.tall, 0, PARGB, 0, mut metal) == 0 && Gdi.graphics(metal, mut m) == 0 {
-            c.metal(p, m)
-            Gdi.drop_graphics(m)
-            Gdi.stretching(g, 7)
-            Gdi.offset(g, 2)
-            Gdi.part(g, metal, 0, 0, to.w, to.h, 0, 0, uw, c.tall, 2, 0, 0, 0)
+        // stretching is the slow part, so it's done once for a card and kept while the card's shape is the same
+        let i: u64 = if c.more { 1 } else { 0 }
+        let key = "${c.r.crest} ${c.r.rarity} ${c.tall} ${c.extra} ${c.foot} ${to.w} ${to.h} ${c.flat}"
+        if c.metal_pic[i] == 0 || c.metal_key[i] != key {
+            if c.metal_pic[i] != 0 { Gdi.drop_image(c.metal_pic[i]) }
+            c.metal_pic[i] = 0
+            let metal: u64 = 0
+            let m: u64 = 0
+            let kept: u64 = 0
+            let kg: u64 = 0
+            if Gdi.bitmap(uw, c.tall, 0, PARGB, 0, mut metal) == 0 && Gdi.graphics(metal, mut m) == 0 {
+                c.metal(p, m)
+                Gdi.drop_graphics(m)
+                if Gdi.bitmap(to.w, to.h, 0, PARGB, 0, mut kept) == 0 && Gdi.graphics(kept, mut kg) == 0 {
+                    Gdi.clear(kg, 0x00FFFFFF)
+                    Gdi.stretching(kg, 7)
+                    Gdi.offset(kg, 2)
+                    Gdi.part(kg, metal, 0, 0, to.w, to.h, 0, 0, uw, c.tall, 2, 0, 0, 0)
+                    Gdi.drop_graphics(kg)
+                    c.metal_pic[i] = kept
+                    c.metal_key[i] = move key
+                } else if kept != 0 { Gdi.drop_image(kept) }
+            }
+            if metal != 0 { Gdi.drop_image(metal) }
         }
-        if metal != 0 { Gdi.drop_image(metal) }
+        if c.metal_pic[i] != 0 {
+            Gdi.stretching(g, 5)
+            Gdi.offset(g, 4)
+            Gdi.part(g, c.metal_pic[i], 0, 0, to.w, to.h, 0, 0, to.w, to.h, 2, 0, 0, 0)
+        }
         Gdi.zoom(g, c.scale, c.scale, 0)
     }
     Gdi.offset(g, 0)
@@ -153,7 +180,7 @@ priv fn CardLook.metal(c: CardLook, p: Paint, g: u64) needs { Gdi } {
         }
         put_pic(g, panel, x0, h - b, 0, panel.h - b, panel.w, b)
         let rail = p.px(5.0)
-        fill_box(g, 0x6E09090A, x0 + rail, top + p.px(3.0), cw - rail * 2, span - p.px(8.0))
+        fill_box(g, VEIL_PANEL, x0 + rail, top + p.px(3.0), cw - rail * 2, span - p.px(8.0))
     } else { p.rails(g, x0, top, cw, span) }
     let rc = rarity_color(c.r.rarity)
     let edge = 0xFF000000 | ((rc >> 16 & 255) * 4 / 5) << 16 | ((rc >> 8 & 255) * 4 / 5) << 8 | (rc & 255) * 4 / 5
@@ -206,16 +233,16 @@ priv fn CardLook.lay_out(mut c: CardLook, mut p: Paint, g: u64, draw: bool) -> i
     c.left = c.card_x + p.zoom(14.0)
     c.width = c.card_w - p.zoom(14.0) * 2
     c.extra = 0
-    if c.r.facts is .Some(f) && c.more {
-        let base = f.base.clone()
-        c.extra = c.banner_extra(mut p, base)
-    }
+    let under = c.under_name()
+    c.extra = c.banner_extra(mut p, under)
     c.y = p.px(ABOVE) + c.extra + p.zoom(5.0)
     c.ruled = -1
     c.said_flaw = false
     c.said_why = false
     c.listings_row = Box {}
     c.recent_link = Box {}
+    c.rings.clear()
+    c.roll = Box {}
     c.foot = 0
     let acts = c.r.act != ""
     if draw { c.name_plate(mut p) }
@@ -255,13 +282,27 @@ priv fn CardLook.name_font(c: CardLook, mut p: Paint, name: str, across: f32) ->
     c.fonts.name[3]
 }
 
-/// The room the banner has to grow by for the base name under the item's name. None if they're the same.
-priv fn CardLook.banner_extra(c: CardLook, mut p: Paint, base: str) -> i32 needs { Gdi } {
+/// The rarity as a word, so colour isn't the only thing that says it. "" for gems, currency and the like.
+priv fn CardLook.rarity_word(c: CardLook) -> str {
+    match c.r.rarity { "Normal" | "Magic" | "Rare" | "Unique" => c.r.rarity.clone(), _ => "" }
+}
+
+/// What goes under the name on the opened price card: the base type and the rarity.
+priv fn CardLook.under_name(c: CardLook) -> str {
+    if !c.more { return "" }
+    let .Some(f) = c.r.facts else { return "" }
+    let base = if f.base == c.name_text() { "" } else { f.base.clone() }
+    let rarity = c.rarity_word()
+    if base == "" { rarity } else if rarity == "" { base } else { "$base · $rarity" }
+}
+
+/// The room the banner has to grow by for a name that wraps, or for the line under it.
+priv fn CardLook.banner_extra(c: CardLook, mut p: Paint, under: str) -> i32 needs { Gdi } {
     let name = c.name_text()
-    if base == "" || base == name { return 0 }
     let across = p.px(212.0).to_f32()
     let font = c.name_font(mut p, name, across)
-    let tall = p.text_size(c.g, name, font, across).h + p.text_size(c.g, base, c.fonts.small, 9999.0).h
+    if under == "" && p.text_size(c.g, name, font, 9999.0).w <= across { return 0 }
+    let tall = p.text_size(c.g, name, font, across).h + (if under == "" { 0.0 } else { p.text_size(c.g, under, c.fonts.small, 9999.0).h })
     std.num.max(0, round_up(tall) + p.px(7.0) - p.px(26.0))
 }
 
@@ -269,10 +310,11 @@ priv fn CardLook.name_plate(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let name = c.name_text()
     let across = p.px(212.0).to_f32()
     let plate = RectF { x: p.px(50.0).to_f32(), y: p.px(76.0).to_f32(), w: across, h: (p.px(26.0) + c.extra).to_f32() }
+    c.plate = Box { x: p.px(50.0), y: p.px(76.0), w: p.px(212.0), h: p.px(26.0) + c.extra }
     let font = c.name_font(mut p, name, across)
     let color = if c.r.title != "" { rarity_color(c.r.rarity) } else { GOLD }
-    let base = if c.r.facts is .Some(f) { f.base.clone() } else { "" }
-    if !c.more || base == "" || base == name {
+    let base = c.under_name()
+    if base == "" {
         p.carved(c.g, name, font, color, plate, true)
         return
     }
@@ -287,7 +329,7 @@ priv fn CardLook.name_plate(mut c: CardLook, mut p: Paint) needs { Gdi } {
 priv fn CardLook.damage(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let total: i64 = 0
     let sum: i64 = 0
-    let kinds: Vec<(str, u32, i64)> = []
+    let kinds: Vec<(str, i64)> = []
     for x in c.r.dps {
         if x.0.starts_with("Total") {
             total = x.1
@@ -296,14 +338,14 @@ priv fn CardLook.damage(mut c: CardLook, mut p: Paint) needs { Gdi } {
         sum += x.1
         if x.1 <= 0 { continue }
         let letter = std.text.lower(x.0[..1])
-        kinds.push((letter.clone(), if letter == "p" { BAD } else if letter == "e" { GOOD } else { CARE }, x.1))
+        kinds.push((if letter == "p" { "phys" } else if letter == "e" { "ele" } else { "chaos" }, x.1))
     }
     c.dps_block(mut p, if total > 0 { total } else { sum }, kinds)
     c.rule(p)
 }
 
 /// The total DPS, large, with what it's made of in small letters under it.
-priv fn CardLook.dps_block(mut c: CardLook, mut p: Paint, total: i64, kinds: Vec<(str, u32, i64)>) needs { Gdi } {
+priv fn CardLook.dps_block(mut c: CardLook, mut p: Paint, total: i64, kinds: Vec<(str, i64)>) needs { Gdi } {
     let head: Vec<(str, u32, bool)> = [("DPS", DIM, false), ("$total", FG, false)]
     c.y -= p.zoom(2.0)
     c.pieces(mut p, head, c.fonts.price)
@@ -312,8 +354,7 @@ priv fn CardLook.dps_block(mut c: CardLook, mut p: Paint, total: i64, kinds: Vec
     let parts: Vec<(str, u32, bool)> = []
     for i in 0..kinds.len() {
         if i > 0 { parts.push(("+", DIM, false)) }
-        parts.push((kinds[i].0.clone(), kinds[i].1, false))
-        parts.push(("DPS (${kinds[i].2})", FG, true))
+        parts.push(("${kinds[i].1} ${kinds[i].0}", FG, false))
     }
     c.pieces(mut p, parts, c.fonts.small)
 }
@@ -326,6 +367,10 @@ priv fn CardLook.top_row(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let over = p.zoom(5.0)
     let tall = round_up(act.h) - over - p.zoom(4.0)
     c.words(c.r.act, c.fonts.action, action_color(c.r.act), c.left.to_f32(), (c.y - over).to_f32())
+    if c.r.act.starts_with("Level ") {
+        let digits = round_up(p.text_size(c.g, c.r.act[6..], c.fonts.action, 9999.0).w)
+        c.roll = Box { x: c.left + round_up(act.w) - digits, y: c.y - over + p.zoom(3.0), w: digits + p.zoom(2.0), h: round_up(act.h) - p.zoom(4.0) }
+    }
     let room = c.width.to_f32() - act.w - 8.0 * p.k
     let value = c.r.big.clone()
     let ink = FG
@@ -346,20 +391,27 @@ priv fn CardLook.top_row(mut c: CardLook, mut p: Paint) needs { Gdi } {
     let under = value != "" && big.w > room
     if under {
         c.y += tall
-        c.words_right(p, value, font, ink, c.y.to_f32())
-        c.y += round_up(big.h)
+        if big.w > c.width.to_f32() { c.paragraph(mut p, value.clone(), font, ink, 0.0, 0, 0.0) } else {
+            c.words_right(p, value, font, ink, c.y.to_f32())
+            c.y += round_up(big.h)
+        }
     } else { c.words_right(p, value, font, ink, c.y.to_f32() + (tall.to_f32() - big.h) / 2.0) }
-    let sure = if c.r.loading && c.r.big == "" { "" } else if c.r.loading { "loading..." } else if c.more && c.r.facts.is_some() && c.r.big != "" && c.r.sure != "Average price" { c.r.sure.clone() } else { "" }
+    let sure = if c.r.loading && c.r.big == "" { "" } else if c.r.loading { "Updating…" } else if c.more && c.r.facts.is_some() && c.r.big != "" && c.r.sure != "Average price" { c.r.sure.clone() } else { "" }
     if sure != "" {
         let small = p.text_size(c.g, sure, c.fonts.small, 9999.0)
         let color = if c.r.loading { DIM } else { sure_color(sure) }
         let between = room - big.w
-        if !under && small.w <= between - 6.0 * p.k {
-            let x = c.left.to_f32() + act.w + 4.0 * p.k + (between - small.w) / 2.0
-            c.words(sure, c.fonts.small, color, x, c.y.to_f32() + (tall.to_f32() - small.h) / 2.0 + p.k)
+        // "Updating…" has a ring turning in front of it
+        let ring = if c.r.loading { 16.0 * p.k } else { 0.0 }
+        if !under && small.w + ring <= between - 6.0 * p.k {
+            let x = c.left.to_f32() + act.w + 4.0 * p.k + (between - small.w - ring) / 2.0 + ring
+            let y = c.y.to_f32() + (tall.to_f32() - small.h) / 2.0 + p.k
+            c.words(sure, c.fonts.small, color, x, y)
+            if ring > 0.0 { c.ring_at(p, x - ring, y, small.h) }
         } else {
             if !under { c.y += tall }
             c.words_right(p, sure, c.fonts.small, color, c.y.to_f32())
+            if ring > 0.0 { c.ring_at(p, (c.left + c.width).to_f32() - small.w - ring, c.y.to_f32(), small.h) }
             c.y += round_up(small.h)
             return
         }
@@ -388,8 +440,12 @@ priv fn CardLook.action_line(mut c: CardLook, mut p: Paint) needs { Gdi } {
     }
     c.paragraph(mut p, c.why_left(), c.fonts.text, if c.r.low { BAD } else if c.r.act == "Check" { CARE } else { DIM }, 0.0, 0, 0.0)
     if c.r.mine != c.r.why { c.paragraph(mut p, c.r.mine.clone(), c.fonts.text, GOOD, 0.0, 0, 0.0) }
+    if !c.more { c.paragraph(mut p, c.r.vs.clone(), c.fonts.small, DIM, 0.0, 0, 0.0) }
     // How to do it. Opened, the card has its own row for this.
-    if c.r.act == "Check" && c.r.url != "" && !c.more { c.paragraph(mut p, "Press again to see listings", c.fonts.text, LINK_COLOR, 0.0, 0, 0.0) }
+    if c.r.act == "Check" && c.r.url != "" && !c.more {
+        let next = if c.r.why == "Still pricing…" { "Wait, or press again to see listings" } else { "Press again to see listings" }
+        c.paragraph(mut p, next, c.fonts.text, LINK_COLOR, 0.0, 0, 0.0)
+    }
     c.y += p.zoom(3.0)
 }
 
@@ -437,13 +493,27 @@ priv fn CardLook.currency_table(mut c: CardLook, mut p: Paint) needs { Gdi } {
 priv fn CardLook.base_and_sureness(mut c: CardLook, mut p: Paint) needs { Gdi } {
     c.rule(p)
     let name = if c.r.title != "" { c.r.base.clone() } else { "" }
+    let rarity = c.rarity_word()
+    if c.r.gear {
+        // "Compared with ..." is about the worn piece, so the rarity of this one stands apart
+        c.paragraph(mut p, rarity, c.fonts.small, DIM, 0.0, 0, 0.0)
+    } else if rarity != "" { name = if name == "" { rarity } else { "$name · $rarity" } }
     // not when the line above already says it
     let sure = if c.r.act == "Check" || c.r.why.starts_with("Rough guess") { "" } else { c.r.sure.clone() }
-    if name == "" && sure == "" { return }
+    if name == "" && sure == "" { return c.source_line(mut p) }
     c.words_right(p, sure, c.fonts.small, sure_color(sure), c.y.to_f32())
     // A long base name wraps before it runs into the words on the right.
     let room = if sure == "" { c.width.to_f32() } else { c.width.to_f32() - p.text_size(c.g, sure, c.fonts.small, 9999.0).w - 10.0 * p.k }
     c.paragraph(mut p, if name == "" { " " } else { name }, c.fonts.small, DIM, 2.0, 0, room)
+    c.source_line(mut p)
+}
+
+/// Where the price came from and how old it is. Amber when it's old.
+priv fn CardLook.source_line(mut c: CardLook, mut p: Paint) needs { Gdi } {
+    // on a compare card the source is the build it was weighed against, not a price's
+    if c.r.gear { return }
+    let old = c.r.source.contains("(old)") || c.r.source.contains("hours ago")
+    c.centred(mut p, c.r.source.clone(), c.fonts.small, if old { CARE } else { DIM }, 1.0)
 }
 
 /// The good and bad things about the item, with a small + or - in front.
@@ -482,7 +552,7 @@ priv fn CardLook.listings_and_recent(mut c: CardLook, mut p: Paint) needs { Gdi 
     if c.r.url != "" && c.listings_row.w == 0 {
         let rail = p.rail()
         c.listings_row = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: p.zoom(28.0) }
-        if c.over_listings { c.fill(0xFF2C2214, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
+        if c.over_listings { c.fill(FILL_HOVER, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
         c.y += p.zoom(5.0)
         let (label, hint) = if c.r.unasked { ("Load listings here", "click") } else { ("See matching listings", "press again") }
         c.words_right(p, hint, c.fonts.small, DIM, c.y.to_f32() + 2.0 * p.k)
@@ -503,8 +573,8 @@ priv fn CardLook.tab(mut c: CardLook, mut p: Paint, frame: i32) -> i32 needs { G
     let .Some(now) = c.rates else { return frame }
     if c.r.gear || now.div_ex <= 0.0 || now.chaos_ex <= 0.0 { return frame }
     let stale = now.hours_old > 3.0
-    let a = "1 Div = ${short(now.div_ex / now.chaos_ex)} Chaos"
-    let b = "1 Chaos = ${short(now.chaos_ex)} Ex"
+    let a = "1 divine = ${short(now.div_ex / now.chaos_ex)} chaos"
+    let b = "1 chaos = ${short(now.chaos_ex)} exalted"
     let small = c.fonts.small
     let mark = 9.0 * p.k
     let inset = p.zoom(12.0)
@@ -528,9 +598,9 @@ priv fn CardLook.tab(mut c: CardLook, mut p: Paint, frame: i32) -> i32 needs { G
     let down = if two { line.to_f32() } else { 0.0 }
     c.star(DIVINE, 5, l + mark / 2.0, mark_y + mark / 2.0, mark / 2.0 + p.k, true)
     c.diamond(CHAOS, right, mark_y + down + p.k, mark - 2.0 * p.k)
-    c.words(a, small, 0xFFB3A68D, l + mark + 4.0 * p.k, text_y)
-    c.words(b, small, 0xFFB3A68D, right + mark + 4.0 * p.k, text_y + down)
-    if stale { c.words("${now.hours_old.to_i64()} hours ago", small, CARE, l, text_y + (line * (rows - 1)).to_f32()) }
+    c.words(a, small, DIM, l + mark + 4.0 * p.k, text_y)
+    c.words(b, small, DIM, right + mark + 4.0 * p.k, text_y + down)
+    if stale { c.words("Rates are ${now.hours_old.to_i64()} hours old", small, CARE, l, text_y + (line * (rows - 1)).to_f32()) }
     frame + height
 }
 
@@ -594,10 +664,10 @@ priv fn CardLook.rule(mut c: CardLook, p: Paint) needs { Gdi } {
 
 priv fn rating_color(word: str) -> u32 {
     // far apart in brightness as well as hue
-    if word == "Good" { 0xFFC4FFA8 } else if word == "Bad" { 0xFFD8432F } else { 0xFFB4B4B4 }
+    if word == "Good" { RATE_GOOD } else if word == "Low" { RATE_BAD } else { DIM }
 }
 
-/// "Armor: Good, Res: ok", broken between stats and never inside one.
+/// "Armour: Good, Res: OK", broken between stats and never inside one.
 priv fn CardLook.rating_line(mut c: CardLook, mut p: Paint, ratings: Vec<(str, str)>) needs { Gdi } {
     let font = c.fonts.text
     let space = p.text_size(c.g, "a a", font, 9999.0).w - p.text_size(c.g, "aa", font, 9999.0).w
@@ -666,32 +736,32 @@ priv fn CardLook.slot_icons(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
     c.y += round_up(radius * 2.0) + p.zoom(2.0)
 }
 
-/// The resistances the item has, on one line with equal gaps, in smaller letters if the numbers are long.
+/// The resistances the item has, centred, on a second line if they don't fit on one.
 priv fn CardLook.res_line(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi } {
     if !f.show_res { return }
-    let parts: Vec<(str, u32)> = []
-    let all: Vec<(str, i64, u32)> = [("lRes", f.res[0], 0xFFF4F4F4), ("fRes", f.res[1], BAD), ("cRes", f.res[2], DISENCHANT), ("chRes", f.res[3], 0xFFE6D34A)]
+    let all: Vec<(str, i64)> = [("Fire", f.res[1]), ("Cold", f.res[2]), ("Light", f.res[0]), ("Chaos", f.res[3])]
+    let parts: Vec<(str, u32, bool)> = []
+    let font = c.fonts.small
+    let used: f32 = 0.0
+    let gap = p.text_size(c.g, "a a", font, 9999.0).w - p.text_size(c.g, "aa", font, 9999.0).w
     for x in all {
-        if x.1 != 0 { parts.push(("${x.0}: ${x.1}%", x.2)) }
+        if x.1 == 0 { continue }
+        let value = "${x.1}%"
+        let wide = p.text_size(c.g, x.0, font, 9999.0).w + gap + p.text_size(c.g, value, font, 9999.0).w
+        if !parts.is_empty() && used + 2.0 * gap + wide > c.width.to_f32() {
+            c.pieces(mut p, parts.clone(), font)
+            parts.clear()
+            used = 0.0
+        }
+        used += wide + (if parts.is_empty() { 0.0 } else { 2.0 * gap })
+        // an empty piece is the wider space between two resistances
+        if !parts.is_empty() { parts.push(("", DIM, false)) }
+        parts.push((x.0.clone(), DIM, false))
+        parts.push((value, FG, false))
     }
     if parts.is_empty() { return }
-    let font = c.fonts.small
-    let total: f32 = 0.0
-    for step in 0..4 {
-        font = if step == 0 { c.fonts.small } else { c.fonts.tiny[step - 1] }
-        total = 0.0
-        for x in parts { total += p.text_size(c.g, x.0, font, 9999.0).w }
-        if total + 12.0 * p.k <= c.width.to_f32() { break }
-    }
-    // spread out when there are several, but never stretched to the edges
-    let spaces = (parts.len() - 1).to_i64().to_i32().to_f64().to_f32()
-    let gap = if parts.len() > 1 { std.num.max(2.0, std.num.min(14.0 * p.k, (c.width.to_f32() - total) / spaces)) } else { 0.0 }
-    let x = c.left.to_f32() + std.num.max(0.0, (c.width.to_f32() - total - gap * spaces) / 2.0)
-    for part in parts {
-        c.words(part.0, font, part.1, x, c.y.to_f32())
-        x += p.text_size(c.g, part.0, font, 9999.0).w + gap
-    }
-    c.y += round_up(p.text_size(c.g, "lRes", c.fonts.small, 9999.0).h) + p.zoom(1.0)
+    c.pieces(mut p, parts, font)
+    c.y += p.zoom(1.0)
 }
 
 /// "+ Good: 104 to armour (T2, low roll)": a symbol in its own column, the rating in bold, and a boxed tag for a perfect roll.
@@ -700,7 +770,9 @@ priv fn CardLook.mod_line(mut c: CardLook, mut p: Paint, m: ModLine) needs { Gdi
     let column = p.zoom(11.0)
     // a top roll of a stat worth having says so in place of "Good"
     let perfect = m.perfect && m.rating == "Good"
-    let head = if m.rating == "" { "" } else if perfect { "Perfect:" } else { "${m.rating}:" }
+    // the card's own word for each rating
+    let word = if m.rating == "Mid" { "OK" } else if m.rating == "Bad" { "Low" } else { m.rating.clone() }
+    let head = if m.rating == "" { "" } else if perfect { "Perfect:" } else { "$word:" }
     let pad = if perfect { 3.0 * p.k } else { 0.0 }
     let bold = c.fonts.label
     let small = c.fonts.small
@@ -716,7 +788,7 @@ priv fn CardLook.mod_line(mut c: CardLook, mut p: Paint, m: ModLine) needs { Gdi
         c.fill(GOLD, bx, c.y, bw, line)
         c.fill(BG, bx + edge_px, c.y + edge_px, bw - edge_px * 2, line - edge_px * 2)
     }
-    c.words(head, bold, if perfect { FG } else { rating_color(if m.rating == "Mid" { "ok" } else { m.rating }) }, left + pad, c.y.to_f32())
+    c.words(head, bold, if perfect { FG } else { rating_color(word) }, left + pad, c.y.to_f32())
     let x = if head == "" { left } else { left + wide + space }
     for word in m.text.split(" ") {
         let w = p.text_size(c.g, word, small, 9999.0).w
@@ -745,23 +817,30 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
             let load_art = p.get("gothload")
             if c.draw && load_art.w > 0 {
                 Gdi.part(c.g, load_art.image, section.x, c.y, section.w, button, 0, 0, load_art.w, load_art.h, 2, 0, 0, 0)
-                if c.over_listings { c.fill(0x28FFF0AD, section.x, c.y, section.w, button) }
-            } else { c.fill(if c.over_listings { 0xFF403327 } else { STRIP }, section.x, c.y, section.w, button) }
+                if c.over_listings { c.fill(VEIL_HOVER, section.x, c.y, section.w, button) }
+            } else { c.fill(if c.over_listings { FILL_PICKED } else { STRIP }, section.x, c.y, section.w, button) }
             let y = c.y
             c.y += (button - round_up(p.text_size(c.g, "Click", c.fonts.label, 9999.0).h)) / 2
-            c.centred(mut p, "Click to load similar items", c.fonts.label, if load_art.w > 0 { 0xFF2B1D12 } else { LINK_COLOR }, 0.0)
+            c.centred(mut p, "Click to load similar items", c.fonts.label, if load_art.w > 0 { INK_ON_BRONZE } else { LINK_COLOR }, 0.0)
             c.y = y
-        } else { c.spinner((c.left + c.width / 2).to_f32(), (c.y + button / 2).to_f32(), 11.0 * p.k) }
+        } else {
+            let across = p.zoom(22.0)
+            let said = p.text_size(c.g, "Loading listings…", c.fonts.small, 9999.0)
+            let x = c.left + (c.width - across - p.zoom(6.0) - round_up(said.w)) / 2
+            c.rings.push(Box { x, y: c.y + (button - across) / 2, w: across, h: across })
+            c.words("Loading listings…", c.fonts.small, DIM, (x + across + p.zoom(6.0)).to_f32(), c.y.to_f32() + (button.to_f32() - said.h) / 2.0)
+        }
         c.y += button
         if c.r.url != "" { c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: button } }
         return
     }
     c.centred(mut p, "Similar Items Listed", c.fonts.label, GOLD, 1.0)
     let price_line = round_up(p.text_size(c.g, "1ex", c.fonts.text, 9999.0).h)
-    let stat_line = round_up(p.text_size(c.g, "1ex", c.fonts.tiny[0], 9999.0).h)
+    let stat_line = round_up(p.text_size(c.g, "1ex", c.fonts.tiny, 9999.0).h)
     let top = c.y
+    let bottom = top
     if n == 0 {
-        let said = if c.r.looked == 2 { "Couldn't load" } else { "None found" }
+        let said = if c.r.looked == 2 { "Couldn't load listings" } else { "None listed right now" }
         if c.r.looked == 2 { for l in c.r.lines { if l.text.starts_with(PAUSED) { said = l.text.clone() } } }
         c.centred(mut p, said, c.fonts.text, DIM, 0.0)
     }
@@ -770,41 +849,95 @@ priv fn CardLook.similar_items(mut c: CardLook, mut p: Paint) needs { Gdi } {
         let middle = c.left.to_f32() + column * (i.to_f64().to_f32() + 0.5)
         let price = c.r.similar[i].0.clone()
         let stat = c.r.similar[i].1.clone()
+        let y = top
         for row in 0..2 {
             let s = if row == 0 { price.clone() } else { stat.clone() }
-            let font = if row == 0 { c.fonts.text } else { c.fonts.tiny[0] }
-            for step in 0..3 {
-                if p.text_size(c.g, s, font, 9999.0).w <= column - 3.0 * p.k { break }
-                font = c.fonts.tiny[step]
+            if s == "" { continue }
+            let font = if row == 0 && p.text_size(c.g, s, c.fonts.text, 9999.0).w <= column - 3.0 * p.k { c.fonts.text } else { c.fonts.tiny }
+            let parts: Vec<str> = if p.text_size(c.g, s, font, 9999.0).w > column - 3.0 * p.k { [w.clone() for w in s.split(" ")] } else { [s.clone()] }
+            for part in parts {
+                let w = p.text_size(c.g, part, font, 9999.0).w
+                c.words(part, font, if row == 0 { FG } else { DIM }, middle - w / 2.0, y.to_f32())
+                y += if row == 0 { price_line } else { stat_line }
             }
-            let w = p.text_size(c.g, s, font, 9999.0).w
-            c.words(s, font, if row == 0 { FG } else { DIM }, middle - w / 2.0, (c.y + (if row == 0 { 0 } else { price_line })).to_f32())
         }
+        bottom = std.num.max(bottom, y)
     }
-    if n > 0 {
-        let stats = c.r.similar.any({ x => x.1 != "" })
-        c.y = top + price_line + (if stats { stat_line } else { 0 })
-    }
+    if n > 0 { c.y = bottom }
     c.press_again(mut p)
     if c.r.url != "" { c.listings_row = Box { x: section.x, y: section.y, w: section.w, h: c.y - section.y } }
 }
 
-/// A ring with a bright arc that goes round while listings are on their way.
-priv fn CardLook.spinner(c: CardLook, cx: f32, cy: f32, radius: f32) needs { Gdi } {
-    if !c.draw { return }
-    let turn: Vec<(f32, f32)> = [(0.0, -1.0), (0.5, -0.8660), (0.8660, -0.5), (1.0, 0.0), (0.8660, 0.5), (0.5, 0.8660), (0.0, 1.0), (-0.5, 0.8660), (-0.8660, 0.5), (-1.0, 0.0), (-0.8660, -0.5), (-0.5, -0.8660)]
-    let inner = radius * 0.72
-    for i in 0..12 {
-        let j = (i + 1) % 12
-        // the arc is four pieces long, and its head moves clockwise
-        let age = (c.spin + 12 - i) % 12
-        let at: Vec<PointF> = [PointF { x: cx + turn[i].0 * radius, y: cy + turn[i].1 * radius }, PointF { x: cx + turn[j].0 * radius, y: cy + turn[j].1 * radius },
-            PointF { x: cx + turn[j].0 * inner, y: cy + turn[j].1 * inner }, PointF { x: cx + turn[i].0 * inner, y: cy + turn[i].1 * inner }]
+/// A small ring in front of a line of small print.
+priv fn CardLook.ring_at(mut c: CardLook, p: Paint, x: f32, y: f32, line: f32) {
+    let across = p.zoom(11.0)
+    c.rings.push(Box { x: x.to_i32(), y: (y + (line - across.to_f32()) / 2.0).to_i32() + 1, w: across, h: across })
+}
+
+/// How much of the picture's bottom is edge rather than text: the rail and the exchange rate tab, in the sheet's own
+/// pixels. It rides down as the details open.
+pub fn CardLook.hem(c: CardLook, p: Paint) -> i32 { round_up((c.foot + p.rail() + p.zoom(4.0)).to_f32() * c.scale) }
+
+/// A place in the picture as it is on the sheet, with a pixel to spare all round.
+pub fn CardLook.on_sheet(c: CardLook, b: Box) -> Box {
+    let x = (b.x.to_f32() * c.scale).to_i32() - 1
+    let y = (b.y.to_f32() * c.scale).to_i32() - 1
+    Box { x, y, w: round_up((b.x + b.w).to_f32() * c.scale) + 1 - x, h: round_up((b.y + b.h).to_f32() * c.scale) + 1 - y }
+}
+
+/// What moves on a finished picture, drawn over a copy of it: the loading rings at `turn` of a whole turn, and the glint
+/// `glint` of its way across the name plate. Below 0 leaves either out. A ring under `room` rows is still covered.
+pub fn CardLook.lights(c: CardLook, p: Paint, to: Sheet, turn: f64, glint: f64, room: i32) needs { Gdi } {
+    let g: u64 = 0
+    if to.image == 0 || Gdi.graphics(to.image, mut g) != 0 { return }
+    Gdi.zoom(g, c.scale, c.scale, 0)
+    Gdi.smoothing(g, 4)
+    if turn >= 0.0 {
+        for b in c.rings {
+            if ((b.y + b.h).to_f32() * c.scale).to_i32() < room { draw_ring(g, b, turn) }
+        }
+    }
+    if glint >= 0.0 { shine(g, c.plate, p.k, glint) }
+    Gdi.flush(g, 1)
+    Gdi.drop_graphics(g)
+}
+
+/// A dim ring with a white arc a third of the way round it, whose head goes clockwise from the top.
+priv fn draw_ring(g: u64, b: Box, turn: f64) needs { Gdi } {
+    let thick = b.w.to_f32() * 0.16
+    let across = b.w.to_f32() - thick
+    let (x, y) = (b.x.to_f32() + thick / 2.0, b.y.to_f32() + thick / 2.0)
+    for pass in 0..2 {
+        let pen: u64 = 0
+        if Gdi.pen(if pass == 0 { SPIN_TRACK } else { SPIN_ARC }, thick, 2, mut pen) != 0 { return }
+        if pass == 0 { Gdi.arc(g, pen, x, y, across, across, 0.0, 360.0) } else { Gdi.arc(g, pen, x, y, across, across, (turn * 360.0).to_f32() - 210.0, 120.0) }
+        Gdi.drop_pen(pen)
+    }
+}
+
+/// A soft slanted band of light: white in the middle, cream at its shoulders, nothing at its edges. It is only ever
+/// seen inside the name plate.
+priv fn shine(g: u64, plate: Box, k: f32, t: f64) needs { Gdi } {
+    let wide = 46.0 * k
+    // leaning 18 degrees
+    let lean = plate.h.to_f32() * 0.325
+    let from = plate.x.to_f32() - wide
+    let to = (plate.x + plate.w).to_f32() + wide + lean
+    let mid = from + (to - from) * ease_out(t).to_f32()
+    let (top, bottom) = (plate.y.to_f32(), (plate.y + plate.h).to_f32())
+    Gdi.clip(g, plate.x, plate.y, plate.w, plate.h, 0)
+    // bands inside one another add up, so there's no seam between them
+    let parts: [f32; 5] = [1.0, 0.72, 0.46, 0.24, 0.09]
+    let colors: [u32; 5] = [0x1CFFF6D8, 0x30FFF6D8, 0x48FFF6D8, 0x70FFF6D8, 0xB0FFFFFF]
+    for i in 0..5 {
+        let half = wide * parts[i] / 2.0
+        let at: [PointF; 4] = [PointF { x: mid - half, y: top }, PointF { x: mid + half, y: top }, PointF { x: mid + half - lean, y: bottom }, PointF { x: mid - half - lean, y: bottom }]
         let b: u64 = 0
-        if Gdi.brush(if age < 4 { 0xFFFFFFFF } else { 0xFF5A5040 }, mut b) != 0 { return }
-        Gdi.polygon(c.g, b, at, 4, 0)
+        if Gdi.brush(colors[i], mut b) != 0 { break }
+        Gdi.polygon(g, b, at, 4, 0)
         Gdi.drop_brush(b)
     }
+    Gdi.unclip(g)
 }
 
 priv fn CardLook.press_again(mut c: CardLook, mut p: Paint) needs { Gdi } {
@@ -812,18 +945,19 @@ priv fn CardLook.press_again(mut c: CardLook, mut p: Paint) needs { Gdi } {
         let rail = p.rail()
         let row = round_up(p.text_size(c.g, "Press", c.fonts.small, 9999.0).h) + p.zoom(2.0)
         c.listings_row = Box { x: c.card_x + rail, y: c.y, w: c.card_w - rail * 2, h: row }
-        if c.over_listings { c.fill(0xFF2C2214, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
+        if c.over_listings { c.fill(FILL_HOVER, c.listings_row.x, c.listings_row.y, c.listings_row.w, c.listings_row.h) }
         c.centred(mut p, "Press again to open listings in your browser", c.fonts.small, if c.over_listings { FG } else { LINK_COLOR }, 3.0)
     }
 }
 
 priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi } {
     c.top_row(mut p)
+    c.source_line(mut p)
     if f.weapon {
-        let kinds: Vec<(str, u32, i64)> = []
-        if f.pdps > 0 { kinds.push(("p", BAD, f.pdps)) }
-        if f.edps > 0 { kinds.push(("e", GOOD, f.edps)) }
-        if f.cdps > 0 { kinds.push(("c", CARE, f.cdps)) }
+        let kinds: Vec<(str, i64)> = []
+        if f.pdps > 0 { kinds.push(("phys", f.pdps)) }
+        if f.edps > 0 { kinds.push(("ele", f.edps)) }
+        if f.cdps > 0 { kinds.push(("chaos", f.cdps)) }
         c.dps_block(mut p, f.dps, kinds)
     }
     // beside the action already, when it's the reason for it
@@ -845,7 +979,7 @@ priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
     let ninja = if c.r.rarity == "Unique" { c.r.ninja.clone() } else { "" }
     if c.r.sage != "" || ninja != "" {
         if c.r.sage != "" { c.row(mut p, "StashSage (ask, not sold):", c.r.sage.clone()) }
-        if ninja != "" { c.row(mut p, "Poe.ninja (ask, not sold):", ninja) }
+        if ninja != "" { c.row(mut p, "poe.ninja (ask, not sold):", ninja) }
         c.rule(p)
     }
 
@@ -862,8 +996,34 @@ priv fn CardLook.price_card(mut c: CardLook, mut p: Paint, f: Facts) needs { Gdi
     c.res_line(mut p, f)
     for x in f.mods { c.mod_line(mut p, x.clone()) }
     c.rule(p)
+    let notes = notes(c.r, f.flaw)
+    for x in notes { c.note_line(mut p, x.0, x.1.clone()) }
+    if !notes.is_empty() { c.rule(p) }
 
     c.similar_items(mut p)
+}
+
+priv fn CardLook.note_line(mut c: CardLook, mut p: Paint, kind: u8, text: str) needs { Gdi } {
+    let column = p.zoom(11.0)
+    c.words(if kind == '+' { "+" } else if kind == '-' { "-" } else { "•" }, c.fonts.small, DIM, c.left.to_f32(), c.y.to_f32())
+    c.paragraph(mut p, text, c.fonts.small, DIM, 1.0, column, 0.0)
+}
+
+/// The lines of explanation worth the room on the price card, three at most: what counts against the item first.
+priv fn notes(r: Answer, flaw: str) -> Vec<(u8, str)> {
+    let out: Vec<(u8, str)> = []
+    let said: Vec<str> = [r.why.clone(), r.mine.clone(), cap_first(flaw)]
+    for l in r.lines { if l.kind == '-' && !said.contains(l.text) { out.push(('-', l.text.clone())) } }
+    let lead = ["You're asking ", "For you:", "Prices disagree", "Middle of two estimates", "Only one similar", "Only two similar", "Recommended:", "Estimate: ", "Want a price here?",
+        "Yours is corrupted", "StashSage", "Couldn't ", "Needs level", "This unique has", "Easier: ", "Depending on those", "Too few as good", "Too many", "No prices", "Prices still", "Very few"]
+    for l in r.lines {
+        if l.kind == 'i' && !said.contains(l.text) && (lead.any({ x => l.text.starts_with(x) }) || l.text.starts_with(PAUSED)) { out.push(('i', l.text.clone())) }
+    }
+    // how to craft it, or why not: the small card's hammer only ever says the first
+    if r.craft_yes && r.craft_sub != "" { out.push(('i', r.craft_sub.clone())) }
+    if !r.craft_yes && r.craft != "" { out.push(('i', if r.craft_sub == "" { r.craft.clone() } else { "${r.craft}. ${r.craft_sub}" })) }
+    while out.len() > 3 { let _ = (try out.pop()).ok() }
+    out
 }
 
 // ---- The tools they use. None of them does anything while only measuring. ----
@@ -1011,6 +1171,8 @@ priv fn CardLook.widest_gap(mut c: CardLook, mut p: Paint) -> i32 needs { Gdi } 
     c.flat = true
     c.paint(mut p, s)
     c.flat = false
+    // a loading card's ring is part of what you see
+    c.lights(p, s, 0.0, -1.0, h)
     let px = s.pixels()
     s.drop()
     let worst: i32 = 0
@@ -1065,7 +1227,7 @@ test "no card has an empty band in it" {
                         c.r.loading = state == 1
                         if state == 2 {
                             c.r.looked = 1
-                            c.r.similar = [("3 div", "420 DPS"), ("1c", "301 DPS")]
+                            c.r.similar = [("3 div", "420 DPS"), ("1 chaos", "301 DPS")]
                         }
                         for more in [false, true] {
                             c.more = more

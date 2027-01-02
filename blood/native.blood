@@ -55,23 +55,23 @@ priv fn key_input(mut batch: Vec<u64>, vk: u32, scan: u32, up: bool) {
 }
 
 /// The only simulated input is Ctrl+C. Never release Ctrl if the user held it.
-pub fn ctrl_c() -> bool needs { WinNative } {
+/// Gives whether the keys went out, and whether Ctrl is now down because of us: `ctrl_up` must follow.
+pub fn ctrl_c() -> (bool, bool) needs { WinNative } {
     let held = WinNative.key_state(17) < 0
-    let ctrl = WinNative.map_key(17, 0)
     let c = WinNative.map_key(67, 0)
     let batch: Vec<u64> = []
-    if !held { key_input(mut batch, 17, ctrl, false) }
+    if !held { key_input(mut batch, 17, WinNative.map_key(17, 0), false) }
     key_input(mut batch, 67, c, false)
     key_input(mut batch, 67, c, true)
     let count = (batch.len() / 5).to_u32()
-    let sent = WinNative.send(count, batch, 40)
-    if !held {
-        WinNative.sleep(15)
-        batch.clear()
-        key_input(mut batch, 17, ctrl, true)
-        let _ = WinNative.send(1, batch, 40)
-    }
-    sent == count
+    (WinNative.send(count, batch, 40) == count, !held)
+}
+
+/// Lets go of the Ctrl that `ctrl_c` pressed.
+pub fn ctrl_up() needs { WinNative } {
+    let batch: Vec<u64> = []
+    key_input(mut batch, 17, WinNative.map_key(17, 0), true)
+    let _ = WinNative.send(1, batch, 40)
 }
 
 priv fn process_image(handle: u64) -> str needs { WinNative } {

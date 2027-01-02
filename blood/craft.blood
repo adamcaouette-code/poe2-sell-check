@@ -206,7 +206,7 @@ pub fn craft_for_me(t: Tables, affixes: Affixes, gear: Gear, build: Option<Build
     if gear.wearing(t, it, text) != "" { return "" }
     let slots: Vec<str> = [s.clone() for s in gear.slots_for(t, it) if gear.at(s).is_some()]
     let now = compare_best(t, it, slots, gear, build.clone(), f) ?? { return "" }
-    if now.card.act != "Keep" { return "" }
+    if now.card.act != "Keep yours" { return "" }
 
     // the groups the item has already: it can't roll a second of any.
     // ponytail: matched by mod line, so a hybrid on the item also rules out its plain groups. That only ever

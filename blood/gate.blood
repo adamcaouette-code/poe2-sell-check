@@ -49,13 +49,13 @@ pub fn evidence(r: Answer, pb: PriceBook) -> str {
 pub fn broken(r: Answer, min: f64) -> str {
     let top = top_price(r)
     if destroys(r.act) {
-        if top > min { return "Prices say it may sell" }
+        if top > min { return "It may still sell" }
         if r.wear { return "You could wear it" }
-        if r.wait || r.loading { return "Still checking prices" }
-        if top <= 0.0 && r.prized { return "Good stats, and no price to go by" }
+        if r.wait || r.loading { return "Still pricing…" }
+        if top <= 0.0 && r.prized { return "Good stats, no price" }
         if top <= 0.0 && r.low_def { return "Low defences alone don't make it worthless" }
     }
-    if r.act == "Sell" && sources_apart(r, min) { return "Price sources disagree" }
+    if r.act == "Sell" && sources_apart(r, min) { return "Prices disagree" }
     let why = std.text.lower(r.why)
     if r.good_def && why.contains("low defences") { return "Its defence mods are good" }
     if r.prized && (why.contains("nothing buyers want") || why.contains("no strong mods")) { return "Some of its mods are good" }
@@ -67,7 +67,7 @@ pub fn hold(mut r: Answer) {
     if !r.loading || !destroys(r.act) { return }
     r.act = "Check"
     r.big = ""
-    r.why = "Still checking prices"
+    r.why = "Still pricing…"
 }
 
 pub fn final_check(mut r: Answer, pb: PriceBook, min: f64) {
@@ -97,7 +97,7 @@ test "the last check turns a card that breaks a rule into CHECK, and says why" {
     let pb = PriceBook {}
     let r = Answer { act: "Salvage", big: "1 shard", why: "Low defences", proof: [("StashSage", 160.0)], div_ex: 240.0, chaos_ex: 11.0 }
     final_check(mut r, pb, 1.0)
-    assert r.act == "Check" && r.broke == "Prices say it may sell" && !r.big.contains("shard")
+    assert r.act == "Check" && r.broke == "It may still sell" && !r.big.contains("shard")
     let junk = Answer { act: "Salvage", big: "1 shard", proof: [("StashSage", 0.4)] }
     final_check(mut junk, pb, 1.0)
     assert junk.act == "Salvage" && junk.broke == ""
