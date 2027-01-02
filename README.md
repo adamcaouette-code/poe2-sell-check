@@ -15,7 +15,7 @@ Keep the mouse over the card to see why:
 
 ![The card with its details open](docs/details.png)
 
-*Screenshots use test prices and show an earlier look. Version 3.0 has new gothic art.*
+*Screenshots use test prices.*
 
 It's free and open source (MIT). No account, no ads, no tracking, and no administrator rights.
 
