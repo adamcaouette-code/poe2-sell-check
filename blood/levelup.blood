@@ -12,9 +12,10 @@ pub fn App.step_level(mut a: App, by: i64) needs { std.sys.Fs, std.sys.Clock, Gd
     // at 1 and 100 nothing changes, but the card still shows that the key worked
     if e.now != e.was {
         a.cfg.level = e.now
-        let _ = a.cfg.save(std.path.join(a.dir, "settings.txt"))
         a.roster.keep(a.cfg)
-        let _ = save_lines(std.path.join(a.dir, "characters.txt"), a.roster.lines_out())
+        // written once, a moment after the last notch
+        a.level_unsaved = true
+        let _ = WinCard.timer(a.window, LEVEL_DUE, 1000, 0)
         // its searches stop at your level
         if !a.upgrades.is_empty() { a.refill_upgrades() }
         a.level_changed(e)
@@ -22,9 +23,19 @@ pub fn App.step_level(mut a: App, by: i64) needs { std.sys.Fs, std.sys.Clock, Gd
     a.show_level(e)
 }
 
+/// Writes the level the keys left you at.
+pub fn App.save_level(mut a: App) needs { std.sys.Fs, WinCard } {
+    let _ = WinCard.stop_timer(a.window, LEVEL_DUE)
+    if !a.level_unsaved { return }
+    a.level_unsaved = false
+    let _ = a.cfg.save(std.path.join(a.dir, "settings.txt"))
+    let _ = save_lines(std.path.join(a.dir, "characters.txt"), a.roster.lines_out())
+}
+
 /// Every change of level in the game comes through here, once.
 pub fn App.level_changed(mut a: App, e: LevelEvent) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi } {
-    // An animation starts here, if `a.cfg.animations` is on. `e.crossed` with `e.now > e.was` is a milestone reached.
+    // a milestone reached: its card glints once
+    if a.cfg.animations && e.crossed && e.now > e.was { a.card.glint_soon() }
 }
 
 priv fn App.show_level(mut a: App, e: LevelEvent) needs { std.sys.Clock, Gdi, WinCard } {

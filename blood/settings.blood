@@ -47,7 +47,20 @@ const FOCUS: i32 = 303
 const SIZE: i32 = 304
 const SAGE: i32 = 350
 const LOOKS_FOR: i32 = 710
-const PROBLEM: i32 = 800
+/// The status line, the message under a field with a problem, the two group names over the tabs and the two thin lines.
+const SET_STATUS: i32 = 800
+const INLINE: i32 = 810
+const CAP_NAME: i32 = 811
+const CAP_ALL: i32 = 812
+const GROUP_RULE: i32 = 813
+const FOOT_RULE: i32 = 814
+const CANCEL: i32 = 106
+const KEEP_EDITING: i32 = 107
+const DISCARD: i32 = 108
+/// A timer of this window: good news goes back to the idle words.
+const STATUS_TICK: u64 = 121
+const CLOSE_ASK: str = "Close without saving your changes?"
+const NO_LEAGUES: str = "Couldn't load the league list from poe.ninja. Check your internet."
 const HIDE: i32 = 360
 const CHAR_RENAME: i32 = 105
 const CHAR_PICK: i32 = 305
@@ -58,7 +71,12 @@ const RES: i32 = 351
 const RES_SAID: i32 = 711
 const MOD_SEARCH: i32 = 359
 // The tabs. Places are unscaled: a tab has two columns, each TAB_W wide, or one of TAB_ALL.
-const TABS: [str; 6] = ["Keybindings", "Player settings", "Build", "App settings", "Resistances", "Waystones"]
+// what belongs to the character first, then what every character shares
+const TABS: [str; 6] = ["Player", "Build", "Resistances", "Waystones", "Keys", "App"]
+const PAGE_PLAYER: u64 = 0
+const PAGE_RESIST: u64 = 2
+const PAGE_KEYS: u64 = 4
+const PAGE_APP: u64 = 5
 /// The first tab's button. The rest follow it.
 const TAB_BUTTON: i32 = 110
 const TAB_L: f64 = 24.0
@@ -68,7 +86,7 @@ const TAB_ALL: f64 = 812.0
 /// Where a tab's own part starts, and how tall it may be.
 const TAB_TOP: f64 = 164.0
 const TAB_TALL: f64 = 380.0
-const RES_HOW: str = "Type all four and Compare warns when a swap drops one under its cap. Empty boxes leave it off."
+const RES_HOW: str = "Fill in all four totals and Compare warns you when a swap drops one under its cap. Leave them empty to turn the warning off."
 const FLOORS: [f64; 7] = [1.0, 3.0, 5.0, 10.0, 25.0, 50.0, 100.0]
 /// Keys that can't check an item: the ones that go with others, Esc, Enter, C, Space and Tab.
 const BAD_KEYS: [u64; 11] = [17, 16, 18, 91, 92, 27, 13, 67, 32, 20, 9]
@@ -79,6 +97,8 @@ pub enum SettingsAsk {
     /// This message is dealt with. Don't pass it on.
     Used
     Open(str)
+    /// The league list is asked for again.
+    Leagues
     Saved
     /// Only the character's name changed, and the window stays.
     Renamed
@@ -105,6 +125,97 @@ pub enum ResEdit {
     /// Only the caps changed: the totals in the boxes may be older than a swap made while the window was open.
     Caps([f64; 4])
     Totals([f64; 4], [f64; 4])
+}
+
+/// Everything Save looks at before it takes it.
+struct Typed {
+    trigger: str = ""
+    league: str = ""
+    /// The leagues there are, or none if they couldn't be loaded.
+    names: Vec<str> = []
+    key: str = ""
+    hide: str = ""
+    class: str = ""
+    level: str = "1"
+    level_up: str = "Ctrl+WheelUp"
+    level_down: str = "Ctrl+WheelDown"
+    shown: [str; 8] = ["", "", "", "", "75", "75", "75", "75"]
+    res: [str; 8] = ["", "", "", "", "75", "75", "75", "75"]
+}
+
+/// Why Save can't go ahead: the tab and field it's on, what to call it, and what's wrong.
+@derive(Eq, Show)
+struct Blocked {
+    tab: u64
+    id: i32
+    what: str
+    text: str
+}
+
+fn blocked(tab: u64, id: i32, what: str, text: str) -> Option<Blocked> { .Some(Blocked { tab, id, what: what.clone(), text: text.clone() }) }
+
+/// The first thing that has to be fixed, if any.
+priv fn first_wrong(t: Typed) -> Option<Blocked> {
+    if t.trigger == "" { return blocked(PAGE_KEYS, KEY_BUTTON, "check button", "Choose a button first.") }
+    let league = trim_blanks(t.league)
+    if league == "" || !league_ok(league) { return blocked(PAGE_APP, LEAGUE, "league", "Choose your league.") }
+    let key = trim_blanks(t.key)
+    if key != "" && !key_ok(key) { return blocked(PAGE_APP, SAGE, "StashSage key", "That StashSage key doesn't look right. Paste it again.") }
+    // if the list couldn't be loaded, there's nothing to compare with
+    if !t.names.is_empty() && !t.names.any({ x => std.text.lower(x) == std.text.lower(league) }) { return blocked(PAGE_APP, LEAGUE, "league", "That league isn't on poe.ninja. Pick yours from the list.") }
+    if !names_ok(trim_blanks(t.hide)) { return blocked(PAGE_APP, HIDE, "list of sellers", "That list of sellers is too long.") }
+    let (wrong, _) = read_res(t.shown, t.res)
+    if wrong != "" { return blocked(PAGE_RESIST, RES + res_box(t.res).to_i32(), "resistances", wrong) }
+    let clash = keys_clash(t.trigger, t.level_up, t.level_down)
+    if clash != "" { return blocked(PAGE_KEYS, LEVEL_DOWN, "level keys", clash) }
+    let (said, _) = read_player(t.class, t.level)
+    if said != "" {
+        return if class_ok(t.class) { blocked(PAGE_PLAYER, PLAYER_LEVEL, "level", said) } else { blocked(PAGE_PLAYER, PLAYER_CLASS, "class", said) }
+    }
+    .None
+}
+
+/// The resistance boxes `read_res` is complaining about: those holding something that can't be used, else the totals
+/// that are missing.
+priv fn res_wrong(now: [str; 8]) -> Vec<u64> {
+    let bad: Vec<u64> = []
+    for i in 0..8 {
+        let s = trim_blanks(now[i]).replace("%", "")
+        if s == "" { continue }
+        let n = whole_number(s) ?? {
+            bad.push(i)
+            continue
+        }
+        if if i >= 4 { n < 1 || n > 90 } else { n < -200 || n > 1000 } { bad.push(i) }
+    }
+    if bad.is_empty() { for i in 0..4 { if trim_blanks(now[i]) == "" { bad.push(i) } } }
+    bad
+}
+/// The first of them, where the keyboard goes.
+priv fn res_box(now: [str; 8]) -> u64 { res_wrong(now).get_cloned(0) ?? 0 }
+
+/// What the status line says: the message there is, else that something isn't saved, else the app's version.
+priv fn status_line(said: Option<(i32, str)>, dirty: bool) -> (i32, str) {
+    if said is .Some(x) { return (x.0, x.1.clone()) }
+    if dirty { (NOTE_UNSAVED, "Unsaved changes") } else { (NOTE_IDLE, "Sell Check $VERSION") }
+}
+
+fn fix_words(w: Blocked) -> str { "Fix the ${w.what} on the ${TABS[w.tab]} tab first." }
+pub fn switched_words(from: str, to: str) -> str { "Saved $from. Now editing $to." }
+pub fn created_words(name: str) -> str { "Created $name. Set its class and level." }
+pub fn deleted_words(gone: str, to: str) -> str { "Deleted $gone. Now editing $to." }
+priv fn renamed_words(name: str) -> str { "Renamed to $name." }
+
+@derive(Eq, Show)
+enum KeyCombo { None, Save, NextTab, LastTab }
+
+priv fn key_combo(key: u64, ctrl: bool, shift: bool) -> KeyCombo {
+    if !ctrl { return .None }
+    match key {
+        83 => .Save,
+        9 => if shift { .LastTab } else { .NextTab },
+        _ => .None,
+    }
 }
 
 /// The eight boxes as typed, against what they held when the window opened. A problem, or what to save.
@@ -151,6 +262,20 @@ pub struct Settings {
     pub new_name: str = ""
     /// The small window for New character and Rename while it's open: none or one.
     priv namer: Vec<NameWin> = []
+    /// The delete window while it's open, the dark behind whichever small one is, and where the keyboard goes back to.
+    priv killer: Vec<DeleteWin> = []
+    priv dark: Vec<Frame> = []
+    priv came_from: u64 = 0
+    /// How many pieces this character has saved.
+    priv pieces: u64 = 0
+    /// Which mods the waystone list shows: 0 all, 1 preferred, 2 avoided.
+    priv way_filter: u64 = 0
+    /// The build's stats as the list shows them, and the row to pick when it is filled again.
+    priv on_screen: Vec<str> = []
+    priv keep_row: Vec<u64> = []
+    priv league_failed: bool = false
+    /// The sign that hides the StashSage key.
+    priv dot: u64 = 0
     /// Names the other characters have.
     priv others: Vec<str> = []
     /// What the resistance boxes held when the window opened.
@@ -164,97 +289,315 @@ pub struct Settings {
     /// The lists: saved gear, the build's stats, the waystone mods you want, and the ones that kill you.
     priv gear_list: u64 = 0
     priv stat_list: u64 = 0
-    priv want_list: u64 = 0
     priv mod_list: u64 = 0
     /// What the Build tab's removed stats belong to.
     priv cut_for: CutFor = CutFor {}
     priv mods: Vec<WayMod> = []
     /// The mod on each row of the list.
     priv listed: Vec<str> = []
+    /// What was on screen when the window opened, to tell whether anything has changed.
+    priv base: Vec<str> = []
+    /// The message in the status line, if any, and what the line shows now.
+    priv said: Option<(i32, str)> = .None
+    priv told: Option<(i32, str)> = .None
+    /// What Save stopped at.
+    priv stuck: Option<Blocked> = .None
+    /// The status line is asking whether to close, and where the keyboard was before.
+    priv asking: bool = false
+    priv from: u64 = 0
 }
 
-/// A character row, a tab for each kind, and Save at the bottom right. Each tab is built by its own file.
+/// A character row, the tabs in two groups, and the status line with Cancel and Save under them. Each tab is built by its own file.
 pub fn Settings.open(p: Paint, c: Config, key: str, builds: Builds, boot: bool, icon: u64) -> Settings needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Sell Check $VERSION", 860.0, 616.0, false, 860.0, 616.0, icon)
-    f.words("Character", TAB_L, 69.0, 84.0, false)
-    let _ = f.combo(CHAR_PICK, p.at(TAB_L + 88.0, 62.0, 250.0, 34.0), false)
-    let _ = f.button("New character", CHAR_NEW, p.at(376.0, 61.0, 160.0, 36.0))
-    let _ = f.button("Rename", CHAR_RENAME, p.at(544.0, 61.0, 120.0, 36.0))
-    let _ = f.button("Delete", CHAR_DELETE, p.at(672.0, 61.0, 110.0, 36.0))
-    let widths: [f64; 6] = [128.0, 156.0, 104.0, 140.0, 134.0, 130.0]
-    let x = TAB_L
+    let f = Frame.open(p, .Settings, "Settings", 860.0, 616.0, false, 860.0, 616.0, icon)
+    f.motion(c.animations && windows_animates())
+    f.light_rows()
+    let _ = f.label("Character", TAB_L, 69.0, 72.0)
+    let _ = f.combo(CHAR_PICK, p.at(99.0, 61.0, 250.0, 34.0), false)
+    let _ = f.button("Rename", CHAR_RENAME, p.at(357.0, 60.0, 104.0, 36.0))
+    let _ = f.button("New", CHAR_NEW, p.at(469.0, 60.0, 92.0, 36.0))
+    let _ = f.quiet("Delete character", CHAR_DELETE, p.px(TAB_L + TAB_ALL), p.px(67.0), true, true)
+    let _ = f.caption("", CAP_NAME, p.at(TAB_L, 100.0, 520.0, 16.0), false)
+    let _ = f.caption("EVERY CHARACTER", CAP_ALL, p.at(572.0, 100.0, 264.0, 16.0), false)
+    let x = p.px(TAB_L)
     for i in 0..TABS.len() {
-        let _ = f.button(TABS[i], TAB_BUTTON + i.to_i64().to_i32(), p.at(x, 112.0, widths[i], 34.0))
-        x += widths[i] + 4.0
+        if i == PAGE_KEYS { x = p.px(572.0) }
+        let b = f.tab(TABS[i], TAB_BUTTON + i.to_i64().to_i32(), x, p.px(118.0), p.px(32.0))
+        x = spot_of(f.h, b).x + spot_of(f.h, b).w + p.px(28.0)
     }
-    let _ = f.say("", PROBLEM, p.at(TAB_L - 3.0, 560.0, 640.0, 40.0), true)
-    let _ = f.button("Save", SAVE, p.at(TAB_L + TAB_ALL - 120.0, 562.0, 120.0, 36.0))
+    let _ = f.rule(GROUP_RULE, Box { x: p.px(554.0), y: p.px(123.0), w: 1, h: p.px(22.0) })
+    f.tab_row(Box { x: p.px(TAB_L), y: p.px(150.0), w: p.px(TAB_ALL), h: 1 })
     let s = Settings { f, c: c.clone(), key: key.clone(), boot }
     for i in 0..TABS.len() {
         s.f.start_page(i.to_i64())
         match i {
-            0 => s.keys_tab()
-            1 => s.player_tab()
-            2 => s.build_tab()
-            3 => s.app_tab()
-            4 => s.resist_tab()
-            _ => s.way_tab()
+            0 => s.player_tab()
+            1 => s.build_tab()
+            2 => s.resist_tab()
+            3 => s.way_tab()
+            4 => s.keys_tab()
+            _ => s.app_tab()
         }
     }
     s.f.start_page(-1)
+    // made after the tabs, so the Tab key gets to them last. The two answers first: they sit on top of the status line.
+    s.footer()
     s.list_builds(builds, c.build)
     s.name_key()
-    s.show_tab(0)
-    let _ = WinUi.focus(s.child(KEY_BUTTON))
+    s.show_cues()
+    if c.trigger == "" {
+        // the one thing a new user has to do
+        s.show_tab(PAGE_KEYS)
+        s.wait = true
+        s.name_key()
+        let _ = WinCard.timer(s.f.h, KEY_TICK, 200, 0)
+        let _ = WinUi.focus(s.child(KEY_BUTTON))
+    } else {
+        s.show_tab(PAGE_PLAYER)
+        let _ = WinUi.focus(s.child(TAB_BUTTON))
+    }
+    s.base = s.values()
+    s.show_status()
     s
 }
 
-/// For a window opened again: the tab that was showing, with the keyboard on its button.
-pub fn Settings.back_to(mut s: Settings, n: u64) needs { WinUi, WinCard } {
-    if n == 0 { return }
+priv fn Settings.footer(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    let (f, p) = (s.f.clone(), s.f.p.clone())
+    let _ = f.rule(FOOT_RULE, Box { x: p.px(TAB_L), y: p.px(548.0), w: p.px(TAB_ALL), h: 1 })
+    for x in [f.quiet("Keep editing", KEEP_EDITING, 0, p.px(567.0), false, false), f.quiet("Discard", DISCARD, 0, p.px(567.0), false, true)] { let _ = WinCard.show(x, 0) }
+    let _ = f.note(SET_STATUS, p.at(TAB_L, 565.0, 562.0, 24.0))
+    let _ = f.button("Cancel", CANCEL, p.at(596.0, 559.0, 110.0, 36.0))
+    let _ = f.button("Save", SAVE, p.at(716.0, 559.0, 120.0, 36.0))
+    f.weigh(SAVE, PRIMARY)
+    let _ = WinCard.show(f.note(INLINE, Box {}), 0)
+}
+
+/// For a window opened again: the tab that was showing, with the keyboard on its button, and what just happened.
+pub fn Settings.back_to(mut s: Settings, n: u64, said: str) needs { Gdi, WinUi, WinCard } {
     s.show_tab(n)
     let _ = WinUi.focus(s.child(TAB_BUTTON + n.to_i64().to_i32()))
+    if said != "" { s.say(NOTE_OK, said) }
+}
+
+/// Every choice and field, as one list to compare. The resistances are compared with `shown` instead.
+priv fn Settings.values(s: Settings) -> Vec<str> needs { WinUi } {
+    let v: Vec<str> = []
+    for id in [LEAGUE, SAGE, HIDE, BUILD, PLAYER_LEVEL] { v.push(window_words(s.child(id))) }
+    for id in [FLOOR, FOCUS, SIZE, PLAYER_CLASS] { v.push("${combo_at(s.child(id))}") }
+    for id in [BOOT, ANIMATE, PLAYER_LEVELING] { v.push("${WinUi.send(s.child(id), 0xF0, 0, 0)}") }
+    for x in [s.c.trigger.clone(), s.c.level_up.clone(), s.c.level_down.clone(), s.c.cut.clone(), s.c.prefer.clone(), s.c.danger.clone()] { v.push(x.clone()) }
+    v
+}
+
+priv fn Settings.dirty(s: Settings) -> bool needs { WinUi } { s.values() != s.base || s.typed() != s.shown }
+
+priv fn Settings.show_status(mut s: Settings) needs { WinUi, WinCard } {
+    let now = status_line(s.said.clone(), s.dirty())
+    if s.told is .Some(was) && was == now { return }
+    s.told = .Some(now.clone())
+    s.f.tell(SET_STATUS, now.0, now.1)
+}
+
+/// Puts a message in the status line. Good news goes after 4 seconds; anything else stays until something replaces it.
+pub fn Settings.say(mut s: Settings, kind: i32, text: str) needs { WinUi, WinCard } {
+    s.drop_question()
+    s.said = .Some((kind, text.clone()))
+    if kind == NOTE_OK { let _ = WinCard.timer(s.f.h, STATUS_TICK, 4000, 0) } else { let _ = WinCard.stop_timer(s.f.h, STATUS_TICK) }
+    s.show_status()
+}
+
+/// Takes the message away, unless a field is still waiting to be fixed or a question is being asked.
+pub fn Settings.hush(mut s: Settings) needs { WinUi, WinCard } {
+    if s.stuck.is_some() || s.asking { return }
+    s.said = .None
+    s.show_status()
+}
+
+/// Takes the two answers to "Close without saving?" away again.
+priv fn Settings.drop_question(mut s: Settings) needs { WinUi, WinCard } {
+    s.asking = false
+    for id in [KEEP_EDITING, DISCARD] { let _ = WinCard.show(s.child(id), 0) }
+}
+
+/// Puts them after the words of the question.
+priv fn Settings.offer_answers(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    s.asking = true
+    let dc = WinUi.dc(s.f.h)
+    let words = gdi_text(dc, CLOSE_ASK, std.hot.try_with_box(s.f.looks, { u: Looks => u.small_font }) ?? 0, 0, 0, 0, 0, 0, 0x400)
+    let _ = WinUi.drop_dc(s.f.h, dc)
+    let x = s.f.p.px(TAB_L + 26.0) + words
+    for id in [KEEP_EDITING, DISCARD] {
+        let b = s.child(id)
+        let _ = WinCard.place(b, 0, x, s.f.p.px(567.0), 0, 0, 0x1 | 0x10)
+        let _ = WinCard.show(b, 5)
+        x += spot_of(s.f.h, b).w + s.f.p.px(14.0)
+    }
+}
+
+/// Cancel, the X and Esc. With nothing changed the window closes; otherwise the status line asks, and Esc again says no.
+pub fn Settings.leave(mut s: Settings) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    if s.asking {
+        s.stay()
+        return .Used
+    }
+    if !s.dirty() {
+        s.close()
+        return .Closed
+    }
+    s.from = WinUi.focused()
+    s.say(NOTE_INFO, CLOSE_ASK)
+    s.offer_answers()
+    let _ = WinUi.focus(s.child(KEEP_EDITING))
+    .Used
+}
+
+priv fn Settings.stay(mut s: Settings) needs { WinUi, WinCard } {
+    s.drop_question()
+    s.said = if s.stuck is .Some(w) { .Some((NOTE_ERROR, fix_words(w))) } else { .None }
+    s.show_status()
+    let _ = WinUi.focus(s.from)
+}
+
+/// Something on screen may be different now.
+pub fn Settings.changed(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    s.check_level()
+    s.show_room()
+    s.show_cues()
+    if s.stuck is .Some(w) {
+        let now = first_wrong(s.typed_all())
+        if !(now is .Some(n) && n.id == w.id) { s.unstick() }
+    }
+    s.show_status()
+}
+
+priv fn Settings.unstick(mut s: Settings) needs { WinUi, WinCard } {
+    let .Some(w) = s.stuck else { return }
+    s.f.mark_wrong(w.id, false)
+    if w.tab == PAGE_RESIST { for i in 0..8 { s.f.mark_wrong(RES + i.to_i32(), false) } }
+    s.stuck = .None
+    let _ = WinCard.show(s.child(INLINE), 0)
+    s.hush()
+}
+
+/// Save can't go ahead: shows where, with the keyboard in the field, and says why under it.
+priv fn Settings.stick(mut s: Settings, w: Blocked) needs { Gdi, WinUi, WinCard } {
+    s.unstick()
+    s.stuck = .Some(w.clone())
+    s.show_tab(w.tab)
+    let _ = WinUi.focus(s.child(w.id))
+    s.f.mark_wrong(w.id, true)
+    if w.tab == PAGE_RESIST { for i in res_wrong(s.typed()) { s.f.mark_wrong(RES + i.to_i64().to_i32(), true) } }
+    s.f.shake(w.id)
+    // the level already says what's wrong right under it
+    s.f.tell(INLINE, NOTE_ERROR, if w.id == PLAYER_LEVEL { "" } else { w.text })
+    s.say(NOTE_ERROR, fix_words(w))
+}
+
+/// The message goes under its field, and only shows on that field's tab.
+priv fn Settings.place_inline(s: Settings) needs { WinUi, WinCard } {
+    let h = s.child(INLINE)
+    let .Some(w) = s.stuck else { return }
+    // the level has its own note right under it, which an empty one here would cover
+    if w.tab != s.tab || w.id == PLAYER_LEVEL {
+        let _ = WinCard.show(h, 0)
+        return
+    }
+    let p = s.f.p.clone()
+    let at = spot_of(s.f.h, s.child(w.id))
+    for b in s.f.boxes() { if b.0 == w.id { at = b.1 } }
+    // under the resistances it's the whole grid's message
+    if w.tab == PAGE_RESIST { at = p.at(TAB_L, 333.0, 84.0, 34.0) }
+    // on top of what's there, without taking the keyboard
+    let _ = WinCard.place(h, 0, at.x, at.y + at.h + p.px(2.0), p.px(380.0), p.px(18.0), 0x10 | 0x40)
+}
+
+priv fn Settings.typed_all(s: Settings) -> Typed needs { WinUi } {
+    Typed { trigger: s.c.trigger.clone(), league: window_words(s.child(LEAGUE)), names: s.names.clone(), key: window_words(s.child(SAGE)), hide: window_words(s.child(HIDE)),
+        class: s.class_picked(), level: window_words(s.child(PLAYER_LEVEL)), level_up: s.c.level_up.clone(), level_down: s.c.level_down.clone(), shown: s.shown.clone(), res: s.typed() }
 }
 
 /// Brought to the front, with the name window over it if that's open.
 pub fn Settings.front(s: Settings) needs { WinUi, WinCard } {
     s.f.show()
+    if !s.dark.is_empty() { let _ = WinCard.show(s.dark[0].h, 8) }
     if !s.namer.is_empty() { s.namer[0].f.show() }
+    if !s.killer.is_empty() { s.killer[0].f.show() }
 }
 
-/// Closes the window, and the name window with it.
+/// Closes the window, and a small one with it.
 pub fn Settings.close(mut s: Settings) needs { Gdi, WinUi, WinCard } {
-    s.close_name()
+    s.close_small()
     s.f.close()
 }
 
-priv fn Settings.close_name(mut s: Settings) needs { Gdi, WinUi, WinCard } {
-    if s.namer.is_empty() { return }
+/// The dark over this window, for a small one to lie on. Gives the window that one is to belong to.
+priv fn Settings.cover(mut s: Settings) -> u64 needs { Gdi, WinUi, WinCard } {
+    s.came_from = WinUi.focused()
+    let dark = Frame.scrim(s.f)
+    if dark.h == 0 { return s.f.h }
+    let h = dark.h
+    s.dark = [move dark]
+    h
+}
+
+priv fn Settings.close_small(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    if s.namer.is_empty() && s.killer.is_empty() { return }
     // first, so Windows brings Settings back to the front
     let _ = WinUi.enable(s.f.h, 1)
-    s.namer[0].f.close()
+    let _ = WinUi.front(s.f.h)
+    if !s.namer.is_empty() { s.namer[0].f.close() }
+    if !s.killer.is_empty() { s.killer[0].f.close() }
+    if !s.dark.is_empty() { s.dark[0].close() }
     s.namer = []
+    s.killer = []
+    s.dark = []
+    let _ = WinUi.focus(s.came_from)
 }
 
 priv fn Settings.ask_name(mut s: Settings, renaming: bool) needs { Gdi, WinUi, WinCard } {
     if !renaming {
-        if s.others.len() + 1 >= CHARACTERS { return s.write(PROBLEM, "No room for more characters.") }
+        if s.others.len() + 1 >= CHARACTERS { return s.say(NOTE_ERROR, "No room for more characters.") }
         // Create saves this window too, so what's wrong with it is said before a name is typed
         if !s.ready() { return }
     }
-    s.write(PROBLEM, "")
-    s.namer = [NameWin.open(s.f.p, s.f.h, renaming, if renaming { s.name.clone() } else { "" })]
+    s.hush()
+    let over = s.cover()
+    s.namer = [NameWin.open(s.f, over, renaming, if renaming { s.name.clone() } else { "" })]
+}
+
+priv fn Settings.ask_delete(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    if s.others.is_empty() { return }
+    s.hush()
+    let over = s.cover()
+    s.killer = [DeleteWin.open(s.f, over, s.name, s.pieces)]
+}
+
+/// A message for the delete window.
+priv fn Settings.delete_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    match s.killer[0].hear(m) {
+        .None => {}
+        .Keep => s.close_small(),
+        .Delete => {
+            s.close_small()
+            // what's on screen is saved first, as the key and league aren't only this character's. Half-typed fields don't stop it.
+            let tab = s.tab
+            if s.done(CharEdit.Delete) == SettingsAsk.Saved { return .Saved }
+            s.tab = tab
+            return .Delete
+        }
+    }
+    .Used
 }
 
 /// A message for the name window.
 priv fn Settings.name_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
     match s.namer[0].hear(m) {
         .None => {}
-        .Cancel => s.close_name(),
+        .Cancel => s.close_small(),
         .Ok(typed) => {
             let renaming = s.namer[0].renaming
             if renaming && typed == s.name {
-                s.close_name()
+                s.close_small()
                 return .Used
             }
             let taken = s.others.clone()
@@ -264,7 +607,7 @@ priv fn Settings.name_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, 
                 s.namer[0].wrong(wrong)
                 return .Used
             }
-            s.close_name()
+            s.close_small()
             if !renaming {
                 s.new_name = typed.clone()
                 return s.done(CharEdit.New)
@@ -275,29 +618,24 @@ priv fn Settings.name_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, 
                 if i < s.others.len() { all.push(s.others[i].clone()) }
             }
             s.show_character(all, s.on)
-            s.write(PROBLEM, "Renamed to $typed.")
+            s.say(NOTE_OK, renamed_words(typed))
             return .Renamed
         }
     }
     .Used
 }
 
-pub fn Settings.show_tab(mut s: Settings, n: u64) needs { WinUi, WinCard } {
+pub fn Settings.show_tab(mut s: Settings, n: u64) needs { Gdi, WinUi, WinCard } {
     s.tab = n
     // what's typed on another tab mustn't become the check button
-    if s.wait && n != 0 { s.stop_check_wait() }
-    s.f.show_page(n.to_i64(), s.child(TAB_BUTTON + n.to_i64().to_i32()))
-}
-
-/// Takes what each tab holds. The first thing that's wrong, with its tab shown, or "".
-priv fn Settings.read_tabs(mut s: Settings) -> str needs { WinUi, WinCard } {
-    let said: [(u64, str); 3] = [(0, s.keys_read()), (1, s.player_read()), (3, s.app_read())]
-    for x in said {
-        if x.1 == "" { continue }
-        s.show_tab(x.0)
-        return x.1.clone()
-    }
-    ""
+    if s.wait && n != PAGE_KEYS { s.stop_check_wait() }
+    let b = s.child(TAB_BUTTON + n.to_i64().to_i32())
+    // first, so the marker slides from the old tab
+    s.f.light(b)
+    s.f.show_page(n.to_i64(), b)
+    s.place_inline()
+    // Leveling up may have changed, and it dims the level keys
+    if n == PAGE_KEYS { s.key_rows() }
 }
 
 /// Each tab's own file hears the message first.
@@ -313,10 +651,10 @@ priv fn Settings.tabs_hear(mut s: Settings, m: Msg, builds: Builds) -> SettingsA
     }
     for i in 0..TABS.len() {
         let said = match i {
-            0 => s.keys_hear(m)
-            1 => s.player_hear(m)
-            2 => s.build_hear(m, builds)
-            5 => s.way_hear(m)
+            0 => s.player_hear(m)
+            1 => s.build_hear(m, builds)
+            3 => s.way_hear(m)
+            4 => s.keys_hear(m)
             _ => SettingsAsk.None
         }
         if said != SettingsAsk.None { return said }
@@ -331,18 +669,24 @@ pub fn Settings.show_character(mut s: Settings, names: Vec<str>, on: u64) needs 
     s.others = others
     s.on = on
     s.name = names[on].clone()
+    s.write(CAP_NAME, std.text.upper(s.name))
+    // the last character can't be deleted
+    let _ = WinCard.show(s.child(CHAR_DELETE), if s.others.is_empty() { 0 } else { 5 })
     let pick = s.child(CHAR_PICK)
     combo_clear(pick)
     for x in names { combo_add(pick, x) }
     combo_choose(pick, on)
 }
 
-/// Takes what's on screen. False, and says so, if something has to be fixed first.
-priv fn Settings.ready(mut s: Settings) -> bool needs { WinUi, WinCard } {
-    let p = s.problem()
-    if p == "" { p = s.read_tabs() }
-    s.write(PROBLEM, p)
-    p == ""
+/// Takes what's on screen. False, and says where, if something has to be fixed first.
+priv fn Settings.ready(mut s: Settings) -> bool needs { WinUi, WinCard, Gdi } {
+    if first_wrong(s.typed_all()) is .Some(w) {
+        s.stick(w)
+        return false
+    }
+    s.unstick()
+    s.take()
+    true
 }
 
 /// Saves what's on screen and closes, unless something has to be fixed first.
@@ -403,6 +747,7 @@ pub fn Settings.show_totals(mut s: Settings, now: Option<[f64; 4]>, kept: Option
         s.write(RES + i.to_i32(), boxes[i])
         s.shown[i] = fresh[i].clone()
     }
+    s.show_room()
     let d = std.time.civil_from_days(std.i64.div_floor(r.at, 86400))
     s.write(RES_SAID, "Entered ${d.day.to_u64()} ${std.time.month_short(d.month)} ${d.year}. Enter them again if your passives change. Gear you save or swap is worked in.")
 }
@@ -418,9 +763,9 @@ pub fn Settings.write(s: Settings, id: i32, text: str) needs { WinUi } {
     let _ = WinUi.redraw(s.child(id), 0, 1)
 }
 
-pub fn Settings.name_key(s: Settings) needs { WinUi } {
-    s.write(KEY_BUTTON, if s.wait { "Press a key or mouse button now..." } else if s.c.trigger == "" { "Click here, then press your button" } else { nice_trigger(s.c.trigger) })
-    s.write(PROBLEM, "")
+pub fn Settings.name_key(mut s: Settings) needs { Gdi, WinUi, WinCard } {
+    s.key_rows()
+    s.hush()
 }
 
 pub fn Settings.list_builds(mut s: Settings, b: Builds, pick: str) needs { WinUi, WinCard } {
@@ -437,91 +782,144 @@ pub fn Settings.list_builds(mut s: Settings, b: Builds, pick: str) needs { WinUi
 }
 
 /// The list of leagues came in, or it didn't and `names` is empty.
-pub fn Settings.leagues(mut s: Settings, names: Vec<str>) needs { WinUi, WinCard } {
+pub fn Settings.leagues(mut s: Settings, names: Vec<str>) needs { Gdi, WinUi, WinCard } {
     let h = s.child(LEAGUE)
     let now = window_words(h)
-    if names.is_empty() {
-        if !s.names.is_empty() { return }
-        if now == "" { let _ = WinUi.set_text(h, wide("Conquerors of Wraeclast")) }
-        return s.write(PROBLEM, "Couldn't load the league list from poe.ninja. Check your internet.")
+    // filling it in for you isn't a change of yours
+    let untouched = !s.base.is_empty() && s.base[0] == now
+    if names.is_empty() && !s.names.is_empty() { return }
+    let failed = !fill_league_box(h, !s.names.is_empty(), names)
+    if untouched { s.base[0] = window_words(h) }
+    if failed {
+        s.league_trouble(true)
+        return s.show_cues()
     }
     s.names = names.clone()
-    // the daily fetch can bring the list a second time
-    combo_clear(h)
-    for x in names { combo_add(h, x) }
-    let _ = WinUi.set_text(h, wide(if now != "" { now } else { names[0].clone() }))
+    s.league_trouble(false)
+    s.show_cues()
+    s.show_status()
 }
 
-/// What still has to be fixed before saving, or "".
-pub fn Settings.problem(mut s: Settings) -> str needs { WinUi, WinCard } {
+/// Puts what's on screen into `c`, `key`, `boot` and `res`. Only once `first_wrong` has nothing to say.
+priv fn Settings.take(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let league = trim_blanks(window_words(s.child(LEAGUE)))
-    let key = trim_blanks(window_words(s.child(SAGE)))
-    if s.c.trigger == "" { return s.wrong_on(0, "Choose a button first.") }
-    if league == "" || !league_ok(league) { return s.wrong_on(1, "Choose your league.") }
-    if key != "" && !key_ok(key) { return s.wrong_on(3, "That StashSage key doesn't look right. Paste it again.") }
-    // if the list couldn't be loaded, there's nothing to compare with
-    if !s.names.is_empty() {
-        let .Some(hit) = s.names.find({ x => std.text.lower(x) == std.text.lower(league) }) else { return s.wrong_on(1, "That league isn't on poe.ninja. Pick yours from the list.") }
-        league = hit.clone()
-    }
+    // spelled as the list spells it
+    if s.names.find({ x => std.text.lower(x) == std.text.lower(league) }) is .Some(hit) { league = hit.clone() }
     s.c.league = league
-    let hide = trim_blanks(window_words(s.child(HIDE)))
-    if !names_ok(hide) { return s.wrong_on(2, "That list of sellers is too long.") }
-    s.c.hide = hide
-    s.key = key
+    s.c.hide = trim_blanks(window_words(s.child(HIDE)))
+    s.key = trim_blanks(window_words(s.child(SAGE)))
     s.c.min = FLOORS[std.num.max(0, combo_at(s.child(FLOOR))).to_u64()]
     s.c.build = if combo_at(s.child(BUILD)) > 0 { window_words(s.child(BUILD)) } else { "" }
     s.c.focus = match combo_at(s.child(FOCUS)) { 1 => Focus.Damage, 2 => Focus.Defence, _ => Focus.Build }
     s.c.text_size = std.num.max(0, combo_at(s.child(SIZE))).to_u64()
     s.boot = WinUi.send(s.child(BOOT), 0xF0, 0, 0) == 1
-    let (wrong, edit) = read_res(s.shown, s.typed())
+    let (_, edit) = read_res(s.shown, s.typed())
     s.res = edit
-    if wrong != "" { s.show_tab(4) }
-    wrong
+    s.keys_read()
+    s.player_read()
+    s.app_read()
 }
 
-/// The tab the problem is on, shown before it's said.
-priv fn Settings.wrong_on(mut s: Settings, tab: u64, text: str) -> str needs { WinUi, WinCard } {
-    s.show_tab(tab)
-    text.clone()
-}
-
-pub fn Settings.caught(mut s: Settings, trigger: str) needs { WinUi } {
+pub fn Settings.caught(mut s: Settings, trigger: str) needs { Gdi, WinUi, WinCard } {
     s.c.trigger = trigger.clone()
     s.wait = false
     s.name_key()
+    s.changed()
+    s.say(NOTE_OK, "Check is now ${nice_trigger(trigger)}.")
+}
+
+/// What a message means while the check button is awaited.
+@derive(Eq, Show)
+enum Pressed { Cancel, Refused, Take(str) }
+
+/// `.None` if it isn't a key or a mouse button. `held`: Ctrl, Shift or Alt is down.
+pub fn button_pressed(what: u32, w: u64, held: bool) -> Option<Pressed> {
+    if what == 0x207 || what == 0x20B { return .Some(.Take(if what == 0x207 { "Mouse:M" } else if w >> 16 == 1 { "Mouse:1" } else { "Mouse:2" })) }
+    if what != 0x100 && what != 0x104 { return .None }
+    if w == 27 { return .Some(.Cancel) }
+    let name = key_name(w.to_i64())
+    if held || std.slice.any(BAD_KEYS, { k => k == w }) || name == "" { .Some(.Refused) } else { .Some(.Take("Key:$name")) }
+}
+
+/// Fills a league box from the list that came in. With none and none before, a league is put in and false comes back:
+/// say it couldn't be loaded.
+pub fn fill_league_box(h: u64, had: bool, names: Vec<str>) -> bool needs { WinUi, WinCard } {
+    let now = window_words(h)
+    if names.is_empty() {
+        if had { return true }
+        if now == "" { let _ = WinUi.set_text(h, wide("Conquerors of Wraeclast")) }
+        return false
+    }
+    // the daily fetch can bring the list a second time
+    combo_clear(h)
+    for x in names { combo_add(h, x) }
+    let _ = WinUi.set_text(h, wide(if now != "" { now.clone() } else { names[0].clone() }))
+    true
+}
+
+test "the awaited button is taken, refused or given up" {
+    assert button_pressed(0x20B, 1 << 16, false) == .Some(.Take("Mouse:1")) && button_pressed(0x207, 0, false) == .Some(.Take("Mouse:M"))
+    assert button_pressed(0x100, 116, false) == .Some(.Take("Key:F5")) && button_pressed(0x100, 27, false) == .Some(.Cancel)
+    assert button_pressed(0x100, 67, false) == .Some(.Refused) && button_pressed(0x100, 116, true) == .Some(.Refused)
+    assert button_pressed(0x201, 0, false) == .None
 }
 
 /// Waiting for the button that will check items. True if this message was about that.
-priv fn Settings.catch_button(mut s: Settings, m: Msg) -> bool needs { WinUi, WinCard } {
-    if m.what == 0x207 || m.what == 0x20B {
-        s.caught(if m.what == 0x207 { "Mouse:M" } else if m.w >> 16 == 1 { "Mouse:1" } else { "Mouse:2" })
-        return true
-    }
-    if m.what != 0x100 && m.what != 0x104 { return false }
-    if m.w == 27 {
-        s.wait = false
-        s.name_key()
-        return true
-    }
+priv fn Settings.catch_button(mut s: Settings, m: Msg) -> bool needs { Gdi, WinUi, WinCard } {
     let held = [16i32, 17, 18].any({ k => WinCard.button(k) < 0 })
-    let name = key_name(m.w.to_i64())
-    if held || std.slice.any(BAD_KEYS, { k => k == m.w }) || name == "" { s.write(PROBLEM, "Use a single key, without Ctrl, Shift or Alt.") } else { s.caught("Key:$name") }
+    let .Some(pressed) = button_pressed(m.what, m.w, held) else { return false }
+    match pressed {
+        .Cancel => {
+            s.wait = false
+            s.name_key()
+        }
+        .Refused => s.say(NOTE_ERROR, "Use a single key, without Ctrl, Shift or Alt."),
+        .Take(trigger) => s.caught(trigger),
+    }
     true
 }
 
 /// Takes a message meant for this window.
 pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> SettingsAsk needs { Gdi, WinUi, WinCard, WinFiles, std.sys.Fs } {
     if !s.namer.is_empty() && (m.window == s.namer[0].f.h || WinUi.root(m.window, 2) == s.namer[0].f.h) { return s.name_hear(m) }
+    if !s.killer.is_empty() && (m.window == s.killer[0].f.h || WinUi.root(m.window, 2) == s.killer[0].f.h) { return s.delete_hear(m) }
     if WinUi.root(m.window, 2) != s.f.h { return .None }
     if s.wait && s.catch_button(m) { return .Used }
-    if s.level_wait != 0 && s.catch_level(m) { return .Used }
-    if s.hold_pick(m) { return .Used }
-    if m.window != s.f.h { return .None }
-    if m.what == UI_CLOSE {
-        s.close()
-        return .Closed
+    if s.level_wait != 0 && s.catch_level(m) {
+        s.changed()
+        return .Used
     }
+    if s.hold_pick(m) { return .Used }
+    if s.level_arrows(m) { return .Used }
+    if m.what == 0x100 {
+        match key_combo(m.w, WinCard.button(17) < 0, WinCard.button(16) < 0) {
+            .Save => return s.done(CharEdit.Keep),
+            .NextTab => return s.go_round(false),
+            .LastTab => return s.go_round(true),
+            .None => {}
+        }
+    }
+    if m.window != s.f.h { return .None }
+    if m.what == 0x113 && m.w == STATUS_TICK {
+        let _ = WinCard.stop_timer(s.f.h, STATUS_TICK)
+        if s.said is .Some(x) && x.0 == NOTE_OK { s.hush() }
+        return .Used
+    }
+    if m.what == UI_CLOSE { return s.leave() }
+    let said = s.command(m, mut builds, t)
+    // the window is still there after these two, and what's in it may have changed
+    if (said == SettingsAsk.None || said == SettingsAsk.Used) && (m.what == UI_COMMAND || m.what == UI_LIST) { s.changed() }
+    said
+}
+
+priv fn Settings.go_round(mut s: Settings, back: bool) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
+    let n = next_tab(s.tab, TABS.len(), back)
+    s.show_tab(n)
+    let _ = WinUi.focus(s.child(TAB_BUTTON + n.to_i64().to_i32()))
+    .Used
+}
+
+priv fn Settings.command(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> SettingsAsk needs { Gdi, WinUi, WinCard, WinFiles, std.sys.Fs } {
     let said = s.tabs_hear(m, builds)
     if said != SettingsAsk.None { return said }
     if m.what != UI_COMMAND { return .None }
@@ -532,8 +930,9 @@ pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> 
     if what == CHAR_PICK && m.w >> 16 == 10 { combo_choose(s.child(CHAR_PICK), s.on) }
     if what >= ID_COMBO || m.w >> 16 != 0 { return .None }
     match what {
+        // the waiting row's button says Cancel
         100 => {
-            s.wait = true
+            s.wait = !s.wait
             s.name_key()
         }
         101 => s.import(mut builds, t),
@@ -541,18 +940,20 @@ pub fn Settings.hear(mut s: Settings, m: Msg, mut builds: Builds, t: Tables) -> 
         // Enter saves too: Windows calls that button 1
         102 | 1 => return s.done(CharEdit.Keep),
         103 => s.ask_name(false),
-        // what's on screen is saved first, as the key and league aren't only this character's. Half-typed fields don't stop it.
-        104 => {
-            if s.others.is_empty() { s.write(PROBLEM, "You need at least one character.") }
-            // Yes and No, with No chosen
-            else if WinUi.ask(s.f.h, wide("Are you sure?\nDelete ${s.name}"), wide("PoE2 Sell Check"), 0x134) == 6 {
-                let tab = s.tab
-                if s.done(CharEdit.Delete) == SettingsAsk.Saved { return .Saved }
-                s.tab = tab
-                return .Delete
-            }
+        104 => s.ask_delete(),
+        162 => s.flip_key(),
+        163 => {
+            s.league_trouble(false)
+            s.show_cues()
+            return .Leagues
         }
         105 => s.ask_name(true),
+        106 => return s.leave(),
+        107 => s.stay(),
+        108 => {
+            s.close()
+            return .Closed
+        }
         _ => {}
     }
     .None
@@ -562,10 +963,10 @@ priv fn Settings.import(mut s: Settings, mut b: Builds, t: Tables) needs { WinUi
     let files = pick_files(s.f.h)
     if files.is_empty() { return }
     let (got, problem) = b.import_files(t, files)
-    s.write(PROBLEM, problem)
+    if problem != "" { s.say(NOTE_ERROR, problem) } else { s.hush() }
     if got.is_empty() { return }
     s.list_builds(b, got[0].name)
-    if problem == "" && got.len() > 1 { s.write(PROBLEM, "${got.len()} builds imported. Pick the one you're on from the list.") }
+    if problem == "" && got.len() > 1 { s.say(NOTE_OK, "${got.len()} builds imported. Pick the one you're on from the list.") }
 }
 
 /// Asks for build files. Empty if none were picked.
@@ -642,4 +1043,92 @@ test "typed resistances are read, and only what changed is saved" {
 test "keys that would change the character open the list instead, and Tab, Enter, Esc and F4 are left alone" {
     for key in [38u64, 40, 33, 36, 77, 49, 97, 188] { assert opens_list(key) }
     for key in [9u64, 13, 27, 16, 17, 18, 115] { assert !opens_list(key) }
+}
+
+priv fn stops_at(t: Typed) -> (u64, i32) { if first_wrong(t) is .Some(w) { (w.tab, w.id) } else { (99, 0) } }
+
+test "Save stops at the first problem, on the tab it is on" {
+    let ok = Typed { trigger: "Mouse:1", league: "Test League" }
+    assert first_wrong(ok) == .None
+    assert stops_at(Typed { league: "Test League" }) == (PAGE_KEYS, KEY_BUTTON)
+    assert stops_at(Typed { trigger: "Mouse:1" }) == (PAGE_APP, LEAGUE)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Nope", names: ["Test League"] }) == (PAGE_APP, LEAGUE)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "test league", names: ["Test League"] }) == (99, 0)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Test League", key: "a b" }) == (PAGE_APP, SAGE)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Test League", level: "999" }) == (PAGE_PLAYER, PLAYER_LEVEL)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Test League", class: "Wizard" }) == (PAGE_PLAYER, PLAYER_CLASS)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Test League", res: ["75", "x", "40", "0", "75", "75", "75", "75"] }) == (PAGE_RESIST, RES + 1)
+    assert stops_at(Typed { trigger: "Mouse:1", league: "Test League", level_down: "Ctrl+WheelUp" }) == (PAGE_KEYS, LEVEL_DOWN)
+    assert fix_words(Blocked { tab: PAGE_PLAYER, id: 0, what: "level", text: "" }) == "Fix the level on the Player tab first."
+}
+
+test "the resistance box that's wrong is the one pointed at" {
+    assert res_box(["75", "40", "0", "0", "95", "75", "75", "75"]) == 4
+    assert res_box(["75", "", "0", "0", "75", "75", "75", "75"]) == 1
+    assert res_box(["", "", "", "", "80", "75", "75", "75"]) == 0
+    assert res_wrong(["x", "40", "0", "0", "95", "75", "75", "75"]) == [0, 4] && res_wrong(["75", "", "0", "", "75", "75", "75", "75"]) == [1, 3]
+}
+
+test "the status line says the message, else unsaved, else the version" {
+    assert status_line(.Some((NOTE_ERROR, "no")), true) == (NOTE_ERROR, "no")
+    assert status_line(.None, true) == (NOTE_UNSAVED, "Unsaved changes")
+    assert status_line(.None, false) == (NOTE_IDLE, "Sell Check $VERSION")
+}
+
+test "what happened to the characters is said in plain words" {
+    assert switched_words("Main", "Witch") == "Saved Main. Now editing Witch." && created_words("Witch") == "Created Witch. Set its class and level."
+    assert deleted_words("Main", "Witch") == "Deleted Main. Now editing Witch." && renamed_words("Witch") == "Renamed to Witch."
+}
+
+test "Ctrl+S saves and Ctrl+Tab changes tabs, and without Ctrl the keys are left alone" {
+    assert key_combo(83, true, false) == .Save && key_combo(9, true, false) == .NextTab && key_combo(9, true, true) == .LastTab
+    assert key_combo(83, false, false) == .None && key_combo(9, false, true) == .None && key_combo(65, true, false) == .None
+}
+
+test "Settings opens on Player, asks before dropping changes, and leads Save back to the problem" {
+    provide { std.sys.Host } {
+        // needs the pictures, which only the project folder has
+        if !(std.sys.Fs.exists("../art/baked/raven_100.png") ?? false) { return }
+        provide { std.Unsafe } {
+            provide { Gdi, WinUi, WinCard } {
+                let p = Paint.new("..", 1.0)
+                // nobody has picked a button yet: the Keys tab, waiting for one
+                let fresh = Settings.open(p, Config {}, "", Builds { file: "" }, false, 0)
+                assert fresh.tab == PAGE_KEYS && fresh.wait
+                fresh.close()
+                let s = Settings.open(p, Config { trigger: "Mouse:1", league: "Test League", level: 5 }, "", Builds { file: "" }, false, 0)
+                assert s.tab == PAGE_PLAYER && s.told == .Some((NOTE_IDLE, "Sell Check $VERSION"))
+                // the list of leagues arriving changes nothing of yours
+                s.leagues(["Test League", "Other"])
+                assert !s.dirty()
+                s.write(PLAYER_LEVEL, "999")
+                s.changed()
+                // said at once, right under the field
+                assert window_words(s.child(PLAYER_LEVEL_SAID)) == "Your level is a number from 1 to 100."
+                assert s.told == .Some((NOTE_UNSAVED, "Unsaved changes"))
+                s.show_tab(PAGE_APP)
+                assert s.done(CharEdit.Keep) == SettingsAsk.None
+                assert s.tab == PAGE_PLAYER && s.told == .Some((NOTE_ERROR, "Fix the level on the Player tab first."))
+                assert WinUi.focused() == s.child(PLAYER_LEVEL) || WinUi.focused() == 0
+                assert window_words(s.child(INLINE)) == ""
+                assert s.leave() == SettingsAsk.Used && s.asking && s.told == .Some((NOTE_INFO, CLOSE_ASK))
+                // Esc again keeps editing
+                assert s.leave() == SettingsAsk.Used && !s.asking
+                s.write(PLAYER_LEVEL, "9")
+                s.changed()
+                assert s.stuck.is_none() && s.told == .Some((NOTE_UNSAVED, "Unsaved changes"))
+                s.write(PLAYER_LEVEL, "5")
+                s.changed()
+                // the delete window, and back out of it
+                s.show_character(["Main", "Witch"], 0)
+                s.ask_delete()
+                assert s.killer.len() == 1 && s.dark.len() == 1
+                let esc = Msg.none()
+                esc.window = s.killer[0].f.h
+                esc.what = UI_CLOSE
+                assert s.delete_hear(esc) == SettingsAsk.Used && s.killer.is_empty() && s.dark.is_empty()
+                assert s.leave() == SettingsAsk.Closed
+            }
+        }
+    }
 }

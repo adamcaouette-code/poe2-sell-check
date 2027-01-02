@@ -1,59 +1,124 @@
-/// Settings, the Keybindings tab: every key the app listens to.
+/// Settings, the Keys tab: every key the app listens to, a row each.
 /// Its own controls have ids 120 to 129, 620 to 629 and 720 to 729.
 namespace sellcheck
 
 const LEVEL_UP: i32 = 120
 const LEVEL_DOWN: i32 = 121
 const LEVEL_RESET: i32 = 122
-/// The four keys that follow the check button.
+/// The seven rows, drawn.
 const KEY_ROWS: i32 = 620
+const KEY_CAPTION: i32 = 720
+const KEY_HELP: i32 = 721
 /// A timer of this window: the check button's new name isn't told to the tabs.
 const KEY_TICK: u64 = 120
+const KEY_ACTIONS: [str; 7] = ["Check an item", "Compare with your gear", "Save as worn", "Open the listings", "Price lookup", "Level up", "Level down"]
+const KEY_IDLE_HELP: str = "Pick a check button the game doesn't use, like a mouse side button. The four keys under it follow it."
+const KEY_LEVEL_HELP: str = "Level keys work while Leveling up is ticked on the Player tab."
+const KEY_WAIT: str = "Press a key or mouse button now…"
+const LEVEL_WAIT: str = "Press keys or scroll now…"
+
+/// A part of a row's words, or a key's name in a box.
+@derive(Eq, Show)
+enum Said { Words(str), Key(str) }
+
+/// The keys and words of row `i`, in order. `trigger` is the check button as saved.
+fn key_said(i: u64, trigger: str, up: str, down: str) -> Vec<Said> {
+    let k = if trigger == "" { "the check button" } else { nice_trigger(trigger) }
+    if i == 0 { return if trigger == "" { [Said.Words("Not set")] } else { [Said.Key(k)] } }
+    if i == 1 { return [Said.Key("Ctrl"), Said.Words("+"), Said.Key(k)] }
+    if i == 2 { return [Said.Words("Hold"), Said.Key("Ctrl"), Said.Words("+"), Said.Key(k), Said.Words("for 2 seconds")] }
+    if i == 3 { return [Said.Key(k), Said.Words("again on the same item")] }
+    if i == 4 { return [Said.Key(k), Said.Words("twice, with no item under the mouse")] }
+    let b = Bind.read(if i == 5 { up.clone() } else { down.clone() }) ?? { return [Said.Words("none")] }
+    let parts = b.nice().split(" + ")
+    let out: Vec<Said> = []
+    for n in 0..parts.len() {
+        if n > 0 { out.push(Said.Words("+")) }
+        out.push(Said.Key("${std.text.upper(parts[n][..1])}${parts[n][1..]}"))
+    }
+    out
+}
+
+/// A row as a screen reader says it.
+fn key_sentence(said: Vec<Said>) -> str {
+    std.text.join([match x { .Words(w) => w.clone(), .Key(k) => k.clone() } for x in said], " ")
+}
+
+/// Which help goes under the table.
+priv fn key_help(waiting: bool, leveling: bool) -> str { if waiting { "cancels. A check button is a single key, without Ctrl, Shift or Alt." } else if !leveling { KEY_LEVEL_HELP } else { KEY_IDLE_HELP } }
 
 pub fn Settings.keys_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let (f, p) = (s.f.clone(), s.f.p.clone())
-    // wider than this and the button art leaves a hole in its frame
-    let (x, w) = (TAB_L + 260.0, TAB_W)
-    let names = ["Check an item", "Compare with your gear", "Save as worn", "Open the listings", "Price lookup", "Level up", "Level down"]
-    let tops: [f64; 7] = [0.0, 42.0, 76.0, 110.0, 144.0, 186.0, 228.0]
-    for i in 0..7 { f.words(names[i], TAB_L, TAB_TOP + tops[i] + 6.0, 250.0, false) }
-    let _ = f.button("", KEY_BUTTON, p.at(x, TAB_TOP, w, 36.0))
-    for i in 0..4 { let _ = f.say("", KEY_ROWS + i.to_i64().to_i32(), p.at(x, TAB_TOP + tops[i + 1] + 6.0, TAB_ALL - 260.0, 23.0), false) }
-    let _ = f.button("", LEVEL_UP, p.at(x, TAB_TOP + tops[5], w, 36.0))
-    let _ = f.button("", LEVEL_DOWN, p.at(x, TAB_TOP + tops[6], w, 36.0))
-    let _ = f.button("Reset level keys", LEVEL_RESET, p.at(x, TAB_TOP + 272.0, 170.0, 32.0))
-    f.words("Click a button to change its key. Pick a check button the game doesn't use, like a mouse side button.", TAB_L, TAB_TOP + 322.0, TAB_ALL, true)
-    f.words("Level keys work only in the game, while Leveling up is ticked.", TAB_L, TAB_TOP + 345.0, TAB_ALL, true)
-    s.key_rows()
-}
-
-/// Names the keys as they are now.
-priv fn Settings.key_rows(s: Settings) needs { WinUi } {
-    let k = if s.c.trigger == "" { "the check button" } else { nice_trigger(s.c.trigger) }
-    let said = ["Ctrl + $k", "Hold Ctrl + $k for 2 seconds", "$k again on the same item", "$k twice, with no item under the mouse"]
-    for i in 0..4 { s.write(KEY_ROWS + i.to_i64().to_i32(), said[i]) }
-    for x in [(LEVEL_UP, 1u64, s.c.level_up.clone()), (LEVEL_DOWN, 2u64, s.c.level_down.clone())] {
-        let now = match Bind.read(x.2) { .Some(b) => b.nice(), .None => "none" }
-        s.write(x.0, if s.level_wait == x.1 { "Press keys or scroll now..." } else { now })
+    let _ = f.caption("CHECKING ITEMS", KEY_CAPTION, p.at(TAB_L, TAB_TOP, TAB_ALL, 16.0), true)
+    // before the rows, so they lie on top of them
+    for x in [(KEY_BUTTON, 0u64), (LEVEL_UP, 5), (LEVEL_DOWN, 6)] {
+        let _ = f.button("Change", x.0, p.at(726.0, 197.0 + x.1.to_f64() * 44.0, 108.0, 30.0))
+        f.weigh(x.0, CHANGE)
+        f.lies_on(x.0, KEY_ROWS + x.1.to_i64().to_i32())
     }
+    for i in 0..7u64 { let _ = f.bits_line(KEY_ROWS + i.to_i64().to_i32(), p.at(TAB_L, 190.0 + i.to_f64() * 44.0, TAB_ALL, 44.0)) }
+    let _ = f.bits_line(KEY_HELP, p.at(TAB_L, 505.0, 690.0, 26.0))
+    let _ = f.quiet("Reset level keys", LEVEL_RESET, p.px(TAB_L + TAB_ALL), p.px(508.0), true, false)
 }
 
-pub fn Settings.stop_check_wait(mut s: Settings) needs { WinUi } {
+priv fn row_button(i: u64) -> i32 { if i == 0 { KEY_BUTTON } else if i == 5 { LEVEL_UP } else if i == 6 { LEVEL_DOWN } else { 0 } }
+
+/// Names the keys as they are now, and shows which row is waiting.
+pub fn Settings.key_rows(s: Settings) needs { Gdi, WinUi, WinCard } {
+    let leveling = s.ticked()
+    for i in 0..7u64 {
+        let id = KEY_ROWS + i.to_i64().to_i32()
+        let button = row_button(i)
+        let waiting = (i == 0 && s.wait) || (i == 5 && s.level_wait == 1) || (i == 6 && s.level_wait == 2)
+        let dim = i >= 5 && !leveling
+        let ink = if dim { IDLE_GREY } else { FG }
+        let bits: Vec<Bit> = [Bit.At(7.0), Bit.Words(KEY_ACTIONS[i], ink, FONT_LABEL), Bit.At(232.0)]
+        let said = key_said(i, s.c.trigger, s.c.level_up, s.c.level_down)
+        let now = key_sentence(said)
+        if waiting {
+            let prompt = if i == 0 { KEY_WAIT } else { LEVEL_WAIT }
+            bits.push(Bit.Words(prompt, GOLD, FONT_LABEL))
+            bits.push(Bit.Bar(GOLD))
+        } else {
+            for x in said {
+                match x {
+                    .Words(w) => bits.push(Bit.Words(w.clone(), if dim { IDLE_GREY } else { DIM }, FONT_HELP)),
+                    .Key(k) => bits.push(Bit.Cap(k.clone(), ink)),
+                }
+            }
+        }
+        bits.push(Bit.Under(HAIRLINE))
+        s.f.backed(id, if waiting { ROW_WAIT } else { BG })
+        s.f.write_bits(id, "${KEY_ACTIONS[i]}: ${if waiting { if i == 0 { KEY_WAIT } else { LEVEL_WAIT } } else { now.clone() }}", bits)
+        if button != 0 { s.write(button, if waiting { "Cancel" } else { "Change, ${KEY_ACTIONS[i]}, now $now" }) }
+        s.f.pulse(id, if button != 0 { [button] } else { [] }, waiting)
+    }
+    let waiting = s.wait || s.level_wait != 0
+    let warning = if waiting { "" } else { trigger_warning(s.c.trigger) }
+    let help = if warning != "" { warning.clone() } else { key_help(waiting, leveling) }
+    let bits: Vec<Bit> = []
+    if waiting { bits.push(Bit.Cap("Esc", FG)) }
+    bits.push(Bit.Words(help.clone(), if warning != "" { CARE } else { DIM }, FONT_HELP))
+    s.f.write_bits(KEY_HELP, if waiting { "Esc $help" } else { help.clone() }, bits)
+    let fresh = Config {}
+    s.f.fit_right(LEVEL_RESET, s.f.p.px(TAB_L + TAB_ALL), s.f.p.px(508.0), s.c.level_up != fresh.level_up || s.c.level_down != fresh.level_down)
+}
+
+pub fn Settings.stop_check_wait(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     s.wait = false
     s.name_key()
 }
 
-priv fn Settings.stop_level_wait(mut s: Settings) needs { WinUi } {
+priv fn Settings.stop_level_wait(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     s.level_wait = 0
     s.key_rows()
-    s.write(PROBLEM, "")
+    s.hush()
 }
 
-/// Takes what this tab holds into `s.c`. What's wrong with it, or "".
-pub fn Settings.keys_read(mut s: Settings) -> str needs { WinUi } {
+/// This tab's keys are in `s.c` already. Gives up any wait.
+pub fn Settings.keys_read(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     s.level_wait = 0
     s.key_rows()
-    keys_clash(s.c.trigger, s.c.level_up, s.c.level_down)
 }
 
 /// A message for this window, before anything else looks at it. `.None` to let it go on.
@@ -79,17 +144,21 @@ pub fn Settings.keys_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, W
     }
     if what != LEVEL_UP && what != LEVEL_DOWN { return .None }
     if s.wait { s.stop_check_wait() }
-    s.level_wait = if what == LEVEL_UP { 1 } else { 2 }
+    let side: u64 = if what == LEVEL_UP { 1 } else { 2 }
+    // the waiting row's button says Cancel
+    s.level_wait = if s.level_wait == side { 0 } else { side }
     s.key_rows()
-    s.write(PROBLEM, "")
+    s.hush()
     .Used
 }
 
 /// A message while `level_wait` is set: the key or the turn of the wheel that will change your level. True if it was about that.
 /// It comes here before anything else, as the keyboard is with the button that was clicked.
-pub fn Settings.catch_level(mut s: Settings, m: Msg) -> bool needs { WinUi, WinCard } {
+pub fn Settings.catch_level(mut s: Settings, m: Msg) -> bool needs { Gdi, WinUi, WinCard } {
     if m.what != 0x100 && m.what != 0x104 && m.what != 0x20A {
-        // a click anywhere, on a button or not, gives up the wait
+        // a click anywhere, on a button or not, gives up the wait. The waiting row's own button does that itself.
+        let own = if s.level_wait == 1 { LEVEL_UP } else { LEVEL_DOWN }
+        if m.window == s.child(own) || (m.what == UI_COMMAND && m.w == own.to_u64()) { return false }
         if m.what == 0x201 || m.what == 0x204 || m.what == 0x207 || m.what == 0xA1 || (m.what == UI_COMMAND && m.w >> 16 == 0) { s.stop_level_wait() }
         return false
     }
@@ -98,11 +167,26 @@ pub fn Settings.catch_level(mut s: Settings, m: Msg) -> bool needs { WinUi, WinC
     match level_heard(m.what, m.w, mods, s.level_wait, s.c.trigger, s.c.level_up, s.c.level_down) {
         .Wait => {}
         .Cancel => s.stop_level_wait(),
-        .No(why) => s.write(PROBLEM, why),
+        .No(why) => s.say(NOTE_ERROR, why),
         .Take(b) => {
-            if s.level_wait == 1 { s.c.level_up = b.text() } else { s.c.level_down = b.text() }
+            let side = s.level_wait
+            if side == 1 { s.c.level_up = b.text() } else { s.c.level_down = b.text() }
             s.stop_level_wait()
+            s.say(NOTE_OK, "${KEY_ACTIONS[side + 4]} is now ${b.nice()}.")
         }
     }
     true
+}
+
+test "each row names its keys, and the button's words carry the whole of it" {
+    assert key_said(0, "", "", "") == [Said.Words("Not set")]
+    assert key_said(1, "Mouse:1", "", "") == [Said.Key("Ctrl"), Said.Words("+"), Said.Key(nice_trigger("Mouse:1"))]
+    assert key_sentence(key_said(2, "Mouse:1", "", "")) == "Hold Ctrl + ${nice_trigger("Mouse:1")} for 2 seconds"
+    assert key_said(3, "", "", "")[0] == Said.Key("the check button")
+    assert key_said(5, "Mouse:1", "Ctrl+WheelUp", "") == [Said.Key("Ctrl"), Said.Words("+"), Said.Key("Scroll up")]
+}
+
+test "the help under the keys says what's going on" {
+    assert key_help(true, false).starts_with("cancels.")
+    assert key_help(false, false) == KEY_LEVEL_HELP && key_help(false, true) == KEY_IDLE_HELP
 }

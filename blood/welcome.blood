@@ -1,0 +1,239 @@
+/// The small windows around the card: the welcome on a first run, "How to use", and the one that says what couldn't be
+/// done.
+namespace sellcheck
+
+const WELCOME_KEY: i32 = 100
+const WELCOME_START: i32 = 101
+const WELCOME_RETRY: i32 = 102
+const WELCOME_LEAGUE: i32 = 300
+const WELCOME_CUE: i32 = 760
+const WELCOME_KEY_SAID: i32 = 801
+const WELCOME_LEAGUE_SAID: i32 = 802
+const WELCOME_START_SAID: i32 = 803
+
+/// Asks for the two things the app can't work without: the check button and the league.
+pub struct Welcome {
+    pub f: Frame
+    trigger: str
+    waiting: bool = false
+    /// The leagues there are, or none if they couldn't be loaded.
+    names: Vec<str> = []
+    failed: bool = false
+}
+
+@derive(Eq, Show)
+pub enum WelcomeSaid {
+    None
+    /// The message is dealt with.
+    Used
+    /// The league list is asked for again.
+    Leagues
+    /// The check button and the league.
+    Start(str, str)
+    Closed
+}
+
+pub fn Welcome.open(p: Paint, trigger: str, league: str, icon: u64, animate: bool) -> Welcome needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, .Small, "Welcome", 480.0, 308.0, false, 480.0, 308.0, icon)
+    f.motion(animate)
+    let _ = f.label("1 · Your check button", 24.0, 60.0, 432.0)
+    let _ = f.button("", WELCOME_KEY, p.at(24.0, 84.0, 432.0, 36.0))
+    // drawn as a field to click, lit while it waits
+    f.weigh(WELCOME_KEY, SEGMENT)
+    let _ = f.note(WELCOME_KEY_SAID, p.at(24.0, 124.0, 432.0, 18.0))
+    let _ = f.label("2 · Your league", 24.0, 150.0, 300.0)
+    let _ = f.quiet("Try again", WELCOME_RETRY, p.px(456.0), p.px(150.0), true, false)
+    // before the list, so it lies on top of it
+    let _ = f.bits_line(WELCOME_CUE, p.at(34.0, 182.0, 388.0, 18.0))
+    f.write_bits(WELCOME_CUE, LEAGUE_LOADING, [Bit.Words(LEAGUE_LOADING, IDLE_GREY, FONT_HELP)])
+    f.backed(WELCOME_CUE, FIELD)
+    let list = f.combo(WELCOME_LEAGUE, p.at(24.0, 174.0, 432.0, 34.0), true)
+    let _ = WinUi.set_text(list, wide(league))
+    let _ = f.note(WELCOME_LEAGUE_SAID, p.at(24.0, 212.0, 432.0, 18.0))
+    let _ = f.note(WELCOME_START_SAID, p.at(24.0, 236.0, 432.0, 18.0))
+    let _ = f.button("Start", WELCOME_START, p.at(346.0, 260.0, 110.0, 36.0))
+    f.weigh(WELCOME_START, PRIMARY)
+    let w = Welcome { f, trigger: trigger.clone() }
+    w.trouble(false)
+    w.wait_for_button(trigger == "")
+    w.f.fade_in()
+    w.f.show()
+    let _ = WinUi.focus(WinUi.child(w.f.h, WELCOME_KEY))
+    w
+}
+
+/// The field's words: the button's name, or the wait for one. Under it, a warning if the game has a use for that key.
+fn Welcome.wait_for_button(mut w: Welcome, on: bool) needs { WinUi, WinCard } {
+    w.waiting = on
+    let b = WinUi.child(w.f.h, WELCOME_KEY)
+    let words = if on { KEY_WAIT } else if w.trigger == "" { "Click here, then press your button" } else { nice_trigger(w.trigger) }
+    let _ = WinUi.set_text(b, wide(words))
+    w.f.choose([WELCOME_KEY], if on { WELCOME_KEY } else { 0 })
+    let _ = WinUi.redraw(b, 0, 1)
+    w.f.tell(WELCOME_KEY_SAID, NOTE_INFO, if on { "" } else { trigger_warning(w.trigger) })
+}
+
+priv fn Welcome.cue(w: Welcome) needs { WinUi, WinCard } {
+    let on = window_words(WinUi.child(w.f.h, WELCOME_LEAGUE)) == "" && w.names.is_empty() && !w.failed
+    size_to(WinUi.child(w.f.h, WELCOME_CUE), w.f.p.at(34.0, 182.0, 388.0, 18.0), on)
+}
+
+/// The league list couldn't be loaded: said under the field, with a way to ask again.
+priv fn Welcome.trouble(mut w: Welcome, failed: bool) needs { Gdi, WinUi, WinCard } {
+    w.failed = failed
+    w.f.tell(WELCOME_LEAGUE_SAID, NOTE_ERROR, if failed { NO_LEAGUES } else { "" })
+    w.f.fit_right(WELCOME_RETRY, w.f.p.px(456.0), w.f.p.px(150.0), failed)
+    w.cue()
+}
+
+/// The list of leagues came in, or it didn't and `names` is empty.
+pub fn Welcome.leagues(mut w: Welcome, names: Vec<str>) needs { Gdi, WinUi, WinCard } {
+    if names.is_empty() && !w.names.is_empty() { return }
+    if !fill_league_box(WinUi.child(w.f.h, WELCOME_LEAGUE), !w.names.is_empty(), names) { return w.trouble(true) }
+    w.names = names.clone()
+    w.trouble(false)
+}
+
+/// The two answers, or why they can't be used yet. The rules are Settings' own.
+priv fn welcome_answers(trigger: str, typed: str, names: Vec<str>) -> (str, str) {
+    let league = trim_blanks(typed)
+    let c = Config {}
+    let wrong = first_wrong(Typed { trigger: trigger.clone(), league: league.clone(), names: names.clone(), level_up: c.level_up.clone(), level_down: c.level_down.clone() })
+    // spelled as the list spells it
+    if names.find({ x => std.text.lower(x) == std.text.lower(league) }) is .Some(hit) { league = hit.clone() }
+    (if wrong is .Some(b) { b.text.clone() } else { "" }, league)
+}
+
+pub fn Welcome.hear(mut w: Welcome, m: Msg) -> WelcomeSaid needs { Gdi, WinUi, WinCard } {
+    if w.waiting && WinUi.root(m.window, 2) == w.f.h {
+        let held = [16i32, 17, 18].any({ k => WinCard.button(k) < 0 })
+        if button_pressed(m.what, m.w, held) is .Some(pressed) {
+            match pressed {
+                .Cancel => w.wait_for_button(false),
+                .Refused => w.f.tell(WELCOME_KEY_SAID, NOTE_ERROR, "Use a single key, without Ctrl, Shift or Alt."),
+                .Take(trigger) => {
+                    w.trigger = trigger.clone()
+                    w.wait_for_button(false)
+                    w.f.tell(WELCOME_START_SAID, NOTE_ERROR, "")
+                }
+            }
+            return .Used
+        }
+    }
+    if m.window != w.f.h { return .None }
+    if m.what == UI_CLOSE {
+        w.f.close()
+        return .Closed
+    }
+    if m.what != UI_COMMAND { return .None }
+    let (what, how) = ((m.w & 65535).to_i32(), m.w >> 16)
+    if what == WELCOME_LEAGUE {
+        // typed in or picked
+        w.cue()
+        w.f.tell(WELCOME_START_SAID, NOTE_ERROR, "")
+        return .Used
+    }
+    if how != 0 { return .None }
+    if what == WELCOME_KEY {
+        w.wait_for_button(!w.waiting)
+        return .Used
+    }
+    if what == WELCOME_RETRY {
+        w.trouble(false)
+        return .Leagues
+    }
+    // Enter is button 1
+    if what == WELCOME_START || what == 1 {
+        let (wrong, league) = welcome_answers(w.trigger, window_words(WinUi.child(w.f.h, WELCOME_LEAGUE)), w.names)
+        if wrong != "" {
+            w.f.tell(WELCOME_START_SAID, NOTE_ERROR, wrong)
+            return .Used
+        }
+        w.f.close()
+        return .Start(w.trigger.clone(), league)
+    }
+    .None
+}
+
+const HOWTO_CLOSE: i32 = 100
+
+/// The five things one button does: what each is called, and what to press.
+priv fn crib(trigger: str) -> Vec<(str, Vec<Said>)> {
+    [("Check", key_said(0, trigger, "", "")), ("Listings", key_said(3, trigger, "", "")), ("Compare", key_said(1, trigger, "", "")),
+        ("Save as worn", key_said(2, trigger, "", "")), ("Look up a price", key_said(4, trigger, "", ""))]
+}
+
+pub struct HowTo { pub f: Frame }
+
+pub fn HowTo.open(p: Paint, trigger: str, icon: u64, animate: bool) -> HowTo needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, .Small, "How to use", 600.0, 336.0, false, 600.0, 336.0, icon)
+    f.motion(animate)
+    let rows = crib(trigger)
+    for i in 0..rows.len() {
+        let id = 620 + i.to_i64().to_i32()
+        let _ = f.bits_line(id, p.at(24.0, 58.0 + i.to_f64() * 40.0, 552.0, 40.0))
+        let bits: Vec<Bit> = [Bit.Words(rows[i].0.clone(), FG, FONT_LABEL), Bit.At(140.0)]
+        for x in rows[i].1.clone() {
+            match x {
+                .Words(w) => bits.push(Bit.Words(w.clone(), DIM, FONT_HELP)),
+                .Key(k) => bits.push(Bit.Cap(k.clone(), FG)),
+            }
+        }
+        bits.push(Bit.Under(HAIRLINE))
+        f.write_bits(id, "${rows[i].0}: ${key_sentence(rows[i].1)}", bits)
+    }
+    let _ = f.say("The raven by the clock has the menu.", ID_DIM, p.at(21.0, 270.0, 420.0, 19.0), true)
+    let close = f.button("Close", HOWTO_CLOSE, p.at(466.0, 286.0, 110.0, 36.0))
+    f.weigh(HOWTO_CLOSE, PRIMARY)
+    f.fade_in()
+    f.show()
+    let _ = WinUi.focus(close)
+    HowTo { f }
+}
+
+/// True once it has closed: Esc, Enter, the X or its button.
+pub fn HowTo.hear(mut w: HowTo, m: Msg) -> bool needs { Gdi, WinUi, WinCard } { closed_by(mut w.f, m) }
+
+priv fn closed_by(mut f: Frame, m: Msg) -> bool needs { Gdi, WinUi, WinCard } {
+    if m.window != f.h { return false }
+    if m.what == UI_CLOSE || (m.what == UI_COMMAND && m.w >> 16 == 0 && ((m.w & 65535) == 100 || (m.w & 65535) == 1)) {
+        f.close()
+        return true
+    }
+    false
+}
+
+/// What couldn't be done, once the window it was asked in has gone.
+pub struct SayWin { pub f: Frame }
+
+pub fn SayWin.open(p: Paint, what: Vec<str>, icon: u64, animate: bool) -> SayWin needs { Gdi, WinUi, WinCard } {
+    let tall = 112.0 + what.len().to_f64() * 48.0
+    let f = Frame.open(p, .Small, "PoE2 Sell Check", 420.0, tall, false, 420.0, tall, icon)
+    f.motion(animate)
+    for i in 0..what.len() { let _ = f.say(what[i], ID_WORDS, p.at(21.0, 60.0 + i.to_f64() * 48.0, 378.0, 42.0), false) }
+    let ok = f.button("OK", 100, p.at(286.0, tall - 48.0, 110.0, 36.0))
+    f.weigh(100, PRIMARY)
+    f.fade_in()
+    f.show()
+    let _ = WinUi.focus(ok)
+    SayWin { f }
+}
+
+pub fn SayWin.hear(mut w: SayWin, m: Msg) -> bool needs { Gdi, WinUi, WinCard } { closed_by(mut w.f, m) }
+
+test "the crib names the five gestures for a key and for a mouse button" {
+    for (trigger, name) in [("Key:F5", "F5"), ("Mouse:1", "Mouse side button (back)")] {
+        let lines = [(x.0.clone(), key_sentence(x.1)) for x in crib(trigger)]
+        assert lines == [("Check", name.clone()), ("Listings", "$name again on the same item"), ("Compare", "Ctrl + $name"),
+            ("Save as worn", "Hold Ctrl + $name for 2 seconds"), ("Look up a price", "$name twice, with no item under the mouse")]
+    }
+}
+
+test "the welcome window starts only with a button and a league there is" {
+    assert welcome_answers("", "Test League", []).0 == "Choose a button first."
+    assert welcome_answers("Key:F5", "  ", []).0 == "Choose your league."
+    assert welcome_answers("Key:F5", "Nope", ["Test League"]).0 == "That league isn't on poe.ninja. Pick yours from the list."
+    assert welcome_answers("Key:F5", " test league ", ["Test League"]) == ("", "Test League")
+    // offline: what is in the box is taken
+    assert welcome_answers("Mouse:1", "Any League", []) == ("", "Any League")
+}

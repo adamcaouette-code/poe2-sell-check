@@ -60,6 +60,14 @@ pub fn keys_clash(trigger: str, up: str, down: str) -> str {
     if all[0] == all[1] { "Level up and level down need different keys." } else { "" }
 }
 
+/// Backspace, the arrows, Delete, digits, letters, the number pad and the signs: what a chat message is typed with.
+priv fn typed_key(w: u64) -> bool { w == 8 || (w >= 37 && w <= 40) || w == 46 || (w >= 48 && w <= 57) || (w >= 65 && w <= 90) || (w >= 96 && w <= 111) || (w >= 186 && w <= 192) || (w >= 219 && w <= 226) }
+
+/// A warning, not a refusal: the game has a use for this check button already. Or "".
+pub fn trigger_warning(trigger: str) -> str {
+    if typed_key(key_code(trigger).to_u64()) { "The game uses that key. Pick a mouse side button or an F key." } else { "" }
+}
+
 /// What came of a key or a turn of the wheel while a level key was awaited.
 @derive(Eq, Show)
 pub enum Heard {
@@ -85,10 +93,8 @@ pub fn level_heard(what: u32, w: u64, mods: u32, which: u64, trigger: str, up: s
         b.key = (w & 65535).to_i64()
         if std.slice.any(BAD_KEYS, { k => k == w }) || key_name(b.key) == "" { return .No("That key can't be used. Try another.") }
         if w == 115 && mods & WITH_ALT != 0 { return .No("Alt + F4 closes windows. Try another.") }
-        // a level key is taken from the whole game, so what you type a chat message with has to stay free: Backspace, the
-        // arrows, Delete, digits, letters, the number pad and the signs. Shift types too.
-        let typed = w == 8 || (w >= 37 && w <= 40) || w == 46 || (w >= 48 && w <= 57) || (w >= 65 && w <= 90) || (w >= 96 && w <= 111) || (w >= 186 && w <= 192) || (w >= 219 && w <= 226)
-        if typed && mods & (WITH_CTRL | WITH_ALT) == 0 { return .No("You need that key to type. Hold Ctrl or Alt with it.") }
+        // a level key is taken from the whole game, so what you type a chat message with has to stay free. Shift types too.
+        if typed_key(w) && mods & (WITH_CTRL | WITH_ALT) == 0 { return .No("You need that key to type. Hold Ctrl or Alt with it.") }
     }
     let wrong = keys_clash(trigger, if which == 1 { b.text() } else { up.clone() }, if which == 2 { b.text() } else { down.clone() })
     if wrong == "" { .Take(b) } else { .No(wrong) }
@@ -112,6 +118,11 @@ test "a pressed key or a turned wheel becomes a level key, or says why not" {
     assert level_heard(0x20A, away | 8, 0, 2, "Key:F5", u, d) is .No(_)
     assert level_heard(0x100, 27, 0, 1, "Key:F5", u, d) == Heard.Cancel && level_heard(0x100, 17, WITH_CTRL, 1, "Key:F5", u, d) == Heard.Wait
     assert level_heard(0x100, 13, 0, 1, "Key:F5", u, d) is .No(_)
+}
+
+test "a check button the game types with is warned about, and a mouse button or F key is not" {
+    assert trigger_warning("Key:Q") != "" && trigger_warning("Key:D1") != "" && trigger_warning("Key:Left") != ""
+    assert trigger_warning("Key:F5") == "" && trigger_warning("Mouse:1") == "" && trigger_warning("") == "" && trigger_warning("Key:Insert") == ""
 }
 
 test "level keys are read, written and named, and the wheel alone is refused" {

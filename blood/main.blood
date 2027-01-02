@@ -103,7 +103,7 @@ priv fn install_and_run(me: str, target: str) -> bool needs { std.sys.Fs, WinUi,
     if why != "" {
         // the old version is untouched, so it keeps working
         if there > 0 { let _ = launch_program(target, "", .None) }
-        let still = if had { "\n\nYour old version is still there. Right-click the gold coin near the clock, choose Exit, then open this again." } else { "" }
+        let still = if had { "\n\nYour old version is still there. Right-click the raven near the clock, choose Exit, then open this again." } else { "" }
         tell("Couldn't install version $VERSION: $why.$still")
         return true
     }
@@ -145,7 +145,9 @@ priv fn run_child(me: str, args: str) -> Option<u32> needs { WinInstall, WinNati
 
 /// The app runs as a child of this small copy, so one fault doesn't leave you without it.
 priv fn supervise(me: str, updated: bool) needs { WinUi, WinInstall, WinNative, WinStart } {
-    let args = if updated { "--run --updated" } else { "--run" }
+    // the child is told who started it, so it can tell when it has been left on its own
+    let from = " --parent ${WinInstall.pid()}"
+    let args = if updated { "--run --updated$from" } else { "--run$from" }
     let crashes: Vec<u64> = []
     loop {
         let .Some(code) = run_child(me, args) else { return tell("Windows couldn't start the app. Your antivirus may have blocked it.") }
@@ -153,8 +155,18 @@ priv fn supervise(me: str, updated: bool) needs { WinUi, WinInstall, WinNative, 
         if give_up_on(mut crashes, WinNative.ticks()) {
             return tell("Something went wrong three times, so the app has closed.\n\nPlease report it on the project's GitHub page with this: code $code, version $VERSION.")
         }
-        args = "--run --restarted $code"
+        args = "--run --restarted $code$from"
     }
+}
+
+/// There, but not readable even after a few tries. A file that isn't there is fine: it's a first run.
+priv fn cant_read(path: str) -> bool needs { std.sys.Fs, WinNative } {
+    if !(std.sys.Fs.exists(path) ?? false) { return false }
+    for _ in 0..4 {
+        if (try std.sys.Fs.read(path)).is_ok() { return false }
+        WinNative.sleep(50)
+    }
+    true
 }
 
 priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.tasks.Tasks, Gdi, WinCard, WinUi, WinSort, WinFiles, WinTray, WinNative, WinClip, WinMouse, WinApp, WinHttp, WinInstall, WinStart, Dpapi } fails { std.sys.IoError, std.Malformed, regex.Refused } {
@@ -169,10 +181,26 @@ priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, 
         if install_and_run(me, target) { return }
         // held until the program ends
         let (_, running) = one_at_a_time("PoE2SellCheck", true)
-        if running { return tell("PoE2 Sell Check is already running. Look for the gold coin near the clock.") }
+        if running {
+            // the running copy is asked to show how it's used
+            let show = WinInstall.event(2, 0, wide("PoE2SellCheck.Show"))
+            if show != 0 {
+                // without this its window would open behind whatever is in front
+                let _ = WinNative.allow_foreground(0xFFFFFFFF)
+                let asked = WinInstall.signal(show) != 0
+                let _ = WinNative.close(show)
+                if asked { return }
+            }
+            return tell("PoE2 Sell Check is already running. Look for the raven near the clock.")
+        }
         tidy_program(target)
-        if startup_on() { let _ = startup_set(true, me) }
         return supervise(me, !args.is_empty() && args[0] == "--updated")
+    }
+    // a file that is there but can't be read would come up empty and then be saved over: don't start on it
+    for f in [("settings.txt", "settings"), ("characters.txt", "characters"), ("history.tsv", "recent checks")] {
+        if cant_read(std.path.join_in(.Windows, dir, f.0)) {
+            return tell("Couldn't read your saved ${f.1}. Another program may have the file open.\n\nNothing was changed. Start PoE2 Sell Check again in a moment.")
+        }
     }
     let t = Tables.load(packed_text("", "stats.txt"), packed_text("", "weapons.txt"), packed_text("", "gear.txt"), packed_text("", "coins.txt"), packed_text("", "bases.txt"))?
     let a = App.new(dir, "", t, me)
@@ -180,10 +208,18 @@ priv fn run_app(args: Vec<str>) needs { std.sys.Fs, std.sys.Clock, std.sys.Env, 
     a.way = way_mods(packed_text("", "waystone.txt"))
     // without it the timers and keys would have nowhere to report to
     if a.window == 0 { return tell("Windows wouldn't make the app's window.") }
-    let said = if args.len() > 2 && args[1] == "--restarted" { "Something went wrong, so the app restarted itself. If it keeps happening, report it on GitHub: code ${args[2]}, version $VERSION." }
+    for i in 1..args.len() {
+        // 0x100000: only to see when it ends
+        if args[i - 1] == "--parent" { a.parent = WinNative.open_process(0x100000, 0, (std.num.parse_u64(args[i]) ?? 0).to_u32()) }
+    }
+    let said = if args.len() > 1 && args[1] == "--updated" { "Updated to $VERSION." }
+        else if args.len() > 2 && args[1] == "--restarted" { "Something went wrong, so the app restarted itself. If it keeps happening, report it on GitHub: code ${args[2]}, version $VERSION." }
         else { "" }
     a.begin(said)
-    a.run()
+    // after the app is up: the Startup shortcut points at this copy
+    if startup_on() { let _ = startup_set(true, me) }
+    register_app(dir, me)
+    a.run(t)
 }
 
 pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Process } fails { std.sys.IoError, std.Malformed, regex.Refused } {
@@ -216,6 +252,17 @@ test "the exit code of what was started comes back" {
         provide { WinInstall, WinNative, WinStart } {
             assert (run_child(r"C:\Windows\System32\cmd.exe", "/c exit 101") ?? 0) == 101
             assert (run_child(r"C:\Windows\System32\cmd.exe", "/c exit 0") ?? 9) == 0
+        }
+    }
+}
+
+test "a missing file is a first run, and only one that is there can be unreadable" {
+    provide { std.sys.MemFs } {
+        provide { std.Unsafe } {
+            provide { WinNative } {
+                assert !cant_read("nothing.txt")
+                assert save("there.txt", "x") && !cant_read("there.txt")
+            }
         }
     }
 }

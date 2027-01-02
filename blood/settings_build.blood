@@ -1,10 +1,16 @@
-/// Settings, the Build tab: the guide, the stats it looks for, what matters most, and sellers to leave out.
+/// Settings, the Build tab: the guide, the stats it looks for, and what matters most.
 /// Its own controls have ids 130 to 139, 255 to 259 and 740 to 749.
 namespace sellcheck
 
 const REMOVE_ALL_BACK: i32 = 130
 /// Not a control: a note to itself, to show and hide what `fill_stats` may not.
 const ARRANGE: i32 = 139
+const BUILD_CAPTION: i32 = 740
+const STATS_CAPTION: i32 = 741
+/// Dim words under the list.
+const STATS_HELP: i32 = 742
+/// A timer of this window: the list is filled again once the removed row has been lit.
+const REFILL_TICK: u64 = 122
 const NO_BUILD: str = "Pick or import a build to see its stats. Without one, all useful stats count the same."
 const ALL_GONE: str = "Every stat is removed, so nothing from the build counts now."
 
@@ -41,30 +47,38 @@ priv fn Settings.chosen(s: Settings, b: Builds) -> Option<Build> needs { WinUi }
 
 pub fn Settings.build_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let (f, p) = (s.f.clone(), s.f.p.clone())
-    f.words("Build to compare your gear with", TAB_L, TAB_TOP, TAB_W, false)
-    let _ = f.combo(BUILD, p.at(TAB_L, TAB_TOP + 24.0, TAB_W - 122.0, 34.0), false)
-    let _ = f.button("Import", IMPORT, p.at(TAB_L + TAB_W - 112.0, TAB_TOP + 23.0, 112.0, 36.0))
-    f.words("Import a guide's .build file, or a zip with several.", TAB_L, TAB_TOP + 65.0, TAB_W, true)
-    f.words("Stats it looks for, most important first", TAB_R, TAB_TOP, TAB_W, false)
-    s.stat_list = f.list(stat_box(p), ["Remove", "Stat"], [22, 78], 99, false)
-    let _ = f.say("", LOOKS_FOR, note_box(p), true)
-    let _ = f.button("Put all back", REMOVE_ALL_BACK, back_box(p))
-    f.words("What matters most to you", TAB_L, TAB_TOP + 100.0, TAB_W, false)
-    let focus = f.combo(FOCUS, p.at(TAB_L, TAB_TOP + 124.0, TAB_W, 34.0), false)
+    let _ = f.caption("BUILD GUIDE", BUILD_CAPTION, p.at(TAB_L, TAB_TOP, TAB_W, 16.0), true)
+    let _ = f.label("Build to compare your gear with", TAB_L, 190.0, TAB_W)
+    let _ = f.combo(BUILD, p.at(TAB_L, 214.0, 270.0, 34.0), false)
+    let _ = f.button("Import", IMPORT, p.at(304.0, 213.0, 112.0, 36.0))
+    let _ = f.say("Import a guide's .build file, or a zip with several.", ID_DIM, p.at(TAB_L - 3.0, 256.0, TAB_W, 19.0), true)
+    let _ = f.label("What matters most to you", TAB_L, 294.0, TAB_W)
+    let focus = f.combo(FOCUS, p.at(TAB_L, 318.0, TAB_W, 34.0), false)
     for x in FOCUS_NAMES { combo_add(focus, x) }
     combo_choose(focus, match s.c.focus { .Build => 0, .Damage => 1, .Defence => 2 })
-    f.words("Sellers to leave out of listings", TAB_L, TAB_TOP + 178.0, TAB_W, false)
-    let _ = f.edit(s.c.hide, HIDE, p.at(TAB_L, TAB_TOP + 202.0, TAB_W, 34.0), false)
-    f.words("Your account name, and any others, separated by commas.", TAB_L, TAB_TOP + 240.0, TAB_W, true)
+    let _ = f.say("Breaks ties when two pieces are close.", ID_DIM, p.at(TAB_L - 3.0, 358.0, TAB_W, 19.0), true)
+    let _ = f.caption("STATS IT LOOKS FOR · MOST IMPORTANT FIRST", STATS_CAPTION, p.at(TAB_R, TAB_TOP, TAB_W, 16.0), true)
+    // before the list, so it lies on top of it
+    let _ = f.bits_line(LOOKS_FOR, note_box(p))
+    s.stat_list = f.list(p.at(TAB_R + 1.0, 191.0, TAB_W - 2.0, 266.0), ["#", "Stat", ""], [11, 79, 10], 99, false)
+    f.frame_list(s.stat_list, p.at(TAB_R, 190.0, TAB_W, 268.0))
+    // names are typed for, and Space and Delete are a click on the cross
+    f.list_keys(s.stat_list, 1, 2, true, 0)
+    let _ = f.say("Hover a stat and press × if your build doesn't need it.", STATS_HELP, help_box(p), true)
+    let _ = f.quiet("Put all back (0)", REMOVE_ALL_BACK, p.px(TAB_L + TAB_ALL), p.px(468.0), true, false)
 }
 
-priv fn stat_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 26.0, TAB_W, 306.0) }
-priv fn note_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 28.0, TAB_W, 60.0) }
-priv fn back_box(p: Paint) -> Box { p.at(TAB_R, TAB_TOP + 342.0, 200.0, 36.0) }
+priv fn note_box(p: Paint) -> Box { p.at(TAB_R + 12.0, 226.0, TAB_W - 24.0, 60.0) }
+priv fn help_box(p: Paint) -> Box { p.at(TAB_R, 468.0, TAB_W, 38.0) }
 
 pub fn Settings.build_hear(mut s: Settings, m: Msg, builds: Builds) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
     if m.what == UI_COMMAND && m.w == ARRANGE.to_u64() {
         s.arrange(builds)
+        return .Used
+    }
+    if m.what == 0x113 && m.w == REFILL_TICK {
+        let _ = WinCard.stop_timer(s.f.h, REFILL_TICK)
+        s.draw_stats(builds, s.keep_row.clone())
         return .Used
     }
     if m.what == UI_COMMAND && m.w == REMOVE_ALL_BACK.to_u64() {
@@ -74,11 +88,17 @@ pub fn Settings.build_hear(mut s: Settings, m: Msg, builds: Builds) -> SettingsA
         return .Used
     }
     if clicked_in(m, s.stat_list) is .Some(hit) {
-        let (left, _) = stats_left(s.chosen(builds), s.c.cut)
-        if hit.1 == 0 && hit.0 < left.len() {
-            s.c.cut = if s.c.cut == "" { left[hit.0].clone() } else { "${s.c.cut},${left[hit.0]}" }
+        // by name: a second click can come while the list still shows a stat that's gone
+        if hit.1 == 2 && hit.0 < s.on_screen.len() && !s.c.cut.split(",").contains(s.on_screen[hit.0]) {
+            let name = s.on_screen[hit.0].clone()
+            s.c.cut = if s.c.cut == "" { name } else { "${s.c.cut},$name" }
+            let (left, _) = stats_left(s.chosen(builds), s.c.cut)
             // the next stat moves up to the same row, so Space can go on removing
-            s.draw_stats(builds, if hit.0 + 1 < left.len() { [hit.0] } else { [] })
+            s.keep_row = if hit.0 < left.len() { [hit.0] } else { [] }
+            if !s.f.moves() { s.draw_stats(builds, s.keep_row.clone()) } else {
+                s.f.flash(s.stat_list, [hit.0], ROW_GONE, 120, 0)
+                let _ = WinCard.timer(s.f.h, REFILL_TICK, 120, 0)
+            }
         }
         return .Used
     }
@@ -97,27 +117,35 @@ priv fn Settings.draw_stats(mut s: Settings, b: Builds, keep: Vec<u64>) needs { 
     let build = s.chosen(b)
     let none = build.is_none()
     let (left, removed) = stats_left(build, s.c.cut)
-    let rows: Vec<Vec<Cell>> = []
-    for name in left { rows.push([Cell { text: "x", color: BAD }, Cell { text: name.clone(), color: FG }]) }
-    s.f.fill(s.stat_list, move rows, keep, 99, false)
-    s.write(LOOKS_FOR, if none { NO_BUILD } else if left.is_empty() { ALL_GONE } else { "" })
+    s.on_screen = left.clone()
+    s.f.fill(s.stat_list, stat_rows(left), keep, 99, false)
+    let empty = if none { NO_BUILD } else if left.is_empty() { ALL_GONE } else { "" }
+    s.f.write_bits(LOOKS_FOR, empty, [Bit.Wrap(empty.clone(), DIM, FONT_HELP)])
     s.write(REMOVE_ALL_BACK, "Put all back ($removed)")
     let _ = WinUi.post(s.f.h, UI_COMMAND, ARRANGE.to_u64(), 0)
 }
 
-/// Shows the list or the words in its place, and "Put all back" only when there's something to put back.
-priv fn Settings.arrange(s: Settings, b: Builds) needs { WinUi, WinCard } {
-    let (left, removed) = stats_left(s.chosen(b), s.c.cut)
-    let p = s.f.p.clone()
-    size_to(s.stat_list, stat_box(p), !left.is_empty())
-    size_to(s.child(LOOKS_FOR), note_box(p), left.is_empty())
-    size_to(s.child(REMOVE_ALL_BACK), back_box(p), removed > 0)
+/// A stat's rank, its name and a cross that shows on the row you're on.
+priv fn stat_rows(left: Vec<str>) -> Vec<Vec<Cell>> {
+    let rows: Vec<Vec<Cell>> = []
+    for i in 0..left.len() { rows.push([Cell { text: "${i + 1}", color: DIM }, Cell { text: left[i].clone(), color: FG }, Cell { text: "×", color: DANGER_COLOR, ghost: true }]) }
+    rows
 }
 
-/// Hidden by having no size: changing tabs shows every control of a tab again.
-priv fn size_to(h: u64, at: Box, on: bool) needs { WinUi, WinCard } {
-    let _ = WinCard.place(h, 0, at.x, at.y, if on { at.w } else { 0 }, if on { at.h } else { 0 }, 0x4 | 0x10)
-    let _ = WinUi.enable(h, if on { 1 } else { 0 })
+/// Shows the words in an empty list, and "Put all back" only when there's something to put back.
+priv fn Settings.arrange(s: Settings, b: Builds) needs { Gdi, WinUi, WinCard } {
+    let (left, removed) = stats_left(s.chosen(b), s.c.cut)
+    let p = s.f.p.clone()
+    size_to(s.child(LOOKS_FOR), note_box(p), left.is_empty())
+    s.f.fit_right(REMOVE_ALL_BACK, p.px(TAB_L + TAB_ALL), p.px(468.0), removed > 0)
+    let help = help_box(p)
+    // narrower beside "Put all back", and the words wrap
+    size_to(s.child(STATS_HELP), Box { x: help.x - 3, y: help.y, w: if removed > 0 { help.w - p.px(110.0) } else { help.w }, h: help.h }, !left.is_empty())
+}
+
+test "the stat rows count from 1 and the cross only shows on the row you're on" {
+    let rows = stat_rows(["life", "mana"])
+    assert rows.len() == 2 && rows[1][0].text == "2" && rows[1][1].text == "mana" && rows[1][2].text == "×" && rows[1][2].ghost
 }
 
 test "removed stats belong to their guide, and come back with it" {

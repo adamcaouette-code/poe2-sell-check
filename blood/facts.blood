@@ -23,7 +23,7 @@ pub struct Facts {
     pub mods: Vec<ModLine> = []
     /// What's wrong with it, such as "Low DPS". Empty if nothing stands out.
     pub flaw: str = ""
-    /// Each kind of stat the item has, with "Good", "ok" or "Bad" for its best mod.
+    /// Each kind of stat the item has, with "Good", "OK" or "Low" for its best mod.
     pub ratings: Vec<(str, str)> = []
 }
 
@@ -120,7 +120,7 @@ priv fn mod_line(t: Tables, it: Item, sl: Option<Slot>, i: u64) -> ModLine {
 /// Which kinds of stat a mod's wording is about, for the ratings line.
 priv fn kinds(key: str) -> Vec<str> {
     let out: Vec<str> = []
-    if key.contains("armour") && !key.contains("break") { out.push("Armor") }
+    if key.contains("armour") && !key.contains("break") { out.push("Armour") }
     if key.contains("evasion") { out.push("Evasion") }
     if key.contains("energy shield") { out.push("Energy Shield") }
     if key.contains("maximum life") { out.push("Life") }
@@ -149,12 +149,12 @@ priv fn ratings(t: Tables, it: Item, sl: Option<Slot>) -> Vec<(str, str)> {
         }
     }
     let out: Vec<(str, str)> = []
-    for k in ["Armor", "Evasion", "Energy Shield", "Life", "Mana", "Res", "Damage", "Speed", "Move Speed", "Crit", "Skills", "Spirit", "Accuracy", "Attributes", "Rarity"] {
+    for k in ["Armour", "Evasion", "Energy Shield", "Life", "Mana", "Res", "Damage", "Speed", "Move Speed", "Crit", "Skills", "Spirit", "Accuracy", "Attributes", "Rarity"] {
         let score = best.get(k) ?? 0
         // a piece of armour has only the defences its base has, whatever else a mod's wording mentions
-        let defence = if k == "Armor" { "Armour" } else if k == "Evasion" { "Evasion Rating" } else if k == "Energy Shield" { "Energy Shield" } else { "" }
+        let defence = if k == "Armour" { "Armour" } else if k == "Evasion" { "Evasion Rating" } else if k == "Energy Shield" { "Energy Shield" } else { "" }
         if defence != "" && def_floor(it.class) > 0.0 && it.prop(defence) <= 0.0 { continue }
-        if score > 0 { out.push((k.clone(), if score == 3 { "Good" } else if score == 2 { "ok" } else { "Bad" })) }
+        if score > 0 { out.push((k.clone(), if score == 3 { "Good" } else if score == 2 { "OK" } else { "Low" })) }
     }
     out
 }
@@ -249,7 +249,7 @@ test "the ratings line lists only the stats the item has, each at its best" {
     let it = Item { class: "Shields", rarity: "Rare", props, mods: [
         Mod { key: "#% increased armour and evasion", kind: "prefix", tier: 2 },
         Mod { key: "#% to fire resistance", kind: "suffix", tier: 4 }, Mod { key: "#% to cold resistance", kind: "suffix", tier: 7 }] }
-    assert ratings(t, it, slot_for("Shields")) == [("Armor", "Good"), ("Evasion", "Good"), ("Res", "ok")]
+    assert ratings(t, it, slot_for("Shields")) == [("Armour", "Good"), ("Evasion", "Good"), ("Res", "OK")]
 }
 
 test "an evasion piece is never rated on armour, whatever a mod's wording mentions" {
@@ -287,7 +287,7 @@ test "a weapon called high DPS for its level doesn't have its damage rated Bad" 
     let f = facts(t, it, Answer { leveling: 37, good: ["high DPS"] })
     assert f.ratings == [("Damage", "Good")] && f.mods[0].rating == "Mid"
     // without that claim the tier still decides
-    assert facts(t, it, Answer {}).ratings == [("Damage", "Bad")]
+    assert facts(t, it, Answer {}).ratings == [("Damage", "Low")]
 }
 
 test "a stat with no rule is Good at its top two tiers, and Bad below" {

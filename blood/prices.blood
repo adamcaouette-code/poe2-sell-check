@@ -43,8 +43,9 @@ pub fn low(s: str) -> str { std.text.lower(trim_blanks(s.replace("\u{2019}", "'"
 
 /// "[Resistances|Fire Resistance]" -> "Fire Resistance", numbers and ranges -> "#", so it can be compared with the item's own text.
 pub fn mod_key(t: Tables, s: str) -> str {
-    let a = t.rx.replace(LINK, s, { m => m[2].clone() })
-    let b = t.rx.replace(SPREAD, a, { _ => "#" })
+    // neither can match without its bracket, and most lines have none
+    let a = if s.contains("[") { t.rx.replace(LINK, s, { m => m[2].clone() }) } else { s.clone() }
+    let b = if a.contains("(") { t.rx.replace(SPREAD, a, { _ => "#" }) } else { a }
     std.text.lower(trim_blanks(t.rx.replace(SIGNED, b, { _ => "#" })))
 }
 
@@ -200,7 +201,7 @@ pub fn PriceBook.build(mut pb: PriceBook) {
     for x in EXCHANGE_LISTS { order.push(x.clone()) }
     for x in ITEM_LISTS { order.push(x.clone()) }
     for list in order {
-        let .Some(p) = pb.parts.get_cloned(list) else { continue }
+        let .Some(p) = pb.parts.get_view(list) else { continue }
         // the Currency list's rates come first. A list with no rates still says which coin it counts in (Hardcore: exalted).
         if p.rates is .Some(r) {
             let take = if rates is .Some(old) { old.is_empty() && !r.is_empty() } else { true }

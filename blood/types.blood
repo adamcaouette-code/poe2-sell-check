@@ -90,6 +90,10 @@ pub struct Answer {
     pub act: str = ""
     pub big: str = ""
     pub why: str = ""
+    /// Only one of the two estimates is high enough to sell, for the line that explains it.
+    pub one_high: bool = false
+    /// "vs <worn item> (<slot>)" on a compare card. Empty otherwise.
+    pub vs: str = ""
     pub no_price: str = ""
     pub amount: str = ""
     pub ask: Option<Money> = .None

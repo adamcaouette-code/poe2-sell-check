@@ -1,77 +1,172 @@
-/// Settings, the Waystones tab: the mods you want, and the ones that kill you.
+/// Settings, the Waystones tab: one list of mods, each ticked to prefer, to avoid, or not at all.
 /// Its own controls have ids 140 to 149, 375 to 379 and 760 to 769.
 namespace sellcheck
 
-/// The line under the lists with the whole of the picked mod, for labels the lists cut short.
-const WAY_PICKED: i32 = 760
+const WAY_ALL: i32 = 140
+const WAY_PREFERRED: i32 = 141
+const WAY_AVOIDED: i32 = 142
+const WAY_CUE: i32 = 764
+const WAY_COUNT: i32 = 761
+/// What's said in the list while it has no rows.
+const WAY_EMPTY: i32 = 762
+const WAY_HELP: i32 = 763
+const WAY_SEARCH_WORDS: str = "Search waystone mods"
+/// What Space does in the list: none, then Prefer, then Avoid, then none.
+const WAY_CYCLE: u64 = 255
 
 pub fn Settings.way_tab(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let (f, p) = (s.f.clone(), s.f.p.clone())
-    f.words("Search", TAB_L, TAB_TOP + 6.0, 56.0, true)
-    let _ = f.edit("", MOD_SEARCH, p.at(TAB_L + 60.0, TAB_TOP, 332.0, 34.0), false)
-    f.words("Prefer: the card tells you when a waystone has it", TAB_L, TAB_TOP + 44.0, TAB_W, false)
-    f.words("Dislike: the card says not to run it", TAB_R, TAB_TOP + 44.0, TAB_W, false)
-    s.want_list = f.list(p.at(TAB_L, TAB_TOP + 72.0, TAB_W, 280.0), ["", "Waystone mod"], [9, 91], 99, false)
-    s.mod_list = f.list(p.at(TAB_R, TAB_TOP + 72.0, TAB_W, 280.0), ["", "Waystone mod"], [9, 91], 99, false)
-    let _ = f.say("", WAY_PICKED, p.at(TAB_L - 3.0, TAB_TOP + 358.0, TAB_ALL, 19.0), true)
+    // before the field, so it lies on top of it
+    s.cue(WAY_CUE, WAY_SEARCH_WORDS, TAB_L, TAB_TOP, 300.0)
+    let _ = f.label(WAY_SEARCH_WORDS, TAB_L, TAB_TOP, 0.0)
+    let _ = f.edit("", MOD_SEARCH, p.at(TAB_L, TAB_TOP, 300.0, 34.0), false)
+    let _ = f.bits_line(WAY_COUNT, p.at(336.0, 172.0, 150.0, 18.0))
+    for id in [WAY_ALL, WAY_PREFERRED, WAY_AVOIDED] {
+        let _ = f.button("", id, p.at(TAB_L, TAB_TOP, 60.0, 34.0))
+        f.weigh(id, SEGMENT)
+    }
+    let _ = f.bits_line(WAY_EMPTY, p.at(TAB_L + 12.0, 242.0, TAB_ALL - 24.0, 40.0))
+    s.mod_list = f.list(p.at(TAB_L + 1.0, 209.0, TAB_ALL - 2.0, 290.0), ["Prefer", "Avoid", "Waystone mod"], [10, 10, 80], 99, false)
+    f.frame_list(s.mod_list, p.at(TAB_L, 208.0, TAB_ALL, 292.0))
+    // names are typed for, and Space goes round the three
+    f.list_keys(s.mod_list, 2, WAY_CYCLE, false, 2)
+    let _ = f.bits_line(WAY_HELP, p.at(TAB_L, 506.0, TAB_ALL, 18.0))
+    f.write_bits(WAY_HELP, "Prefer: the card tells you when a waystone has it. Avoid: the card says not to run it. A mod can only be one of the two.",
+        [Bit.Words("Prefer:", FG, FONT_CAP), Bit.Words("the card tells you when a waystone has it.", DIM, FONT_HELP), Bit.Words("Avoid:", FG, FONT_CAP),
+            Bit.Words("the card says not to run it. A mod can only be one of the two.", DIM, FONT_HELP)])
 }
 
-/// Searching, and ticking a row.
+/// Where a mod stands after a click in `column` (0 Prefer, 1 Avoid) or Space. Gives (prefer, danger).
+priv fn way_click(prefer: str, danger: str, column: u64, id: str, mods: Vec<WayMod>) -> (str, str) {
+    let side = if column != WAY_CYCLE { column } else if ticked_ids(prefer).contains(id) { 1 } else if ticked_ids(danger).contains(id) {
+        return (prefer.clone(), without_ids(danger, id))
+    } else { 0 }
+    if side == 0 {
+        let (left, now) = move_mod(danger, prefer, id, mods)
+        (now, left)
+    } else { move_mod(prefer, danger, id, mods) }
+}
+
+/// Searching, the three filters, and ticking a row.
 pub fn Settings.way_hear(mut s: Settings, m: Msg) -> SettingsAsk needs { Gdi, WinUi, WinCard } {
     if m.what == UI_COMMAND && (m.w & 65535).to_i32() == MOD_SEARCH && m.w >> 16 == 0x300 { s.find_mods() }
-    for list in [s.want_list, s.mod_list] {
-        if clicked_in(m, list) is .Some(hit) {
-            if hit.0 >= s.listed.len() { continue }
+    for i in 0..3u64 {
+        if m.what == UI_COMMAND && m.w == (WAY_ALL.to_u64() + i) {
+            s.way_filter = i
+            s.find_mods()
+        }
+    }
+    if clicked_in(m, s.mod_list) is .Some(hit) {
+        if hit.0 < s.listed.len() && (hit.1 < 2 || hit.1 == WAY_CYCLE) {
             let id = s.listed[hit.0].clone()
-            if list == s.want_list {
-                let (danger, prefer) = move_mod(s.c.danger, s.c.prefer, id, s.mods)
-                s.c.danger = danger
-                s.c.prefer = prefer
-            } else {
-                let (prefer, danger) = move_mod(s.c.prefer, s.c.danger, id, s.mods)
-                s.c.prefer = prefer
-                s.c.danger = danger
-            }
+            let (prefer, danger) = way_click(s.c.prefer, s.c.danger, hit.1, id, s.mods)
+            let column: u64 = if ticked_ids(prefer).contains(id) && !ticked_ids(s.c.prefer).contains(id) { 0 } else if ticked_ids(danger).contains(id) && !ticked_ids(s.c.danger).contains(id) { 1 } else { 2 }
+            s.c.prefer = prefer
+            s.c.danger = danger
             // the rows stay where they are, so the next click lands where it looks
-            s.draw_mods(list, [hit.0])
-            if s.mods.find({ x => x.id == id }) is .Some(x) { s.write(WAY_PICKED, x.label) }
+            s.draw_mods([hit.0])
+            if column < 2 { s.f.tick_cell(s.mod_list, hit.0, column) }
         }
     }
     .None
 }
 
 /// The waystone mods there are to tick.
-pub fn Settings.show_mods(mut s: Settings, move mods: Vec<WayMod>) needs { WinUi } {
+pub fn Settings.show_mods(mut s: Settings, move mods: Vec<WayMod>) needs { Gdi, WinUi, WinCard } {
     s.mods = mods
     s.find_mods()
 }
 
-/// The mods that match what's typed, ticked ones first. Both lists use this order.
-pub fn Settings.find_mods(mut s: Settings) needs { WinUi } {
+/// The mods that match what's typed and the filter, ticked ones first.
+pub fn Settings.find_mods(mut s: Settings) needs { Gdi, WinUi, WinCard } {
     let want = std.text.lower(trim_blanks(window_words(s.child(MOD_SEARCH))))
-    let on = ticked_ids("${s.c.prefer},${s.c.danger}")
+    let (prefer, danger) = (ticked_ids(s.c.prefer), ticked_ids(s.c.danger))
     let ids: Vec<str> = []
     for first in [true, false] {
-        for m in s.mods { if on.contains(m.id) == first && std.text.lower(m.label).contains(want) { ids.push(m.id.clone()) } }
+        for m in s.mods {
+            let on = prefer.contains(m.id) || danger.contains(m.id)
+            let shown = if s.way_filter == 1 { prefer.contains(m.id) } else if s.way_filter == 2 { danger.contains(m.id) } else { true }
+            if on == first && shown && std.text.lower(m.label).contains(want) { ids.push(m.id.clone()) }
+        }
     }
     s.listed = ids
-    s.draw_mods(0, [])
+    s.draw_mods([])
 }
 
-/// Fills both lists. `keep` is the row to leave picked in the list that was `clicked`.
-priv fn Settings.draw_mods(s: Settings, clicked: u64, keep: Vec<u64>) needs { WinUi } {
+priv fn count_words(found: u64, all: u64, searching: bool) -> str { if searching { "$found of $all" } else { "" } }
+
+/// Why the list is empty, or "".
+priv fn way_empty(rows: u64, typed: str, filter: u64) -> str {
+    if rows > 0 { return "" }
+    if typed != "" { return "No mod matches “$typed”." }
+    if filter == 1 { "Nothing preferred yet. Tick Prefer on a mod you like to run." } else if filter == 2 { "Nothing avoided yet. Tick Avoid on a mod that kills your build." } else { "" }
+}
+
+/// Fills the list, its counts and what stands in for it when empty. `keep` is the row to leave picked.
+priv fn Settings.draw_mods(s: Settings, keep: Vec<u64>) needs { Gdi, WinUi, WinCard } {
+    if s.mod_list == 0 { return }
     let (prefer, danger) = (ticked_ids(s.c.prefer), ticked_ids(s.c.danger))
-    for side in 0..2 {
-        let list = if side == 0 { s.want_list } else { s.mod_list }
-        if list == 0 { continue }
-        let rows: Vec<Vec<Cell>> = []
-        for id in s.listed {
-            let label = s.mods.find({ m => m.id == id })
-            let ticked = if side == 0 { prefer.contains(id) } else { danger.contains(id) }
-            // the other list has it: dimmed, and a click here moves it over
-            let taken = if side == 0 { danger.contains(id) } else { prefer.contains(id) }
-            rows.push([Cell { text: if ticked { "✓" } else { "" }, color: FG }, Cell { text: if label is .Some(m) { m.label.clone() } else { "" }, color: if taken { DIM } else { FG } }])
-        }
-        s.f.fill(list, move rows, if list == clicked { keep.clone() } else { [] }, 99, false)
+    let rows: Vec<Vec<Cell>> = []
+    for id in s.listed {
+        let label = s.mods.find({ m => m.id == id })
+        rows.push([Cell { text: if prefer.contains(id) { "✓" } else { "" }, color: GOOD, tick: true }, Cell { text: if danger.contains(id) { "✕" } else { "" }, color: DANGER_COLOR, tick: true },
+            Cell { text: if label is .Some(m) { m.label.clone() } else { "" }, color: FG }])
     }
+    let count = rows.len()
+    s.f.fill(s.mod_list, move rows, keep, 99, false)
+    let typed = trim_blanks(window_words(s.child(MOD_SEARCH)))
+    let found = count_words(count, s.mods.len(), typed != "")
+    s.f.write_bits(WAY_COUNT, found, [Bit.Words(found.clone(), DIM, FONT_HELP)])
+    let empty = way_empty(count, typed, s.way_filter)
+    s.f.write_bits(WAY_EMPTY, empty, [Bit.Wrap(empty.clone(), DIM, FONT_HELP)])
+    let p = s.f.p.clone()
+    size_to(s.child(WAY_EMPTY), p.at(TAB_L + 12.0, 242.0, TAB_ALL - 24.0, 40.0), empty != "")
+    s.filters()
+}
+
+/// What the three filters are called. Only mods that are still there count.
+priv fn filter_words(mods: Vec<WayMod>, prefer: str, danger: str) -> [str; 3] {
+    let (yes, no) = (ticked_ids(prefer), ticked_ids(danger))
+    ["All", "Preferred (${mods.filter({ m => yes.contains(m.id) }).len()})", "Avoided (${mods.filter({ m => no.contains(m.id) }).len()})"]
+}
+
+/// The three joined filters, as wide as their words, ending at the right edge.
+priv fn Settings.filters(s: Settings) needs { Gdi, WinUi, WinCard } {
+    let words = filter_words(s.mods, s.c.prefer, s.c.danger)
+    let p = s.f.p.clone()
+    let right = p.px(TAB_L + TAB_ALL)
+    for i in [2u64, 1, 0] {
+        let id = WAY_ALL + i.to_i64().to_i32()
+        s.write(id, words[i])
+        let w = s.f.words_wide(words[i]) + p.px(22.0)
+        let _ = WinCard.place(s.child(id), 0, right - w, p.px(TAB_TOP), w, p.px(34.0), 0x4 | 0x10)
+        right -= w - 1
+    }
+    s.f.choose([WAY_ALL, WAY_PREFERRED, WAY_AVOIDED], WAY_ALL + s.way_filter.to_i64().to_i32())
+}
+
+test "a click or Space ticks a mod one way at a time" {
+    let mods = way_mods("a\tA\tA\nb\tB\tB")
+    assert way_click("", "", 0, "a", mods) == ("a", "")
+    assert way_click("a", "", 1, "a", mods) == ("", "a")
+    assert way_click("a", "", 0, "a", mods) == ("", "")
+    // Space: none, Prefer, Avoid, none
+    let first = way_click("", "", WAY_CYCLE, "a", mods)
+    assert first == ("a", "")
+    let second = way_click(first.0, first.1, WAY_CYCLE, "a", mods)
+    assert second == ("", "a")
+    assert way_click(second.0, second.1, WAY_CYCLE, "a", mods) == ("", "")
+}
+
+test "the match count shows only while searching, and an empty list says why" {
+    assert count_words(12, 143, true) == "12 of 143" && count_words(143, 143, false) == ""
+    assert way_empty(3, "x", 1) == "" && way_empty(0, "xyz", 0) == "No mod matches “xyz”."
+    assert way_empty(0, "", 1) == "Nothing preferred yet. Tick Prefer on a mod you like to run."
+    assert way_empty(0, "", 2) == "Nothing avoided yet. Tick Avoid on a mod that kills your build."
+    assert way_empty(0, "", 0) == ""
+}
+
+test "each filter counts its own ticks" {
+    let words = filter_words(way_mods("a\tA\tA\nb\tB\tB"), "a,gone", "")
+    assert words[0] == "All" && words[1] == "Preferred (1)" && words[2] == "Avoided (0)"
 }

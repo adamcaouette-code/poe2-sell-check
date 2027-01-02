@@ -60,6 +60,8 @@ pub struct Market {
     pub like_url: str = ""
     /// Why there's nothing to show. Empty when the site answered.
     pub trouble: str = ""
+    /// Windows' own words for a failed request: for the log, never the card.
+    pub raw: str = ""
     /// Seconds the site asked us to stay away.
     pub wait: i64 = 0
     /// The search that was kept, and how far down the list it was. The first two ask for every stat.
@@ -197,16 +199,16 @@ test "a support gem listing says it is one, since it has no sockets or quality" 
     assert rows.len() == 1 && rows[0].gem == SUPPORT
 }
 
-/// How a pause starts on a card, so the card can say it instead of "Couldn't load".
-pub const PAUSED: str = "Trade site pause"
+/// How a pause starts on a card, so the card can say it instead of "Couldn't load listings".
+pub const PAUSED: str = "Trade site is busy"
 pub fn pause_text(secs: i64) -> str {
     let minutes = (std.num.max(1, secs) + 59) / 60
-    "$PAUSED: try again in $minutes min"
+    "$PAUSED. Try again in $minutes min"
 }
 
 test "a pause says how long, rounded up to whole minutes" {
-    assert pause_text(519) == "Trade site pause: try again in 9 min"
-    assert pause_text(5) == "Trade site pause: try again in 1 min"
+    assert pause_text(519) == "Trade site is busy. Try again in 9 min"
+    assert pause_text(5) == "Trade site is busy. Try again in 1 min"
 }
 
 priv fn market_refusal(r: Reply) -> Market {
@@ -214,7 +216,7 @@ priv fn market_refusal(r: Reply) -> Market {
         let wait = if r.wait > 0 { r.wait } else { 60 }
         return Market { trouble: pause_text(wait), wait, status: r.status }
     }
-    Market { trouble: "Couldn't read the trade site (${r.why})", status: r.status }
+    Market { trouble: "Couldn't read the trade site", raw: r.why.clone(), status: r.status }
 }
 
 /// Listings a search has to find before it's kept, and the wait between two searches so the site isn't hurried.
@@ -300,11 +302,11 @@ priv fn in_ex(l: Listing, div_ex: f64, chaos_ex: f64) -> f64 {
     l.amount * (if l.coin == "divine" { div_ex } else if l.coin == "chaos" { chaos_ex } else { 1.0 })
 }
 
-pub fn coin_short(coin: str) -> str { if coin == "divine" { "div" } else if coin == "exalted" { "ex" } else { "c" } }
+pub fn coin_short(coin: str) -> str { if coin == "divine" { "div" } else if coin == "exalted" { "ex" } else { "chaos" } }
 
-/// "20div", and for a weapon its DPS under it. Armour and jewellery show the price alone.
+/// "20 div", and for a weapon its DPS under it. Armour and jewellery show the price alone.
 priv fn listing_text(l: Listing, weapon: bool) -> (str, str) {
-    let price = "${short(l.amount)}${coin_short(l.coin)}"
+    let price = "${short(l.amount)} ${coin_short(l.coin)}"
     if !weapon { return (price, "") }
     (price, if l.dps > 0.0 { "${whole(l.dps)} DPS" } else { "? DPS" })
 }
@@ -359,7 +361,6 @@ pub fn apply_market(mut r: Answer, m: Market, pb: PriceBook) {
     if priced && m.like_url != "" { r.url = m.like_url.clone() }
     let list = if priced { like.clone() } else { rows }
     if list.is_empty() {
-        r.note('i', "Nothing this good is listed for sale right now.")
         return
     }
     // the cheapest few, dearest first
@@ -402,7 +403,7 @@ test "the recommended price is the third cheapest seller's, and replaces the est
     let r = Answer { div_ex: 240.0, chaos_ex: 11.0, dps: [("Total DPS", 420)] }
     apply_market(mut r, sample_market([9.0, 1.0, 5.0, 1.0, 20.0]), pb)
     assert r.live && r.price == "List for about 5 chaos"
-    assert r.similar.len() == 4 && r.similar[0] == ("9c", "420 DPS") && r.similar[3] == ("1c", "420 DPS")
+    assert r.similar.len() == 4 && r.similar[0] == ("9 chaos", "420 DPS") && r.similar[3] == ("1 chaos", "420 DPS")
     let it = Item { class: "Bows", rarity: "Rare" }
     decide(mut r, it, pb, 10.0)
     assert r.act == "Sell" && r.big == "5 chaos"
@@ -416,7 +417,7 @@ test "cheap look-alikes in the listings never become the price" {
     let m = sample_market([1.0, 1.0, 1.0, 1.0])
     m.like = sample_market([20.0, 25.0, 30.0]).rows.clone()
     apply_market(mut r, m, PriceBook {})
-    assert r.live && r.price == "List for about 30 chaos" && r.similar[0] == ("30c", "") && r.similar.len() == 3
+    assert r.live && r.price == "List for about 30 chaos" && r.similar[0] == ("30 chaos", "") && r.similar.len() == 3
     let none = Answer { div_ex: 240.0, chaos_ex: 11.0 }
     m.like = []
     apply_market(mut none, m, PriceBook {})
@@ -434,7 +435,7 @@ test "too few sellers give no recommendation" {
 
 test "listings are read from the site's answer, and only plain ids go back to it" {
     let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":5,"currency":"divine"},"account":{"name":"a"}},"item":{"extended":{"dps":423.4,"pdps":400,"edps":23.4}}},{"listing":{"price":{"amount":1,"currency":"mirror"}}}]}"#)
-    assert rows.len() == 1 && listing_text(rows[0], true) == ("5div", "423 DPS") && listing_text(rows[0], false) == ("5div", "")
+    assert rows.len() == 1 && listing_text(rows[0], true) == ("5 div", "423 DPS") && listing_text(rows[0], false) == ("5 div", "")
     assert fetch_path(r#"{"id":"H4sI-a_1","result":["c2","d3/../x"]}"#) == .Some("/api/trade2/fetch/c2?query=H4sI-a_1&realm=poe2")
     assert fetch_path(r#"{"id":"a b","result":[]}"#) == .None
 }
@@ -455,7 +456,7 @@ test "a link goes to the same search the site's own page makes, and a loosened o
 
 test "a listing without a DPS figure gets the card's own sum, and ? when there's nothing to add up" {
     let rows = read_listings(r#"{"result":[{"listing":{"price":{"amount":1,"currency":"chaos"}},"item":{"properties":[{"name":"[Physical] Damage","values":[["100-200",1]]},{"name":"[ElementalDamage|Elemental] Damage","values":[["10-30",4],["20-20",5]]},{"name":"Attacks per Second","values":[["1.50",0]]},{"name":"[Quality]","values":[["+10%",1]]}]}},{"listing":{"price":{"amount":1,"currency":"chaos"}},"item":{}}]}"#)
-    assert rows.len() == 2 && listing_text(rows[0], true) == ("1c", "305 DPS") && listing_text(rows[1], true) == ("1c", "? DPS")
+    assert rows.len() == 2 && listing_text(rows[0], true) == ("1 chaos", "305 DPS") && listing_text(rows[1], true) == ("1 chaos", "? DPS")
 }
 
 test "your own listings are neither shown nor priced from" {

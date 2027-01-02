@@ -3,11 +3,13 @@
 namespace sellcheck
 
 pub const SAGE_HELP: str = "https://rheinze08.github.io/StashSage/#api-access"
+/// Where the newest version is downloaded from. Only this exact page.
+pub const RELEASES: str = "https://github.com/adamcaouette-code/poe2-sell-check/releases/latest"
 const TRADE: str = "https://www.pathofexile.com/trade2/search/poe2/"
 
 /// The C# lets the address be spelled other ways (":443", capitals). This app never writes those, so they're refused here.
 pub fn link_ok(url: str) -> bool {
-    if url == SAGE_HELP { return true }
+    if url == SAGE_HELP || url == RELEASES { return true }
     if url.len() > 16000 || !url.starts_with(TRADE) { return false }
     for i in 0..url.len() {
         let c = url.byte(i)
@@ -20,7 +22,7 @@ pub fn link_ok(url: str) -> bool {
 }
 
 test "only the trade site and the help page open" {
-    for good in [SAGE_HELP, "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A1%7D"] { assert link_ok(good) }
-    for bad in ["", "file:///c:/windows", "http://www.pathofexile.com/trade2/search/poe2/X", "https://www.pathofexile.com.evil.com/trade2/search/poe2/X", "https://a@www.pathofexile.com/trade2/search/poe2/X",
+    for good in [SAGE_HELP, RELEASES, "https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast?q=%7B%22query%22%3A1%7D"] { assert link_ok(good) }
+    for bad in ["", "https://github.com/adamcaouette-code/poe2-sell-check/releases", "https://github.com/someone/else/releases/latest", "file:///c:/windows", "http://www.pathofexile.com/trade2/search/poe2/X", "https://www.pathofexile.com.evil.com/trade2/search/poe2/X", "https://a@www.pathofexile.com/trade2/search/poe2/X",
         "https://www.pathofexile.com/trade2/search/poe2/../../../x", "https://www.pathofexile.com/trade2/search/poe2/%2E%2e/x", "https://www.pathofexile.com/trade2/search/poe2/a b", "https://www.pathofexile.com/trade2/search/poe2/\"&calc"] { assert !link_ok(bad) }
 }

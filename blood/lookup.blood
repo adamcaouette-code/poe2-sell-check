@@ -8,6 +8,8 @@ const TAB_ITEMS: i32 = ID_BUTTON
 const TAB_GEMS: i32 = ID_BUTTON + 1
 const SEARCH_GEM: i32 = ID_BUTTON + 2
 const SITE: i32 = ID_LINK
+const SAID: i32 = 710
+const GEM_HOW: str = "Type a skill and its level, then Search. This asks the trade site once."
 const HINT: str = "Search by name or type. Separate searches with commas."
 const NOTHING: str = "Nothing by that name. Rares have no listed price."
 
@@ -47,11 +49,15 @@ pub struct Lookup {
     priv back: u64 = 0
 }
 
-pub fn Lookup.open(p: Paint, icon: u64) -> Lookup needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, "Price lookup", 620.0, 500.0, false, 620.0, 500.0, icon)
+pub fn Lookup.open(p: Paint, icon: u64, animate: bool) -> Lookup needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(p, .Lookup, "Price lookup", 620.0, 500.0, false, 620.0, 500.0, icon)
+    f.motion(animate)
     let (top, pad, w, h) = (p.px(140.0), p.px(14.0), p.px(620.0), p.px(500.0))
-    let tabs: Vec<u64> = [f.button("Items", TAB_ITEMS, Box { x: pad, y: p.px(104.0), w: p.px(120.0), h: p.px(32.0) }),
-        f.button("Skill gems", TAB_GEMS, Box { x: pad + p.px(126.0), y: p.px(104.0), w: p.px(140.0), h: p.px(32.0) })]
+    // carved tabs on a line across the window, with a marker that slides to the chosen one
+    let items = f.tab("Items", TAB_ITEMS, pad + p.px(4.0), p.px(104.0), p.px(32.0))
+    let gems = f.tab("Skill gems", TAB_GEMS, spot_of(f.h, items).x + spot_of(f.h, items).w + p.px(28.0), p.px(104.0), p.px(32.0))
+    f.tab_row(Box { x: pad, y: p.px(137.0), w: w - pad * 2, h: 1 })
+    let tabs: Vec<u64> = [items, gems]
     let words = f.edit("", FIND, Box { x: pad + p.px(32.0), y: top + p.px(8.0), w: w - pad * 2 - p.px(32.0), h: p.px(34.0) }, false)
     // every word is looked for in every price, so a pasted page is cut short (EM_LIMITTEXT)
     let _ = WinUi.send(words, 0xC5, 120, 0)
@@ -64,14 +70,24 @@ pub fn Lookup.open(p: Paint, icon: u64) -> Lookup needs { Gdi, WinUi, WinCard } 
     let _ = WinUi.send(level, 0xC5, 2, 0)
     let gem_boxes = f.boxes()
     let go = f.button("Search", SEARCH_GEM, Box { x: p.px(494.0), y: top + p.px(9.0), w: p.px(112.0), h: p.px(32.0) })
+    f.weigh(SEARCH_GEM, PRIMARY)
     let list = f.list(Box { x: pad, y: top + p.px(50.0), w: w - pad * 2, h: h - top - p.px(88.0) }, ["Item", "Type", "Price"], [46, 32, 22], 2, true)
-    let none = f.add("STATIC", NOTHING, ID_DIM, 0, Box { x: p.px(26.0), y: top + p.px(88.0), w: p.px(560.0), h: p.px(24.0) }, f.font())
+    let none = f.note(SAID, Box { x: p.px(26.0), y: top + p.px(88.0), w: p.px(560.0), h: p.px(24.0) })
     let hint = f.add("STATIC", HINT, ID_DIM, 0, Box { x: p.px(16.0), y: h - p.px(30.0), w: p.px(450.0), h: p.px(20.0) }, f.font())
     let site = f.link("Open on trade site", SITE, Box { x: p.px(476.0), y: h - p.px(30.0), w: p.px(130.0), h: p.px(20.0) })
     let gem_parts: Vec<u64> = [name, label, level, go]
     let w = Lookup { f, words, list, none, hint, tabs, gem_parts, name, level, site, item_boxes, gem_boxes }
     w.choose(false)
+    w.f.fade_in()
     w
+}
+
+/// What kind of message the line in the list is: a note while asking or when nothing is for sale, an error for what
+/// has to be put right, and plain words otherwise.
+priv fn said_kind(said: str) -> i32 {
+    if said == "" || said == GEM_HOW || said == NOTHING || said == "Prices haven't loaded yet, so these can't be compared." { NOTE_PLAIN }
+    else if said == "Asking the trade site..." || said == "None listed for sale right now." { NOTE_INFO }
+    else { NOTE_ERROR }
 }
 
 /// Shows one tab's fields and hides the other's. `fill` then puts its rows in the list.
@@ -80,6 +96,7 @@ priv fn Lookup.choose(mut w: Lookup, gems: bool) needs { WinUi, WinCard } {
     let _ = WinCard.show(w.words, if gems { 0 } else { 5 })
     for h in w.gem_parts { let _ = WinCard.show(h, if gems { 5 } else { 0 }) }
     w.f.set_boxes(if gems { w.gem_boxes.clone() } else { w.item_boxes.clone() })
+    w.f.light(w.tabs[if gems { 1 } else { 0 }])
     w.f.head(if gems { ["Gem", "Seller", "Price"] } else { ["Item", "Type", "Price"] }, w.tabs[if gems { 1 } else { 0 }])
     for h in w.tabs { let _ = WinUi.redraw(h, 0, 0) }
     let _ = WinUi.redraw(w.f.h, 0, 0)
@@ -99,6 +116,12 @@ priv fn kind_of(p: Price) -> str {
     let kind = if p.base == "" { list_name(p.list) } else { p.base.clone() }
     let kind = if p.variant == "" { kind } else { "$kind, ${p.variant}" }
     if p.corrupted { "$kind, corrupted" } else { kind }
+}
+
+test "each message in the gem list has the right sign" {
+    assert said_kind("Asking the trade site...") == NOTE_INFO && said_kind("None listed for sale right now.") == NOTE_INFO
+    for wrong in ["Type the skill's name.", "Type a level from 1 to 40.", "The trade site has no gem called Sprak. Check the spelling.", "The trade site didn't answer."] { assert said_kind(wrong) == NOTE_ERROR }
+    assert said_kind(GEM_HOW) == NOTE_PLAIN && said_kind(NOTHING) == NOTE_PLAIN
 }
 
 test "two versions of one thing don't look alike" {
@@ -203,7 +226,7 @@ pub fn Lookup.fill(w: Lookup, pb: PriceBook) needs { WinUi, WinCard } {
             }
             linked = m.status != 400
         }
-        empty_words = if w.said == "" && w.got is .Some(_) { "Prices haven't loaded yet, so these can't be compared." } else if w.said == "" { "Type a skill's name and level, then press Enter." } else { w.said.clone() }
+        empty_words = if w.said == "" && w.got is .Some(_) { "Prices haven't loaded yet, so these can't be compared." } else if w.said == "" { GEM_HOW } else { w.said.clone() }
         // an uncut skill or spirit gem can't be cut into a support
         let support = if w.got is .Some(m) { m.rows.len() > 0 && m.rows[0].gem.starts_with(SUPPORT) } else { false }
         hint = if support { "" } else { uncut_line(pb, w.level_typed()) }
@@ -218,7 +241,9 @@ pub fn Lookup.fill(w: Lookup, pb: PriceBook) needs { WinUi, WinCard } {
     let empty = rows.is_empty()
     // gems are cheapest first, the rest dearest first, and the arrow says which
     w.f.fill(w.list, move rows, [], 2, !w.gems)
-    let _ = WinUi.set_text(w.none, wide(empty_words))
+    // a search that is out shows along the bottom of the name's box
+    w.f.busy(GEM_NAME, w.gems && w.waiting)
+    w.f.tell(SAID, if w.gems { said_kind(empty_words) } else { NOTE_PLAIN }, empty_words)
     let _ = WinCard.show(w.none, if empty { 5 } else { 0 })
     // on top of the empty list
     let _ = WinCard.place(w.none, 0, 0, 0, 0, 0, 0x1 | 0x2 | 0x10)

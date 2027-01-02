@@ -1,0 +1,143 @@
+/// How things move: the curves and the few questions every animation asks. Nothing here draws or reads a clock,
+/// so all of it can be tested. Times are nanoseconds, as everywhere.
+namespace sellcheck
+
+pub const OPEN_NS: u64 = 110000000
+pub const CLOSE_NS: u64 = 90000000
+pub const BLEND_NS: u64 = 120000000
+pub const FADE_NS: u64 = 70000000
+/// One turn of the loading ring.
+pub const RING_NS: u64 = 1200000000
+pub const GLINT_WAIT: u64 = 60000000
+pub const GLINT_NS: u64 = 340000000
+pub const ROLL_NS: u64 = 140000000
+/// A card whose price is this many divines or more glints once: don't undersell it.
+pub const GLINT_DIVINES: f64 = 1.0
+/// A press that has had no answer for this long shows the working dot.
+pub const DOT_AFTER: u64 = 120000000
+pub const DOT_HALF: u64 = 500000000
+
+/// How far along, from 0 to 1. A late look skips ahead; it never slows anything down.
+pub fn progress(started: u64, now: u64, ns: u64) -> f64 {
+    if ns == 0 || now >= started + ns { return 1.0 }
+    if now <= started { return 0.0 }
+    (now - started).to_f64() / ns.to_f64()
+}
+
+/// For what arrives or moves: quick at first, settling at the end.
+pub fn ease_out(t: f64) -> f64 {
+    let u = 1.0 - t
+    1.0 - u * u * u
+}
+/// For what leaves.
+pub fn ease_in(t: f64) -> f64 { t * t * t }
+pub fn ease_in_out(t: f64) -> f64 { t * t * (3.0 - 2.0 * t) }
+
+/// The whole number `e` of the way from one to the other.
+pub fn between(from: i32, to: i32, e: f64) -> i32 { from + std.f64.round_ties_even((to - from).to_f64() * e).to_i32() }
+
+/// How tall the card is on screen while its details open or close.
+pub fn height_at(from: i32, to: i32, started: u64, now: u64, opening: bool) -> i32 {
+    let t = progress(started, now, if opening { OPEN_NS } else { CLOSE_NS })
+    between(from, to, if opening { ease_out(t) } else { ease_in(t) })
+}
+
+/// One colour `t` of the way to another, each of the four parts on its own.
+pub fn mix(from: u32, to: u32, t: f64) -> u32 {
+    let out: u32 = 0
+    for shift in [24u32, 16, 8, 0] {
+        let a = (from >> shift & 255).to_i32()
+        let b = (to >> shift & 255).to_i32()
+        out = out | (between(a, b, std.num.clamp(t, 0.0, 1.0)).to_u32() & 255) << shift
+    }
+    out
+}
+
+/// What a card is about. Only a card about an item you hold can glint.
+@derive(Copy, Eq, Show)
+pub enum CardKind { Item, Worth, Gear }
+
+pub fn card_kind(r: Answer) -> CardKind { if r.gear { .Gear } else if !r.table.is_empty() { .Worth } else { .Item } }
+
+/// The price the card shows, in divines. 0 when it shows none.
+pub fn shown_divines(r: Answer, book_div_ex: f64) -> f64 {
+    let rate = if r.div_ex > 0.0 { r.div_ex } else { book_div_ex }
+    if r.big == "" || r.ex <= 0.0 || rate <= 0.0 { 0.0 } else { r.ex / rate }
+}
+
+pub fn glints(price_in_divines: f64, loading: bool, kind: CardKind) -> bool { !loading && kind == CardKind.Item && price_in_divines >= GLINT_DIVINES }
+
+pub fn dot_due(pressed_at: u64, now: u64, finished: bool) -> bool { !finished && now >= pressed_at + DOT_AFTER }
+
+/// The dot breathes between 45% and 100%, half a second each way.
+pub fn dot_alpha(since: u64, now: u64) -> u8 {
+    let into = if now > since { (now - since) % (DOT_HALF * 2) } else { 0 }
+    let t = if into < DOT_HALF { into.to_f64() / DOT_HALF.to_f64() } else { 2.0 - into.to_f64() / DOT_HALF.to_f64() }
+    between(255, 115, ease_in_out(t)).to_u8()
+}
+
+test "the curves start at 0, end at 1 and never turn back" {
+    for curve in 0..3 {
+        let last = 0.0
+        for i in 0..101 {
+            let t = i.to_f64() / 100.0
+            let v = if curve == 0 { ease_out(t) } else if curve == 1 { ease_in(t) } else { ease_in_out(t) }
+            assert v >= last && v >= 0.0 && v <= 1.0
+            last = v
+        }
+        assert last == 1.0
+    }
+    assert ease_out(0.0) == 0.0 && ease_in(0.0) == 0.0 && ease_out(0.5) > 0.5 && ease_in(0.5) < 0.5
+    assert progress(100, 50, 10) == 0.0 && progress(100, 105, 10) == 0.5 && progress(100, 900, 10) == 1.0 && progress(100, 100, 0) == 1.0
+}
+
+test "the card's height ends exact, stays between its two heights and only goes one way" {
+    for opening in [true, false] {
+        let from: i32 = if opening { 180 } else { 412 }
+        let to: i32 = if opening { 412 } else { 180 }
+        let ns = if opening { OPEN_NS } else { CLOSE_NS }
+        assert height_at(from, to, 1000, 1000, opening) == from
+        assert height_at(from, to, 1000, 1000 + ns, opening) == to
+        // a tick that comes very late lands on the end, not past it
+        assert height_at(from, to, 1000, 1000 + ns * 50, opening) == to
+        let last = from
+        for i in 0..201 {
+            let h = height_at(from, to, 1000, 1000 + ns * i / 200, opening)
+            assert h >= 180 && h <= 412
+            assert if opening { h >= last } else { h <= last }
+            last = h
+        }
+    }
+    // opening is well on its way after a third of the time; closing has hardly begun
+    assert height_at(100, 400, 0, OPEN_NS / 3, true) > 300 && height_at(400, 100, 0, CLOSE_NS / 3, false) > 380
+}
+
+test "a colour blends part by part" {
+    assert mix(0xFF101113, 0xFFF1D598, 0.0) == 0xFF101113 && mix(0xFF101113, 0xFFF1D598, 1.0) == 0xFFF1D598
+    assert mix(0xFF000000, 0xFFFFFFFF, 0.5) == 0xFF808080 && mix(0x00000000, 0xFF204060, 0.5) == 0x80102030
+    assert mix(0xFF000000, 0xFFFFFFFF, 7.0) == 0xFFFFFFFF
+}
+
+test "only a priced item worth a divine or more glints, and never while it loads" {
+    assert glints(1.0, false, CardKind.Item) && glints(37.5, false, CardKind.Item)
+    assert !glints(0.99, false, CardKind.Item) && !glints(0.0, false, CardKind.Item)
+    assert !glints(5.0, true, CardKind.Item) && !glints(5.0, false, CardKind.Worth) && !glints(5.0, false, CardKind.Gear)
+    let r = Answer { big: "2 divine", ex: 700.0 }
+    assert shown_divines(r, 350.0) == 2.0 && card_kind(r) == CardKind.Item
+    // the rates its price was made with count, not the book's
+    r.div_ex = 700.0
+    assert shown_divines(r, 350.0) == 1.0
+    // worth a lot, but the card shows no price
+    r.big = ""
+    assert shown_divines(r, 350.0) == 0.0 && shown_divines(Answer { big: "x", ex: 5.0 }, 0.0) == 0.0
+    assert card_kind(Answer { gear: true }) == CardKind.Gear && card_kind(Answer { table: [["a"]] }) == CardKind.Worth
+}
+
+test "the dot shows only for a press that is slow, and breathes between 45% and 100%" {
+    assert !dot_due(1000, 1000 + DOT_AFTER - 1, false) && dot_due(1000, 1000 + DOT_AFTER, false) && !dot_due(1000, 1000 + DOT_AFTER * 9, true)
+    assert dot_alpha(500, 500) == 255 && dot_alpha(500, 500 + DOT_HALF) == 115 && dot_alpha(500, 500 + DOT_HALF * 2) == 255
+    for i in 0..100 {
+        let a = dot_alpha(0, DOT_HALF * i / 25)
+        assert a >= 115
+    }
+}

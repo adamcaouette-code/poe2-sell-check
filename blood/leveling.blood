@@ -148,7 +148,7 @@ priv fn at_level(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Ite
             if !out.card.why.contains(" res ") { out.card.why = said }
             // far under isn't made up for by other stats: the next milestone would call these boots behind
             if out.card.act == "Swap" && m.speed - now >= SLOW {
-                out.card.act = "Keep"
+                out.card.act = "Keep yours"
                 out.card.big = "for now"
             }
         }
@@ -156,7 +156,7 @@ priv fn at_level(t: Tables, c: Config, gear: Gear, build: Option<Build>, it: Ite
     // a guide that lists no weapons can't say whether another kind is any use, as with no guide at all
     if out.card.act == "Swap" && build.is_some() && !names_weapons(build) && (odd_weapon(t, c.class, it, out.slot) ?? false) && gear.at(out.slot) is .Some(old) {
         if base_kind(t, old.base) != base_kind(t, it.base) {
-            out.card.act = "Check"
+            out.card.act = "Your call"
             out.card.big = "different type"
         }
     }
@@ -488,7 +488,7 @@ test "boots far under the speed a level needs aren't a swap, and a little under 
             let c = Config { leveling: true, level }
             let best = compare_best(t, slow, ["Boots1"], g, .None, .Build).get()?
             let card = level_compare(t, c, g, .None, slow, best.clone()).card
-            assert card.act == "Keep" && card.why.starts_with("Under ") && card.why.ends_with("% move speed")
+            assert card.act == "Keep yours" && card.why.starts_with("Under ") && card.why.ends_with("% move speed")
             let r = Answer { act: "Salvage" }
             level_up(t, c, g, .None, slow, text, mut r)
             assert r.mine == "" && !r.wear

@@ -52,7 +52,7 @@ priv fn grade(t: Tables, it: Item, id: str) -> str {
         if m.kind == "rune" || (m.kind == "enchant" && !it.corrupted) || !feeds(t, it, i, id) { continue }
         if text != "" || m.tier == 0 { return "" }
         let roll = if m.roll < 0.0 { "" } else if m.roll <= 0.34 { ", low roll" } else if m.roll >= 0.67 { ", high roll" } else { "" }
-        text = " (tier ${m.tier}$roll)"
+        text = " (T${m.tier}$roll)"
     }
     text
 }
@@ -201,7 +201,7 @@ priv fn missing(at: str, it: Item, sl: Slot, tot: Map<str, f64>, full: Map<str, 
 
 
 priv fn rolled(x: f64) -> str {
-    if x >= 0.67 { "high roll" } else if x <= 0.34 { "low roll" } else { "middle roll" }
+    if x >= 0.67 { "high roll" } else if x <= 0.34 { "low roll" } else { "mid roll" }
 }
 
 priv fn verdict(mut r: Answer, tone: Tone, text: str) {
@@ -408,7 +408,7 @@ priv fn leveling_notes(it: Item, level: i64, strong: Vec<Stat>, tot: Map<str, f6
 
 priv fn top_tier(t: Tables, it: Item, id: str) -> bool {
     // Match the C# prefix test, including tiers 10 through 19.
-    grade(t, it, id).starts_with(" (tier 1")
+    grade(t, it, id).starts_with(" (T1")
 }
 
 priv fn name_hits(t: Tables, it: Item, sl: Slot, tot: Map<str, f64>, move hits: Vec<Stat>, mut r: Answer) {
@@ -596,7 +596,7 @@ pub fn rare(t: Tables, it: Item, pb: PriceBook, league: str, mut r: Answer) {
     okay.sort_by { a, b => descending(ratio(tot, a), ratio(tot, b)) }
     for j in 0..std.num.min(okay.len(), 2) {
         let h = okay[j]
-        r.note('i', "Just okay: ${hit_text(it, h, tot)}${grade(t, it, h.id)}")
+        r.note('i', "OK: ${hit_text(it, h, tot)}${grade(t, it, h.id)}")
     }
     for j in 0..std.num.min(odd.len(), 2) { r.note('+', "Top tier: ${it.mods[odd[j]].text}") }
     if hits.is_empty() && odd.is_empty() { r.note('-', "None of the mods reach what buyers look for.") }

@@ -138,7 +138,7 @@ priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kin
         let by = n.total - o.total
         let points = 5.0 * emphasis(f, 'D') * (a - b) / a.max(b).max(1.0)
         let label = if (a - b) * by < 0.0 { "DPS your build uses" } else { "${whole(round_even(by).abs())} DPS" }
-        out.push(Change { id: "dps", by, points, line: "Weapon DPS: ${whole(o.total)} to ${whole(n.total)}", short: move label })
+        out.push(Change { id: "dps", by, points, line: "Weapon DPS ${whole(o.total)} → ${whole(n.total)}", short: move label })
     }
     let best: f64 = 0.0
     let defs: Map<str, f64> = Map.new()
@@ -165,7 +165,8 @@ priv fn changes(n: Side, o: Side, slot: str, build: Option<Build>, f: Focus, kin
         let points = if defs.lookup(id) is .Some(delta) {
             if best > 0.0 { size * emphasis(f, 'S') * delta / best } else { 0.0 }
         } else { info.weight * wanted(id, slot, build, f) * counts / strong }
-        out.push(Change { id: id.clone(), by, points, line: cap_first(trait_say(info.text, by.abs())), short: trait_say(info.short, by.abs()) })
+        let short = trait_say(info.short, by.abs())
+        out.push(Change { id: id.clone(), by, points, line: "${if by > 0.0 { "+" } else { "-" }}$short", short })
     }
     out.sort_by { a, b => descending(a.points.abs(), b.points.abs()) }
     out
@@ -306,7 +307,7 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
         }
     }
     r.big = dps_text.clone()
-    r.act = "Keep"
+    r.act = "Keep yours"
     if !wrong.is_empty() {
         points = -50.0
         r.big = "wrong type"
@@ -322,12 +323,12 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
         r.good.push("yours is a unique your build uses")
     } else if nu.name != old.name && (nu.rarity == "Unique" || old.rarity == "Unique") {
         points = points.min(0.0) - 10.0
-        r.act = "Check"
+        r.act = "Your call"
         r.good.push("can't score a unique's effect")
         r.why = listing("Loses ", losses)
     } else if weapon && build.is_none() && kind != base_kind(t, old.base) {
         points = -10.0
-        r.act = "Check"
+        r.act = "Your call"
         r.big = "different type"
         r.good.push("not the same kind of weapon")
     } else if points >= 0.3 && big_loss != "" {
@@ -350,7 +351,7 @@ priv fn compare_one(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build
     }
     if gear.other_hand_lost(nu) is .Some(x) {
         // a shield in place of a two-hander leaves no weapon, so that's never advised outright
-        if slot == "Offhand1" && r.act == "Swap" { r.act = "Check" }
+        if slot == "Offhand1" && r.act == "Swap" { r.act = "Your call" }
         let said = "Your ${gear_name(other_hand(slot))} (${x.name}) comes off too"
         if short_of == "" { r.why = said } else { r.note('i', "$said.") }
     }
@@ -456,8 +457,7 @@ priv fn plain_stats(t: Tables, it: Item) -> Map<str, PlainStat> {
 priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, build: Option<Build>) -> Comparison {
     let gem = nu.class == "Jewels"
     let r = comparison_card(nu, old, build)
-    r.act = "Check"
-    r.big = "your call"
+    r.act = "Your call"
     if !gem { r.source = "" }
     if nu.class == "Charms" && charm_kind(t, nu) != charm_kind(t, old) {
         r.base = "No ${charm_kind(t, nu)} in your gear"
@@ -510,7 +510,7 @@ priv fn compare_plain(t: Tables, nu: Item, old: Item, slot: str, gear: Gear, bui
         r.good.push("nothing is worse than yours")
         points = 1.0
     } else {
-        r.act = "Keep"
+        r.act = "Keep yours"
         r.big = if losses { "worse" } else { "the same" }
         r.good.push(if losses { "nothing is better than yours" } else if r.lines.is_empty() { "same stats as yours" } else { "nothing that matters differs" })
         if losses { points = -1.0 }
@@ -529,6 +529,12 @@ pub fn compare_best(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Opt
     compare_at(t, nu, slots, gear, build, f, 1.0)
 }
 
+/// Which worn piece it was weighed against, and where that piece sits.
+priv fn vs_line(gear: Gear, slot: str, old: Item) -> str {
+    // beside a two-hander, the empty off hand is compared with the weapon
+    "vs ${old.name} (${gear_name(if gear.at(slot) is .None { other_hand(slot) } else { slot.clone() })})"
+}
+
 /// `compare_best` for a character still leveling: see `share` on `compare_one`.
 pub fn compare_at(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Option<Build>, f: Focus, share: f64) -> Option<Comparison> {
     let best: Option<Comparison> = .None
@@ -536,9 +542,13 @@ pub fn compare_at(t: Tables, nu: Item, slots: Vec<str>, gear: Gear, build: Optio
         // an empty off hand beside a two-hander is compared with the weapon it would take off
         let old = gear.at(slot) ?? (gear.other_hand_lost(nu) ?? { continue })
         if nu.class == "Life Flasks" || nu.class == "Mana Flasks" || nu.class == "Charms" || nu.class == "Jewels" {
-            return .Some(compare_plain(t, nu, old, slot, gear, build))
+            let plain = compare_plain(t, nu, old, slot, gear, build)
+            // a charm of a kind you don't have isn't compared with any of yours
+            if plain.slot != "" { plain.card.vs = vs_line(gear, slot, old) }
+            return .Some(move plain)
         }
         let next = compare_one(t, nu, old, slot, gear, build, f, share)
+        next.card.vs = vs_line(gear, slot, old)
         if best is .Some(prev) { if prev.points >= next.points { continue } }
         best = .Some(move next)
     }
@@ -560,7 +570,7 @@ test "compare chooses the weaker ring but protects large resistance losses" {
     assert a.slot == "Ring2" && a.card.act == "Swap"
     let lost = Item.parse(t, old.replace("+20", "+200").replace("+31%", "+1%")).get()?
     let b = compare_best(t, lost, slots, gear, .None, .Build).get()?
-    assert b.card.act == "Keep" && b.card.big == "for now"
+    assert b.card.act == "Keep yours" && b.card.big == "for now"
 }
 
 test "compare treats ambiguous flask mods as a judgment call" {
@@ -568,7 +578,7 @@ test "compare treats ambiguous flask mods as a judgment call" {
     let old = Item { class: "Life Flasks" }
     let nu = Item { class: "Life Flasks", mods: [read_mod(t, "20% reduced Something Unknown")] }
     let a = compare_plain(t, nu, old, "Flask1", Gear {}, .None)
-    assert a.card.act == "Check" && a.card.good[0] == "can't tell if a mod helps or hurts"
+    assert a.card.act == "Your call" && a.card.good[0] == "can't tell if a mod helps or hurts"
 }
 
 
@@ -588,7 +598,7 @@ test "guide prefers useful dagger damage and the weaker hand" {
     assert good.card.act == "Swap" && good.slot == "Offhand1"
     let lightning = Item.parse(t, old.replace("Physical Damage: 100-200", "Lightning Damage: 10-400").replace("+2 to Level of all Melee Skills", "Adds 10 to 400 Lightning Damage")).get()?
     let bad = compare_best(t, lightning, slots, gear, b, .Build).get()?
-    assert bad.card.act == "Keep"
+    assert bad.card.act == "Keep yours"
 }
 
 test "with totals, losing a resistance rune isn't called a gain" {

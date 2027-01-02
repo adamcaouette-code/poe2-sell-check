@@ -7,6 +7,9 @@ const AFTER: u64 = 102
 const BROWSE: u64 = 103
 const JOBS: u64 = 104
 const HOLD: u64 = 105
+const CTRL_UP: u64 = 106
+const HISTORY_DUE: u64 = 107
+const LEVEL_DUE: u64 = 108
 /// Ctrl and the button kept down this long saves the item over what you had. In nanoseconds.
 const HOLD_TO_WEAR: u64 = 2000000000
 /// The game answers by copying the item. After 0.7 seconds the card says none was found, but a slow answer is still
@@ -42,6 +45,8 @@ struct Asking {
     text: str
     league: str
     min: f64
+    /// StashSage was asked.
+    sage: bool = false
     /// What its listings are kept under, and the kept ones when only StashSage is still to answer.
     key: str = ""
     kept: Option<Market> = .None
@@ -79,10 +84,26 @@ pub struct App {
     pub window: u64
     pub icon: u64
     pub settings: Vec<Settings> = []
+    /// The pictures shrunk for a screen Settings doesn't fit, once they've been needed.
+    priv small: Vec<Paint> = []
     pub recent: Vec<Recent> = []
     pub lookup: Vec<Lookup> = []
     /// "Find an upgrade", when it's open.
     pub upgrades: Vec<UpgradeWindow> = []
+    pub about: Vec<About> = []
+    pub welcome: Vec<Welcome> = []
+    pub howto: Vec<HowTo> = []
+    /// The small window for what couldn't be done.
+    pub said: Vec<SayWin> = []
+    /// The three icons by the clock, and the state the shown one stands for.
+    priv icons: Vec<u64> = []
+    priv state: str = "Working"
+    /// The gear piece taken out last, for "Put back".
+    priv removed: Option<Removed> = .None
+    /// StashSage turned the key down when it was tested.
+    priv sage_refused: bool = false
+    /// Set by a second start of the app.
+    priv show_event: u64 = 0
     pub mouse: MouseWatch = MouseWatch {}
     /// What the mouse hook and the keys were started with.
     priv hooked: str = ""
@@ -91,6 +112,12 @@ pub struct App {
     /// The number of the level card, and when it closes.
     pub level_card: u64 = 0
     pub level_until: u64 = 0
+    /// The level keys changed your level, and the files don't have it yet.
+    pub level_unsaved: bool = false
+    /// When to test the StashSage key again, after a start with no network. 0: not at all.
+    pub retest_at: i64 = 0
+    /// The supervisor that started this copy. When it's gone, this copy goes too.
+    pub parent: u64 = 0
     pub game: GameWindow = GameWindow {}
     pub hotkey_on: bool = false
     pub compare_key_on: bool = false
@@ -101,6 +128,8 @@ pub struct App {
     pub quit: bool = false
     // the check in progress
     pub waiting: bool = false
+    /// Ctrl is down because the app pressed it, and the app must let it go.
+    pub ctrl_down: bool = false
     pub late: bool = false
     pub comparing: bool = false
     pub carried: bool = false
@@ -143,6 +172,8 @@ pub enum Want {
 
 priv fn utc_now() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns / 1000000000 }
 priv fn App.file(a: App, name: str) -> str { std.path.join(a.dir, name) }
+/// Whether things may move: the app's own setting, and Windows' too.
+priv fn App.moves(a: App) -> bool needs { WinCard } { a.cfg.animations && windows_animates() }
 priv fn App.timer(a: App, id: u64, ms: u32) needs { WinCard } { let _ = WinCard.timer(a.window, id, ms, 0) }
 priv fn App.stop_timer(a: App, id: u64) needs { WinCard } { let _ = WinCard.stop_timer(a.window, id) }
 priv fn App.say(a: App, title: str, text: str, kind: u64) needs { WinTray } { tray_say(a.window, title, text, kind, 6000) }
@@ -154,15 +185,15 @@ pub fn App.new(dir: str, paint_dir: str, t: Tables, exe: str) -> App needs { std
     let dc = WinUi.dc(0)
     let k = WinUi.caps(dc, 88).to_f32() / 96.0
     let _ = WinUi.drop_dc(0, dc)
-    let card = CardWindow.new(Paint.new(paint_dir, k))
-    let window = app_window()
+    // loaded once: the card's copy shares the same pictures and fonts
     let paint = Paint.new(paint_dir, k)
-    let raven = paint.get("raven")
-    let icon: u64 = 0
-    if raven.image != 0 { let _ = WinTray.icon_of(raven.image, mut icon) }
-    if icon == 0 { icon = make_icon() }
+    let window = app_window()
+    let card = CardWindow.new(paint.clone())
+    let icons = tray_icons(paint.get("raven"))
+    let icon = icons[0]
     let a = App { dir: dir.clone(), exe: exe.clone(), t: t.clone(), builds: Builds.load(t, std.path.join(dir, "builds.txt")), gear: Gear {},
         card: move card, paint: move paint, window, icon }
+    a.icons = icons
     a.cfg = Config.load(a.file("settings.txt"))
     a.roster = Roster.read(lines(a.file("characters.txt"), ROSTER_BYTES), a.cfg)
     a.roster.restore(mut a.cfg)
@@ -187,6 +218,8 @@ priv fn App.start(mut a: App) needs { std.sys.Fs, std.sys.Clock } {
 }
 
 priv fn App.refresh(mut a: App) needs { std.sys.Clock } {
+    // no league yet: nothing to ask for
+    if a.cfg.league == "" { return }
     a.pb.now = utc_now()
     if a.pb.begin(a.cfg.league) is .Some(run) {
         if run.list() is .Some(list) { a.want.push(Want.List(a.round, list)) }
@@ -207,7 +240,8 @@ priv fn App.show(mut a: App, move r: Answer, move link: GearLink) needs { Gdi, W
     a.card.show(move r, a.at.x, a.at.y)
 }
 
-priv fn App.unhook(mut a: App) needs { WinNative } {
+priv fn App.unhook(mut a: App) needs { WinNative, WinCard } {
+    a.let_go()
     if a.hotkey_on {
         let _ = WinNative.unregister(a.window, 1)
         a.hotkey_on = false
@@ -228,26 +262,36 @@ priv fn App.unhook(mut a: App) needs { WinNative } {
 }
 
 /// The button is only taken over while Path of Exile 2 is the active window, so it works normally everywhere else.
-priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinNative, WinClip, WinMouse, WinTray } {
+priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinNative, WinClip, WinMouse, WinTray } {
     // at startup and once a day, to notice a league that has ended
     if utc_now() - a.leagues_at >= 86400 {
         a.leagues_at = utc_now()
         a.want.push(Want.Leagues)
     }
+    if a.retest_at != 0 && utc_now() >= a.retest_at {
+        a.retest_at = 0
+        if a.key != "" { a.want.push(Want.Test(false)) }
+    }
     a.close_level_card()
     let was = a.front
-    a.front = a.settings.is_empty() && !a.paused && a.game.in_front()
+    a.front = !a.first_run && a.settings.is_empty() && !a.paused && a.game.in_front()
+    a.show_state()
     if !a.front {
         if was {
             a.card.dismiss()
             a.after()
+            a.save_history()
+            a.save_level()
         }
         if a.mouse.held() { return }
         if a.hotkey_on || a.up_key_on || a.down_key_on || a.mouse.on() { a.unhook() }
         return
     }
     // fresh prices are ready before the first check
-    if !was { a.refresh() }
+    if !was {
+        a.refresh()
+        a.card.animate = a.moves()
+    }
     a.mouse.refresh()
     // they keep what they were started with, so after a Save or a switch from the tray they're started again
     let game = WinNative.foreground()
@@ -264,7 +308,7 @@ priv fn App.watch(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, W
 }
 
 /// Tried again every moment while the game is in front, so a key another program holds works as soon as it's free.
-priv fn App.take_hotkey(mut a: App) needs { WinNative, WinTray } {
+priv fn App.take_hotkey(mut a: App) needs { std.sys.Clock, Gdi, WinCard, WinUi, WinNative, WinTray } {
     // level keys that aren't the wheel. One another program holds is tried again, without a word.
     if a.cfg.leveling {
         let (up, down) = (Bind.read(a.cfg.level_up) ?? Bind {}, Bind.read(a.cfg.level_down) ?? Bind {})
@@ -281,7 +325,13 @@ priv fn App.take_hotkey(mut a: App) needs { WinNative, WinTray } {
         a.key_taken_shown = false
     } else if !a.key_taken_shown {
         a.key_taken_shown = true
-        a.say("That key is taken", "Another program uses ${nice_trigger(a.cfg.trigger)}. Close it, or pick another key in Settings.", 2)
+        let (title, text) = ("That key is taken", "Another program uses ${nice_trigger(a.cfg.trigger)}. Close it, or pick another key in Settings.")
+        a.say(title, text, 2)
+        // a balloon is hidden over a full-screen game, so the same words come up at the mouse too
+        a.at = mouse_at()
+        a.link_text = ""
+        a.last_text = ""
+        a.show(Answer { tone: Tone.Info, verdict: std.text.upper(title), lines: [Line { kind: 'i', text }] }, .None)
     }
 }
 
@@ -291,7 +341,6 @@ priv fn App.after(mut a: App) needs { std.sys.Fs, WinCard, WinNative, WinClip } 
     a.after_due = false
     // a newer check is still waiting for the game
     if a.waiting { return a.later() }
-    a.history.flush()
     if a.before.is_empty() { return }
     // another program has the clipboard open, so try again shortly
     if a.before[0].put(a.window, a.item_seq, a.item_text) is .Busy {
@@ -299,6 +348,10 @@ priv fn App.after(mut a: App) needs { std.sys.Fs, WinCard, WinNative, WinClip } 
         if a.tries < 10 { return a.later() }
     }
     a.forget()
+}
+priv fn App.save_history(mut a: App) needs { std.sys.Fs, WinCard } {
+    a.stop_timer(HISTORY_DUE)
+    a.history.flush()
 }
 priv fn App.later(mut a: App) needs { WinCard } {
     a.after_due = true
@@ -313,10 +366,12 @@ priv fn App.forget(mut a: App) needs { WinClip } {
 }
 
 /// Stops waiting for the game. Whatever is on the clipboard now is left alone.
-priv fn App.give_up(mut a: App) needs { WinCard, WinClip } {
+priv fn App.give_up(mut a: App) needs { WinCard, WinClip, WinNative } {
+    a.let_go()
     a.stop_timer(POLL)
     a.waiting = false
     a.late = false
+    a.card.dot_hide()
     if !a.carried { a.forget() }
     a.later()
 }
@@ -330,6 +385,7 @@ priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi
     }
     a.comparing = ctrl
     a.at = mouse_at()
+    a.card.dot_hide()
     if a.after_due { a.after() }
     a.carried = !a.before.is_empty()
     if !a.carried {
@@ -343,7 +399,18 @@ priv fn App.press(mut a: App, ctrl: bool) needs { std.sys.Fs, std.sys.Clock, Gdi
     a.waiting = true
     a.timer(POLL, 15)
     if ctrl { a.timer(HOLD, 100) } else { a.stop_timer(HOLD) }
-    let _ = ctrl_c()
+    let (_, ours) = ctrl_c()
+    a.ctrl_down = ours
+    // the backstop: Ctrl goes up when the item arrives, or after this, whichever is first
+    if ours { a.timer(CTRL_UP, 15) }
+}
+
+/// Lets go of the Ctrl the app pressed for its Ctrl+C. Every way out of a press comes through here.
+priv fn App.let_go(mut a: App) needs { WinCard, WinNative } {
+    if !a.ctrl_down { return }
+    a.stop_timer(CTRL_UP)
+    a.ctrl_down = false
+    ctrl_up()
 }
 
 /// What a look at the button says while a hold is timed: None to keep looking, or whether to put the item on.
@@ -381,9 +448,13 @@ priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, Wi
         if waited >= NO_ITEM {
             a.late = true
             a.finish("", .None, false)
+        } else if dot_due(a.began, a.began + waited, false) {
+            // the game is slow to answer: a dot beside the mouse says the press took
+            a.card.working(a.at, a.began + waited)
         }
         return
     }
+    a.let_go()
     a.stop_timer(POLL)
     a.waiting = false
     a.late = false
@@ -396,6 +467,8 @@ priv fn App.poll(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, Wi
 
 /// Shows the card for what was copied. `manual`: asked for from the card, so the same item twice doesn't mean "open the listings".
 pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) needs { std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinNative, WinClip, WinTray } {
+    // the press has its answer, whatever it turns out to be
+    a.card.dot_hide()
     if a.comparing && !manual && item is .Some(it) {
         a.last_text = "" // a plain press on the same item still checks its price
         let (r, link) = compare_with_gear(a.t, mut a.gear, a.builds, a.cfg, text, it)
@@ -474,9 +547,15 @@ pub fn App.finish(mut a: App, text: str, move item: Option<Item>, manual: bool) 
     a.log_break(text, r)
     // asked for from the card: it stays where it is, open at its details
     if fetch { a.card.answer(a.card.number, r.clone()) } else { a.show(r.clone(), .None) }
-    if j.ask || !search.is_empty() {
+    // the same rare, pressed again while StashSage is still answering: that answer goes to this card, and nothing more is sent
+    let out: u64 = 0
+    while out < a.asking.len() && !(a.asking[out].sage && a.asking[out].text == text && a.asking[out].league == a.cfg.league) { out += 1 }
+    if j.ask && search.is_empty() && out < a.asking.len() {
+        a.asking[out].card = a.card.number
+        a.asking[out].r = r.clone()
+    } else if j.ask || !search.is_empty() {
         a.next_id += 1
-        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min, key: move key, kept: move kept })
+        a.asking.push(Asking { id: a.next_id, card: a.card.number, r: r.clone(), it: it.clone(), text: text.clone(), league: a.cfg.league.clone(), min: a.cfg.min, sage: j.ask, key: move key, kept: move kept })
         a.want.push(Want.Price(a.next_id, text.clone(), no_move_speed(it), it.class.clone(), j.ask, move search, move compare))
     }
     if r.tone != Tone.Info || r.url != "" { a.remember(text, r) }
@@ -499,10 +578,16 @@ priv fn App.log_break(a: App, text: str, r: Answer) needs { std.sys.Fs, std.sys.
 }
 
 /// Adds a check to the list, and to the Recent window if it's open.
-priv fn App.remember(mut a: App, text: str, r: Answer) needs { std.sys.Clock, WinCard, WinUi, WinSort } {
+priv fn App.remember(mut a: App, text: str, r: Answer) needs { std.sys.Clock, Gdi, WinCard, WinUi, WinSort } {
     let keep: Vec<str> = if a.recent.is_empty() { [] } else { a.recent[0].keys_of(a.history) }
     a.history.add(a.t, text, r, local_now())
-    if !a.recent.is_empty() { a.recent[0].refill(a.history, a.t, a.pb, local_now(), keep) }
+    // written a moment after the last check, so a run of quick checks shares one write
+    a.timer(HISTORY_DUE, 3000)
+    if !a.recent.is_empty() {
+        a.recent[0].refill(a.history, a.t, a.pb, local_now(), keep)
+        // the row that just landed is lit for a moment
+        a.recent[0].landed(a.history, history_id(a.t, text))
+    }
     a.later()
 }
 
@@ -526,6 +611,11 @@ priv fn App.load_listings(mut a: App) needs { std.sys.Fs, std.sys.Clock, Gdi, Wi
     let number = a.card.number
     if a.asking.any({ x => x.card == number }) {
         a.then_list = number
+        // the ring takes the button's place at once, so the click is seen to have taken
+        let coming = a.card.look.r.clone()
+        coming.unasked = false
+        coming.loading = true
+        a.card.answer(number, move coming)
         return
     }
     let text = a.last_text.clone()
@@ -566,13 +656,13 @@ pub fn App.show_lookup(mut a: App, back: u64) needs { std.sys.Clock, Gdi, WinUi,
     // old prices are fetched again, as for a check
     a.refresh()
     a.pb.now = utc_now()
-    if a.lookup.is_empty() || !a.lookup[0].f.alive() { a.lookup = [Lookup.open(a.paint, a.icon)] }
+    if a.lookup.is_empty() || !a.lookup[0].f.alive() { a.lookup = [Lookup.open(a.paint, a.icon, a.moves())] }
     a.refill_lookup()
     a.lookup[0].show(back)
 }
 
 pub fn App.show_upgrades(mut a: App) needs { Gdi, WinUi, WinCard } {
-    if a.upgrades.is_empty() || !a.upgrades[0].f.alive() { a.upgrades = [UpgradeWindow.open(a.paint, a.cfg.budget, a.cfg.budget_unit, a.icon)] }
+    if a.upgrades.is_empty() || !a.upgrades[0].f.alive() { a.upgrades = [UpgradeWindow.open(a.paint, a.cfg.budget, a.cfg.budget_unit, a.icon, a.moves())] }
     a.refill_upgrades()
     a.upgrades[0].show()
 }
@@ -620,25 +710,107 @@ pub fn App.show_recent(mut a: App) needs { std.sys.Clock, Gdi, WinUi, WinCard, W
         a.recent[0].f.show()
         return
     }
-    let w = Recent.open(a.paint, a.icon)
+    let w = Recent.open(a.paint, a.icon, a.moves())
     a.pb.now = utc_now()
     w.fill(a.history, a.t, a.pb, local_now())
     w.f.show()
     a.recent = [w]
 }
 
-/// Opens Settings. The button is let go of while it's open.
-pub fn App.setup(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative } {
+/// Opens Settings, or the welcome window while there is still no button or league. The button is let go of while it's open.
+pub fn App.setup(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative } { if a.first_run { a.greet() } else { a.open_settings(true) } }
+
+priv fn App.greet(mut a: App) needs { Gdi, WinUi, WinCard, WinNative } {
+    if !a.welcome.is_empty() {
+        a.welcome[0].f.show()
+        return
+    }
+    a.unhook()
+    let w = Welcome.open(a.paint, a.cfg.trigger, a.cfg.league, a.icon, a.moves())
+    if !a.leagues.is_empty() { w.leagues(a.leagues) }
+    a.welcome = [w]
+    a.want.push(Want.Leagues)
+}
+
+/// Both answers are given: saved, and the app starts working.
+priv fn App.welcomed(mut a: App, trigger: str, league: str) needs { std.sys.Fs, std.sys.Clock, Gdi, WinUi, WinCard, WinTray } {
+    a.welcome = []
+    a.first_run = false
+    a.cfg.trigger = trigger.clone()
+    a.cfg.league = league.clone()
+    let kept = a.cfg.save(a.file("settings.txt"))
+    a.roster.keep(a.cfg)
+    let _ = save_lines(a.file("characters.txt"), a.roster.lines_out())
+    a.start()
+    a.refill_lookup()
+    a.refill_upgrades()
+    if a.key != "" { a.want.push(Want.Test(false)) }
+    a.how_to_use()
+    if !kept { a.tell_window([SETTINGS_NOT_SAVED]) }
+}
+
+priv fn App.how_to_use(mut a: App) needs { Gdi, WinUi, WinCard } {
+    if !a.howto.is_empty() && a.howto[0].f.alive() {
+        a.howto[0].f.show()
+        return
+    }
+    a.howto = [HowTo.open(a.paint, a.cfg.trigger, a.icon, a.moves())]
+}
+
+/// The app was started by hand while it was running.
+priv fn App.started_again(mut a: App) needs { WinInstall, Gdi, WinUi, WinCard, WinNative } {
+    if a.first_run { a.greet() } else { a.how_to_use() }
+}
+
+/// What couldn't be done, in the app's own small window.
+priv fn App.tell_window(mut a: App, what: Vec<str>) needs { Gdi, WinUi, WinCard } {
+    if !a.said.is_empty() { a.said[0].f.close() }
+    a.said = [SayWin.open(a.paint, what, a.icon, a.moves())]
+}
+
+/// The state as the icon and the menu tell it.
+priv fn App.tray_state(a: App) -> TrayState {
+    TrayState { button: a.cfg.trigger != "", league: a.cfg.league != "", paused: a.paused, settings: !a.settings.is_empty(),
+        taken: if a.key_taken_shown { nice_trigger(a.cfg.trigger) } else { "" }, unreadable: a.cfg.locked != "" && a.key == "",
+        refused: a.key != "" && (a.sage_refused || a.asked.key_refused()), offline: a.pb.error.starts_with("Could not reach poe.ninja") }
+}
+
+/// Changes the icon and its tooltip when the state has changed.
+priv fn App.show_state(mut a: App) needs { WinTray } {
+    let words = state_words(a.tray_state())
+    if words == a.state { return }
+    a.state = words.clone()
+    a.put_icon()
+}
+
+priv fn App.put_icon(mut a: App) needs { WinTray } {
+    if a.icons.len() < 3 { return }
+    a.icon_shown(false)
+}
+
+priv fn App.icon_shown(a: App, add: bool) needs { WinTray } {
+    let icon = a.icons[match badge_for(a.state) { .Plain => 0, .Paused => 1, .Needs => 2 }]
+    if add { let _ = tray_add(a.window, icon, tray_tip(a.state)) } else { tray_set(a.window, icon, tray_tip(a.state)) }
+}
+
+/// `fresh`: not one that was just open, so it fades in.
+priv fn App.open_settings(mut a: App, fresh: bool) needs { WinInstall, Gdi, WinUi, WinCard, WinNative } {
     if !a.settings.is_empty() {
         a.settings[0].front()
         return
     }
     a.unhook()
-    let s = Settings.open(a.paint, a.cfg, a.key, a.builds, startup_on(), a.icon)
+    // drawn smaller where it wouldn't fit, on the screen it opens on
+    let screen = work_area(mouse_at())
+    let k = fit_k(a.paint.k, 860.0, 616.0, screen.right - screen.left, screen.bottom - screen.top)
+    if k < a.paint.k && (a.small.is_empty() || a.small[0].k != k) { a.small = [a.paint.smaller(k)] }
+    let s = Settings.open(if k < a.paint.k { a.small[0].clone() } else { a.paint.clone() }, a.cfg, a.key, a.builds, startup_on(), a.icon)
     s.show_totals(a.gear.totals(a.t), a.gear.res)
     s.show_gear(a.gear)
     s.show_mods(a.way.clone())
     s.show_character(a.roster.names(), a.roster.on)
+    if a.cfg.locked != "" && a.key == "" { s.key_unreadable() }
+    if fresh { s.f.fade_in() }
     s.f.show()
     a.settings = [s]
     a.want.push(Want.Leagues)
@@ -649,6 +821,7 @@ priv fn App.turned(mut a: App) needs { std.sys.Fs, WinUi, WinCard } {
     a.card.dismiss()
     a.link = GearLink.None
     a.link_text = ""
+    a.removed = .None
     a.gear = Gear.load(a.t, a.file(a.roster.gear_file()))
     let _ = a.cfg.save(a.file("settings.txt"))
     let _ = save_lines(a.file("characters.txt"), a.roster.lines_out())
@@ -669,9 +842,13 @@ priv fn App.play(mut a: App, at: u64) needs { WinInstall, std.sys.Fs, std.sys.Cl
 /// Deletes the character being played. Settings is closed by now, and opens again on the same tab.
 priv fn App.drop_played(mut a: App, tab: u64) needs { WinInstall, std.sys.Fs, Gdi, WinUi, WinCard, WinNative } {
     a.settings = []
-    if drop_character(mut a.roster, mut a.cfg, a.dir) { a.turned() }
-    a.setup()
-    a.settings[0].back_to(tab)
+    let gone = a.roster.name()
+    let said = if drop_character(mut a.roster, mut a.cfg, a.dir) {
+        a.turned()
+        deleted_words(gone, a.roster.name())
+    } else { "" }
+    a.open_settings(false)
+    a.settings[0].back_to(tab, said)
 }
 
 priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinUi, WinCard, WinTray, Dpapi } {
@@ -684,21 +861,24 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
     let new_name = a.settings[0].new_name.clone()
     let tab = a.settings[0].tab
     a.settings = []
-    let first = a.first_run
-    a.first_run = false
+    // what couldn't be done, said in one window at the end
+    let wrong: Vec<str> = []
     a.card.text_scale = TEXT_SCALES[c.text_size]
     if boot != startup_on() && !startup_set(boot, a.exe) {
-        let _ = WinUi.ask(a.window, wide("Couldn't change Start with Windows. Your antivirus may have blocked it."), wide("PoE2 Sell Check"), 0)
+        wrong.push("Couldn't change Start with Windows. Your antivirus may have blocked it.")
     }
     // the budget belongs to the upgrade window, which may have changed it since Settings opened
     c.budget = a.cfg.budget
     c.budget_unit = a.cfg.budget_unit.clone()
     c.locked = if key == "" { "" } else { lock_key(key) }
     let new_key = key != a.key
+    let new_league = c.league != a.cfg.league
+    // a new key gets a fresh start
+    if new_key { a.asked = Asked {} }
     a.key = key
     a.cfg = move c
     if !a.cfg.save(a.file("settings.txt")) {
-        let _ = WinUi.ask(a.window, wide("Your settings work for now, but they couldn't be saved. Check that your disk isn't full."), wide("PoE2 Sell Check"), 0)
+        wrong.push(SETTINGS_NOT_SAVED.clone())
     }
     let typed_ok = match res {
         .None => true
@@ -707,36 +887,39 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
         .Totals(total, cap) => a.gear.type_totals(a.t, total, cap, local_now())
     }
     if !typed_ok {
-        let _ = WinUi.ask(a.window, wide("Your resistances couldn't be saved. Check that your disk isn't full."), wide("PoE2 Sell Check"), 0)
+        wrong.push("Your resistances couldn't be saved. Check that your disk isn't full.")
     }
+    if !wrong.is_empty() { a.tell_window(wrong) }
+    a.sage_refused = false
     a.key_taken_shown = false
-    a.start()
+    // the saved price lists are only read again for another league
+    if new_league || a.pb.is_empty() { a.start() } else { a.refresh() }
     // the league may have changed
     a.refill_lookup()
     a.refill_upgrades()
     // a new key is worth hearing about; after that, only a problem
     if a.key != "" { a.want.push(Want.Test(new_key)) }
-    // only once, to say which button to press
-    if first { a.say("PoE2 Sell Check is running", "In the game, hover an item and press: ${nice_trigger(a.cfg.trigger)}. Hold Ctrl too to compare it with your gear.", 0) }
     let at = a.roster.on
-    a.roster.all[at].name = name
+    a.roster.all[at].name = name.clone()
     a.roster.keep(a.cfg)
     match edit {
         .Keep => { let _ = save_lines(a.file("characters.txt"), a.roster.lines_out()) }
         .New => {
-            if a.roster.add(mut a.cfg, new_name) {
+            let added = a.roster.add(mut a.cfg, new_name)
+            if added {
                 // a deleted character's number can come round again, so its gear file starts empty
                 let _ = save_lines(a.file(a.roster.gear_file()), [])
             }
             a.turned()
-            a.setup()
-            a.settings[0].back_to(tab)
+            a.open_settings(false)
+            // a new one starts on the Player tab, to be told its class and level
+            a.settings[0].back_to(if added { 0 } else { tab }, if added { created_words(new_name) } else { "" })
         }
         .Pick(i) => {
             a.roster.switch(mut a.cfg, i)
             a.turned()
-            a.setup()
-            a.settings[0].back_to(tab)
+            a.open_settings(false)
+            a.settings[0].back_to(tab, switched_words(name, a.roster.name()))
         }
         .Delete => a.drop_played(tab)
     }
@@ -745,21 +928,33 @@ priv fn App.saved(mut a: App) needs { WinNative, WinInstall, std.sys.Fs, std.sys
 priv fn App.menu(mut a: App) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip, Dpapi } {
     let at = mouse_at()
     let button = if a.cfg.trigger == "" { "your button" } else { nice_trigger(a.cfg.trigger) }
-    match tray_pick(a.window, gear_rows(a.gear), a.roster.names(), a.roster.on, a.paused, button, at.x, at.y) {
+    let back = if a.removed is .Some(r) { put_back_words(r.slot, r.name) } else { "" }
+    a.show_state()
+    let m = TrayMenu { rows: gear_rows(a.gear), names: a.roster.names(), on: a.roster.on, paused: a.paused, button, status: a.state.clone(), saved: a.gear.count(), back }
+    match tray_pick(a.window, m, at.x, at.y) {
         .Play(i) => a.play(i)
         .Recent => a.show_recent()
         .Lookup => a.show_lookup(0)
         .Upgrade => a.show_upgrades()
         .Settings => a.setup()
         .TakeOut(slot) => {
-            let _ = a.gear.set(a.t, slot, "")
+            a.removed = take_out(mut a.gear, a.t, slot)
             a.refill_upgrades()
         }
+        .PutBack => {
+            if a.removed is .Some(r) { put_back(mut a.gear, a.t, r) }
+            a.removed = .None
+            a.refill_upgrades()
+        }
+        .HowTo => a.how_to_use(),
         .Pause => { a.paused = !a.paused }
-        .About => about_box(a.window)
+        .About => {
+            if a.about.is_empty() || !a.about[0].f.alive() { a.about = [About.open(a.paint, a.icon, a.moves())] } else { a.about[0].f.show() }
+        }
         .Exit => { a.quit = true }
         .None => {}
     }
+    a.show_state()
 }
 
 priv fn App.card_click(mut a: App, what: CardClick) needs { WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinSort, WinTray, WinNative, WinClip } {
@@ -794,12 +989,17 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
             a.show_gems(url, move m)
         }
         .Price(id, e, line, market) => {
-            if line != "" { a.note(line) }
-            if market is .Some(m) { if m.wait > 0 { a.market_after = utc_now() + m.wait } }
+            if market is .Some(m) {
+                if m.wait > 0 { a.market_after = utc_now() + m.wait }
+                if m.raw != "" { a.note("trade site: ${m.raw}") }
+            }
             let fresh = market.is_some()
             let i: u64 = 0
             while i < a.asking.len() && a.asking[i].id != id { i += 1 }
-            if i == a.asking.len() { return }
+            if i == a.asking.len() {
+                if line != "" { a.note(line) }
+                return
+            }
             let q = a.asking[i].clone()
             a.asking.retain({ x => x.id != id })
             if e is .Some(x) { a.asked.add(a.t, q.text, q.league, q.it, x, utc_now()) }
@@ -834,6 +1034,8 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
             league_ended(mut shown, a.leagues, a.cfg.league)
             a.card.answer(q.card, move shown)
             a.remember(q.text, r)
+            // the log is written after the price is on the card
+            if line != "" { a.note(line) }
             if a.then_list == q.card && a.card.open && a.card.number == q.card {
                 a.then_list = 0
                 a.load_listings()
@@ -845,18 +1047,25 @@ pub fn App.arrived(mut a: App, move d: Done) needs { std.sys.Fs, std.sys.Clock, 
             a.pb.now = utc_now()
             a.pb.arrived(mut a.run[0], a.file("prices"), move got)
             if a.run[0].list() is .Some(list) { a.want.push(Want.List(round, list)) } else {
+                if a.pb.error != "" { a.note(a.pb.error) }
                 a.run = []
                 a.refill_lookup()
             }
         }
         .Leagues(names) => {
+            if !a.welcome.is_empty() { a.welcome[0].leagues(names) }
             // a failed fetch keeps the list there was, and is tried again in an hour
             if names.is_empty() { a.leagues_at = utc_now() - 82800 } else { a.leagues = names.clone() }
             if !a.settings.is_empty() { a.settings[0].leagues(names) }
         }
         // at startup only a problem is worth a message. After typing a new key you want to know either way.
         .Lost => a.note("a background job could not start"),
-        .Tested(ok, said, always) => { if !ok || always { a.say(if ok { "StashSage is working" } else { "StashSage problem" }, said, if ok { 1 } else { 2 }) } }
+        .Tested(ok, said, always) => {
+            // at startup the network may not be up yet: that isn't a problem with the key, so it's tried again, quietly
+            a.sage_refused = !ok && said.starts_with("StashSage key not accepted")
+            if !ok && !always && said.starts_with("Couldn't reach StashSage") { a.retest_at = utc_now() + 120 }
+            else if !ok || always { a.say(if ok { "StashSage is working" } else { "StashSage problem" }, said, if ok { 1 } else { 2 }) }
+        }
     }
 }
 
@@ -870,6 +1079,9 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
                 if m.w == AFTER { a.after() }
                 if m.w == BROWSE { a.open_url() }
                 if m.w == HOLD { a.hold() }
+                if m.w == CTRL_UP { a.let_go() }
+                if m.w == HISTORY_DUE { a.save_history() }
+                if m.w == LEVEL_DUE { a.save_level() }
             }
             // 1 and 2 check an item, 3 and 4 change your level
             0x312 => { if m.w >= 3 { a.step_level(if m.w == 3 { 1 } else { -1 }) } else { a.press(m.w == 2) } }
@@ -882,9 +1094,10 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
             0x8022 => a.step_level(if m.w == 1 { 1 } else { -1 }),
             0x802D => {
                 if m.l == 0x203 { a.show_recent() }
-                if m.l == 0x205 { a.menu() }
+                // a left click opens the same menu as a right click
+                if m.l == 0x202 || m.l == 0x205 { a.menu() }
                 // Explorer started again
-                if m.l == 0 { let _ = tray_add(a.window, a.icon, "PoE2 Sell Check $VERSION") }
+                if m.l == 0 { a.icon_shown(true) }
             }
             _ => {}
         }
@@ -908,11 +1121,10 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
             }
             .Closed => {
                 a.settings = []
-                // closed without ever choosing a button and league
-                if a.first_run { a.quit = true }
                 return
             }
             .Open(url) => return a.browse(url),
+            .Leagues => return a.want.push(Want.Leagues),
             .None => {}
         }
         if a.settings[0].f.keys(m) { return }
@@ -945,6 +1157,47 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
         }
         if a.upgrades[0].f.keys(m) { return }
     }
+    if !a.welcome.is_empty() {
+        match a.welcome[0].hear(m) {
+            .None => {}
+            .Used => return,
+            .Leagues => return a.want.push(Want.Leagues),
+            .Start(trigger, league) => return a.welcomed(trigger, league),
+            .Closed => {
+                a.welcome = []
+                // closed without finishing: it stays by the clock, and says how to come back
+                a.say("Not set up yet", "Right-click the raven by the clock and choose Settings to finish.", 1)
+                a.show_state()
+                return
+            }
+        }
+        if a.welcome[0].f.keys(m) { return }
+    }
+    if !a.howto.is_empty() {
+        if a.howto[0].hear(m) {
+            a.howto = []
+            return
+        }
+        if a.howto[0].f.keys(m) { return }
+    }
+    if !a.said.is_empty() {
+        if a.said[0].hear(m) {
+            a.said = []
+            return
+        }
+        if a.said[0].f.keys(m) { return }
+    }
+    if !a.about.is_empty() {
+        match a.about[0].hear(m) {
+            .None => {}
+            .Newest => return a.browse(RELEASES),
+            .Closed => {
+                a.about = []
+                return
+            }
+        }
+        if a.about[0].f.keys(m) { return }
+    }
     if !a.recent.is_empty() {
         a.pb.now = utc_now()
         match a.recent[0].hear(m, mut a.history, a.t, a.pb, local_now()) {
@@ -966,12 +1219,15 @@ pub fn App.hear(mut a: App, m: Msg) needs { WinInstall, std.sys.Fs, std.sys.Cloc
 /// What has to happen once, before the first message.
 pub fn App.begin(mut a: App, note: str) needs { WinMouse, WinInstall, std.sys.Fs, std.sys.Clock, Gdi, WinCard, WinUi, WinNative, WinTray } {
     a.timer(WATCH, 300)
-    a.timer(JOBS, 50)
     let name = kept_name("PoE2SellCheck.Quit")
     a.quit_event = WinMouse.event(0, 0, 0, name)
     let _ = WinUi.free(name)
+    let name = kept_name("PoE2SellCheck.Show")
+    a.show_event = WinMouse.event(0, 0, 0, name)
+    let _ = WinUi.free(name)
     // a signal meant for an earlier copy doesn't count
     if a.quit_event != 0 { let _ = WinNative.wait(a.quit_event, 0) }
+    if a.show_event != 0 { let _ = WinNative.wait(a.show_event, 0) }
     if a.cfg.trigger == "" || a.cfg.league == "" {
         a.first_run = true
         a.setup()
@@ -984,6 +1240,7 @@ pub fn App.begin(mut a: App, note: str) needs { WinMouse, WinInstall, std.sys.Fs
 
 /// Gives the clipboard back, saves, and takes the icon away.
 pub fn App.end(mut a: App) needs { std.sys.Fs, WinCard, WinNative, WinClip, WinTray } {
+    a.let_go()
     a.stop_timer(POLL)
     a.waiting = false
     for _ in 0..10 {
@@ -993,9 +1250,12 @@ pub fn App.end(mut a: App) needs { std.sys.Fs, WinCard, WinNative, WinClip, WinT
     }
     a.forget()
     a.history.flush()
+    a.save_level()
     a.unhook()
     tray_remove(a.window)
 }
+
+const SETTINGS_NOT_SAVED: str = "Your settings work for now, but they couldn't be saved. Check that your disk isn't full."
 
 struct Job { league: str, key: str, w: Want }
 
@@ -1036,20 +1296,21 @@ priv fn background(t: Tables, parcel: u64) -> Done needs { WinHttp, std.tasks.Ta
 }
 
 /// The message loop. Downloads run beside it and hand back what they brought.
-pub fn App.run(mut a: App) needs { WinInstall, std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Gdi, WinCard, WinUi, WinSort, WinFiles, WinTray, WinNative, WinClip, WinMouse, WinApp, WinHttp, Dpapi } {
-    let t = a.t.clone()
+pub fn App.run(mut a: App, t: Tables) needs { WinInstall, std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks, Gdi, WinCard, WinUi, WinSort, WinFiles, WinTray, WinNative, WinClip, WinMouse, WinApp, WinHttp, Dpapi } {
     scope {
         let jobs: Vec<std.tasks.Task<Done, std.tasks.NoError>> = []
         let m = Msg.none()
+        // JOBS only ticks while something is out
+        let ticking = false
         while !a.quit && WinApp.wait(mut m, 0, 0, 0) > 0 {
             a.hear(m)
-            while !a.want.is_empty() {
-                let w = a.want.remove(0) ?? Want.Leagues
-                let parcel = std.hot.box_new_shared(Job { league: a.cfg.league.clone(), key: a.key.clone(), w })
-                jobs.push(fork { background(t, parcel) })
-            }
-            if m.window == a.window && m.what == 0x113 && m.w == JOBS {
-                if a.quit_event != 0 && WinNative.wait(a.quit_event, 0) == 0 { a.quit = true }
+            let tick = m.window == a.window && m.what == 0x113
+            // an installer waits 2.5 s after asking, so the watch is often enough
+            if tick && (m.w == JOBS || m.w == WATCH) && a.quit_event != 0 && WinNative.wait(a.quit_event, 0) == 0 { a.quit = true }
+            if tick && (m.w == JOBS || m.w == WATCH) && a.show_event != 0 && WinNative.wait(a.show_event, 0) == 0 { a.started_again() }
+            // the supervisor was ended on its own: a copy nothing watches over would let a second one start
+            if tick && m.w == WATCH && a.parent != 0 && WinNative.wait(a.parent, 0) == 0 { a.quit = true }
+            if tick && m.w == JOBS {
                 let i: u64 = 0
                 while i < jobs.len() {
                     if std.tasks.Task.is_finished(jobs[i]) {
@@ -1057,6 +1318,20 @@ pub fn App.run(mut a: App) needs { WinInstall, std.sys.Process, std.sys.Fs, std.
                         a.arrived(std.tasks.Task.join_ok(move job))
                     } else { i += 1 }
                 }
+            }
+            // after the answers are in, so what they asked for next starts now
+            while !a.want.is_empty() {
+                let w = a.want.remove(0) ?? Want.Leagues
+                let parcel = std.hot.box_new_shared(Job { league: a.cfg.league.clone(), key: a.key.clone(), w })
+                jobs.push(fork { background(t, parcel) })
+            }
+            // a repeating look, not one posted message: messages are lost while a menu or a box is open
+            if !jobs.is_empty() && !ticking {
+                a.timer(JOBS, 15)
+                ticking = true
+            } else if jobs.is_empty() && ticking {
+                a.stop_timer(JOBS)
+                ticking = false
             }
         }
         a.end()

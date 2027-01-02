@@ -140,7 +140,7 @@ test "with totals, only what you'd really lose or gain under the cap counts" {
     provide { std.sys.MemFs } {
         // 75 - 14: a serious drop, so Keep, and both views say where it lands
         let bad = judged(t, 75.0, 75.0, worn, better.replace("+0%", "+16%")).card
-        assert bad.act == "Keep" && bad.big == "for now" && bad.good[0] == "better, but fire res drops to 61%"
+        assert bad.act == "Keep yours" && bad.big == "for now" && bad.good[0] == "better, but fire res drops to 61%"
         assert bad.lines[0].kind == '-' && bad.lines[0].text == "Fire res drops to 61%"
     }
     provide { std.sys.MemFs } {
@@ -155,7 +155,7 @@ test "with totals, only what you'd really lose or gain under the cap counts" {
     provide { std.sys.MemFs } {
         // capped already, so 40 more fire is worth nothing
         let over = judged(t, 90.0, 75.0, worn, ring("Next", 70)).card
-        assert over.act == "Keep" && !over.why.contains("fire")
+        assert over.act == "Keep yours" && !over.why.contains("fire")
     }
     provide { std.sys.MemFs } {
         // and under the cap it's still a real gain
@@ -176,6 +176,6 @@ test "a jewel doesn't earn a swap with resistance over the cap" {
         assert g.set(t, "Jewel1", old)
         assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.act == "Swap"
         assert g.type_totals(t, [110.0, 75.0, 75.0, 0.0], all75(), 100)
-        assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.act == "Keep"
+        assert compare_best(t, nu, ["Jewel1"], g, .None, .Build).get()?.card.act == "Keep yours"
     }
 }

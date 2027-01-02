@@ -1,4 +1,5 @@
-/// The small window that asks for a character's name, for New character and Rename, and what Delete does to the files.
+/// The small windows over Settings: one asks for a character's name (New character and Rename), one asks before a delete.
+/// Also what Delete does to the files.
 namespace sellcheck
 
 const NAME_OK: i32 = 150
@@ -20,31 +21,67 @@ pub enum NameSaid {
     Ok(str)
 }
 
-/// `name` is typed in already and selected. It stays above `owner`, which doesn't react until this closes.
-pub fn NameWin.open(p: Paint, owner: u64, renaming: bool, name: str) -> NameWin needs { Gdi, WinUi, WinCard } {
-    let f = Frame.open(p, if renaming { "Rename character" } else { "New character" }, 400.0, 206.0, false, 400.0, 206.0, 0)
+const NAME_MOST: u64 = 30
+
+/// A small window over `owner`, in the middle of it. It belongs to `over`, the dark laid on it, and `owner` doesn't react
+/// until it closes.
+priv fn small_over(owner: Frame, over: u64, title: str, w: f64, h: f64) -> Frame needs { Gdi, WinUi, WinCard } {
+    let f = Frame.open(owner.p, .Small, title, w, h, false, w, h, 0)
+    f.motion(owner.moves())
     // GWLP_HWNDPARENT: an owned window is never behind its owner
-    let _ = WinUi.set_value(f.h, -8, owner)
-    f.words("Name", 24.0, 60.0, 352.0, false)
-    let box = f.edit(name, NAME_BOX, p.at(24.0, 86.0, 352.0, 34.0), false)
-    let _ = f.say("", NAME_WRONG, p.at(21.0, 128.0, 358.0, 19.0), true)
-    let _ = f.button(if renaming { "Rename" } else { "Create" }, NAME_OK, p.at(144.0, 154.0, 110.0, 36.0))
-    let _ = f.button("Cancel", NAME_CANCEL, p.at(266.0, 154.0, 110.0, 36.0))
-    let _ = WinUi.enable(owner, 0)
-    f.show()
+    let _ = WinUi.set_value(f.h, -8, over)
+    f.center_over(owner.h)
+    let _ = WinUi.enable(owner.h, 0)
+    f
+}
+
+/// `name` is typed in already and selected.
+pub fn NameWin.open(owner: Frame, over: u64, renaming: bool, name: str) -> NameWin needs { Gdi, WinUi, WinCard } {
+    let f = small_over(owner, over, if renaming { "Rename character" } else { "New character" }, 400.0, 196.0)
+    let p = f.p.clone()
+    let _ = f.label("Name", 24.0, 60.0, 352.0)
+    // room at the right for the count
+    let box = f.edit_styled(name, NAME_BOX, p.at(24.0, 84.0, 352.0, 34.0), 0, 40.0)
+    let _ = f.note(NAME_WRONG, p.at(24.0, 124.0, 352.0, 18.0))
+    let _ = f.button("Cancel", NAME_CANCEL, p.at(156.0, 148.0, 110.0, 36.0))
+    let _ = f.button(if renaming { "Rename" } else { "Create" }, NAME_OK, p.at(266.0, 148.0, 110.0, 36.0))
+    f.weigh(NAME_OK, PRIMARY)
+    let w = NameWin { f, renaming }
+    w.typed()
+    w.f.fade_in()
+    w.f.show()
     let _ = WinUi.focus(box)
-    let _ = WinUi.send(box, 0xC5, 30, 0)
+    let _ = WinUi.send(box, 0xC5, NAME_MOST, 0)
     let _ = WinUi.send(box, 0xB1, 0, 100)
-    NameWin { f, renaming }
+    w
+}
+
+/// A name that's only blanks can't be used, so the main button waits.
+priv fn name_ready(typed: str) -> bool { trim_blanks(typed) != "" }
+
+priv fn name_count(typed: str) -> str { "${std.utf16.utf8_to_utf16(typed).len()}/$NAME_MOST" }
+
+/// What follows from what is in the field.
+priv fn NameWin.typed(w: NameWin) needs { WinUi } {
+    let text = window_words(WinUi.child(w.f.h, NAME_BOX))
+    w.f.suffix(NAME_BOX, name_count(text), IDLE_GREY)
+    let _ = WinUi.enable(WinUi.child(w.f.h, NAME_OK), if name_ready(text) { 1 } else { 0 })
 }
 
 /// Takes a message meant for this window. Tab, Enter and Esc work here too.
-pub fn NameWin.hear(w: NameWin, m: Msg) -> NameSaid needs { WinUi } {
+pub fn NameWin.hear(w: NameWin, m: Msg) -> NameSaid needs { WinUi, WinCard } {
     if m.window == w.f.h && m.what == UI_CLOSE { return .Cancel }
+    // the name was changed, so what was wrong with it no longer is
+    if m.window == w.f.h && m.what == UI_COMMAND && (m.w & 65535).to_i32() == NAME_BOX && m.w >> 16 == 0x300 {
+        w.f.mark_wrong(NAME_BOX, false)
+        w.f.tell(NAME_WRONG, NOTE_ERROR, "")
+        w.typed()
+    }
     if m.window == w.f.h && m.what == UI_COMMAND && m.w >> 16 == 0 {
         let what = (m.w & 65535).to_i32()
+        let typed = window_words(WinUi.child(w.f.h, NAME_BOX))
         // Enter is button 1
-        if what == NAME_OK || what == 1 { return .Ok(trim_blanks(window_words(WinUi.child(w.f.h, NAME_BOX)))) }
+        if (what == NAME_OK || what == 1) && name_ready(typed) { return .Ok(trim_blanks(typed)) }
         if what == NAME_CANCEL { return .Cancel }
     }
     let _ = w.f.keys(m)
@@ -52,11 +89,70 @@ pub fn NameWin.hear(w: NameWin, m: Msg) -> NameSaid needs { WinUi } {
 }
 
 /// Shows what's wrong with the name, and leaves the window open.
-pub fn NameWin.wrong(w: NameWin, text: str) needs { WinUi } {
-    let h = WinUi.child(w.f.h, NAME_WRONG)
-    let _ = WinUi.set_text(h, wide(text))
-    let _ = WinUi.redraw(h, 0, 1)
-    let _ = WinUi.focus(WinUi.child(w.f.h, NAME_BOX))
+pub fn NameWin.wrong(w: NameWin, text: str) needs { WinUi, WinCard } {
+    let box = WinUi.child(w.f.h, NAME_BOX)
+    let _ = WinUi.focus(box)
+    let _ = WinUi.send(box, 0xB1, 0, 100)
+    w.f.mark_wrong(NAME_BOX, true)
+    w.f.shake(NAME_BOX)
+    w.f.tell(NAME_WRONG, NOTE_ERROR, text)
+}
+
+const DELETE_KEEP: i32 = 152
+const DELETE_YES: i32 = 153
+const DELETE_ASKS: i32 = 802
+const DELETE_SAYS: i32 = 803
+
+/// The small window that asks before a character goes.
+pub struct DeleteWin { pub f: Frame }
+
+@derive(Eq, Show)
+pub enum DeleteSaid { None, Keep, Delete }
+
+/// What goes with the character. `pieces`: how many of its pieces are saved.
+pub fn delete_words(pieces: u64) -> str {
+    let saved = if pieces == 0 { "" } else if pieces == 1 { "its 1 saved piece, " } else { "its $pieces saved pieces, " }
+    "This removes ${saved}resistances, build choice and waystone picks. It can't be undone."
+}
+
+pub fn DeleteWin.open(owner: Frame, over: u64, name: str, pieces: u64) -> DeleteWin needs { Gdi, WinUi, WinCard } {
+    let f = small_over(owner, over, "Delete character", 400.0, 176.0)
+    let p = f.p.clone()
+    let _ = f.bits_line(DELETE_ASKS, p.at(21.0, 58.0, 355.0, 22.0))
+    f.write_bits(DELETE_ASKS, "Delete $name?", [Bit.Words("Delete $name?", FG, FONT_BOLD)])
+    let _ = f.say(delete_words(pieces), ID_DIM, p.at(21.0, 84.0, 358.0, 38.0), true)
+    // keeping has the keyboard
+    let keep = f.button("Keep", DELETE_KEEP, p.at(156.0, 128.0, 110.0, 36.0))
+    f.weigh(DELETE_KEEP, PRIMARY)
+    let _ = f.button("Delete", DELETE_YES, p.at(266.0, 128.0, 110.0, 36.0))
+    f.weigh(DELETE_YES, DANGER_PLATE)
+    f.fade_in()
+    f.show()
+    let _ = WinUi.focus(keep)
+    DeleteWin { f }
+}
+
+/// Esc, the X and Enter with nothing chosen all keep the character.
+pub fn DeleteWin.hear(w: DeleteWin, m: Msg) -> DeleteSaid needs { WinUi } {
+    if m.window == w.f.h && m.what == UI_CLOSE { return .Keep }
+    if m.window == w.f.h && m.what == UI_COMMAND && m.w >> 16 == 0 {
+        let what = (m.w & 65535).to_i32()
+        if what == DELETE_YES { return .Delete }
+        if what == DELETE_KEEP || what == 1 || what == 2 { return .Keep }
+    }
+    let _ = w.f.keys(m)
+    .None
+}
+
+test "the delete window counts the pieces that go with the character" {
+    assert delete_words(3) == "This removes its 3 saved pieces, resistances, build choice and waystone picks. It can't be undone."
+    assert delete_words(1).starts_with("This removes its 1 saved piece, ")
+    assert delete_words(0) == "This removes resistances, build choice and waystone picks. It can't be undone."
+}
+
+test "a blank name can't be used, and the count is what the field holds" {
+    assert !name_ready("") && !name_ready("   ") && name_ready(" a ")
+    assert name_count("Main") == "4/30" && name_count("") == "0/30"
 }
 
 /// What's wrong with a name when `taken` are in use, or "".

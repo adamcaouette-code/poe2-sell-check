@@ -93,6 +93,10 @@ if ((Test-Path -LiteralPath $dir) -or (Get-CheckProcesses) -or (Test-QuitReady))
 Write-Host 'Fresh Blood install'
 Start-Installer $BloodExe
 $null = Wait-BloodApp
+$null = Wait-CheckState 'the Installed apps entry and its uninstaller' {
+    $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PoE2SellCheck' -ErrorAction SilentlyContinue
+    return $entry -and $entry.UninstallString.Contains("$dir\Uninstall.cmd") -and (Test-Path -LiteralPath "$dir\Uninstall.cmd")
+}
 Stop-ThroughQuit
 
 Write-Host 'Seed settings and start the legacy app'

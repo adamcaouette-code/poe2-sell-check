@@ -118,7 +118,7 @@ pub fn vial(t: Tables, it: Item, _pb: PriceBook, league: str, mut r: Answer) {
         let m = it.mods[entry.1]
         let high = entry.0 && m.tier > 0 && m.tier <= 2
         let label = if high { "Top mod" } else if entry.0 { "Useful" } else { "Not in demand" }
-        let suffix = if m.tier > 0 { " (tier ${m.tier})" } else { "" }
+        let suffix = if m.tier > 0 { " (T${m.tier})" } else { "" }
         r.note(if high { '+' } else if entry.0 { 'i' } else { '-' }, "$label: ${m.text}$suffix")
     }
     if !end { r.note('-', "Buyers mostly want Ultimate flasks. This is a lower base.") }
@@ -132,7 +132,7 @@ pub fn vial(t: Tables, it: Item, _pb: PriceBook, league: str, mut r: Answer) {
         verdict(mut r, .Low, "PROBABLY LOW VALUE")
         if end {
             r.note('i', if mods.is_empty() { "Plain ones are common. Buyers want two good mods." }
-                else { "Buyers want two good mods, with at least one at tier 1 or 2." })
+                else { "Buyers want two good mods, with at least one at T1 or T2." })
         }
     }
     add_locked_notes(it, mut r)
